@@ -247,7 +247,7 @@ function openAIModel(preferred){
   const m=String(preferred||'').trim();
   // The web app must not try to call the internal ChatGPT model name.
   if(m && !/luna|mini-test|local/i.test(m)) return m;
-  return 'gpt-5.6-luna';
+  return 'gpt-5';
 }
 
 app.post('/api/realtime/call', async (req,res)=>{
@@ -305,7 +305,8 @@ app.post('/api/logout', (req,res) => {
   res.json({ ok:true });
 });
 app.get('/api/me', auth, (req,res) => res.json({ ok:true }));
-app.get('/api/agents', (req,res) => { try { const file=path.join(DATA_DIR,'agents.json'); const records=JSON.parse(fs.readFileSync(file,'utf8')); res.json({ok:true,records:Array.isArray(records)?records:[]}); } catch { res.json({ok:true,records:[]}); } });
+const BUILTIN_AGENTS = [];
+app.get('/api/agents', (req,res) => { try { const file=path.join(DATA_DIR,'agents.json'); const records=JSON.parse(fs.readFileSync(file,'utf8')); res.json({ok:true,records:Array.isArray(records)&&records.length?records:BUILTIN_AGENTS}); } catch { res.json({ok:true,records:BUILTIN_AGENTS}); } });
 app.get('/api/rates', (req,res) => res.json(ensureRateDb()));
 app.get('/api/rates/recommend', (req,res) => {
   const db=ensureRateDb(); const from=String(req.query.from||''), to=String(req.query.to||''), mode=String(req.query.mode||''); const distance=Number(req.query.distance);
@@ -419,8 +420,12 @@ app.post('/api/customs/check', async (req,res) => {
     }
     const model=openAIModel(process.env.OPENAI_MODEL);
     const prompt=`Ты таможенный аналитик для российского логиста. Найди и проанализируй информацию именно по коду ТН ВЭД ЕАЭС ${code}. ПРИОРИТЕТ ИСТОЧНИКА: официальный сайт ФТС России customs.gov.ru. Используй веб-поиск. Если конкретная страница ФТС недоступна, можно дополнительно свериться с актуальными справочниками ТН ВЭД, но обязательно явно пометь их как неофициальные. Не выдумывай. Ответ на русском, структурировано: название кода; иерархия 4/6/10 знаков; пошлина; НДС; акциз; меры нетарифного регулирования; разрешительные документы/сертификация; маркировка; дополнительные единицы измерения; особые примечания; что нужно уточнить у декларанта. Если значение не найдено — так и напиши. В конце: 'Решение о классификации зависит от характеристик товара и официального решения таможенного органа.'${officialText?`\n\nТекст, полученный напрямую с customs.gov.ru:\n${officialText}`:''}`;
-    const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify({model,input:prompt,tools:[{type:'web_search'}],tool_choice:'auto',max_output_tokens:1800})});
-    const d=await r.json();
+    let r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify({model,input:prompt,tools:[{type:'web_search'}],tool_choice:'auto',max_output_tokens:1800})});
+    let d=await r.json();
+    if(!r.ok){
+      r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify({model,input:prompt,max_output_tokens:1800})});
+      d=await r.json();
+    }
     if(!r.ok) return res.status(r.status).json({ok:false,error:d?.error?.message||'Не удалось выполнить анализ ТН ВЭД'});
     let text=typeof d.output_text==='string'?d.output_text:'';
     if(!text&&Array.isArray(d.output)) text=d.output.flatMap(o=>Array.isArray(o.content)?o.content:[]).map(c=>c.text||c.value||'').filter(Boolean).join('\n');
