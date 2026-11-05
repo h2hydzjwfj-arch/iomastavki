@@ -13,7 +13,7 @@ const upload = multer({storage: multer.memoryStorage(), limits:{fileSize: 15*102
 const app = express();
 const PORT = process.env.PORT || 10000;
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 const RATES_FILE = process.env.RATES_FILE || path.join(DATA_DIR, 'rates.json');
 const MAX_RATE_RECORDS = 5000;
 
@@ -36,6 +36,13 @@ const aiLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 60, standardHeaders
 const importLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 15, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много импортов. Попробуйте позже.' } });
 app.use(['/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/news/article', '/api/customs/check'], aiLimiter);
 app.use(['/api/rates/import', '/api/rates/import-text', '/api/agents/import'], importLimiter);
+// Роли: гость / клиент / администратор (portal.js). Всё, что стоит денег или раскрывает
+// контакты и ставки агентов, — только администратору.
+const portal = require('./portal').setup(app, { verifySession, DATA_DIR, upload, rateLimit });
+app.use(['/api/agents', '/api/agents/import', '/api/rates/import', '/api/rates/import-text', '/api/rates/import-local',
+  '/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/customs/check', '/api/news/article/audio'], portal.admin);
+app.get('/api/rates', portal.admin);
+app.put('/api/rates', portal.admin);
 
 const fallbackHash = 'scrypt$16384$8$1$bd186dac2105a3d050c5f769e28d25a2$51e731def6ff02e823b43cb8cfce55adcad745c5c72935ce68d875f583096288';
 
@@ -120,7 +127,8 @@ function verifyPassword(password) {
 }
 function auth(req, res, next) {
   // Раньше пропускала любая кука auth=1, которую можно подделать. Теперь нужна подписанная сессия.
-  if (verifySession(req.cookies?.auth)) return next();
+  const sess = verifySession(req.cookies?.auth);
+  if (sess && sess.role === 'admin') return next();
   return res.status(401).json({ ok: false, error: 'Unauthorized' });
 }
 
@@ -129,6 +137,7 @@ app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(p
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
 app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
 app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
+app.get('/portal-ui.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'portal-ui.js'), { cacheControl: false }); });
 app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
 app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
@@ -384,15 +393,18 @@ app.post('/api/news/article/audio', async(req,res)=>{
 });
 
 app.post('/api/login', loginLimiter, (req,res) => {
-  if (!verifyPassword(req.body?.password || '')) return res.status(401).json({ ok:false, error:'Неверный пароль' });
-  res.cookie('auth', signSession({ role: 'admin' }), { httpOnly:true, secure:true, sameSite:'lax', maxAge:8*60*60*1000, path:'/' });
-  res.json({ ok:true });
+  const login = String(req.body?.login || '').trim().toLowerCase(), password = String(req.body?.password || '');
+  let payload = null;
+  if (!login || login === 'admin') { if (verifyPassword(password)) payload = { role: 'admin', name: 'Администратор' }; }
+  else { const u = portal.findClient(login, password); if (u) payload = { role: 'client', uid: u.id, name: u.name }; }
+  if (!payload) return res.status(401).json({ ok:false, error:'Неверный логин или пароль' });
+  res.cookie('auth', signSession(payload), { httpOnly:true, secure:true, sameSite:'lax', maxAge:8*60*60*1000, path:'/' });
+  res.json({ ok:true, role: payload.role, name: payload.name });
 });
 app.post('/api/logout', (req,res) => {
   res.clearCookie('auth', { httpOnly:true, secure:true, sameSite:'lax', path:'/' });
   res.json({ ok:true });
 });
-app.get('/api/me', auth, (req,res) => res.json({ ok:true }));
 const BUILTIN_AGENTS = [];
 app.get('/api/agents', (req,res) => { try { const file=path.join(DATA_DIR,'agents.json'); const records=JSON.parse(fs.readFileSync(file,'utf8')); const out=Array.isArray(records)&&records.length?records:BUILTIN_AGENTS; res.json({ok:true,records:out}); } catch { res.json({ok:true,records:BUILTIN_AGENTS}); } });
 app.get('/api/rates', (req,res) => res.json(ensureRateDb()));
@@ -400,7 +412,10 @@ app.get('/api/rates/recommend', (req,res) => {
   const db=ensureRateDb(); const from=String(req.query.from||''), to=String(req.query.to||''), mode=String(req.query.mode||''); const distance=Number(req.query.distance);
   const matches=db.records.map(r=>({...r,_score:routeScore(r,from,to,mode,Number.isFinite(distance)?distance:null)})).filter(r=>r._score>0).sort((a,b)=>b._score-a._score||new Date(b.updatedAt||0)-new Date(a.updatedAt||0)).slice(0,8);
   const prices=matches.filter(r=>Number.isFinite(Number(r.rate))).map(r=>Number(r.rate));
-  res.json({ok:true,matches,range:prices.length?{min:Math.min(...prices),max:Math.max(...prices),currency:matches.find(r=>Number.isFinite(Number(r.rate)))?.currency||'RUB'}:null});
+  const isAdmin = portal.roleOf(req).role === 'admin';
+  // Гостям и клиентам — только ориентир: без названий агентов, контактов и внутренних заметок.
+  const shown = isAdmin ? matches : matches.map(r => ({ from: r.from, to: r.to, mode: r.mode, rate: r.rate, currency: r.currency, basis: r.basis, container: r.container, transitDays: r.transitDays, company: '', notes: '', approximate: true }));
+  res.json({ok:true,matches:shown,range:prices.length?{min:Math.min(...prices),max:Math.max(...prices),currency:matches.find(r=>Number.isFinite(Number(r.rate)))?.currency||'RUB'}:null});
 });
 app.put('/api/rates', auth, (req,res) => {
   const data=req.body;
