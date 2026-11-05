@@ -13,7 +13,7 @@ const upload = multer({storage: multer.memoryStorage(), limits:{fileSize: 15*102
 const app = express();
 const PORT = process.env.PORT || 10000;
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 const RATES_FILE = process.env.RATES_FILE || path.join(DATA_DIR, 'rates.json');
 const MAX_RATE_RECORDS = 5000;
 
@@ -36,6 +36,14 @@ const aiLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 60, standardHeaders
 const importLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 15, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много импортов. Попробуйте позже.' } });
 app.use(['/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/news/article', '/api/customs/check'], aiLimiter);
 app.use(['/api/rates/import', '/api/rates/import-text', '/api/agents/import'], importLimiter);
+// Роли: гость / клиент / администратор (portal.js). Всё, что стоит денег или раскрывает
+// контакты и ставки агентов, — только администратору.
+const cloud = require('./cloud').createCloud();
+const portal = require('./portal').setup(app, { verifySession, DATA_DIR, upload, rateLimit, cloud });
+app.use(['/api/agents', '/api/agents/import', '/api/rates/import', '/api/rates/import-text', '/api/rates/import-local',
+  '/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/customs/check', '/api/news/article/audio'], portal.admin);
+app.get('/api/rates', portal.admin);
+app.put('/api/rates', portal.admin);
 
 const fallbackHash = 'scrypt$16384$8$1$bd186dac2105a3d050c5f769e28d25a2$51e731def6ff02e823b43cb8cfce55adcad745c5c72935ce68d875f583096288';
 
@@ -120,7 +128,8 @@ function verifyPassword(password) {
 }
 function auth(req, res, next) {
   // Раньше пропускала любая кука auth=1, которую можно подделать. Теперь нужна подписанная сессия.
-  if (verifySession(req.cookies?.auth)) return next();
+  const sess = verifySession(req.cookies?.auth);
+  if (sess && sess.role === 'admin') return next();
   return res.status(401).json({ ok: false, error: 'Unauthorized' });
 }
 
@@ -129,13 +138,32 @@ app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(p
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
 app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
 app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
+app.get('/portal-ui.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'portal-ui.js'), { cacheControl: false }); });
+app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
 app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 app.get('/robots.txt', (req,res) => { res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE_URL}/sitemap.xml\n`); });
 app.get('/sitemap.xml', (req,res) => { res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE_URL}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url></urlset>`); });
-app.get('/api/health', (req,res) => res.json({ ok: true }));
+app.get('/api/health', (req,res) => res.json({ ok: true, storage: cloud ? 'supabase' : 'local', uptime: Math.round(process.uptime()) }));
 app.get('/api/version', (req,res) => res.json({ok:true,version:'28',build:'IOMASTAVKA_FILE_28'}));
-app.get('/api/config', (req,res) => res.json({ weatherConfigured: Boolean(process.env.OPENWEATHER_API_KEY), aiConfigured: Boolean(process.env.OPENAI_API_KEY), ftsConfigured: Boolean(process.env.API_CLOUD_FTS_TOKEN) }));
+// Weather without API key: Open-Meteo (fixed URL, cached 10 min).
+let weatherCache = { at: 0, data: null };
+app.get('/api/weather', async (req,res) => {
+  try {
+    if (weatherCache.data && Date.now() - weatherCache.at < 10*60*1000) return res.json(weatherCache.data);
+    const lat = Number(process.env.WEATHER_LAT || 55.7558), lon = Number(process.env.WEATHER_LON || 37.6173);
+    const city = process.env.WEATHER_CITY || 'Москва';
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,is_day&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=1`;
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch(url, { signal: ctrl.signal }); clearTimeout(t);
+    if (!r.ok) throw new Error('weather upstream ' + r.status);
+    const j = await r.json(); const c = j.current || {}; const code = Number(c.weather_code);
+    const main = code === 0 || code === 1 ? 'Clear' : code <= 3 || code === 45 || code === 48 ? 'Clouds' : code >= 51 && code <= 57 ? 'Drizzle' : (code >= 61 && code <= 67) || (code >= 80 && code <= 82) ? 'Rain' : (code >= 71 && code <= 77) || code === 85 || code === 86 ? 'Snow' : code >= 95 ? 'Thunderstorm' : 'Clouds';
+    const data = { city, main, temp: c.temperature_2m, clouds: c.cloud_cover, wind: c.wind_speed_10m, sunrise: j.daily?.sunrise?.[0], sunset: j.daily?.sunset?.[0], updatedAt: new Date().toISOString() };
+    weatherCache = { at: Date.now(), data }; res.json(data);
+  } catch (e) { res.status(502).json({ error: 'weather unavailable' }); }
+});
+app.get('/api/config', (req,res) => res.json({ weatherConfigured: true, aiConfigured: Boolean(process.env.OPENAI_API_KEY), ftsConfigured: Boolean(process.env.API_CLOUD_FTS_TOKEN) }));
 
 app.get('/api/currency', async (req,res) => {
   const parseCbrXml=(xml)=>{
@@ -366,15 +394,18 @@ app.post('/api/news/article/audio', async(req,res)=>{
 });
 
 app.post('/api/login', loginLimiter, (req,res) => {
-  if (!verifyPassword(req.body?.password || '')) return res.status(401).json({ ok:false, error:'Неверный пароль' });
-  res.cookie('auth', signSession({ role: 'admin' }), { httpOnly:true, secure:true, sameSite:'lax', maxAge:8*60*60*1000, path:'/' });
-  res.json({ ok:true });
+  const login = String(req.body?.login || '').trim().toLowerCase(), password = String(req.body?.password || '');
+  let payload = null;
+  if (!login || login === 'admin') { if (verifyPassword(password)) payload = { role: 'admin', name: 'Администратор' }; }
+  else { const u = portal.findClient(login, password); if (u) payload = { role: 'client', uid: u.id, name: u.name }; }
+  if (!payload) return res.status(401).json({ ok:false, error:'Неверный логин или пароль' });
+  res.cookie('auth', signSession(payload), { httpOnly:true, secure:true, sameSite:'lax', maxAge:8*60*60*1000, path:'/' });
+  res.json({ ok:true, role: payload.role, name: payload.name });
 });
 app.post('/api/logout', (req,res) => {
   res.clearCookie('auth', { httpOnly:true, secure:true, sameSite:'lax', path:'/' });
   res.json({ ok:true });
 });
-app.get('/api/me', auth, (req,res) => res.json({ ok:true }));
 const BUILTIN_AGENTS = [];
 app.get('/api/agents', (req,res) => { try { const file=path.join(DATA_DIR,'agents.json'); const records=JSON.parse(fs.readFileSync(file,'utf8')); const out=Array.isArray(records)&&records.length?records:BUILTIN_AGENTS; res.json({ok:true,records:out}); } catch { res.json({ok:true,records:BUILTIN_AGENTS}); } });
 app.get('/api/rates', (req,res) => res.json(ensureRateDb()));
@@ -382,7 +413,10 @@ app.get('/api/rates/recommend', (req,res) => {
   const db=ensureRateDb(); const from=String(req.query.from||''), to=String(req.query.to||''), mode=String(req.query.mode||''); const distance=Number(req.query.distance);
   const matches=db.records.map(r=>({...r,_score:routeScore(r,from,to,mode,Number.isFinite(distance)?distance:null)})).filter(r=>r._score>0).sort((a,b)=>b._score-a._score||new Date(b.updatedAt||0)-new Date(a.updatedAt||0)).slice(0,8);
   const prices=matches.filter(r=>Number.isFinite(Number(r.rate))).map(r=>Number(r.rate));
-  res.json({ok:true,matches,range:prices.length?{min:Math.min(...prices),max:Math.max(...prices),currency:matches.find(r=>Number.isFinite(Number(r.rate)))?.currency||'RUB'}:null});
+  const isAdmin = portal.roleOf(req).role === 'admin';
+  // Гостям и клиентам — только ориентир: без названий агентов, контактов и внутренних заметок.
+  const shown = isAdmin ? matches : matches.map(r => ({ from: r.from, to: r.to, mode: r.mode, rate: r.rate, currency: r.currency, basis: r.basis, container: r.container, transitDays: r.transitDays, company: '', notes: '', approximate: true }));
+  res.json({ok:true,matches:shown,range:prices.length?{min:Math.min(...prices),max:Math.max(...prices),currency:matches.find(r=>Number.isFinite(Number(r.rate)))?.currency||'RUB'}:null});
 });
 app.put('/api/rates', auth, (req,res) => {
   const data=req.body;
@@ -569,4 +603,19 @@ app.post('/api/ai', async (req,res) => {
 
 app.use('/api', (req,res) => res.status(404).json({ error: 'not found' }));
 app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 — iomastavka</title><body style="font-family:system-ui;background:#F7F5EF;color:#1B2B26;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><div><h1 style="font-size:64px;margin:0;color:#2E7D5B">404</h1><p>Такой страницы нет.</p><a href="/" style="background:#E8A33D;color:#1B2B26;padding:12px 22px;border-radius:14px;text-decoration:none;font-weight:700">На главную</a></div>'));
-app.listen(PORT, () => console.log(`iomastavka listening on ${PORT}`));
+(async () => {
+  // Сначала поднимаем данные из Supabase (если подключён), потом принимаем запросы.
+  try {
+    if (cloud) {
+      await cloud.ensureBucket();
+      await cloud.syncFiles(DATA_DIR, ['rates.json', 'agents.json']);
+      console.log('Хранилище: Supabase (' + cloud.bucket + ')');
+      // Бесплатный Supabase ставит проект на паузу после недели тишины — раз в 12 часов обращаемся к нему.
+      setInterval(() => { cloud.get('state/portal.json').catch(() => {}); }, 12 * 60 * 60 * 1000).unref();
+    } else console.warn('Хранилище: локальные файлы. На бесплатном Render они стираются при перезапуске — подключите Supabase.');
+    await portal.store.init();
+  } catch (e) { console.error('Ошибка подключения хранилища:', e.message); }
+  app.listen(PORT, () => console.log(`iomastavka listening on ${PORT}`));
+})();
+// Перед остановкой сохраняем несохранённое.
+process.on('SIGTERM', async () => { try { await portal.store.flush(); } catch {} process.exit(0); });
