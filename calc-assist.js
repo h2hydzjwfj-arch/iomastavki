@@ -67,6 +67,7 @@
     }
     if (tc === 'ru' && BLACK_SEA.test(tn)) out.warn.push('Порты Чёрного и Азовского морей сейчас высокого риска. Надёжнее морем до Владивостока, а оттуда ЖД или авто.');
     if (tc === 'ru' && /калининград/.test(tn)) { out.no.auto = 'Автотранзит в Калининград через Литву и Польшу для большинства товаров закрыт. Везём морем из Санкт-Петербурга или Усть-Луги.'; }
+    if (tc === 'ru' && /магадан|петропавловск|камчат|анадыр|певек|чукот|охотск|северо-курильск/.test(tn)) { out.no.auto = out.no.rail = 'Сюда нет дорог и ЖД с материка. Везём морем: порт Китая — Владивосток — ' + to[0] + ', дальше авто до адреса.'; out.warn.push('Только морем через Владивосток (или авиа). Например, Ксинганг — Владивосток — Магадан по ставке FESCO.'); }
     if (fc === 'ru' && tc === 'ru') out.warn.push('Оба города в России — это перевозка по РФ. Посчитаем в «Доставке по России».');
     return out;
   }
@@ -85,7 +86,7 @@
   var NAMES = { auto: 'Авто', rail: 'ЖД', sea: 'Море', air: 'Авиа' };
   function check() {
     var box = $('#caAdvice'); if (!box) return;
-    var from = cityOf('fromCity'), to = cityOf('toCity'), r = rules(from, to), a = advise(num('weight'), volume(), dangerous()), h = '';
+    var pseudo = function (id, cc) { var v = String((document.getElementById(id) || {}).value || '').trim(); return v ? [v, v, v, '', '', cc] : null; }, from = cityOf('fromCity') || pseudo('fromCity', 'cn'), to = cityOf('toCity') || pseudo('toCity', 'ru'), r = rules(from, to), a = advise(num('weight'), volume(), dangerous()), h = '';
     $$('.v3c-chips .chip').forEach(function (c) {
       var m = c.dataset.m, why = r.no[m] || (dangerous() && false);
       c.classList.toggle('ca-no', !!why); c.classList.toggle('ca-rec', !!a && a.mode === m && !why);
@@ -146,4 +147,76 @@
       }).catch(function () { busy = false; box.remove(); });
   }
   new MutationObserver(function () { setTimeout(render, 150); }).observe(res, { childList: true, subtree: true });
+})();
+
+/* Габариты по местам: сколько мест — столько строк, либо галочка «все места одинаковые».
+   Объём — сумма по местам; проверка «влезет ли» — по самому большому месту. Без габаритов расчёт не запускается. */
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var same = true, rows = [], forFit = false, MAX = 40;
+  function scale() { try { return UNIT_SCALE[dimensionUnit] || 1; } catch (e) { return 1; } }
+  function unitTxt() { try { return { mm: 'мм', cm: 'см', m: 'м' }[dimensionUnit] || ''; } catch (e) { return ''; } }
+  function n(v) { var x = Number(String(v || '').replace(',', '.')); return isFinite(x) && x > 0 ? x : 0; }
+  function pieces() { return Math.max(1, Math.round(n(($('#pieces') || {}).value)) || 1); }
+  function first() { return ['length', 'width', 'height'].map(function (id) { return n((document.getElementById(id) || {}).value) * scale(); }); }
+  function all() {
+    var p = pieces(), f = first();
+    if (same || p === 1) return Array.from({ length: p }, function () { return f; });
+    var out = [f]; for (var i = 1; i < p; i++) { var r = rows[i - 1] || ['', '', '']; out.push(r.map(function (v) { return n(v) * scale(); })); }
+    return out;
+  }
+  function totalMm3() { return all().reduce(function (s, d) { return s + d[0] * d[1] * d[2]; }, 0); }
+  function missing() { return all().some(function (d) { return !(d[0] && d[1] && d[2]); }); }
+  // калькулятор считает объём как «одно место × количество мест»: отдаём такое место, чтобы сумма совпала
+  var orig = window.dimensionsMm;
+  window.dimensionsMm = function () {
+    var A = all(); if (same || A.length === 1) return orig ? orig() : A[0];
+    if (forFit) return [0, 1, 2].map(function (k) { return Math.max.apply(null, A.map(function (d) { return d[k]; })); });
+    var big = A.reduce(function (a, d) { return d[0] * d[1] >= a[0] * a[1] ? d : a; }, A[0]), p = A.length;
+    return big[0] && big[1] ? [big[0], big[1], totalMm3() / (p * big[0] * big[1])] : [0, 0, 0];
+  };
+  var fit = window.containerFitWarning;
+  if (fit) window.containerFitWarning = function () { forFit = true; try { return fit.apply(this, arguments); } finally { forFit = false; } };
+
+  function draw() {
+    var host = $('.ca-dims'); if (!host) return;
+    var box = $('#caPlaces'); if (!box) { box = document.createElement('div'); box.id = 'caPlaces'; box.className = 'ca-places'; var strip = $('.ca-dims .auto-calc-strip'); strip ? host.insertBefore(box, strip) : host.appendChild(box); }
+    var p = pieces(), h = $('.ca-dims-h b');
+    if (h) h.textContent = p > 1 && !same ? 'Габариты мест' : p > 1 ? 'Габариты одного места × ' + p : 'Габариты места';
+    if (p < 2) { box.innerHTML = ''; return; }
+    var html = '<label class="ca-same"><input type="checkbox" id="caSame"' + (same ? ' checked' : '') + '> Все места одинаковые</label>';
+    if (!same) {
+      if (p - 1 > MAX) html += '<p class="ca-hint">Мест больше ' + (MAX + 1) + ' — отметьте «одинаковые» или приложите упаковочный лист в заявке.</p>';
+      else {
+        html += '<p class="ca-hint">Место 1 — в полях выше. Остальные места, ' + unitTxt() + ':</p>';
+        for (var i = 1; i < p; i++) {
+          var r = rows[i - 1] || (rows[i - 1] = ['', '', '']);
+          html += '<div class="ca-row"><span>Место ' + (i + 1) + '</span>' + ['Длина', 'Ширина', 'Высота'].map(function (t, k) { return '<input inputmode="decimal" data-r="' + (i - 1) + '" data-k="' + k + '" placeholder="' + t + '" value="' + (r[k] || '') + '">'; }).join('') + '</div>';
+        }
+      }
+    }
+    box.innerHTML = html;
+  }
+  function refresh() { try { updateAutoVolume(); } catch (e) {} try { containerFitWarning(); } catch (e) {} if (window.iomaCalcCheck) window.iomaCalcCheck(); }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id === 'pieces') { draw(); refresh(); }
+    if (t.dataset && t.dataset.r != null && t.closest('#caPlaces')) { rows[+t.dataset.r][+t.dataset.k] = t.value; refresh(); }
+    if (/^(length|width|height)$/.test(t.id)) t.closest('.ca-dims') && t.closest('.ca-dims').classList.remove('ca-need');
+  });
+  document.addEventListener('change', function (e) { if (e.target.id === 'caSame') { same = e.target.checked; draw(); refresh(); } });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.unit-choice')) setTimeout(function () { draw(); refresh(); }, 30); }, true);
+  // без габаритов не считаем: подсвечиваем и показываем, что заполнить
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#calculate'); if (!b || !missing()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var host = $('.ca-dims'); if (host) { host.classList.add('ca-need'); host.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    var msg = $('#caNeed'); if (!msg && host) { msg = document.createElement('p'); msg.id = 'caNeed'; msg.className = 'ca-warn'; host.appendChild(msg); }
+    if (msg) msg.textContent = pieces() > 1 && !same ? 'Укажите габариты каждого места — или отметьте «Все места одинаковые».' : 'Укажите длину, ширину и высоту места — без них объём и ставка будут неточными.';
+    var empty = ['length', 'width', 'height'].map(function (id) { return document.getElementById(id); }).find(function (x) { return x && !n(x.value); }) || $('#caPlaces input:placeholder-shown');
+    if (empty) setTimeout(function () { empty.focus(); }, 300);
+  }, true);
+  document.addEventListener('input', function () { var m = $('#caNeed'); if (m && !missing()) m.remove(); });
+  function start() { if ($('.ca-dims')) { draw(); } else setTimeout(start, 300); }
+  start();
 })();

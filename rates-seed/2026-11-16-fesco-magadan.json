@@ -1,0 +1,26 @@
+{
+ "name": "2026-11-16-fesco-magadan",
+ "records": [
+  {
+   "company": "FESCO",
+   "from": "Xingang",
+   "to": "Магадан",
+   "mode": "multimodal",
+   "incoterms": "FOB",
+   "container": "40HC SOC",
+   "rate": 1900,
+   "currency": "USD",
+   "plusRub": 266285,
+   "basis": "container",
+   "transitDays": "",
+   "validFrom": "2026-11-01",
+   "validUntil": "2026-11-30",
+   "source": "Калькулятор FESCO, расчёт владельца 16.11.2026",
+   "sourceType": "user_quote",
+   "approximateAfterValidity": true,
+   "notes": "Всё морем: Ксинганг (CNXGG) — Владивосток — Магадан, 40'HC SOC, FI → CY Магадан, таможня DDP. Море 1 900 $ + 234 285 ₽ (Владивосток — Магадан), + авто по Магадану ~32 000 ₽ (данные владельца). Ставка FESCO с 01.11 по 30.11.2026, действует при заявке в ЛК my.fesco.com.",
+   "seaLabel": "Море Ксинганг — Владивосток",
+   "plusRubLabel": "море Владивосток — Магадан и авто по городу"
+  }
+ ]
+}
