@@ -90,5 +90,32 @@
     });
   }
 
+
+  /* Staff dropdown restores the internal routes previously housed in the dense header menu. */
+  document.addEventListener('click', function (event) {
+    var toggle = event.target.closest && event.target.closest('.cine-staff-toggle');
+    if (toggle) {
+      var group = toggle.closest('.cine-staff-group');
+      if (group) {
+        var open = !group.classList.contains('is-open');
+        group.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      return;
+    }
+    var proxy = event.target.closest && event.target.closest('[data-cine-proxy]');
+    if (proxy) {
+      var target = document.getElementById(proxy.getAttribute('data-cine-proxy'));
+      if (target) target.click();
+    }
+    document.querySelectorAll('.cine-staff-group.is-open').forEach(function (group) {
+      if (!group.contains(event.target) || event.target.closest('.cine-staff-dropdown button')) {
+        group.classList.remove('is-open');
+        var button = group.querySelector('.cine-staff-toggle');
+        if (button) button.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }, true);
+
   setMode('sea');
 })();
