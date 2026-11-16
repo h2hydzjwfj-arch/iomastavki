@@ -22,3 +22,16 @@ test('ИИ: если у первой нейросети кончился лим�
     await assert.rejects(ai.run([{ role: 'user', content: [{ type: 'input_image', image_url: 'data:image/png;base64,AA' }] }]), /не читает файлы|отдыхает/);
   } finally { global.fetch = f0; for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k]; Object.assign(process.env, keep); }
 });
+
+test('ИИ: фото читает Groq через модель со зрением, PDF — пропускает', async () => {
+  const keep = { ...process.env }, f0 = global.fetch, seen = [];
+  for (const k of Object.keys(process.env)) if (/_API_KEY$|^AI_ORDER$|_MODEL$/.test(k)) delete process.env[k];
+  process.env.GROQ_API_KEY = 'g';
+  global.fetch = async (url, o) => { const b = JSON.parse(o.body); seen.push(b); return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: 'вижу инвойс' } }] }) }; };
+  try {
+    const ai = AIP.make({});
+    assert.equal(await ai.run([{ role: 'user', content: [{ type: 'input_text', text: 'что тут' }, { type: 'input_image', image_url: 'data:image/png;base64,AA' }] }]), 'вижу инвойс');
+    assert.match(seen[0].model, /qwen|scout/); assert.equal(seen[0].messages[0].content[1].type, 'image_url');
+    await assert.rejects(ai.run([{ role: 'user', content: [{ type: 'input_file', file_data: 'data:application/pdf;base64,AA' }] }]), /не читает PDF/);
+  } finally { global.fetch = f0; for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k]; Object.assign(process.env, keep); }
+});
