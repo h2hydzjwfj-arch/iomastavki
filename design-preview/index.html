@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172024">
+<title>IOMASTAVKA — концепт нового оформления</title>
+<meta name="description" content="Предпросмотр новой главной страницы IOMASTAVKA.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/cinematic-home.css">
+</head>
+<body class="night">
+<header class="topbar">
+  <div class="brand" aria-label="IOMASTAVKA"><span>I</span><span>O</span><span>M</span><span>A</span><span>S</span><span>T</span><span>A</span><span>V</span><span>K</span><span>A</span></div>
+  <nav class="ioma-top-nav" aria-label="Основная навигация">
+    <button type="button" data-open-view="servicesView">Услуги</button>
+    <button type="button" data-open-view="calculator">Тарифы</button>
+    <button type="button" data-open-view="customsView">Таможня</button>
+    <button type="button" data-open-view="news">Новости</button>
+    <button type="button" data-cine-anchor="cine-about">О компании</button>
+    <button type="button" data-cine-anchor="cine-contact">Контакты</button>
+  </nav>
+  <div class="top-actions">
+    <button type="button" class="cine-mobile-toggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="cineMobileMenu"><span></span><span></span></button>
+    <div class="cine-mobile-menu" id="cineMobileMenu" hidden>
+      <button type="button" data-open-view="servicesView">Услуги</button>
+      <button type="button" data-open-view="calculator">Тарифы</button>
+      <button type="button" data-open-view="customsView">Таможня</button>
+      <button type="button" data-open-view="news">Новости</button>
+      <button type="button" data-cine-anchor="cine-about">О компании</button>
+      <button type="button" data-cine-anchor="cine-contact">Контакты</button>
+    </div>
+    <button type="button" class="v3-loginbtn">Личный кабинет</button>
+    <div class="lx"><button type="button" class="lx-btn" aria-label="Язык сайта">RU <span>⌄</span></button></div>
+  </div>
+</header>
+<main class="app-shell">
+<section id="homeView" class="home-view cinematic-home" aria-label="IOMASTAVKA — международная логистика">
+  <section class="cine-hero" id="cine-top">
+    <div class="cine-hero-image" aria-hidden="true"></div>
+    <div class="cine-hero-shade" aria-hidden="true"></div>
+    <div class="cine-hero-inner">
+      <div class="cine-eyebrow"><i></i> Надёжная логистика из Китая в Россию</div>
+      <h1><span class="cine-title-gold">IOMASTAVKA —</span><br>ваш партнёр в международной логистике</h1>
+      <p class="cine-lead">Полный цикл логистики: морские, авиационные, железнодорожные и автомобильные перевозки.</p>
+      <div class="cine-hero-actions">
+        <button type="button" class="cine-primary" data-cine-calc>Рассчитать стоимость <span aria-hidden="true">→</span></button>
+        <button type="button" class="cine-secondary" data-cine-anchor="cine-about">Узнать больше <span aria-hidden="true">↓</span></button>
+      </div>
+    </div>
+    <div class="cine-hero-modes" aria-label="Виды доставки">
+      <button type="button" data-cine-mode="sea" class="is-active">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 19h24l-4 6H9l-5-6Z M8 19v-5h16v5 M12 14V9h8v5 M3 27c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1 2 1 4 1"/></svg>
+        <span><b>SEA</b><small>Морские перевозки</small></span>
+      </button>
+      <button type="button" data-cine-mode="air">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m3 18 11-3 5-10c1-2 3-2 3 0l-2 9 8 3c2 1 2 3 0 3l-10-1-6 8-2-1 3-8-9 2-1-2Z"/></svg>
+        <span><b>AIR</b><small>Авиаперевозки</small></span>
+      </button>
+      <button type="button" data-cine-mode="rail">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="4" width="18" height="20" rx="4"/><path d="M10 10h12M10 17h12M11 24l-4 5m14-5 4 5M11 29h10M12 20h.1m8-.1h.1"/></svg>
+        <span><b>RAIL</b><small>Ж/д перевозки</small></span>
+      </button>
+      <button type="button" data-cine-mode="auto">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h17v14H3zM20 14h5l4 5v4H20z"/><circle cx="9" cy="24" r="3"/><circle cx="24" cy="24" r="3"/></svg>
+        <span><b>ROAD</b><small>Автомобильные перевозки</small></span>
+      </button>
+      <div class="cine-hero-index"><span>01</span> / 04 <i></i></div>
+    </div>
+  </section>
+
+  <section class="cine-lower" aria-label="Услуги и быстрый расчёт">
+    <div class="cine-lower-inner">
+      <div class="cine-services">
+        <button type="button" class="cine-service" data-cine-service="sea">
+          <span class="cine-service-icon"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M5 25h34l-6 9H12l-7-9Z M10 25v-7h24v7 M16 18v-7h12v7 M3 37c3 0 3-2 6-2s3 2 6 2 3-2 6-2 3 2 6 2 3-2 6-2 3 2 6 2"/></svg></span>
+          <span class="cine-service-copy"><b>Морские перевозки</b><small>Оптимальное решение для крупных партий</small></span>
+          <span class="cine-service-arrow">↗</span>
+        </button>
+        <button type="button" class="cine-service" data-cine-service="air">
+          <span class="cine-service-icon"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="m4 24 15-4 7-13c1-2 4-2 4 1l-3 11 11 4c2 1 2 4-1 4l-13-1-8 12-3-1 4-12-12 3-1-4Z"/></svg></span>
+          <span class="cine-service-copy"><b>Авиаперевозки</b><small>Быстрая доставка для срочных грузов</small></span>
+          <span class="cine-service-arrow">↗</span>
+        </button>
+        <button type="button" class="cine-service" data-cine-service="rail">
+          <span class="cine-service-icon"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="10" y="5" width="24" height="30" rx="5"/><path d="M14 13h16M14 23h16M15 35l-5 6m19-6 5 6M16 29h.1m12-.1h.1"/></svg></span>
+          <span class="cine-service-copy"><b>Ж/Д перевозки</b><small>Надёжный баланс стоимости и сроков</small></span>
+          <span class="cine-service-arrow">↗</span>
+        </button>
+      </div>
+
+      <aside class="cine-quick-calc">
+        <div class="cine-calc-heading"><span>Рассчитать доставку</span><small>Быстрый переход к расчёту</small></div>
+        <div class="cine-calc-modes" role="group" aria-label="Выберите транспорт">
+          <button type="button" data-cine-mode="sea" class="is-active">Море</button>
+          <button type="button" data-cine-mode="air">Авиа</button>
+          <button type="button" data-cine-mode="rail">Ж/Д</button>
+          <button type="button" data-cine-mode="auto">Авто</button>
+        </div>
+        <label class="cine-select-wrap"><span>Город отправления</span><select id="cineFrom">
+          <option value="Шанхай">Шанхай, Китай</option>
+          <option value="Гуанчжоу">Гуанчжоу, Китай</option>
+          <option value="Иу">Иу, Китай</option>
+          <option value="Нинбо">Нинбо, Китай</option>
+          <option value="Тяньцзинь">Тяньцзинь, Китай</option>
+          <option value="Шэньчжэнь">Шэньчжэнь, Китай</option>
+        </select></label>
+        <label class="cine-select-wrap"><span>Город назначения</span><select id="cineTo">
+          <option value="Москва">Москва, Россия</option>
+          <option value="Санкт-Петербург">Санкт-Петербург, Россия</option>
+          <option value="Екатеринбург">Екатеринбург, Россия</option>
+          <option value="Новосибирск">Новосибирск, Россия</option>
+        </select></label>
+        <button type="button" class="cine-calc-submit" data-cine-calc>Рассчитать стоимость <span>→</span></button>
+      </aside>
+    </div>
+    <div class="cine-about" id="cine-about">
+      <div class="cine-about-title"><span>О КОМПАНИИ</span><h2>Ваш надёжный логистический партнёр в Китае и России</h2></div>
+      <div class="cine-about-text"><p>Помогаем организовать поставку из Китая: от забора груза у поставщика и подготовки документов до перевозки и таможенного оформления.</p><button type="button" data-open-view="servicesView">Подробнее об услугах <span>→</span></button></div>
+    </div>
+    <div class="cine-contact-line" id="cine-contact">
+      <span>IOMASTAVKA · CHINA TO RUSSIA</span>
+      <button type="button" data-open-view="leadView">Обсудить перевозку <span>→</span></button>
+    </div>
+  </section>
+</section>
+</main>
+<div class="cine-preview-toast" id="cinePreviewToast" role="status" aria-live="polite" hidden></div>
+<script src="/preview.js" defer></script>
+</body>
+</html>
