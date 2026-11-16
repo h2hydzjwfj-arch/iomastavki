@@ -16,6 +16,8 @@ const CLOSE_REASONS = ['Дорого', 'Выбрали другого перев
 const TASK_TYPES = ['Задача', 'Звонок', 'Встреча', 'Письмо', 'Отправить КП', 'Запросить ставку', 'Документы', 'Оплата'];
 const ACT_TYPES = { note: 'Комментарий', call: 'Звонок', meet: 'Встреча', tg: 'Telegram', wa: 'WhatsApp', mail: 'Email', lead: 'Заявка', rate: 'Ставка', finance: 'Финансы', calc: 'Калькулятор', file: 'Файл', quote: 'КП', task: 'Задача' };
 const CATEGORIES = ['заявка', 'фрахт', 'коммерческое'];
+const CHECKLIST = [['kp', 'КП отправлено клиенту'], ['invoice', 'Инвойс'], ['packing', 'Упаковочный лист'], ['znk', 'ЗНК'], ['ppFreight', 'ПП за фрахт'], ['ppPay', 'ПП по оплате инвойса'],
+  ['waybill', 'Накладная'], ['description', 'Описание товара'], ['upd', 'УПД']];
 const FIELDS = ['title', 'funnel', 'source', 'stage', 'cargo', 'weight', 'volume', 'places', 'incoterms', 'from', 'to', 'mode', 'contractType', 'broker', 'documents', 'manager', 'amount', 'currency', 'contactName', 'contactPhone', 'contactEmail', 'company', 'clientId', 'crmClientId', 'note', 'category'];
 const LABELS = { title: 'Название', funnel: 'Воронка', source: 'Источник', stage: 'Этап', cargo: 'Груз', weight: 'Вес, кг', volume: 'Объём, м³', places: 'Мест', incoterms: 'Инкотермс', from: 'Откуда', to: 'Куда', mode: 'Тип перевозки', contractType: 'Тип договора', broker: 'Брокер', documents: 'Документы', manager: 'Ответственный', amount: 'Сумма', currency: 'Валюта', contactName: 'Контакт', contactPhone: 'Телефон', contactEmail: 'Email', company: 'Компания', clientId: 'Кабинет клиента', crmClientId: 'Клиент', note: 'Описание', category: 'Категория' };
 const NUM = ['weight', 'volume', 'places', 'amount'];
@@ -199,6 +201,14 @@ function setup(app, ctx) {
     if ([WON, LOST].includes(x.stage) && !x.closedAt) x.closedAt = at;
     if (![WON, LOST].includes(x.stage)) { delete x.closedAt; if (x.stage !== LOST) { delete x.closeReason; delete x.closeComment; } }
     if (b.status === 'closed' && x.closeReason) x.activity.push({ id: newId(4), at, type: 'note', by: who(req), text: 'Сделка закрыта. Причина: ' + x.closeReason + (x.closeComment ? '\n' + x.closeComment : '') });
+    // чек-лист: что сделано по сделке (документы для декларанта, КП отправлено) — при открытии сделки напоминает, что осталось
+    if (b.checklist && typeof b.checklist === 'object') {
+      x.checklist = x.checklist || {};
+      for (const [k, label] of CHECKLIST) if (Object.prototype.hasOwnProperty.call(b.checklist, k)) {
+        const v = !!b.checklist[k]; if (!!x.checklist[k] === v) continue; x.checklist[k] = v;
+        x.activity.push({ id: newId(4), at, type: 'note', by: who(req), text: (v ? '✓ ' : '↺ ') + label + (v ? '' : ' — снова не готово'), internal: true });
+      }
+    }
     x.updatedAt = at; store.save(d); res.json({ ok: true, item: { ...x, status: statusOf(x) } });
   });
   // в архив (восстановление — POST /restore), навсегда — DELETE /permanent

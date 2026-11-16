@@ -1,0 +1,49 @@
+{
+ "name": "2026-11-16-lily",
+ "records": [
+  {
+   "company": "Chengdu Tiechi Silk Road Supply Chain Management",
+   "from": "Chengdu",
+   "to": "Москва",
+   "mode": "auto",
+   "validFrom": "2026-11-16",
+   "source": "Стикер Lily (фото 16.11.2026), подтверждено владельцем",
+   "sourceType": "user_quote",
+   "incoterms": "FOB",
+   "container": "FTL 90 м³",
+   "rate": 87000,
+   "currency": "CNY",
+   "basis": "container",
+   "notes": "Авто, целая машина 90 м³ — 87 000 ¥ (FOB). EXW в Китае ≈ 700 $. Направление по РФ уточнить у Lily."
+  },
+  {
+   "company": "Chengdu Tiechi Silk Road Supply Chain Management",
+   "from": "Chengdu",
+   "to": "Москва",
+   "mode": "auto",
+   "validFrom": "2026-11-16",
+   "source": "Стикер Lily (фото 16.11.2026), подтверждено владельцем",
+   "sourceType": "user_quote",
+   "incoterms": "FOB",
+   "container": "FTL 110 м³",
+   "rate": 103900,
+   "currency": "CNY",
+   "basis": "container",
+   "notes": "Авто, целая машина 110 м³ — 103 900 ¥ (FOB). EXW в Китае ≈ 700 $. Направление по РФ уточнить у Lily."
+  },
+  {
+   "company": "Chengdu Tiechi Silk Road Supply Chain Management",
+   "from": "Chengdu",
+   "to": "Москва",
+   "mode": "auto",
+   "validFrom": "2026-11-16",
+   "source": "Стикер Lily (фото 16.11.2026), подтверждено владельцем",
+   "sourceType": "user_quote",
+   "incoterms": "FOB",
+   "rate": 1000,
+   "currency": "CNY",
+   "basis": "m3",
+   "notes": "Сборное авто: 1 000 ¥ за 1 м³ или 1 тонну (что больше). Проверочная формула: объём × 175 $ + 150 $. Если расходятся сильно — формулу дорабатываем. EXW ≈ 700 $."
+  }
+ ]
+}

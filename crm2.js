@@ -164,7 +164,7 @@ function setup(app, ctx) {
   // расчёт контракта: шкала сбора и налог — из настроек калькулятора, остальное — из settings.contract (тариф декларанта, проценты)
   const contractSettings = () => { const v = vedSettings(); return { ...(db().settings.contract || {}), feeScale: v.feeScale, radioFee: v.radioFee, taxPct: v.taxOnExpensesPct }; };
   const NUMF = ['freight_total', 'insurance_amount', 'border_split_percent', 'cargo_rate_value', 'cargo_qty', 'cargo_goods_value', 'cargo_insurance_percent'];
-  const ITEM_NUM = ['invoice_amount', 'weight', 'duty_rate', 'duty_extra_rate', 'duty_extra_unit', 'eur_per_kg', 'eur_per_l', 'eur_per_pcs', 'eur_per_m2', 'unit_qty', 'excise_rate', 'excise_qty'];
+  const ITEM_NUM = ['chz_units', 'invoice_amount', 'weight', 'duty_rate', 'duty_extra_rate', 'duty_extra_unit', 'eur_per_kg', 'eur_per_l', 'eur_per_pcs', 'eur_per_m2', 'unit_qty', 'excise_rate', 'excise_qty'];
   const curOk = c => (VED.CURRENCIES.includes(String(c || '').toUpperCase()) ? String(c).toUpperCase() : 'CNY');
   function docBody(b, doc) {
     if (b.name != null) doc.name = str(b.name, 160);
@@ -173,7 +173,7 @@ function setup(app, ctx) {
     for (const f of NUMF) if (b[f] !== undefined) doc[f] = n(b[f]);
     for (const f of ['freight_currency', 'insurance_currency', 'cargo_rate_currency', 'cargo_goods_currency']) if (b[f] != null) doc[f] = curOk(b[f]);
     if (b.cargo_rate_basis != null) doc.cargo_rate_basis = b.cargo_rate_basis === 'm3' ? 'm3' : 'kg';
-    for (const f of ['border_split_enabled', 'radio_fee']) if (b[f] !== undefined) doc[f] = !!b[f];
+    for (const f of ['border_split_enabled', 'radio_fee', 'chz_first']) if (b[f] !== undefined) doc[f] = !!b[f];
     if (b.payment !== undefined) doc.payment = b.payment === 'bank' ? 'bank' : 'cbr';
     if (b.declarant !== undefined) doc.declarant = ['ecp', 'broker', 'none'].includes(b.declarant) ? b.declarant : 'ecp';
     if (b.td !== undefined) doc.td = !!b.td;
@@ -216,8 +216,9 @@ function setup(app, ctx) {
     ['tdPct', 'Торговый дом, % к инвойсу', 0, 20], ['payPct.cbr', 'Оплата инвойса по курсу ЦБ, +%', 0, 20], ['payPct.bank', 'Оплата по внутреннему курсу банка, +%', 0, 20],
     ['insurancePct', 'Страхование, % инвойса', 0, 5], ['marginFactor', 'Маржа = налоги ×', 0, 10], ['rubCushion', 'Рублёвые строки: курс ЦБ − ₽', 0, 10],
     ['declarant.ecp', 'Декларант под ЭЦП клиента, ₽', 0, 1e6], ['declarant.broker', 'Декларант под печать нашего брокера, ₽', 0, 1e6], ['declarant.codesIncluded', 'Кодов ТН ВЭД включено', 0, 100],
-    ['declarant.perCode', 'Каждый следующий код, ₽', 0, 1e5], ['declarant.chzBase', 'Честный знак: база, ₽', 0, 1e5], ['declarant.chzIncluded', 'Честный знак: кодов в базе', 0, 100], ['declarant.chzPerCode', 'Честный знак: следующий код, ₽', 0, 1e5],
-    ['clientMarkupsUSD.exw', 'Контракт клиента: наценка EXW, $', 0, 1e5], ['clientMarkupsUSD.sea', 'Контракт клиента: наценка море, $', 0, 1e5], ['clientMarkupsUSD.rail', 'Контракт клиента: наценка ЖД, $', 0, 1e5], ['clientMarkupsUSD.auto', 'Контракт клиента: наценка авто, $', 0, 1e5], ['clientMarkupsUSD.air', 'Контракт клиента: наценка авиа, $', 0, 1e5],
+    ['declarant.perCode', 'Каждый следующий код, ₽', 0, 1e5], ['chz.first', 'Честный знак: первое обращение (регистрация, кабинет), ₽', 0, 1e6], ['chz.work', 'Честный знак: дальше — работа, ₽', 0, 1e6], ['chz.perUnit', 'Честный знак: за единицу товара, ₽', 0, 100],
+    ['markups.exw.amount', 'Наценка EXW (забор в Китае), $', 0, 1e5], ['markups.sea.amount', 'Наценка фрахт море, $', 0, 1e5], ['markups.air.amount', 'Наценка авиа, $', 0, 1e5], ['markups.rail.amount', 'Наценка ЖД, ₽', 0, 1e6],
+    ['markups.auto.amount', 'Наценка автотранспорт, ₽', 0, 1e6], ['markups.delivery.amount', 'Наценка авто-вывоз по РФ, ₽', 0, 1e6], ['markups.terminal.amount', 'Наценка терминал, ₽ за кг', 0, 100],
   ];
   const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
   const setPath = (o, p, v) => { const ks = p.split('.'); let a = o; for (const k of ks.slice(0, -1)) { a[k] = a[k] && typeof a[k] === 'object' ? a[k] : {}; a = a[k]; } a[ks[ks.length - 1]] = v; };

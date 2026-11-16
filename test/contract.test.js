@@ -86,11 +86,13 @@ test('решения из ответов: ТД вместе с +6%, сбор о�
   function r2(v) { return K.round(v, 2); }
 });
 
-test('декларант: до 3 кодов включено, +350 ₽ за код; ЧЗ — 2 500 ₽ за 2 кода и +500 ₽; под печать брокера — 30 000 ₽', () => {
-  const items = ['6201', '6202', '6203', '6204', '6205'].map((c, i) => ({ code: c + '000000', value: 1000, gross: 10, duty: '10%', chz: i < 3 }));
+test('декларант 20 000 ₽, до 3 кодов включено, +350 ₽ за код; Честный знак — отдельной строкой: 15 000 ₽ первый раз / 8 000 ₽ дальше + 0,62 ₽ за единицу', () => {
+  const items = ['6201', '6202', '6203', '6204', '6205'].map((c, i) => ({ code: c + '000000', value: 1000, gross: 10, duty: '10%', chz: i < 3, chzUnits: i < 3 ? 1000 : 0 }));
   const r = K.calc({ mode: 'our', items, declarant: 'broker' }, { rates });
   assert.equal(r.declarant.codes, 5); assert.equal(r.declarant.chzCodes, 3);
-  assert.equal(r.declarant.rub, 20000 + 2 * 350 + 2500 + 500);
+  assert.equal(r.declarant.rub, 20000 + 2 * 350);
+  assert.equal(r.lines.find(l => l.key === 'chz').rub, 8000 + 0.62 * 3000);
+  assert.equal(K.calc({ mode: 'our', items, chzFirst: true }, { rates }).lines.find(l => l.key === 'chz').rub, 15000 + 1860);
   assert.equal(K.calc({ mode: 'our', items, declarantRub: 18000 }, { rates }).declarant.rub, 18000);
 });
 

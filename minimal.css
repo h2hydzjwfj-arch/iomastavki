@@ -375,3 +375,4 @@ html:root body.night #result :is(.v3p-cta,.v3p-savebtn):not(#_){white-space:norm
  .cs-in:empty{display:none}
  .cs-v{text-align:left}
 }
+.cv-mkb{margin-bottom:18px;row-gap:6px}

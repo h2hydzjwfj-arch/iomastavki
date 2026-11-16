@@ -117,7 +117,7 @@
         + fld('Фрахт (авто)', '<b class="cv-auto-v" data-r="fr' + i + '">—</b>')
         + (KC ? '' : fld('Фрахт вручную', numIn('data-i="' + i + '" data-k="freight_override"', it.freight_override, '—', '86px')))
         + fld('Итого', '<b class="cv-itot" data-r="it' + i + '">—</b>', 'cv-right') + '</div>'
-        + '<div class="cv-more">' + (KC ? '<label class="cv-check"><input type="checkbox" data-i="' + i + '" data-k="chz"' + (it.chz ? ' checked' : '') + '> Честный знак</label>' : '') + (KC || it.duty_extra_rate || it._dump ? '' : '<button type="button" class="cx-link" data-c="dump" data-i="' + i + '">+ антидемпинг</button>') + (KC || it.excise_type && it.excise_type !== 'none' || it._exc ? '' : '<button type="button" class="cx-link" data-c="exc" data-i="' + i + '">+ акциз</button>') + '<span class="cv-explain" data-r="ex' + i + '"></span></div></div>';
+        + '<div class="cv-more">' + (KC ? '<label class="cv-check"><input type="checkbox" data-i="' + i + '" data-k="chz"' + (it.chz ? ' checked' : '') + '> Честный знак</label>' + (it.chz ? '<label class="cv-chzu">единиц с маркировкой ' + numIn('data-i="' + i + '" data-k="chz_units"', it.chz_units, '0', '90px') + '</label>' : '') : '') + (KC || it.duty_extra_rate || it._dump ? '' : '<button type="button" class="cx-link" data-c="dump" data-i="' + i + '">+ антидемпинг</button>') + (KC || it.excise_type && it.excise_type !== 'none' || it._exc ? '' : '<button type="button" class="cx-link" data-c="exc" data-i="' + i + '">+ акциз</button>') + '<span class="cv-explain" data-r="ex' + i + '"></span></div></div>';
     }).join('') + '<datalist id="cvCodes"></datalist>';
   };
   Calc.prototype.extrasHtml = function () {
@@ -152,6 +152,7 @@
       + row('НДС', '', 'vat', { cls: 'cs-calc' })
       + row('Таможенный сбор', '', 'fee', { cls: 'cs-calc', hint: 'по шкале от инвойса' })
       + row('Декларант — наш брокер', '<span class="cs-auto">' + K.money(dec.broker, 'RUB') + ', до ' + dec.codesIncluded + ' кодов, +' + dec.perCode + ' ₽ за код</span>', 'declarant')
+      + (d.items.some(function (it) { return it.chz; }) ? row('Честный знак', '<label class="cs-chk"><input type="checkbox" data-d="chz_first"' + (d.chz_first ? ' checked' : '') + '> первое обращение (регистрация, кабинет)</label>', 'chz', { hint: 'единицы — у позиций' }) : '')
       + row('ДС / СС', numIn('data-d="permits_rub" data-null="1"', d.permits_rub, 'если нужны', '110px') + '<span class="cs-u">₽</span>', 'permits', { hint: 'сумму указываете сами' })
       + row('Доп. расходы', '<span class="cs-auto">статьи — в блоке ниже</span>', 'extras')
       + row('Маржа', '', 'margin', { cls: 'cs-calc', secret: true, hint: '2 × «на налоги»' })
@@ -174,12 +175,22 @@
     set('duty', f(k.customs.dutyRub / k.rate), fr(k.customs.dutyRub)); set('vat', f(k.customs.vatRub / k.rate), fr(k.customs.vatRub));
     set('fee', f(L.fee && L.fee.amount), fr(k.customs.feeRub));
     set('declarant', f(L.declarant && L.declarant.amount), fr(L.declarant && L.declarant.rub));
-    var pq = sumBy(/^permit/); set('permits', f(pq[0]), fr(pq[1]));
+    var pq = sumBy(/^permit/); set('permits', f(pq[0]), fr(pq[1])); set('chz', f(L.chz && L.chz.amount), fr(L.chz && L.chz.rub));
     var eq = sumBy(/^extra/); set('extras', f(eq[0]), fr(eq[1]));
     set('margin', f(L.margin && L.margin.amount)); set('taxes', f(L.taxes && L.taxes.amount));
     set('total', '<b>' + K.money(k.total, cc) + '</b>', k.totalRub ? '≈ ' + K.money(k.totalRub, 'RUB') : '');
   };
   Calc.prototype.rerenderCond = function () { var box = $('[data-part=cond]', this.root); if (box) box.innerHTML = this.condHtml(); this.paint(); };
+  // Кнопки наценок: суммы из «Изменить данные» (по умолчанию EXW +150 $, море +325 $, ЖД +15 000 ₽, терминал +2,5 ₽/кг, авто +20 000 ₽, авто-вывоз +5 000 ₽, авиа +100 $)
+  var MK = [['exw', 'EXW (забор в Китае)'], ['sea', 'Фрахт море'], ['rail', 'ЖД'], ['auto', 'Автотранспорт'], ['delivery', 'Авто-вывоз по РФ'], ['terminal', 'Терминал'], ['air', 'Авиа']];
+  Calc.prototype.mkList = function () {
+    var cs = (this.cset && this.cset.markups) || {}, D = (KC && KC.DEFAULTS.markups) || {};
+    return MK.map(function (x) { var m = Object.assign({}, D[x[0]] || {}, cs[x[0]] || {}); return { key: x[0], label: x[1], amount: +m.amount || 0, currency: m.currency || 'USD', perKg: !!m.perKg }; }).filter(function (m) { return m.amount; });
+  };
+  Calc.prototype.mkButtons = function () {
+    return this.mkList().map(function (m) { var v = (m.amount >= 1000 ? fmtInt(m.amount) : String(m.amount).replace('.', ',')) + ' ' + (CUR_SIGN[m.currency] || m.currency) + (m.perKg ? '/кг' : '');
+      return '<button type="button" class="cx-link" data-c="addmk" data-mk="' + m.key + '">+ ' + esc(m.label) + ' ' + v + '</button>'; }).join(' ');
+  };
   Calc.prototype.condHtml = function () {
     var d = this.doc, our = d.calc_type === 'our_contract', cc = String((d.items[0] && d.items[0].invoice_currency) || d.freight_currency || 'CNY');
     var sel = function (key, opts) { return '<select class="cv-sel" data-d="' + key + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(d[key] || opts[0][0]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
@@ -195,13 +206,13 @@
     if (!our) h += '</div>';
     h += '<div class="cv-ct">Наценки к ставке агента <small>в КП клиент видит их внутри фрахта</small></div>'
       + ((d.markups || []).map(function (m, i) { return '<div class="cv-ex"><input class="cv-exl" data-m="' + i + '" data-k="label" value="' + esc(m.label || '') + '" placeholder="Например: море">' + numIn('data-m="' + i + '" data-k="amount"', m.amount, '0', '90px') + cur(m.currency || 'USD', 'data-m="' + i + '" data-k="currency"') + '<button type="button" class="cx-ib danger" data-c="delmk" data-i="' + i + '" title="Удалить">✕</button></div>'; }).join('') || '<p class="cx-empty">Наценок нет</p>')
-      + '<div class="cv-more">' + [['Забор EXW по Китаю', 150], ['Море', 200], ['ЖД', 150], ['Авто', 150], ['Авиа', 100]].map(function (x) { return '<button type="button" class="cx-link" data-c="addmk" data-l="Наценка: ' + x[0].toLowerCase() + '" data-a="' + x[1] + '">+ ' + x[0] + ' ' + x[1] + ' $</button>'; }).join(' ') + '</div>';
+      + '<div class="cv-more cv-mkb">' + this.mkButtons() + '</div>';
     var x = this.deal || {}, ph = function (v, def) { return v ? String(v) : def; };
     h += '<div class="cv-ct">Данные для КП <small>пустое поле — возьмём из сделки</small></div>'
       + '<div class="cv-row">' + fld('Откуда', txt('kp_from', ph(x.from, 'например: Чжэнчжоу'), '160px')) + fld('Куда', txt('kp_to', ph(x.to, 'например: Москва'), '160px')) + fld('Условия поставки', txt('kp_terms', ph(x.incoterms, 'EXW, FOB…'), '140px')) + fld('Поставщик', txt('kp_supplier', 'название, город — если есть', '200px')) + '</div>'
       + '<div class="cv-row">' + fld('Груз', txt('kp_cargo', ph(x.cargo, 'по названиям позиций'), '200px')) + fld('Объём, м³', txt('kp_volume', ph(x.volume, '0'), '90px')) + fld('Места и габариты', txt('kp_places', 'например: 3 места, 1,2×1,0×1,1 м', '230px')) + '</div>'
       + '<div class="cv-row">' + fld('Срок доставки', txt('kp_transit', 'например: 20–25 дней')) + fld('Ставка действительна до', txt('kp_valid', 'например: 15.11.2026', '150px')) + '</div>'
-      + '<small class="cv-hint">Пошлина и НДС берутся из справочника по коду и руками не правятся — снимите «авто» у позиции, только если декларант дал другую ставку. ' + (our ? 'Маржа по умолчанию — 2 × «на налоги». ' : '') + 'Декларант: в нашем контракте — только наш брокер, 20 000 ₽, до 3 кодов, +350 ₽ за код; в контракте клиента — 25 000 ₽ с ЭЦП клиента; Честный знак — 2 500 ₽ за 2 кода, +500 ₽ за код.</small>';
+      + '<small class="cv-hint">Пошлина и НДС берутся из справочника по коду и руками не правятся — снимите «авто» у позиции, только если декларант дал другую ставку. ' + (our ? 'Маржа по умолчанию — 2 × «на налоги». ' : '') + 'Декларант: в нашем контракте — только наш брокер, 20 000 ₽, до 3 кодов, +350 ₽ за код; в контракте клиента — 25 000 ₽ с ЭЦП клиента; Честный знак — отдельной строкой: первое обращение 15 000 ₽, дальше 8 000 ₽ + 0,62 ₽ за единицу.</small>';
     return h;
   };
   Calc.prototype.paintContract = function (k) {
@@ -257,9 +268,32 @@
       transit: d.kp_transit || '', valid: d.kp_valid || '',
       total: k.total, currency: k.currency, sign: CUR_SIGN[k.currency] || k.currency, word: CUR_WORD[k.currency] || k.currency,
       rub: k.currency === 'RUB' ? null : Math.round(k.total * k.rate / 100) * 100, rateDate: k.rateDate, bank: k.payment === 'bank',
-      customsAside: !k.customs.inTotal && k.customs.paymentsRub ? k.customs : null, inc: inc,
+      customsAside: !k.customs.inTotal && k.customs.paymentsRub ? k.customs : null, inc: inc, rows: kpRows(k),
     };
   };
+  // Из чего складывается цена — для клиента. Наценки, маржа, налоги и округление спрятаны внутри доставки (или оформления), отдельно их не видно
+  function kpRows(k) {
+    var R = [], idx = {}, add = function (key, label, v) { if (!v) return; if (idx[key] == null) { idx[key] = R.length; R.push({ label: label, amount: 0 }); } R[idx[key]].amount += v; };
+    var hidden = 0;
+    k.lines.forEach(function (l) {
+      var key = l.key, a = +l.amount || 0;
+      if (key === 'invoice' || key === 'td' || key === 'payment') add('goods', 'Товар по инвойсу и оплата поставщику', a);
+      else if (/^freight/.test(key)) add('freight', 'Доставка', a);
+      else if (/^markup/.test(key) || key === 'margin' || key === 'taxes') hidden += a;
+      else if (key === 'insurance') add('ins', 'Страхование груза', a);
+      else if (key === 'customs') add('customs', 'Таможенные платежи: пошлина и НДС', a);
+      else if (key === 'fee') add('fee', 'Таможенный сбор', a);
+      else if (key === 'declarant') add('decl', 'Таможенное оформление', a);
+      else if (key === 'chz') add('chz', 'Маркировка «Честный знак»', a);
+      else add(key, String(l.label || '').replace(/^Наценка:\s*/i, ''), a);
+    });
+    var host = idx.freight != null ? idx.freight : idx.decl != null ? idx.decl : 0;
+    if (!R.length) return [];
+    R[host].amount += hidden;
+    R.forEach(function (r) { r.amount = Math.round(r.amount); });
+    var diff = Math.round(k.total) - R.reduce(function (s, r) { return s + r.amount; }, 0); R[host].amount += diff;
+    return R.filter(function (r) { return r.amount; });
+  }
   var EXTRA = 'Дополнительные расходы оплачиваются по факту возникновения: досмотр, ИДК, ПРР, хранение, использование контейнера, простои, штрафы (отмена или перенос брони), документальное оформление, индексация тарифа.';
   Calc.prototype.kpText = function (k) {
     var D = this.kpData(k), L = ['iomastavka — коммерческое предложение' + (D.number ? ' № ' + D.number : '') + ' от ' + D.date, ''];
@@ -273,7 +307,8 @@
     if (D.pay) L.push('Оплата поставщику: ' + D.pay);
     if (D.transit) L.push('Срок доставки: ' + D.transit);
     if (D.valid) L.push('Ставка действительна до ' + D.valid);
-    if (D.inc.length) { L.push('', 'В стоимость включено:'); D.inc.forEach(function (t, i) { L.push('— ' + t + (i === D.inc.length - 1 ? '.' : ';')); }); }
+    if (D.rows.length) { L.push('', 'Из чего складывается стоимость:'); D.rows.forEach(function (r) { L.push('— ' + r.label + ': ' + fmtInt(r.amount) + ' ' + D.sign); }); L.push('Итого: ' + fmtInt(D.total) + ' ' + D.sign); }
+    else if (D.inc.length) { L.push('', 'В стоимость включено:'); D.inc.forEach(function (t, i) { L.push('— ' + t + (i === D.inc.length - 1 ? '.' : ';')); }); }
     if (D.customsAside) L.push('', 'Таможенные платежи оплачиваются отдельно (справочно): пошлина ' + fmtInt(D.customsAside.dutyRub) + ' ₽, НДС ' + fmtInt(D.customsAside.vatRub) + ' ₽, сбор ' + fmtInt(D.customsAside.feeRub) + ' ₽.');
     L.push('', EXTRA, '', 'iomastavka · +7 953 550-56-54');
     return L.join('\n');
@@ -294,7 +329,8 @@
       + (chips ? '<div class="kp-chips">' + chips + '</div>' : '') + '</div>'
       + ((D.from || D.to) ? '<div class="kp-route"><div><span>Откуда</span><b>' + e(D.from || '—') + '</b>' + (D.terms ? '<small>' + e(D.terms) + '</small>' : '') + '</div><div class="kp-line"><i></i><svg viewBox="0 0 24 24">' + (TR_ICON[D.mode] || TR_ICON.multimodal) + '</svg><i></i></div><div class="kp-to"><span>Куда</span><b>' + e(D.to || '—') + '</b></div></div>' : '')
       + '<div class="kp-grid">' + cell('Груз', D.cargo) + cell('Вес брутто', D.weight ? fmtInt(D.weight) + ' кг' : '') + cell('Объём', D.volume ? fmtNum2(D.volume) + ' м³' : '') + cell('Места и габариты', D.places) + cell('Поставщик', D.supplier) + cell('Оплата поставщику', D.pay) + '</div>'
-      + (D.inc.length ? '<div class="kp-inc"><h4>В стоимость включено</h4><ul>' + D.inc.map(function (t) { return '<li>' + e(t.charAt(0).toUpperCase() + t.slice(1)) + '</li>'; }).join('') + '</ul></div>' : '')
+      + (D.rows.length ? '<div class="kp-inc kp-rows"><h4>Из чего складывается стоимость</h4><table>' + D.rows.map(function (r) { return '<tr><td>' + e(r.label) + '</td><td>' + fmtInt(r.amount) + ' ' + e(D.sign) + '</td></tr>'; }).join('') + '<tr class="kp-tot"><td>Итого</td><td>' + fmtInt(D.total) + ' ' + e(D.sign) + '</td></tr></table></div>' : '')
+      + (!D.rows.length && D.inc.length ? '<div class="kp-inc"><h4>В стоимость включено</h4><ul>' + D.inc.map(function (t) { return '<li>' + e(t.charAt(0).toUpperCase() + t.slice(1)) + '</li>'; }).join('') + '</ul></div>' : '')
       + (D.customsAside ? '<p class="kp-note">Таможенные платежи оплачиваются отдельно (справочно): пошлина ' + fmtInt(D.customsAside.dutyRub) + ' ₽, НДС ' + fmtInt(D.customsAside.vatRub) + ' ₽, сбор ' + fmtInt(D.customsAside.feeRub) + ' ₽.</p>' : '')
       + '<p class="kp-note">' + e(EXTRA) + '</p>'
       + '<div class="kp-foot"><span><b>iomastavka</b> · Китай → Россия: выкуп, доставка, растаможка</span><span>' + (D.client ? 'Для: ' + e(D.client) + ' · ' : '') + '+7 953 550-56-54</span></div>'
@@ -354,7 +390,7 @@
   };
   Calc.prototype.payload = function () { var d = this.doc; var o = {}; ['name', 'transport_mode', 'freight_total', 'freight_currency', 'insurance_amount', 'insurance_currency', 'border_split_enabled', 'border_split_percent', 'radio_fee', 'cargo_rate_basis', 'cargo_rate_value', 'cargo_qty', 'cargo_rate_currency', 'cargo_goods_value', 'cargo_goods_currency', 'cargo_insurance_percent',
     // условия расчёта контракта и данные для КП
-    'payment', 'td', 'declarant', 'declarant_rub', 'margin', 'insurance_pct', 'freight_fx', 'permits_rub', 'markups', 'kp_transit', 'kp_valid', 'kp_note', 'kp_from', 'kp_to', 'kp_terms', 'kp_cargo', 'kp_volume', 'kp_places', 'kp_supplier'].forEach(function (k) { if (d[k] !== undefined) o[k] = d[k]; }); o.extra_costs = d.extra_costs; o.items = d.items.map(function (it) { var c = {}; for (var k in it) if (k[0] !== '_') c[k] = it[k]; return c; }); return o; };
+    'payment', 'td', 'declarant', 'declarant_rub', 'margin', 'insurance_pct', 'freight_fx', 'permits_rub', 'chz_first', 'markups', 'kp_transit', 'kp_valid', 'kp_note', 'kp_from', 'kp_to', 'kp_terms', 'kp_cargo', 'kp_volume', 'kp_places', 'kp_supplier'].forEach(function (k) { if (d[k] !== undefined) o[k] = d[k]; }); o.extra_costs = d.extra_costs; o.items = d.items.map(function (it) { var c = {}; for (var k in it) if (k[0] !== '_') c[k] = it[k]; return c; }); return o; };
   // сохранения идут строго по одному; если во время сохранения пришло ещё одно — после него выполняется ровно одно со свежими данными
   Calc.prototype.persist = function () {
     var self = this; if (!self.curId) return Promise.resolve();
@@ -380,7 +416,7 @@
       if (k === 'transport_mode' || k === 'cargo_rate_basis') { self.render(); }
       else if (k === 'auto_lookup') { if (el.checked) return self.lookup(+el.dataset.i); self.rerenderItems(); }
       else if (k === 'ex-currency' || k === 'ex-rate_mode') { var ec = self.doc.extra_costs[+el.dataset.e]; if (k === 'ex-currency' && ec.currency === 'RUB') ec.rate_mode = 'cbr'; self.rerenderExtras(); }
-      else if (k === 'excise_type' || k === 'duty_extra_unit' || k === 'invoice_currency') self.rerenderItems();
+      else if (k === 'excise_type' || k === 'duty_extra_unit' || k === 'invoice_currency' || k === 'chz') { self.rerenderItems(); if (k === 'chz') { var sh = $('[data-part=sheet]', self.root); if (sh) sh.innerHTML = self.sheetHtml(); } }
       self.paint(); self.persist();
     };
     R.onfocusout = function (e) { var el = e.target; if (!el.dataset) return; if (el.dataset.k === 'tnved_code') { var i = +el.dataset.i, it = self.doc.items[i]; if (it && it.tnved_code && it.auto_lookup) return self.lookup(i); if (it && it.tnved_code) self.cert(i); } if (self.dirty) self.persist(); };
@@ -400,7 +436,13 @@
     if (c === 'addnote') { var ni = $('[data-c2=note]', self.root), v = ni.value.trim(); if (!v) return ni.focus(); return api('/api/deals/' + self.opts.dealId + '/notes', { method: 'POST', body: { type: 'calc', section: 'calc', text: v } }).then(function () { ni.value = ''; self.notes(); }); }
     if (c === 'tofin') return K.guard(b, function () { return self.flush().then(function () { return api('/api/calc/' + self.curId + '/to-finance', { method: 'POST' }); }).then(function (r) { toast('В финансы добавлено статей: ' + r.added); if (self.opts.onFinance) self.opts.onFinance(); }); });
     if (c === 'attach') return self.attach();
-    if (c === 'addmk') { d.markups = d.markups || []; d.markups.push({ label: b.dataset.l || 'Наценка', amount: +b.dataset.a || 0, currency: 'USD' }); self.rerenderCond(); return self.persist(); }
+    if (c === 'addmk') {
+      var mk = self.mkList().filter(function (m) { return m.key === b.dataset.mk; })[0]; if (!mk) return;
+      var kg = d.items.reduce(function (s, it) { return s + (+it.weight || 0); }, 0);
+      if (mk.perKg && !kg) return toast('Для наценки за терминал укажите вес брутто у позиций', 'err');
+      d.markups = d.markups || []; d.markups.push({ label: 'Наценка: ' + mk.label + (mk.perKg ? ' (' + String(mk.amount).replace('.', ',') + ' ₽/кг × ' + kg + ' кг)' : ''), amount: mk.perKg ? Math.round(mk.amount * kg * 100) / 100 : mk.amount, currency: mk.currency });
+      self.rerenderCond(); return self.persist();
+    }
     if (c === 'delmk') { d.markups.splice(i, 1); self.rerenderCond(); return self.persist(); }
     if (c === 'kp') return self.flush().then(function () { self.kpModal(); });
   };
