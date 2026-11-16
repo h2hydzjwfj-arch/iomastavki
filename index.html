@@ -46,7 +46,24 @@
     <button type="button" data-open-view="news">Новости</button>
     <button type="button" data-cine-anchor="cine-about">О компании</button>
     <button type="button" data-open-view="leadView">Контакты</button>
-    <button type="button" class="cine-staff-link" data-roles="admin" data-open-view="workView">Для сотрудников</button>
+    <div class="cine-staff-group" data-roles="admin">
+      <button type="button" class="cine-staff-toggle" aria-expanded="false">Для сотрудников <span>⌄</span></button>
+      <div class="cine-staff-dropdown">
+        <button type="button" data-open-view="workView">Работа / CRM</button>
+        <button type="button" data-open-view="forwarders">Экспедиторы и ставки</button>
+        <button type="button" data-cine-proxy="agentImportButton">Обновить базу экспедиторов</button>
+        <button type="button" data-open-view="trackView">Отследить груз</button>
+        <button type="button" data-open-view="etrnView">Электронная транспортная накладная</button>
+        <button type="button" data-open-view="fitView">Проверка вместимости</button>
+        <button type="button" data-open-view="volumeView">Объём и вес груза</button>
+        <button type="button" data-open-view="terminalView">Терминалы Шереметьево</button>
+        <button type="button" data-open-view="russiaView">Доставка по России</button>
+        <button type="button" data-open-view="phoneView">Номер и часовой пояс</button>
+        <button type="button" data-open-view="propisView">Сумма прописью</button>
+        <button type="button" data-open-view="assistantView">ИИ-ассистент</button>
+        <button type="button" data-open-view="kbView">Гид по доставке</button>
+      </div>
+    </div>
   </nav>
   <div class="top-actions">
     <button type="button" class="cine-mobile-toggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="cineMobileMenu"><span></span><span></span></button>
@@ -57,7 +74,22 @@
       <button type="button" data-open-view="news">Новости</button>
       <button type="button" data-cine-anchor="cine-about">О компании</button>
       <button type="button" data-open-view="leadView">Контакты</button>
-      <button type="button" data-roles="admin" data-open-view="workView">Для сотрудников</button>
+      <div class="cine-mobile-staff" data-roles="admin">
+        <span>ДЛЯ СОТРУДНИКОВ</span>
+        <button type="button" data-open-view="workView">Работа / CRM</button>
+        <button type="button" data-open-view="forwarders">Экспедиторы и ставки</button>
+        <button type="button" data-cine-proxy="agentImportButton">Обновить экспедиторов</button>
+        <button type="button" data-open-view="trackView">Отследить груз</button>
+        <button type="button" data-open-view="etrnView">ЭТРН</button>
+        <button type="button" data-open-view="fitView">Вместимость</button>
+        <button type="button" data-open-view="volumeView">Объём груза</button>
+        <button type="button" data-open-view="terminalView">Терминалы</button>
+        <button type="button" data-open-view="russiaView">Доставка по России</button>
+        <button type="button" data-open-view="phoneView">Номер и время</button>
+        <button type="button" data-open-view="propisView">Сумма прописью</button>
+        <button type="button" data-open-view="assistantView">ИИ-ассистент</button>
+        <button type="button" data-open-view="kbView">Гид по доставке</button>
+      </div>
     </div><div class="lx" data-lx><button type="button" class="lx-btn" aria-haspopup="true" aria-expanded="false" aria-label="Язык сайта" title="Язык сайта"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg><span class="lx-cur">RU</span><svg class="lx-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5L6 7.5l3-3"/></svg></button><div class="lx-menu" role="menu" aria-label="Язык сайта" data-no-i18n><button class="lang active" data-lang="ru" role="menuitemradio"><b>Русский</b><small>RU</small></button><button class="lang" data-lang="en" role="menuitemradio"><b>English</b><small>EN</small></button><button class="lang" data-lang="zh" role="menuitemradio"><b>中文</b><small>ZH</small></button><button class="lang" data-lang="de" role="menuitemradio"><b>Deutsch</b><small>DE</small></button><button class="lang" data-lang="fr" role="menuitemradio"><b>Français</b><small>FR</small></button><button class="lang" data-lang="tr" role="menuitemradio"><b>Türkçe</b><small>TR</small></button></div></div><button type="button" class="v3-theme" id="v3theme" aria-label="Сменить тему" title="Сменить тему"><svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg><svg class="m" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 0110 4a8 8 0 1010 10z"/></svg></button><button type="button" class="v3-loginbtn" data-open-view="loginView" data-roles="guest">Войти</button><button type="button" class="v3-acc" data-open-view="accountView" data-roles="client admin" aria-label="Аккаунт" title="Аккаунт"><span id="v3accInit">•</span></button><button id="logoutButton" data-roles="client admin" class="logout" data-i18n="logout">Выйти</button></div>
 </header>
 <main class="app-shell" id="main">
