@@ -440,6 +440,7 @@ async function check(input, deps) {
   const code = cleanCode(input.code);
   const money = parseMoney(input.value, input.currency, 'Стоимость товара');
   const freightM = parseMoney(input.freight, input.freightCurrency || (money && money.currency), 'Фрахт');
+  const insM = parseMoney(input.insurance, input.insuranceCurrency || (money && money.currency), 'Страхование');
   const weight = parseAmount(input.weight, 'Вес', true);
   const qty = parseAmount(input.qty, 'Количество', true);
   const info = await fetchTnved(code, deps.get);
@@ -449,21 +450,21 @@ async function check(input, deps) {
 
   let rates = null, ratesDate = '';
   const spec = info.duty.parts.filter(p => p.kind === 'specific' && p.currency !== 'RUB');
-  const foreign = [money, freightM].some(m => m && m.currency !== 'RUB');
-  if (foreign || (spec.length && spec.every(p => quantityFor(p.unit, weight, qty)[0] != null) && (money != null || info.duty.parts.every(p => p.kind === 'specific')))) {
+  const foreign = [money, freightM, insM].some(m => m && m.currency !== 'RUB');
+  if (input.withRates || foreign || (spec.length && spec.every(p => quantityFor(p.unit, weight, qty)[0] != null) && (money != null || info.duty.parts.every(p => p.kind === 'specific')))) {
     const rt = deps.rates ? await deps.rates() : null;
     rates = rt && rt.rates; ratesDate = (rt && rt.date) || '';
   }
   const toRub = m => { if (!m) return null; if (m.currency === 'RUB') return m.amount; const r = rates && Number(rates[m.currency]); if (!r) throw unavailable(`Нет курса ЦБ для ${m.currency} — укажите стоимость в рублях или попробуйте позже`); return Math.round(m.amount * r * 100) / 100; };
-  const value = toRub(money), freightRub = toRub(freightM);
-  const cv = value == null ? null : Math.round((value + (freightRub || 0)) * 100) / 100;   // ТС = товар + фрахт
+  const value = toRub(money), freightRub = toRub(freightM), insuranceRub = toRub(insM);
+  const cv = value == null ? null : Math.round((value + (freightRub || 0) + (insuranceRub || 0)) * 100) / 100;   // ТС = инвойс + фрахт + страхование
   const dutyCalc = computeDuty(info.duty, cv, weight, qty, rates);
   const [vatHead] = vatLines(info.vat); const vatRate = Number((vatHead.match(/^([\d.]+)/) || [0, BASE_VAT])[1]);
   const vatAmount = cv != null && dutyCalc.amount != null ? Math.round((cv + dutyCalc.amount) * vatRate) / 100 : null;
   const fee = value == null ? null : customsFee(value, settings, radio);        // сбор — от стоимости товара (решение владельца)
   const permits = permitsFor(code, local);
   const certPrice = deps.certPrices ? certPriceFor(code, deps.certPrices()) : null;
-  const res = { ...info, value, money, freight: freightRub, freightMoney: freightM, cv, weight, qty, radio, fee, feeSource: radio ? 'фиксированный сбор для товаров из Приложения № 1 к ПП РФ № 1637' : settings.feeSource,
+  const res = { ...info, value, money, freight: freightRub, freightMoney: freightM, insurance: insuranceRub, insuranceMoney: insM, rates, cv, weight, qty, radio, fee, feeSource: radio ? 'фиксированный сбор для товаров из Приложения № 1 к ПП РФ № 1637' : settings.feeSource,
     dutyCalc, vatRate, vatAmount, permits, certPrice, ratesDate, forClient: !!deps.forClient };
   res.report = formatReport(res);
   return res;

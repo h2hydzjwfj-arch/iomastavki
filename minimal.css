@@ -256,3 +256,32 @@ html:root body.night :is(.tl-grid,.v3-calc-grid):not(#_){gap:clamp(16px,2.4vw,28
 html:root body.night .tl-form:not(#_){gap:14px 16px!important}
 html:root body.night .pg-h:not(#_),html:root body.night .tl-h:not(#_){margin-bottom:clamp(20px,3vw,36px)!important}
 html:root body.night :is(.v3-card,.v3c-card,.k,.hq,.tl-card,.service-card,.case-card,.kb-card,.cx-route,.em-card):not(#_){border-color:color-mix(in srgb,var(--m-line) 75%,transparent)!important;border-radius:22px!important}
+
+/* ================= Таможенные платежи ================= */
+html:root body.night #customsView .customs-form:not(#_){display:flex!important;flex-direction:column!important;gap:16px!important;background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+.dt-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+.dt-f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dt-f>span:first-child{font-size:13px;color:var(--m-mut)}.dt-f small{color:var(--m-mut);opacity:.8}
+html:root body.night .dt-f input:not(#_),html:root body.night .dt-f select:not(#_){box-sizing:border-box;height:48px;border-radius:14px;border:1px solid transparent;background:var(--m-field);color:var(--m-ink);font:400 16px/1 var(--m-font);padding:0 14px;outline:none;width:100%}
+html:root body.night .dt-f :is(input,select):not(#_):focus{border-color:var(--o)}
+.dt-pair{display:grid;grid-template-columns:1fr 104px;gap:8px}
+.dt-code input{letter-spacing:.04em}
+.dt-out{display:flex;flex-direction:column;gap:14px;color:var(--m-ink)}
+.dt-head b{font-size:22px;font-weight:600;letter-spacing:.02em}.dt-head p{margin:6px 0 0;color:var(--m-mut);font-size:14.5px;line-height:1.5}
+.dt-rates{display:grid;gap:8px;margin:0}.dt-rates div{display:grid;grid-template-columns:90px 1fr;gap:12px}.dt-rates dt{color:var(--m-mut);font-size:14px}.dt-rates dd{margin:0;font-size:15px}
+.dt-out h4{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--m-mut);text-transform:none;letter-spacing:0}
+.dt-conv{list-style:none;margin:0;padding:0;display:grid;gap:8px}.dt-conv li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:14.5px}.dt-conv li span{min-width:100px;color:var(--m-mut)}.dt-conv li b{font-weight:500}.dt-conv li small{color:var(--m-mut)}
+.dt-t{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.dt-t td{padding:10px 0;border-bottom:1px solid var(--m-line)}.dt-t td:last-child{text-align:right;white-space:nowrap}
+.dt-t .dt-sum td{border-bottom:0;padding-top:14px;font-size:18px;font-weight:600}.dt-t .dt-sum small{display:block;font-size:13px;font-weight:400;color:var(--m-mut);margin-top:2px}
+.dt-t .dt-sum td:last-child{color:var(--o-t,#C96442)}
+.dt-note,.dt-cbr{margin:0;font-size:13px;color:var(--m-mut);line-height:1.5}.dt-err{color:#B42318;margin:0}
+.dt-foot{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}.dt-foot a{color:var(--m-mut);font-size:13px}
+html:root body.night #customsReport:not(#_){margin-top:20px;padding:clamp(20px,3vw,28px);border:1px solid var(--m-line);border-radius:22px;background:var(--m-surf)}
+html:root body.night #customsReport.hidden:not(#_){display:none}
+@media (max-width:640px){.dt-grid{grid-template-columns:1fr}.dt-rates div{grid-template-columns:80px 1fr}}
+html:root body.night #customsView .dt-f :is(input,select):not(#_){height:48px!important;min-height:48px!important;border-radius:14px!important;border:1px solid transparent!important;background:var(--m-field)!important;color:var(--m-ink)!important;font:400 16px/1.2 var(--m-font)!important;letter-spacing:0!important;padding:0 14px!important;box-shadow:none!important;width:100%!important;text-align:left!important}
+html:root body.night #customsView .dt-f :is(input,select):not(#_):focus{border-color:var(--o)!important}
+html:root body.night #customsView .dt-code input:not(#_){letter-spacing:.06em!important}
+html:root body.night #customsView .eyebrow:not(#_){color:var(--m-mut)!important;background:none!important}
+html:root body.night #customsView .customs-shell:not(#_){max-width:880px}
