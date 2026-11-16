@@ -47,9 +47,9 @@ function checkEnv(env) {
     if (s.needs && isSet(s) && !isSet(spec(s.needs))) problems.push(`${s.name} без ${s.needs} не нужна`);
   }
   const flags = {
-    ai: !!val('OPENAI_API_KEY'),
+    ai: ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GROQ_API_KEY', 'DEEPSEEK_API_KEY', 'DEEPSEAK_API_KEY', 'OPENROUTER_API_KEY', 'MISTRAL_API_KEY'].some(k => !!val(k)),
     telegram: !!val('TELEGRAM_BOT_TOKEN'),
-    telegramWebhook: !!(val('TELEGRAM_BOT_TOKEN') && val('TELEGRAM_WEBHOOK_SECRET')),
+    telegramWebhook: !!val('TELEGRAM_BOT_TOKEN'), // секрет выводится из токена, если не задан
     storage: !!(isSet(spec('SUPABASE_URL')) && isSet(spec('SUPABASE_SERVICE_KEY'))),
     mail: !!(val('RESEND_API_KEY') || val('SMTP_URL')),
   };

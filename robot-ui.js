@@ -85,7 +85,7 @@
     if (open) { placePanel(); status(); setTimeout(function () { ta.focus(); }, 60); }
   }
   function status() {
-    api('/api/robot').then(function (d) { aiOn = !!d.ai; $('[data-ai]', panel).innerHTML = aiOn ? '<i class="ok"></i>ИИ подключён' + (d.providers && d.providers.length ? ': ' + esc(d.providers.join(' → ')) : '') + ' — отвечаю на вопросы, читаю PDF и фото' : '<i></i>Работаю по правилам. С ИИ пойму больше: ключ OPENAI_API_KEY в Render'; }).catch(function (e) { $('[data-ai]', panel).textContent = e.message; });
+    api('/api/robot').then(function (d) { aiOn = !!d.ai; $('[data-ai]', panel).innerHTML = aiOn ? '<i class="ok"></i>На связи' : '<i></i>Работаю по правилам'; }).catch(function (e) { $('[data-ai]', panel).textContent = e.message; });
   }
   function say(html, who) { var d = document.createElement('div'); d.className = 'rb-m ' + (who || 'bot'); d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function hello() {
@@ -102,8 +102,8 @@
     var wait = say('<span class="rb-typing"><i></i><i></i><i></i></span> Разбираю…');
     api('/api/robot/parse', { method: 'POST', form: fd }).then(function (d) {
       wait.remove();
-      if (d.ai === 'failed') say('<p class="rb-small">ИИ не ответил' + (d.aiError ? ' (' + esc(d.aiError) + ')' : '') + ' — разобрал по правилам.</p>');
-      if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); say(fmt(d.answer) + (d.via ? '<p class="rb-small">Ответил: ' + esc(d.via) + '</p>' : '')); }
+
+      if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); say(fmt(d.answer)); }
       if (!d.items.length) { if (!d.answer) say('<p>' + esc(d.note || 'Не понял, что сделать.') + '</p>'); return; }
       var m = say('<p>Вот что я понял — поправьте, если нужно, и нажмите «Применить»:</p>');
       d.items.forEach(function (it) { m.appendChild(card(it)); });

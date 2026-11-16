@@ -835,9 +835,10 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
     await portal.tnved.init();
     portal.setEnvAdminCheck(verifyPassword);
     // Telegram-бот: принимаем сообщения клиентов (привязка /start) через webhook.
-    if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET) {
+    // секрет можно не задавать — он выводится из токена; вебхук будит сайт, даже если Render его усыпил
+    if (process.env.TELEGRAM_BOT_TOKEN) {
       const site = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
-      portal.tg.setWebhook(site + '/api/telegram/webhook', process.env.TELEGRAM_WEBHOOK_SECRET)
+      portal.tg.setWebhook(site + '/api/telegram/webhook', require('./portal').tgSecret())
         .then(r => console.log('Telegram webhook:', r && r.ok ? 'ok' : (r && r.description)))
         .catch(e => console.error('Telegram webhook:', e.message));
     }

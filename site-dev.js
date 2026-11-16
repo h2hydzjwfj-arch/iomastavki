@@ -5,7 +5,7 @@
    чтобы перейти в другое окно или вкладку. Все правки — по порядку в одном списке; видят все посетители. */
 (function () {
   'use strict';
-  var OPS = [], on = false, pick = true, sel = null, hov = null, bar = null, panel = null, plusT = null, plusB = null, menu = null, drag = null, applying = false, timer = 0, hist = [];
+  var OPS = [], on = false, pick = true, sel = null, hov = null, bar = null, panel = null, plusT = null, plusB = null, menu = null, drag = null, applying = false, timer = 0;
   var SKIP = '.se-ui,.sd-ui,.rb-panel,.rb-btn,.am-menu,.cx-ov,script,style,svg,path,br';
   var STYLE_NAMES = { w: 'Ширина', align: 'Выравнивание', pad: 'Отступы', zoom: 'Размер', bg: 'Фон', radius: 'Скругление', gap: 'Поля' };
 
@@ -108,9 +108,9 @@
   function later() { clearTimeout(timer); timer = setTimeout(apply, 150); }
   function load() { return api('/api/site/edits').then(function (d) { OPS = Array.isArray(d.layout) ? d.layout : []; apply(); }).catch(function () {}); }
   function save(msg) {
-    return api('/api/site/edits/layout', { ops: OPS }).then(function () { say(msg || 'Сохранено — видно всем посетителям'); }).catch(function (e) { say('Не сохранилось: ' + e.message); });
+    return api('/api/site/edits/layout', { ops: OPS, what: msg || 'Блоки' }).then(function () { say(msg || 'Сохранено — видно всем посетителям'); }).catch(function (e) { say('Не сохранилось: ' + e.message); });
   }
-  function push(o, msg) { hist.push(JSON.stringify(OPS)); if (hist.length > 50) hist.shift(); OPS.push(o); return save(msg); }
+  function push(o, msg) { OPS.push(o); return save(msg); }
 
   // ---------- интерфейс ----------
   function ui(tag, cls, html) { var e = document.createElement(tag); e.className = 'sd-ui ' + cls; if (html != null) e.innerHTML = html; return e; }
@@ -119,30 +119,49 @@
   function hint() { return pick ? 'Нажмите на блок, чтобы переставить, изменить размер или добавить рядом новый' : 'Просмотр: ходите по окнам и вкладкам как обычно, потом вернитесь в «Блоки»'; }
 
   function start() {
-    if (on || !isAdmin()) return; on = true; pick = true; document.body.classList.add('sd-on');
+    if (on || !isAdmin()) return; on = true; pick = true; document.body.classList.add('sd-on', 'sd-pick'); document.documentElement.classList.add('sd-dock');
     if (window.IOMA_EDIT && document.body.classList.contains('se-on')) window.IOMA_EDIT.stop();
-    bar = ui('div', 'sd-bar', '<b class="sd-t">Разработчик</b><span class="sd-seg"></span><span class="sd-msg"></span><span class="sd-r"></span>');
+    bar = ui('aside', 'sd-dockp', '<div class="sd-dh"><b class="sd-t">Разработчик</b><span class="sd-seg"></span></div><div class="sd-tools"></div><div class="sd-body"></div><p class="sd-msg"></p>');
     var seg = $('.sd-seg', bar);
     var bB = btn('Блоки', function () { setPick(true); }, 'on'), bV = btn('Просмотр', function () { setPick(false); });
     seg.appendChild(bB); seg.appendChild(bV); bar._seg = [bB, bV];
-    $('.sd-r', bar).appendChild(btn('Отменить', undo, '', 'Отменить последнее действие'));
-    $('.sd-r', bar).appendChild(btn('Готово', stop, 'sd-main'));
-    document.body.appendChild(bar); say(hint());
+    var tl = $('.sd-tools', bar);
+    tl.appendChild(btn('↶ Назад', undo, '', 'Отменить последнее изменение сайта'));
+    tl.appendChild(btn('История', function () { history('dev'); }, '', 'Все версии сайта — можно вернуть любую'));
+    tl.appendChild(btn('Готово', stop, 'sd-main'));
+    document.body.appendChild(bar); empty(); say(hint());
     document.addEventListener('mousemove', onMove, true);
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey, true);
     try { sessionStorage.removeItem('iomaDevOn'); } catch (e) {}
   }
+  function empty() { var b = bar && $('.sd-body', bar); if (b) b.innerHTML = '<div class="sd-empty"><b>Выберите блок на странице</b><span>Наведите — блок подсветится, нажмите — здесь появятся настройки. «+» над и под блоком — новый блок.</span></div>'; }
   function stop() {
-    if (!on) return; select(null); on = false; document.body.classList.remove('sd-on', 'sd-pick');
+    if (!on) return; select(null); on = false; document.body.classList.remove('sd-on', 'sd-pick'); document.documentElement.classList.remove('sd-dock');
     document.removeEventListener('mousemove', onMove, true); document.removeEventListener('click', onClick, true); document.removeEventListener('keydown', onKey, true);
     if (hov) hov.classList.remove('sd-hov'); hov = null; bar && bar.remove(); bar = null;
   }
   function setPick(v) { pick = v; document.body.classList.toggle('sd-pick', v); bar._seg[0].classList.toggle('on', v); bar._seg[1].classList.toggle('on', !v); if (!v) select(null); if (hov) { hov.classList.remove('sd-hov'); hov = null; } say(hint()); }
+  // «Назад» — сайт возвращается к версии до последнего изменения (тексты, фото и блоки)
   function undo() {
-    if (!hist.length) return say('Отменять нечего');
-    OPS = JSON.parse(hist.pop());
-    api('/api/site/edits/layout', { ops: OPS }).then(function () { try { sessionStorage.setItem('iomaDevOn', '1'); } catch (e) {} location.reload(); }).catch(function (e) { say('Не получилось: ' + e.message); });
+    if (!confirm('Вернуть сайт к версии до последнего изменения?')) return;
+    api('/api/site/edits/restore', { id: 'last' }).then(function () { reopen(); }).catch(function (e) { say(e.message); });
+  }
+  function reopen() { try { sessionStorage.setItem('iomaDevOn', on ? 'dev' : (document.body.classList.contains('se-on') ? 'edit' : '')); } catch (e) {} location.reload(); }
+  // История версий: список изменений, «Вернуть» — к состоянию до него
+  function history(from) {
+    var ov = ui('div', 'sd-ov', '<div class="sd-modal" role="dialog" aria-label="История изменений"><div class="sd-mh"><b>История изменений</b><button type="button" class="sd-x" aria-label="Закрыть">×</button></div><div class="sd-ml"><p class="sd-mut">Загружаю…</p></div></div>');
+    document.body.appendChild(ov);
+    var close = function () { ov.remove(); };
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('.sd-x')) close(); });
+    api('/api/site/edits/history').then(function (d) {
+      var l = $('.sd-ml', ov);
+      if (!d.items.length) { l.innerHTML = '<p class="sd-mut">Изменений пока нет.</p>'; return; }
+      l.innerHTML = '<p class="sd-mut">«Вернуть» — сайт станет таким, каким был до этого изменения. Текущая версия тоже останется в истории.</p>' + d.items.map(function (v) {
+        var dt = new Date(v.at); return '<div class="sd-hr"><div><b>' + esc(v.what) + '</b><small>' + dt.toLocaleDateString('ru-RU') + ' ' + dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + (v.by ? ' · ' + esc(v.by) : '') + '</small></div><button type="button" class="sd-b" data-v="' + esc(v.id) + '">Вернуть</button></div>'; }).join('');
+      l.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (!b) return; b.disabled = true; b.textContent = '…';
+        api('/api/site/edits/restore', { id: b.dataset.v }).then(function () { try { sessionStorage.setItem('iomaDevOn', from || 'dev'); } catch (er) {} location.reload(); }).catch(function (er) { b.disabled = false; b.textContent = 'Вернуть'; alert(er.message); }); });
+    }).catch(function (e) { $('.sd-ml', ov).innerHTML = '<p class="sd-mut">' + esc(e.message) + '</p>'; });
   }
 
   // блок под курсором: не строчный, заметного размера, не наш интерфейс
@@ -183,10 +202,13 @@
   }
   function select(el) {
     if (sel) sel.classList.remove('sd-sel'); [panel, plusT, plusB].forEach(function (x) { x && x.remove(); }); panel = plusT = plusB = null; closeMenu();
-    sel = el; if (!el) return;
+    sel = el; if (!el) { empty(); return; }
     el.classList.remove('sd-hov'); el.classList.add('sd-sel');
     var c = {}; try { c = JSON.parse(el.dataset.seCss || '{}'); } catch (e) {}
     panel = ui('div', 'sd-panel');
+    var addRow = ui('div', 'sd-row');
+    addRow.appendChild(btn('+ Блок выше', function (b) { openMenu(b, 'before'); }));
+    addRow.appendChild(btn('+ Блок ниже', function (b) { openMenu(b, 'after'); }));
     var head = ui('div', 'sd-ph', '<b>' + esc(label(el)) + '</b>');
     var nav = ui('span', 'sd-nav');
     var par = el.parentElement && el.parentElement !== document.body ? el.parentElement : null;
@@ -205,8 +227,8 @@
       if (/heading|text|quote|button/.test(el.className)) r1.appendChild(btn('Изменить текст', function () { editText(el); }));
       if (/se-b-button/.test(el.className)) r1.appendChild(btn('Ссылка', function () { editHref(el); }));
       r1.appendChild(btn('Удалить', function () { removeBlock(el); }, 'sd-danger'));
-    } else r1.appendChild(btn('Текст и фото', function () { stop(); if (window.IOMA_EDIT) window.IOMA_EDIT.start(); }, '', 'Перейти в правку текстов'));
-    panel.appendChild(r1);
+    } else r1.appendChild(btn('Править текст', function () { stop(); if (window.IOMA_EDIT) window.IOMA_EDIT.start(); }, '', 'Перейти в правку текстов и фото'));
+    panel.appendChild(r1); panel.appendChild(addRow);
 
     var opt = function (k, vals, names) {
       var row = ui('div', 'sd-opt', '<span>' + STYLE_NAMES[k] + '</span>');
@@ -221,19 +243,15 @@
     panel.appendChild(opt('bg', ['none', 'soft', 'warm', 'dark'], ['нет', 'серый', 'тёплый', 'тёмный']));
     panel.appendChild(opt('radius', [0, 8, 16, 24], ['0', '8', '16', '24']));
     if (el.dataset.seCss) panel.appendChild(ui('div', 'sd-row')).appendChild(btn('Сбросить оформление', function () { resetStyle(el); }));
-    document.body.appendChild(panel);
+    var body = $('.sd-body', bar); body.innerHTML = ''; body.appendChild(panel);
     plusT = ui('button', 'sd-plus', '+'); plusT.type = 'button'; plusT.title = 'Новый блок выше'; plusT.addEventListener('click', function (e) { e.stopPropagation(); openMenu(plusT, 'before'); });
     plusB = ui('button', 'sd-plus', '+'); plusB.type = 'button'; plusB.title = 'Новый блок ниже'; plusB.addEventListener('click', function (e) { e.stopPropagation(); openMenu(plusB, 'after'); });
     document.body.appendChild(plusT); document.body.appendChild(plusB);
     pos();
   }
   function pos() {
-    if (!sel || !panel) return;
-    var r = sel.getBoundingClientRect(), W = panel.offsetWidth, H = panel.offsetHeight;
-    var left = Math.max(10, Math.min(innerWidth - W - 10, r.left));
-    var top = r.bottom + 14; if (top + H > innerHeight - 70) top = r.top - H - 14; if (top < 10) top = Math.max(10, Math.min(innerHeight - H - 70, r.top + 14));
-    panel.style.left = left + 'px'; panel.style.top = top + 'px';
-    var cx = Math.max(16, Math.min(innerWidth - 16, r.left + r.width / 2));
+    if (!sel || !plusT) return;
+    var r = sel.getBoundingClientRect(), cx = Math.max(16, Math.min(innerWidth - 16, r.left + r.width / 2));
     plusT.style.left = plusB.style.left = cx + 'px';
     plusT.style.top = Math.max(6, r.top) + 'px'; plusB.style.top = Math.min(innerHeight - 6, r.bottom) + 'px';
   }
@@ -254,20 +272,20 @@
     var el = sel; var key = keyOf(el); if (!key) return;
     var add = {}; add[k] = v; css(el, add);
     var last = OPS[OPS.length - 1], ids = (el.dataset.seOps || '').split(' ');
-    if (last && last.t === 'style' && ids.indexOf(last.id) >= 0) { hist.push(JSON.stringify(OPS)); last.css[k] = v; save('Оформление сохранено'); }
+    if (last && last.t === 'style' && ids.indexOf(last.id) >= 0) { last.css[k] = v; save('Оформление сохранено'); }
     else { var o = { id: uid(), t: 'style', key: key, css: add }; stamp(el, o.id); push(o, 'Оформление сохранено'); }
     select(el);
   }
   function resetStyle(el) {
     var ids = (el.dataset.seOps || '').split(' ');
-    hist.push(JSON.stringify(OPS)); OPS = OPS.filter(function (o) { return !(o.t === 'style' && ids.indexOf(o.id) >= 0); });
+    OPS = OPS.filter(function (o) { return !(o.t === 'style' && ids.indexOf(o.id) >= 0); });
     el.setAttribute('style', el.dataset.seStyle0 || ''); if (!el.getAttribute('style')) el.removeAttribute('style'); delete el.dataset.seCss;
     save('Оформление как было'); select(el);
   }
   function toggleHide(el) {
     if (el.classList.contains('se-hid')) {
       var ids = (el.dataset.seOps || '').split(' ');
-      hist.push(JSON.stringify(OPS)); var before = OPS.length;
+      var before = OPS.length;
       OPS = OPS.filter(function (o) { return !(o.t === 'hide' && ids.indexOf(o.id) >= 0); });
       if (OPS.length === before) return say('Этот блок скрыт в режиме правки текстов — откройте «Редактировать сайт»');
       el.classList.remove('se-hid'); save('Блок снова виден'); return select(el);
@@ -276,7 +294,7 @@
   }
   function removeBlock(el) {
     if (!confirm('Удалить этот блок?')) return;
-    var id = el.dataset.id; hist.push(JSON.stringify(OPS));
+    var id = el.dataset.id; 
     OPS = OPS.filter(function (o) { return o.id !== id && o.key !== 'blk:' + id && o.ref !== 'blk:' + id; });
     select(null); el.remove(); save('Блок удалён');
   }
@@ -291,7 +309,7 @@
       el.removeEventListener('blur', blur); el.removeEventListener('keydown', key);
       el.removeAttribute('contenteditable'); el.classList.remove('sd-editing');
       var t = el.textContent.trim(); if (!ok || !t) { el.textContent = before; return; }
-      if (t === before) return; hist.push(JSON.stringify(OPS)); o.block.text = t; save('Текст сохранён');
+      if (t === before) return; o.block.text = t; save('Текст сохранён');
     };
     var blur = function () { done(true); };
     var key = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.blur && el.removeEventListener('blur', blur); done(false); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); el.blur(); } };
@@ -301,7 +319,7 @@
     var o = OPS.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!o) return;
     var h = prompt('Куда ведёт кнопка: адрес сайта (https://…), телефон (tel:+7…) или раздел (#calculator)', o.block.href || ''); if (h == null) return;
     h = h.trim(); if (h && !/^(https?:\/\/|\/|#|tel:|mailto:)/.test(h)) h = 'https://' + h;
-    hist.push(JSON.stringify(OPS)); o.block.href = h; el.href = h || '#'; save('Ссылка сохранена');
+    o.block.href = h; el.href = h || '#'; save('Ссылка сохранена');
   }
 
   // ---------- «+» новый блок ----------
@@ -356,9 +374,9 @@
     var d = drag; drag = null; if (d && d.ref) move(d.el, d.ref, d.where); else say('Не поняли, куда поставить — попробуйте ещё раз');
   }
 
-  window.IOMA_DEV = { start: start, stop: stop, toggle: function () { on ? stop() : start(); }, reload: load };
+  window.IOMA_DEV = { start: start, stop: stop, toggle: function () { on ? stop() : start(); }, reload: load, history: history, undo: function (from) { if (!confirm('Вернуть сайт к версии до последнего изменения?')) return; api('/api/site/edits/restore', { id: 'last' }).then(function () { try { sessionStorage.setItem('iomaDevOn', from || 'edit'); } catch (e) {} location.reload(); }).catch(function (e) { alert(e.message); }); } };
   addEventListener('scroll', function () { pos(); }, true); addEventListener('resize', function () { pos(); });
   new MutationObserver(function (list) { if (applying) return; for (var i = 0; i < list.length; i++) { var t = list[i].target; if (t.nodeType === 1 && t.closest && t.closest('.sd-ui,.se-ui')) continue; later(); return; } }).observe(document.body, { childList: true, subtree: true });
   new MutationObserver(function () { if (on && !isAdmin()) stop(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  load().then(function () { var again = false; try { again = sessionStorage.getItem('iomaDevOn') === '1'; } catch (e) {} if (again) { var t = setInterval(function () { if (isAdmin()) { clearInterval(t); start(); } }, 300); setTimeout(function () { clearInterval(t); }, 8000); } });
+  load().then(function () { var again = ''; try { again = sessionStorage.getItem('iomaDevOn') || ''; sessionStorage.removeItem('iomaDevOn'); } catch (e) {} if (again === 'dev' || again === '1' || again === 'edit') { var t = setInterval(function () { if (isAdmin()) { clearInterval(t); if (again === 'edit') { if (window.IOMA_EDIT) window.IOMA_EDIT.start(); } else start(); } }, 300); setTimeout(function () { clearInterval(t); }, 8000); } });
 })();

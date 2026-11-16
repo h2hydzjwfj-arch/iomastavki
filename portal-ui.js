@@ -192,6 +192,7 @@
         h+='<div class="k v3p-form"><b class="v3c-title">Состояние сайта</b>'
           +'<div class="v3p-notif"><span>💾 Хранилище</span>'+(a.storage==='supabase'?'<b class="v3p-on">Supabase — данные сохраняются</b>':'<b class="v3p-off">временное — подключите Supabase</b>')+'</div>'
           +'<div class="v3p-notif"><span>✈️ Заявки в Telegram</span>'+(a.telegram?'<b class="v3p-on">включено</b>':'<b class="v3p-off">нет TELEGRAM_CHAT_ID</b>')+'</div>'
+          +'<div class="v3p-notif"><span>🤖 Мой доступ в боте</span>'+(a.botReady?'<button type="button" class="calculate v3p-sm" id="v3tgOn">Подключить себя</button>':'<span class="v3p-muted">нет TELEGRAM_BOT_TOKEN</span>')+'</div>'
           +'<div class="v3p-notif"><span>🤖 Бот для клиентов</span>'+(a.botReady?'<b class="v3p-on">готов</b>':'<b class="v3p-off">нет TELEGRAM_BOT_TOKEN</b>')+'</div>'
           +'<div class="v3p-notif"><span>✉️ Письма</span>'+(a.mail?'<b class="v3p-on">включены</b>':'<b class="v3p-off">нет RESEND_API_KEY / SMTP_URL</b>')+'</div>'+'<div class="v3p-test"><input id="v3testMail" type="email" placeholder="Почта для тестового письма (необязательно)"><button type="button" class="calculate v3p-sm" id="v3testBtn">Проверить уведомления</button></div><div id="v3testOut" class="v3p-testout"></div></div>';
       }
@@ -273,6 +274,11 @@
   setTimeout(function(){var m=ssGet(CK,{});Object.keys(m).forEach(function(id){var e=document.getElementById(id);if(e&&!e.value&&m[id]){e.value=m[id];e.dispatchEvent(new Event('input',{bubbles:true}))}})},400);
 
   /* ---------- регистрация, показ пароля, вход сразу в кабинет ---------- */
+  // ссылка «Создать аккаунт» из Telegram-бота: ?tg=код — после регистрации кабинет сам подключится к чату
+  (function(){var q=(location.search.match(/[?&]tg=([a-f0-9]{24})/)||[])[1];if(q){try{sessionStorage.setItem('iomaTg',q)}catch(e){}try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+    var t=setInterval(function(){var b=document.body;if(!/role-(guest|client|admin)/.test(b.className))return;clearInterval(t);if(b.classList.contains('role-guest')&&window.__v3open){window.__v3open('loginView');setTimeout(function(){var r=document.getElementById('v3regBtn');r&&r.click()},300)}},300);setTimeout(function(){clearInterval(t)},10000)}
+    var c=setInterval(function(){var b=document.body,k=null;try{k=sessionStorage.getItem('iomaTg')}catch(e){}if(!k){clearInterval(c);return}if(!b.classList.contains('role-client'))return;clearInterval(c);
+      api('/api/account/telegram/claim',{method:'POST',body:{code:k}}).then(function(){try{sessionStorage.removeItem('iomaTg')}catch(e){}toast('Telegram подключён — бот уже написал вам')}).catch(function(x){try{sessionStorage.removeItem('iomaTg')}catch(e){}toast(x.message)})},800);setTimeout(function(){clearInterval(c)},60000)})();
   function goIn(r){try{history.replaceState(null,'',r==='admin'?'/rabota':'/kabinet')}catch(e){}location.reload()} // после входа — сразу на страницу «Работа» или «Мои грузы»
   var rf2=$('#v3regForm');
   $('#v3regBtn')&&$('#v3regBtn').addEventListener('click',function(){lf.hidden=true;rf2.hidden=false;if(lf.login.value.indexOf('@')>0)rf2.email.value=lf.login.value;rf2.name.focus()});

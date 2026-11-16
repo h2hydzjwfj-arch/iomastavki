@@ -83,7 +83,9 @@
   function start() {
     if (on || !isAdmin()) return; on = true; document.body.classList.add('se-on');
     bar = ui('div', 'se-bar', '<span class="se-t">Правка сайта</span><span class="se-msg">Нажмите на текст, чтобы изменить его или добавить рядом фото и видео</span>');
-    bar.appendChild(link('Готово', stop));
+    bar.appendChild(link('↶ Назад', function () { if (window.IOMA_DEV) window.IOMA_DEV.undo('edit'); }));
+    bar.appendChild(link('История', function () { if (window.IOMA_DEV) window.IOMA_DEV.history('edit'); }));
+    bar.appendChild(link('Готово', stop, 'se-strong'));
     document.body.appendChild(bar);
     file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*,video/mp4,video/webm,video/quicktime'; file.className = 'se-ui'; file.hidden = true; document.body.appendChild(file);
     document.querySelectorAll('.se-media').forEach(function (f) { var m = E.media.find(function (x) { return x.id === f.dataset.id; }); if (m && !f.querySelector('.se-mt')) f.appendChild(mediaTools(m)); });
@@ -121,10 +123,13 @@
     el.addEventListener('keydown', keys);
   }
   function keys(e) { if (e.key === 'Escape') { e.preventDefault(); finish(false); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); finish(true); } }
+  // панель — внизу экрана над строкой режима; правимый текст прокручиваем выше, чтобы панель его не закрывала
   function place() {
-    if (!panel || !cur) return; var r = cur.getBoundingClientRect(), top = r.bottom + 8, left = Math.max(12, Math.min(r.left, innerWidth - panel.offsetWidth - 12));
-    if (top + panel.offsetHeight > innerHeight - 12) top = Math.max(12, r.top - panel.offsetHeight - 8);
-    panel.style.top = top + 'px'; panel.style.left = left + 'px';
+    if (!panel || !cur || !bar) return;
+    var br = bar.getBoundingClientRect();
+    panel.style.left = '50%'; panel.style.transform = 'translateX(-50%)'; panel.style.top = 'auto'; panel.style.bottom = (innerHeight - br.top + 10) + 'px';
+    var r = cur.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    if (r.bottom > pr.top - 12 && !place._s) { place._s = 1; scrollBy({ top: r.bottom - pr.top + 40, behavior: 'smooth' }); setTimeout(function () { place._s = 0; }, 500); }
   }
   function finish(saveIt) {
     if (!cur) return; var el = cur, k = keyOf(el), t = el.innerText.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();

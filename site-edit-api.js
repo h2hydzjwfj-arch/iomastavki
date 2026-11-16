@@ -15,8 +15,14 @@ function setup(app, ctx) {
   try { const multer = require('multer'); up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024 } }); } catch { /* в тестах без multer */ }
   const dir = path.join(DATA_DIR || 'data', 'media');
   const bad = (res, error, code = 400) => res.status(code).json({ ok: false, error });
-  const load = () => { const d = store.load(); d.settings = d.settings || {}; const e = d.settings.siteEdits || {}; return { d, e: { texts: e.texts || {}, media: Array.isArray(e.media) ? e.media : [], hidden: Array.isArray(e.hidden) ? e.hidden : [], layout: Array.isArray(e.layout) ? e.layout : [] } }; };
-  const save = (d, e) => { d.settings.siteEdits = e; store.save(d); };
+  const load = () => { const d = store.load(); d.settings = d.settings || {}; const e = d.settings.siteEdits || {}; return { d, prev: JSON.stringify(e), e: { texts: e.texts || {}, media: Array.isArray(e.media) ? e.media : [], hidden: Array.isArray(e.hidden) ? e.hidden : [], layout: Array.isArray(e.layout) ? e.layout : [] } }; };
+  // каждое изменение — новая версия; прежняя уходит в историю (40 последних), к любой можно вернуться
+  let curWhat = '', curBy = '';
+  const save = (d, e, prev) => {
+    if (prev != null && prev !== JSON.stringify(e)) { const h = Array.isArray(d.settings.siteEditsHistory) ? d.settings.siteEditsHistory : []; h.unshift({ id: crypto.randomBytes(5).toString('hex'), at: new Date().toISOString(), by: curBy, what: curWhat || 'Изменение', data: prev }); d.settings.siteEditsHistory = h.slice(0, 40); }
+    d.settings.siteEdits = e; store.save(d);
+  };
+  const mark = (req, what) => { curWhat = what; curBy = (req.who && req.who.name) || 'Администратор'; };
   const clean = s => String(s == null ? '' : s).replace(/\r/g, '').slice(0, 4000);
 
   app.get('/api/site/edits', (req, res) => { const { e } = load(); res.set('Cache-Control', 'no-store'); res.json({ ok: true, ...e }); });
@@ -24,9 +30,9 @@ function setup(app, ctx) {
   // текст: { key, text } — пустой text возвращает исходный
   app.post('/api/site/edits/text', admin, (req, res) => {
     const key = String((req.body || {}).key || ''); if (!KEY.test(key)) return bad(res, 'Не удалось определить место на странице');
-    const { d, e } = load(); const t = clean(req.body.text);
+    const { d, e, prev } = load(); const t = clean(req.body.text); mark(req, 'Текст');
     if (req.body.reset || !t.trim()) delete e.texts[key]; else e.texts[key] = t;
-    save(d, e); res.json({ ok: true });
+    save(d, e, prev); res.json({ ok: true });
   });
 
   // Разработчик: раскладка блоков — упорядоченный список действий (перенос, стиль, новый блок, скрытие), применяется по порядку
@@ -50,7 +56,7 @@ function setup(app, ctx) {
   app.post('/api/site/edits/layout', admin, (req, res) => {
     const list = Array.isArray((req.body || {}).ops) ? req.body.ops.slice(0, 3000) : null; if (!list) return bad(res, 'Нет списка действий');
     const ops = list.map(cleanOp).filter(Boolean);
-    const { d, e } = load(); e.layout = ops; save(d, e); res.json({ ok: true, count: ops.length });
+    const { d, e, prev } = load(); mark(req, String((req.body || {}).what || 'Блоки').slice(0, 80)); e.layout = ops; save(d, e, prev); res.json({ ok: true, count: ops.length });
   });
   // загрузка файла для нового блока (без привязки к месту)
   app.post('/api/site/edits/upload', admin, up ? up.single('file') : (q, r, n) => n(), async (req, res) => {
@@ -62,11 +68,26 @@ function setup(app, ctx) {
     res.json({ ok: true, id, type: /^video/.test(f.mimetype) ? 'video' : 'image' });
   });
 
+  // История версий: список, шаг назад, возврат к любой версии (текущая тоже сохраняется — можно вернуться обратно)
+  app.get('/api/site/edits/history', admin, (req, res) => {
+    const h = (store.load().settings || {}).siteEditsHistory || [];
+    res.json({ ok: true, items: h.map(v => ({ id: v.id, at: v.at, by: v.by, what: v.what })) });
+  });
+  app.post('/api/site/edits/restore', admin, (req, res) => {
+    const { d, e, prev } = load(); const h = d.settings.siteEditsHistory || [];
+    const id = String((req.body || {}).id || ''), v = id === 'last' ? h[0] : h.find(x => x.id === id);
+    if (!v) return bad(res, 'Нет более ранней версии', 404);
+    let data; try { data = JSON.parse(v.data); } catch { return bad(res, 'Версия повреждена'); }
+    if (id === 'last') { d.settings.siteEditsHistory = h.slice(1); d.settings.siteEdits = data; store.save(d); return res.json({ ok: true }); }
+    mark(req, 'Возврат к версии от ' + new Date(v.at).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })); save(d, data, prev); void e;
+    res.json({ ok: true });
+  });
+
   // скрыть или вернуть блок
   app.post('/api/site/edits/hide', admin, (req, res) => {
     const key = String((req.body || {}).key || ''); if (!KEY.test(key)) return bad(res, 'Не удалось определить место на странице');
-    const { d, e } = load(); e.hidden = e.hidden.filter(k => k !== key); if (!req.body.show) e.hidden.push(key);
-    save(d, e); res.json({ ok: true });
+    const { d, e, prev } = load(); mark(req, req.body.show ? 'Блок показан' : 'Блок скрыт'); e.hidden = e.hidden.filter(k => k !== key); if (!req.body.show) e.hidden.push(key);
+    save(d, e, prev); res.json({ ok: true });
   });
 
   // фото, GIF или видео до/после выбранного блока
@@ -80,18 +101,18 @@ function setup(app, ctx) {
       if (cloud) await cloud.put('media/' + id, f.buffer, f.mimetype);
       else { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, id), f.buffer); }
     } catch (err) { return bad(res, 'Файл не сохранился: ' + String(err.message || err).slice(0, 120), 502); }
-    const { d, e } = load();
+    const { d, e, prev } = load(); mark(req, 'Фото или видео');
     const item = { id, key, pos, type: /^video/.test(f.mimetype) ? 'video' : 'image', alt: clean(b.alt).slice(0, 200), width: Math.min(100, Math.max(20, Number(b.width) || 100)), at: new Date().toISOString() };
-    e.media.push(item); save(d, e); res.json({ ok: true, item });
+    e.media.push(item); save(d, e, prev); res.json({ ok: true, item });
   });
 
   app.post('/api/site/edits/media/:id', admin, (req, res) => {
-    const { d, e } = load(); const m = e.media.find(x => x.id === req.params.id); if (!m) return bad(res, 'Не найдено', 404);
+    const { d, e, prev } = load(); mark(req, 'Фото или видео'); const m = e.media.find(x => x.id === req.params.id); if (!m) return bad(res, 'Не найдено', 404);
     const b = req.body || {};
-    if (b.remove) { e.media = e.media.filter(x => x !== m); save(d, e); if (cloud) cloud.del('media/' + m.id).catch(() => {}); else fs.rm(path.join(dir, m.id), () => {}); return res.json({ ok: true }); }
+    if (b.remove) { e.media = e.media.filter(x => x !== m); save(d, e, prev); if (cloud) cloud.del('media/' + m.id).catch(() => {}); else fs.rm(path.join(dir, m.id), () => {}); return res.json({ ok: true }); }
     if (b.width != null) m.width = Math.min(100, Math.max(20, Number(b.width) || 100));
     if (b.alt != null) m.alt = clean(b.alt).slice(0, 200);
-    save(d, e); res.json({ ok: true, item: m });
+    save(d, e, prev); res.json({ ok: true, item: m });
   });
 
   app.get('/media/:id', async (req, res) => {

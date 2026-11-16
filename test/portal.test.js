@@ -29,7 +29,7 @@ function make(o = {}) {
   const sent = [];
   const app = fakeApp();
   const tgSent = [], mailSent = [];
-  const tg = { ready: () => true, send: o.tgSend || (async (c, t) => tgSent.push([c, t])), username: async () => 'iomabot', setWebhook: async () => ({ ok: true }) };
+  const tg = { ready: () => true, send: o.tgSend || (async (c, t, x) => tgSent.push([c, t, x])), username: async () => 'iomabot', setWebhook: async () => ({ ok: true }) };
   const mail = { enabled: () => true, send: async (to, sub, t) => mailSent.push([to, sub, t]) };
   const engine = ({ from, to }) => (/шанхай/i.test(from) && /москв/i.test(to) ? { rate: 9600, currency: 'USD', company: 'Ruscargo', notes: 'внутреннее', mode: 'rail', transitDays: '30-35', basis: 'container' } : null);
   const portal = setup(app, { verifySession, DATA_DIR: dir, upload: null, rateLimit: null, notify: async t => sent.push(t), tg, mail, engine, ai: o.ai });
@@ -282,4 +282,28 @@ test('Nodemailer 10: CommonJS transport и отправка письма сов�
   });
   assert.ok(info.messageId);
   assert.ok(info.message);
+});
+
+test('Telegram-бот по ролям: гость → создать аккаунт → кабинет привязан; клиент видит свои грузы; админ — сводку', async () => {
+  process.env.TELEGRAM_WEBHOOK_SECRET = 'whsec'; process.env.TELEGRAM_CHAT_ID = '900';
+  try {
+    const { app, admin, tgSent } = make();
+    const hook = (chat, text) => app.call('POST', '/api/telegram/webhook', { body: { message: { chat: { id: chat }, from: { id: chat, first_name: 'Иван' }, text } }, headers: { 'x-telegram-bot-api-secret-token': 'whsec' } });
+    const last = chat => { const l = tgSent.filter(([c]) => c === chat); return l[l.length - 1] || []; };
+    const wait = () => new Promise(r => setTimeout(r, 30));
+    await hook(77, '/start'); await wait();
+    assert.match(last(77)[1], /создайте аккаунт/); assert.ok(last(77)[2].reply_markup.keyboard.flat().some(b => /Создать аккаунт/.test(b.text)));
+    await hook(77, '📦 Мои грузы'); await wait(); assert.match(last(77)[1], /создайте аккаунт/);
+    await hook(77, '👤 Создать аккаунт'); await wait();
+    const code = last(77)[1].match(/\?tg=([a-f0-9]{24})/)[1];
+    const c = await clientWith(app, admin);
+    assert.strictEqual((await app.call('POST', '/api/account/telegram/claim', { cookie: c.sess, body: { code } })).code, 200);
+    await wait(); assert.match(last(77)[1], /Кабинет подключён/);
+    await hook(77, '📦 Мои грузы'); await wait(); assert.match(last(77)[1], /Пока у вас нет грузов/);
+    await app.call('POST', '/api/shipments', { cookie: admin, body: { clientId: c.id, from: 'Иу', to: 'Москва' } });
+    await hook(77, '📦 Мои грузы'); await wait(); assert.match(last(77)[1], /Иу → Москва/);
+    await hook(900, '📊 Сводка'); await wait(); assert.match(last(900)[1], /Сделок в работе/);
+    // клиент просит менеджера — администратору приходит уведомление
+    await hook(77, '📞 Связаться с менеджером'); await wait(); assert.ok(tgSent.some(([ch, t]) => ch === '900' && /Просит связаться/.test(t)));
+  } finally { delete process.env.TELEGRAM_WEBHOOK_SECRET; delete process.env.TELEGRAM_CHAT_ID; }
 });

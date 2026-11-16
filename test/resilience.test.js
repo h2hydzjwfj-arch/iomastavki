@@ -12,7 +12,7 @@ test('окружение: что задано, чего нет и что с ош
   assert.strictEqual(st('OPENAI_API_KEY'), 'invalid');
   assert.strictEqual(st('TELEGRAM_BOT_TOKEN'), 'set');
   assert.strictEqual(st('TELEGRAM_WEBHOOK_SECRET'), 'missing');
-  assert.deepStrictEqual(r.flags, { ai: true, telegram: true, telegramWebhook: false, storage: false, mail: false });
+  assert.deepStrictEqual(r.flags, { ai: true, telegram: true, telegramWebhook: true, storage: false, mail: false });
   assert.ok(r.problems.some(p => /OPENAI_API_KEY: похоже на ошибку/.test(p)));
   assert.ok(r.problems.some(p => /SUPABASE_URL задана, а SUPABASE_SERVICE_KEY — нет/.test(p)));
   assert.ok(!JSON.stringify(r).includes('not-a-key'), 'значение ключа не попадает в сводку');
