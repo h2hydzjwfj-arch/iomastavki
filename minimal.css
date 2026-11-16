@@ -28,9 +28,9 @@ html:root body.night.manual-light ::placeholder{color:#6E6E73!important;-webkit-
 html:root body.night.manual-light :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.hx-flow li,.tl-seg button,.hx-pick button,.sg-btn){background:transparent!important;background-image:none!important;border:1px solid #E7E7E9!important;box-shadow:none!important;color:#0A0A0A!important}
 html:root body.night.manual-light :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.hx-flow li,.tl-seg button,.hx-pick button,.sg-btn):is(.on,.active,[aria-pressed=true],[aria-selected=true]){background:#ECECEE!important;border-color:#ECECEE!important;color:#0A0A0A!important}
 html:root body.night.manual-light :is(.hx-pick,.tl-seg){background:#F6F6F6!important;border:0!important;box-shadow:none!important}html:root body.night.manual-light :is(.hx-pick,.tl-seg) button{border:0!important}html:root body.night.manual-light .hx-pick .hx-ind{background:#ECECEE!important;box-shadow:none!important}html:root body.night.manual-light .hx-pick button.on{background:transparent!important}
-html:root body.night.manual-light :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn){background:#0A0A0A!important;background-image:none!important;color:#FFFFFF!important;border:0!important;box-shadow:none!important;border-radius:999px!important}
-html:root body.night.manual-light :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn) *{color:#FFFFFF!important}html:root body.night.manual-light :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn)::before,html:root body.night.manual-light :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn)::after{display:none!important}
-html:root body.night.manual-light :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn):hover{background:#2E2E30!important;transform:none!important}
+html:root body.night.manual-light :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn){background:#0A0A0A!important;background-image:none!important;color:#FFFFFF!important;border:0!important;box-shadow:none!important;border-radius:999px!important}
+html:root body.night.manual-light :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn) *{color:#FFFFFF!important}html:root body.night.manual-light :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn)::before,html:root body.night.manual-light :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn)::after{display:none!important}
+html:root body.night.manual-light :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn):hover{background:#2E2E30!important;transform:none!important}
 html:root body.night.manual-light .hx-btn-o :is(svg,i){background:transparent!important;color:#FFFFFF!important;stroke:#FFFFFF}
 html:root body.night.manual-light :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.nbtn.ghost,.v3p-savebtn,.v3c-hero button,.tl-copy){background:#FFFFFF!important;background-image:none!important;color:#0A0A0A!important;border:1px solid #E7E7E9!important;box-shadow:none!important;border-radius:999px!important}
 html:root body.night.manual-light :is(#result,#recommendation,.v3c-hero,[class*="v3a-"],[class*="cxa"],.tq-box,.ca-advice) *{color:#0A0A0A!important;text-shadow:none!important}
@@ -67,9 +67,9 @@ html:root body.night:not(.manual-light) ::placeholder{color:#B3B3B8!important;-w
 html:root body.night:not(.manual-light) :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.hx-flow li,.tl-seg button,.hx-pick button,.sg-btn){background:transparent!important;background-image:none!important;border:1px solid #47474C!important;box-shadow:none!important;color:#F1F1F2!important}
 html:root body.night:not(.manual-light) :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.hx-flow li,.tl-seg button,.hx-pick button,.sg-btn):is(.on,.active,[aria-pressed=true],[aria-selected=true]){background:#55555A!important;border-color:#55555A!important;color:#FFFFFF!important}
 html:root body.night:not(.manual-light) :is(.hx-pick,.tl-seg){background:#38383C!important;border:0!important;box-shadow:none!important}html:root body.night:not(.manual-light) :is(.hx-pick,.tl-seg) button{border:0!important}html:root body.night:not(.manual-light) .hx-pick .hx-ind{background:#55555A!important;box-shadow:none!important}html:root body.night:not(.manual-light) .hx-pick button.on{background:transparent!important}
-html:root body.night:not(.manual-light) :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn){background:#F1F1F2!important;background-image:none!important;color:#111113!important;border:0!important;box-shadow:none!important;border-radius:999px!important}
-html:root body.night:not(.manual-light) :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn) *{color:#111113!important}html:root body.night:not(.manual-light) :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn)::before,html:root body.night:not(.manual-light) :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn)::after{display:none!important}
-html:root body.night:not(.manual-light) :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn):hover{background:#D9D9DC!important;transform:none!important}
+html:root body.night:not(.manual-light) :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn){background:#F1F1F2!important;background-image:none!important;color:#111113!important;border:0!important;box-shadow:none!important;border-radius:999px!important}
+html:root body.night:not(.manual-light) :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn) *{color:#111113!important}html:root body.night:not(.manual-light) :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn)::before,html:root body.night:not(.manual-light) :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn)::after{display:none!important}
+html:root body.night:not(.manual-light) :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn):hover{background:#D9D9DC!important;transform:none!important}
 html:root body.night:not(.manual-light) .hx-btn-o :is(svg,i){background:transparent!important;color:#111113!important;stroke:#111113}
 html:root body.night:not(.manual-light) :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.nbtn.ghost,.v3p-savebtn,.v3c-hero button,.tl-copy){background:#333336!important;background-image:none!important;color:#F1F1F2!important;border:1px solid #47474C!important;box-shadow:none!important;border-radius:999px!important}
 html:root body.night:not(.manual-light) :is(#result,#recommendation,.v3c-hero,[class*="v3a-"],[class*="cxa"],.tq-box,.ca-advice) *{color:#F1F1F2!important;text-shadow:none!important}
@@ -99,19 +99,19 @@ html:root body.night:not(.manual-light) .cxr-hint{background:#333336!important;c
 html:root body.night:not(.manual-light) .hq-facts :is(span,small,i,em){color:#B3B3B8!important}
 
 /* ---------- кнопки как текст: кликабельно, но без плашек ---------- */
-html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_){background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;color:var(--m-ink)!important;padding:6px 0!important;min-height:0!important;height:auto!important;width:auto!important;font-weight:500!important;text-decoration:underline!important;text-decoration-thickness:1px!important;text-underline-offset:5px!important;text-decoration-color:var(--m-mut)!important;cursor:pointer;transition:text-decoration-color .15s,opacity .15s}
-html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_) *{color:var(--m-ink)!important;background:transparent!important}
-html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_):hover{text-decoration-color:var(--m-ink)!important;transform:none!important}
-html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_):focus-visible{outline:2px solid var(--m-ink);outline-offset:4px}
-html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_)::before,html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_)::after{display:none!important}
-html:root body.night :is(.calculate,#calculate,.hq-go,.tl-go):not(#_){font-size:17px!important;font-weight:600!important;align-self:flex-start;justify-content:flex-start!important;text-align:left!important}
-html:root body.night :is(.calculate,#calculate,.hq-go,.tl-go):not(#_)::after{content:" →"!important;display:inline!important;position:static!important;background:none!important;text-decoration:none}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_){background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;color:var(--m-ink)!important;padding:6px 0!important;min-height:0!important;height:auto!important;width:auto!important;font-weight:500!important;text-decoration:underline!important;text-decoration-thickness:1px!important;text-underline-offset:5px!important;text-decoration-color:var(--m-mut)!important;cursor:pointer;transition:text-decoration-color .15s,opacity .15s}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_) *{color:var(--m-ink)!important;background:transparent!important}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_):hover{text-decoration-color:var(--m-ink)!important;transform:none!important}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_):focus-visible{outline:2px solid var(--m-ink);outline-offset:4px}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_)::before,html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num):not(#_)::after{display:none!important}
+html:root body.night :is(.calculate,[id=calculate],.hq-go,.tl-go):not(#_){font-size:17px!important;font-weight:600!important;align-self:flex-start;justify-content:flex-start!important;text-align:left!important}
+html:root body.night :is(.calculate,[id=calculate],.hq-go,.tl-go):not(#_)::after{content:" →"!important;display:inline!important;position:static!important;background:none!important;text-decoration:none}
 html:root body.night .hx-btns:not(#_){gap:28px!important;align-items:center}
 html:root body.night .hx-btn-o:not(#_) :is(span,svg,i){display:none!important}
 html:root body.night .hx-btn-o:not(#_)::after{content:" →"!important;display:inline!important;position:static!important}
-html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button,.v3-nav button,.v3-nav .sg-btn):not(#_){background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;color:var(--m-mut)!important;padding-left:0!important;padding-right:0!important;margin-right:14px;border-radius:0!important}
-html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button,.v3-nav button,.v3-nav .sg-btn):not(#_):hover{color:var(--m-ink)!important}
-html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button,.v3-nav button,.v3-nav .sg-btn):not(#_):is(.on,.active,[aria-pressed=true],[aria-selected=true]){background:transparent!important;color:var(--m-ink)!important;font-weight:600!important;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px}
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button):not(#_){background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;color:var(--m-mut)!important;padding-left:0!important;padding-right:0!important;margin-right:14px;border-radius:0!important}
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button):not(#_):hover{color:var(--m-ink)!important}
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button):not(#_):is(.on,.active,[aria-pressed=true],[aria-selected=true]){background:transparent!important;color:var(--m-ink)!important;font-weight:600!important;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px}
 html:root body.night :is(.v3-nav,.hx-pick,.tl-seg):not(#_){background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;gap:0!important}
 html:root body.night :is(.v3-pill,.hx-ind):not(#_){display:none!important}
 html:root body.night .hx-flow li:not(#_){background:transparent!important;border:0!important;padding:0!important;color:var(--m-mut)!important}
@@ -140,9 +140,119 @@ html:root body.night .hx-h1 .hx-w:not(.hx-w2):not(#_){font-weight:600!important}
 html:root body.night .hx-h1 .hx-w2:not(#_){font-weight:300!important}
 html:root body.night :is(h3,h4,b,strong,th,.v3c-title,.hq-h b):not(#_){font-weight:500!important}
 /* кнопки — оранжевый текст, без плашек */
-html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_),
-html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_) *{color:var(--m-act)!important;-webkit-text-fill-color:var(--m-act)!important;text-decoration-color:color-mix(in srgb,var(--m-act) 45%,transparent)!important;font-weight:500!important}
-html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_):hover{color:var(--m-act-h)!important;-webkit-text-fill-color:var(--m-act-h)!important;text-decoration-color:var(--m-act-h)!important}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_),
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_) *{color:var(--m-act)!important;-webkit-text-fill-color:var(--m-act)!important;text-decoration-color:color-mix(in srgb,var(--m-act) 45%,transparent)!important;font-weight:500!important}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_):hover{color:var(--m-act-h)!important;-webkit-text-fill-color:var(--m-act-h)!important;text-decoration-color:var(--m-act-h)!important}
 html:root body.night .hx-num:not(#_) svg{stroke:var(--m-act)!important;color:var(--m-act)!important}
 html:root body.night .se-danger:not(#_){color:#B42318!important;-webkit-text-fill-color:#B42318!important}
 html:root body.night .brand:not(#_)::before{background:var(--m-act)!important;background-image:none!important;box-shadow:none!important}
+
+/* ================= v5.2: оранжевые кнопки, аккуратные галочки, выравнивание ================= */
+html:root body.night{--o:#C96442;--o-h:#B4553A;--o-t:#C96442;--o-tint:rgba(201,100,66,.08)}
+html:root body.night:not(.manual-light){--o-t:#E8987A;--o-tint:rgba(232,152,122,.12)}
+/* сброс прежнего «текстового» вида */
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.nbtn.ghost,.hx-btn):not(#_){text-decoration:none!important;align-self:auto}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.nbtn.ghost,.hx-btn):not(#_)::after{content:none!important;display:none!important}
+/* основная — заливка, белый текст, овал */
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn):not(#_){align-items:center;justify-content:center!important;text-align:center!important;gap:8px;min-height:48px!important;height:auto!important;padding:0 26px!important;border-radius:999px!important;background:var(--o)!important;border:1px solid var(--o)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:600!important;font-size:15.5px!important;white-space:nowrap;box-shadow:none!important;transition:background .15s,border-color .15s}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn):not(#_) *{color:#fff!important;-webkit-text-fill-color:#fff!important;stroke:#fff}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn):not(#_):hover{background:var(--o-h)!important;border-color:var(--o-h)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html:root body.night :is(.calculate,[id=calculate],.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn):not(#_):disabled{opacity:.5;cursor:default}
+html:root body.night .topbar .v3-loginbtn:not(#_){min-height:38px!important;padding:0 18px!important;font-size:14px!important}
+/* второстепенная — оранжевая обводка */
+html:root body.night :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.nbtn.ghost):not(#_){align-items:center;justify-content:center!important;text-align:center!important;gap:8px;min-height:48px!important;padding:0 24px!important;border-radius:999px!important;background:transparent!important;border:1px solid var(--o)!important;color:var(--o-t)!important;-webkit-text-fill-color:var(--o-t)!important;font-weight:600!important;white-space:nowrap;box-shadow:none!important}
+html:root body.night :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.nbtn.ghost):not(#_) *{color:var(--o-t)!important;-webkit-text-fill-color:var(--o-t)!important}
+html:root body.night :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.nbtn.ghost):not(#_) svg{stroke:var(--o-t)!important}
+html:root body.night :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.nbtn.ghost):not(#_):hover{background:var(--o-tint)!important}
+html:root body.night :is(.tl-copy,.hx-num):not(#_){min-height:36px!important;padding:0 16px!important;font-size:14px!important}
+/* кнопки во всю ширину в формах */
+html:root body.night :is(.hq-go,.tl-go,[id=calculate],.calculate):not(#_){width:100%!important;align-self:stretch!important;flex-basis:100%}
+html:root body.night .hx-btn-o:not(#_) :is(span,svg,i){display:none!important}
+html:root body.night .hx-btns:not(#_){gap:12px!important;align-items:center;flex-wrap:wrap}
+@media (max-width:600px){ html:root body.night .hx-btns:not(#_)>*{flex:1 1 100%} }
+/* круглые иконки */
+html:root body.night :is(.view-close,.close-button,.v3-theme):not(#_){width:40px!important;height:40px!important;min-width:40px;padding:0!important;border-radius:50%!important;display:inline-grid!important;place-items:center;background:transparent!important;border:1px solid var(--o)!important;color:var(--o-t)!important;box-shadow:none!important}
+html:root body.night :is(.view-close,.close-button,.v3-theme):not(#_) svg{stroke:var(--o-t)!important;color:var(--o-t)!important}
+html:root body.night :is(.view-close,.close-button,.v3-theme):not(#_):hover{background:var(--o-tint)!important}
+html:root body.night .rb-btn:not(#_){border-radius:50%!important;border:1px solid var(--o)!important;width:52px!important;height:52px!important}
+html:root body.night .rb-btn:not(#_) svg,html:root body.night .rb-btn:not(#_) svg *{stroke:var(--o-t)!important;color:var(--o-t)!important}
+html:root body.night .rb-dot:not(#_){background:var(--o)!important;box-shadow:none!important;border-color:var(--m-bg)!important}
+/* выбор (сегменты, чипы) — овалы, выбранный с оранжевой обводкой */
+html:root body.night :is(.hx-pick,.tl-seg):not(#_){display:flex!important;gap:8px!important;flex-wrap:wrap}
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button):not(#_){display:inline-flex!important;align-items:center;justify-content:center;min-height:40px;padding:0 18px!important;margin:0!important;border-radius:999px!important;border:1px solid var(--m-line)!important;background:transparent!important;color:var(--m-ink)!important;font-weight:500!important;text-decoration:none!important;white-space:nowrap;flex:0 0 auto}
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button):not(#_):hover{border-color:var(--o)!important}
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button):not(#_):is(.on,.active,[aria-pressed=true],[aria-selected=true]){border-color:var(--o)!important;background:var(--o-tint)!important;color:var(--o-t)!important;font-weight:600!important;text-decoration:none!important}
+html:root body.night .tl-seg:not(#_) button{flex:1 1 0!important;white-space:normal;text-align:center;line-height:1.2;padding:8px 14px!important}
+html:root body.night .mode-chips:not(#_),html:root body.night .v3-modes:not(#_){gap:8px!important}
+/* галочки и переключатели */
+html:root body.night input[type=checkbox]:not([role=switch]):not(.sw):not(#_),html:root body.night input[type=radio]:not(#_){-webkit-appearance:none;appearance:none;flex:0 0 auto;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;max-height:20px!important;padding:0!important;box-sizing:border-box!important;margin:0!important;border:1.5px solid var(--o)!important;background:transparent;display:inline-grid;place-items:center;cursor:pointer;vertical-align:middle;transition:background .15s}
+html:root body.night input[type=checkbox]:not([role=switch]):not(.sw):not(#_){border-radius:6px!important}
+html:root body.night input[type=radio]:not(#_){border-radius:50%!important}
+html:root body.night input[type=checkbox]:not([role=switch]):not(.sw):not(#_):checked{background:var(--o) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3.2L15 7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat!important}
+html:root body.night input[type=radio]:not(#_):checked{background:radial-gradient(circle,var(--o) 0 5px,transparent 5.5px)!important}
+html:root body.night input[type=checkbox]:not(#_):disabled,html:root body.night input[type=radio]:not(#_):disabled{opacity:.35;cursor:not-allowed}
+html:root body.night :is(input[type=checkbox],input[type=radio]):not(#_):focus-visible{outline:2px solid var(--o);outline-offset:2px}
+html:root body.night :is(.tl-checks,.tm-row):not(#_) label{display:flex!important;align-items:center!important;gap:12px!important;min-height:32px;font-size:15px;line-height:1.35;color:var(--m-ink)}
+html:root body.night .tl-checks:not(#_){gap:6px!important}
+/* выравнивание форм */
+html:root body.night .tl-form :is(.tm-mc,.tm-sher):not(#_){flex:1 1 100%;width:100%;display:flex;flex-direction:column;gap:12px}
+html:root body.night .tl-form.is-sher .tm-mc:not(#_),html:root body.night .tl-form:not(.is-sher) .tm-sher:not(#_){display:none!important}
+html:root body.night .tl-form .tm-2:not(#_){display:grid;grid-template-columns:1fr 1fr;gap:12px}
+html:root body.night .tl-f:not(#_){width:100%}
+html:root body.night .tl-f:not(#_) span{font-size:13px;color:var(--m-mut)}
+html:root body.night .tl-f :is(input,select):not(#_){height:48px!important;border-radius:14px!important;font-size:16px!important;text-align:left!important;line-height:48px}
+html:root body.night .tl-f input[type=date]:not(#_){display:flex!important;align-items:center;-webkit-appearance:none;appearance:none;min-width:0}
+html:root body.night .tl-f input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+html:root body.night .tl-f input[type=date]::-webkit-calendar-picker-indicator{opacity:.55}
+html:root body.night .tm-cap:not(#_){margin:6px 0 2px!important}
+@media (max-width:600px){ html:root body.night .tl-form .tm-2:not(#_){grid-template-columns:1fr} }
+html:root body.night .tl-form :is(.tm-mc,.tm-sher):not(#_)>*{flex:0 0 auto!important}
+html:root body.night .tl-form :is(.tm-mc,.tm-sher) .tl-checks:not(#_){margin:0!important}
+html:root body.night .tl-form :is(.tm-mc,.tm-sher) .tm-row:not(#_){flex-direction:row!important;gap:24px!important}
+html:root body.night .v3-nav :is(button,.sg-btn):not(#_){background:transparent!important;border:0!important;box-shadow:none!important;color:var(--m-mut)!important;padding-left:0!important;padding-right:0!important;margin-right:14px;border-radius:0!important}
+html:root body.night .v3-nav :is(button,.sg-btn):not(#_):hover{color:var(--m-ink)!important}
+html:root body.night .v3-nav :is(button,.sg-btn):not(#_):is(.on,.active,[aria-pressed=true],[aria-selected=true]){color:var(--m-ink)!important;font-weight:600!important;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px;text-decoration-color:var(--o)}
+html:root body.night .unit-switch:not(#_){background:transparent!important;border:0!important;box-shadow:none!important;gap:6px!important;display:inline-flex}
+html:root body.night .unit-switch .unit-choice:not(#_){min-height:30px;padding:0 12px!important;border-radius:999px!important;border:1px solid var(--m-line)!important;background:transparent!important;color:var(--m-ink)!important;box-shadow:none!important}
+html:root body.night .unit-switch .unit-choice.active:not(#_){border-color:var(--o)!important;background:var(--o-tint)!important;color:var(--o-t)!important;font-weight:600}
+html:root body.night .em-sc button:not(#_),html:root body.night .em-sc label:not(#_){min-height:40px;padding:6px 16px!important;border-radius:999px!important;border:1px solid var(--m-line)!important;background:transparent!important;color:var(--m-ink)!important;box-shadow:none!important;text-align:center}
+html:root body.night .em-sc :is(button,label):not(#_):is(.on,[aria-pressed=true],[aria-checked=true],:has(input:checked)){border-color:var(--o)!important;background:var(--o-tint)!important;color:var(--o-t)!important;font-weight:600}
+html:root body.night .currency-bar :is(b,strong,span,.currency-item *):not(#_){color:var(--m-ink)!important}
+html:root body.night .hx .hx-btns .hx-btn.hx-btn-g:not(#_),html:root body.night .hx .hx-call .hx-num:not(#_){border:1px solid var(--o)!important;border-radius:999px!important;background:transparent!important;color:var(--o-t)!important;-webkit-text-fill-color:var(--o-t)!important;min-height:48px!important;padding:0 24px!important;justify-content:center!important;text-decoration:none!important}
+html:root body.night .hx .hx-call .hx-num:not(#_){min-height:38px!important;padding:0 16px!important}
+html:root body.night .hx .hx-btns .hx-btn:not(#_){display:inline-flex;align-items:center}
+@media (max-width:600px){html:root body.night .hx .hx-btns .hx-btn:not(#_){width:100%!important;flex:1 1 100%}}
+
+/* ================= v5.3: больше белого, оранжевый — лёгким акцентом ================= */
+/* оранжевая заливка — только у главного действия на экране */
+html:root body.night .topbar .v3-loginbtn:not(#_){background:transparent!important;border:1px solid var(--m-line)!important;color:var(--m-ink)!important;-webkit-text-fill-color:var(--m-ink)!important}
+html:root body.night .topbar .v3-loginbtn:not(#_):hover{border-color:var(--o)!important;background:transparent!important}
+/* второстепенные — тонкая серая линия, тёмный текст; оранжевый только при наведении */
+html:root body.night :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.nbtn.ghost):not(#_),
+html:root body.night .hx .hx-btns .hx-btn.hx-btn-g:not(#_){border:1px solid var(--m-line)!important;color:var(--m-ink)!important;-webkit-text-fill-color:var(--m-ink)!important;background:transparent!important}
+html:root body.night :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.nbtn.ghost):not(#_) *{color:var(--m-ink)!important;-webkit-text-fill-color:var(--m-ink)!important}
+html:root body.night :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.nbtn.ghost):not(#_):hover,
+html:root body.night .hx .hx-btns .hx-btn.hx-btn-g:not(#_):hover{border-color:var(--o)!important;background:transparent!important}
+/* телефон — тихая ссылка */
+html:root body.night .hx .hx-call .hx-num:not(#_),html:root body.night .hx-num:not(#_){border:0!important;padding:0!important;min-height:0!important;background:transparent!important;color:var(--m-ink)!important;-webkit-text-fill-color:var(--m-ink)!important}
+html:root body.night .hx-num:not(#_) *{color:var(--m-ink)!important;-webkit-text-fill-color:var(--m-ink)!important}
+html:root body.night .hx-num:not(#_) svg{stroke:var(--o)!important}
+/* круглые иконки — тонкая серая линия */
+html:root body.night :is(.view-close,.close-button,.v3-theme):not(#_){border:1px solid var(--m-line)!important;color:var(--m-ink)!important}
+html:root body.night :is(.view-close,.close-button,.v3-theme):not(#_) svg{stroke:var(--m-ink)!important;color:var(--m-ink)!important}
+html:root body.night :is(.view-close,.close-button,.v3-theme):not(#_):hover{border-color:var(--o)!important;background:transparent!important}
+html:root body.night .rb-btn:not(#_){border:1px solid var(--m-line)!important}
+html:root body.night .rb-btn:not(#_) svg,html:root body.night .rb-btn:not(#_) svg *{stroke:var(--m-ink)!important;color:var(--m-ink)!important}
+/* выбор — выбранное отмечено тонкой оранжевой линией, текст тёмный, без заливки */
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button,.unit-switch .unit-choice,.em-sc button):not(#_):is(.on,.active,[aria-pressed=true],[aria-selected=true],[aria-checked=true]){background:transparent!important;color:var(--m-ink)!important;border-color:var(--o)!important;font-weight:600!important}
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.jm-chip,.tl-seg button,.hx-pick button,.unit-switch .unit-choice,.em-sc button):not(#_):hover{border-color:color-mix(in srgb,var(--o) 55%,var(--m-line))!important}
+/* галочки: пустые — серые, отмеченные — оранжевые */
+html:root body.night input[type=checkbox]:not([role=switch]):not(.sw):not(#_),html:root body.night input[type=radio]:not(#_){border-color:color-mix(in srgb,var(--m-mut) 60%,transparent)!important}
+html:root body.night input[type=checkbox]:not([role=switch]):not(.sw):not(#_):checked,html:root body.night input[type=radio]:not(#_):checked{border-color:var(--o)!important}
+/* воздух */
+html:root body.night:not(#_){line-height:1.55}
+html:root body.night :is(.tl-card,.v3-card,.v3c-card,.k,.hq,.service-card,.case-card,.kb-card,.em-card,.cx-route,.v3c-params):not(#_){padding:clamp(20px,3vw,32px)!important}
+html:root body.night :is(.tl-grid,.v3-calc-grid):not(#_){gap:clamp(16px,2.4vw,28px)!important}
+html:root body.night .tl-form:not(#_){gap:14px 16px!important}
+html:root body.night .pg-h:not(#_),html:root body.night .tl-h:not(#_){margin-bottom:clamp(20px,3vw,36px)!important}
+html:root body.night :is(.v3-card,.v3c-card,.k,.hq,.tl-card,.service-card,.case-card,.kb-card,.cx-route,.em-card):not(#_){border-color:color-mix(in srgb,var(--m-line) 75%,transparent)!important;border-radius:22px!important}
