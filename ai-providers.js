@@ -6,12 +6,12 @@
 const RES = require('./resilience');
 
 const PROVIDERS = {
+  gemini: { env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_AI_API_KEY'], files: true, label: 'Gemini' },
   openai: { env: ['OPENAI_API_KEY'], files: true, label: 'OpenAI' },
   anthropic: { env: ['ANTHROPIC_API_KEY', 'CLAUDE_API_KEY'], files: true, label: 'Claude' },
-  gemini: { env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_AI_API_KEY'], files: true, label: 'Gemini' },
+  groq: { env: ['GROQ_API_KEY'], files: false, label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'GROQ_MODEL', def: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'] },
   deepseek: { env: ['DEEPSEEK_API_KEY', 'DEEPSEAK_API_KEY'], files: false, label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'DEEPSEEK_MODEL', def: 'deepseek-chat' },
   openrouter: { env: ['OPENROUTER_API_KEY'], files: false, label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'OPENROUTER_MODEL', def: 'openrouter/auto' },
-  groq: { env: ['GROQ_API_KEY'], files: false, label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'GROQ_MODEL', def: 'llama-3.3-70b-versatile' },
   mistral: { env: ['MISTRAL_API_KEY'], files: false, label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'MISTRAL_MODEL', def: 'mistral-large-latest' },
   yandex: { env: ['YANDEX_API_KEY'], files: false, label: 'YandexGPT' },
   gigachat: { env: ['GIGACHAT_API_KEY'], files: false, label: 'GigaChat' }
@@ -57,10 +57,18 @@ const CALL = {
       const d = c.type === 'input_image' ? dataUrl(c.image_url) : c.type === 'input_file' ? dataUrl(c.file_data) : null;
       return d ? { inline_data: { mime_type: d.mime, data: d.b64 } } : { text: String(c.text || '') };
     }) }));
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-    const d = await post('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { 'x-goog-api-key': key },
-      Object.assign({ contents, generationConfig: { maxOutputTokens: o.maxTokens || 4000 } }, sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}), o.ms);
-    return ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('').trim();
+    // бесплатный уровень Google: модели Flash; «-latest» — всегда актуальная, без ручной смены названий
+    const models = [...new Set([process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean))];
+    let last;
+    for (const model of models) {
+      try {
+        const d = await post('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { 'x-goog-api-key': key },
+          Object.assign({ contents, generationConfig: { maxOutputTokens: o.maxTokens || 4000 } }, sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}), o.ms);
+        const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('').trim();
+        if (t) return t; last = new Error('пустой ответ');
+      } catch (e) { last = e; if (e.status === 401 || e.status === 403) break; }
+    }
+    throw last;
   },
   async yandex(key, input, o) {
     const d = await post('https://llm.api.cloud.yandex.net/foundationModels/v1/completion', { Authorization: 'Api-Key ' + key },
@@ -71,8 +79,14 @@ const CALL = {
 };
 async function compat(id, key, input, o) {
   const P = PROVIDERS[id];
-  const d = await post(P.url, { Authorization: 'Bearer ' + key }, { model: process.env[P.model] || P.def, max_tokens: o.maxTokens || 4000, messages: textOnly(input) }, o.ms);
-  return String((((d.choices || [])[0] || {}).message || {}).content || '').trim();
+  const models = [...new Set([process.env[P.model]].concat(P.def).filter(Boolean))]; let last;
+  for (const model of models) {
+    try {
+      const d = await post(P.url, { Authorization: 'Bearer ' + key }, { model, max_tokens: o.maxTokens || 4000, messages: textOnly(input) }, o.ms);
+      const t = String((((d.choices || [])[0] || {}).message || {}).content || '').trim(); if (t) return t; last = new Error('пустой ответ');
+    } catch (e) { last = e; if (e.status === 401 || e.status === 403 || e.status === 429) break; }
+  }
+  throw last;
 }
 
 // openai — функция сервера (responsesRequest с перебором моделей), чтобы не дублировать её логику
