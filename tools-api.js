@@ -141,7 +141,7 @@ async function moscowCargo(q) {
   const r = await request('https://www.moscow-cargo.com/intapi/calculate-v2', { method: 'POST', body: body.toString(), timeout: 20000, ipv4: true, headers: { cookie, 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', 'x-requested-with': 'XMLHttpRequest', 'x-csrf-token': tok, referer: MC_URL, origin: 'https://www.moscow-cargo.com' } });
   const j = JSON.parse(r.buf.toString('utf8'));
   if (j.errorcode !== 0 || !Array.isArray(j.data)) throw new Error(j.message || 'Москва Карго не посчитала');
-  const lines = j.data.map(x => ({ name: String(x.contrName || '').trim(), sum: Math.round(Number(x.finalSum) * 100) / 100 })).filter(x => x.name);
+  const lines = j.data.map(x => ({ g: /обработ|хранен/i.test(x.contrName || '') && !/данных/i.test(x.contrName || '') ? 'main' : 'extra', name: String(x.contrName || '').trim(), sum: Math.round(Number(x.finalSum) * 100) / 100 })).filter(x => x.name);
   return { ok: true, terminal: 'mc', source: 'moscow-cargo.com', live: true, vatIncluded: true, lines, total: Math.round(lines.reduce((s, x) => s + x.sum, 0) * 100) / 100 };
 }
 // дни хранения: со следующего дня после прибытия по день выдачи включительно
@@ -169,43 +169,48 @@ const MC_AIR = {
 MC_AIR.JD = MC_AIR.GS = MC_AIR.HU;
 function mcTariff(q) {
   const A = MC_AIR[q.airline] || MC_AIR.OTHER, cat = q.category || 'general', lines = [];
-  if (A.incl) lines.push({ name: 'Наземная обработка — входит в стоимость перевозки', sum: 0 });
-  else { const H = A.h[cat] || A.h.general; lines.push({ name: 'Наземная обработка (' + H[0].toFixed(2).replace('.', ',') + ' ₽/кг, физ. вес)', sum: Math.max(H[1], H[0] * q.weight) }); }
+  if (A.incl) lines.push({ g: 'main', name: 'Наземная обработка', sum: 0, text: 'входит в стоимость перевозки' });
+  else { const H = A.h[cat] || A.h.general; lines.push({ g: 'main', name: 'Наземная обработка', sum: Math.max(H[1], H[0] * q.weight) }); }
   const all = dayList(q.from, q.to), special = !['general', 'dangerous'].includes(cat) && !A.flat;
   const free = special ? 0 : Math.max(0, A.free - 1 + (A.a16 && q.after16 ? 1 : 0)); // день размещения уже не входит в dayList
   const paid = all.slice(free), cw = q.chargeable || q.weight;
+  let stor = 0;
   if (paid.length) {
     let rate, min;
     if (A.flat) { rate = () => 14.32; min = 821.11; }
     else if (special) { const r = cat === 'valuable' ? MC_STD_ST.valuable : cat === 'animals' ? MC_STD_ST.animals : MC_STD_ST.cool; rate = () => r[0]; min = r[1]; }
     else { rate = (i) => (i + 1 <= 5 ? 14.32 : 25.19); min = 821.11; }
-    lines.push({ name: 'Хранение, ' + paid.length + ' сут. (платный вес)', sum: Math.max(min, paid.reduce((s, _, i) => s + rate(i) * cw, 0)) });
+    stor = Math.max(min, paid.reduce((s, _, i) => s + rate(i) * cw, 0));
   }
-  lines.push({ name: 'Извещение о прибытии груза', sum: 594.22 }, { name: 'Сбор за обработку данных о товарах МВЛ по прилёту', sum: 1017 });
-  if (q.load) lines.push({ name: 'Погрузо-разгрузочные работы', sum: Math.max(1214.69, 6.06 * q.weight) });
+  lines.push({ g: 'main', name: 'Хранение груза', sum: stor });
+  lines.push({ g: 'extra', name: 'Извещение о прибытии груза', sum: 594.22 }, { g: 'extra', name: 'Сбор за обработку данных о товарах МВЛ по прилёту', sum: 1017 });
+  if (q.load) lines.push({ g: 'extra', name: 'Погрузо-разгрузочные работы', sum: Math.max(1214.69, 6.06 * q.weight) });
   const net = lines.reduce((s, x) => s + x.sum, 0);
-  return { ok: true, terminal: 'mc', airline: A.name, freeDays: A.free, source: 'тарифам Москва Карго для рейсов: ' + A.name, live: false, vatIncluded: true, lines: lines.filter(x => x.sum > 0 || A.incl).map(x => ({ name: x.name, sum: money(x.sum * (1 + VAT / 100)) })), total: money(net * (1 + VAT / 100)) };
+  return { ok: true, terminal: 'mc', airline: A.name, freeDays: A.free, source: 'тарифам Москва Карго для рейсов: ' + A.name, live: false, vatIncluded: true, lines: lines.map(x => ({ g: x.g, text: x.text, name: x.name, sum: money(x.sum * (1 + VAT / 100)) })), total: money(net * (1 + VAT / 100)) };
 }
 // Шереметьево-Карго, тарифы МВЛ с 01.11.2026 (без НДС)
 function sherTariff(q) {
   const H = { general: [34.56, 2724], perishable: [41.76, 4392], dangerous: [41.76, 4392], valuable: [79.86, 10186], animals: [45.96, 4392] }[q.category] || [34.56, 2724];
-  const lines = [{ name: 'Формальности госорганов (импорт), за накладную', sum: 995 }, { name: 'Наземная обработка груза', sum: Math.max(H[1], H[0] * q.weight) }];
+  const lines = [{ g: 'main', name: 'Обработка', sum: Math.max(H[1], H[0] * q.weight) }];
   // бесплатно двое суток, не считая дня уведомления и выходных сразу после него; скоропорт — платно со следующего дня
   let days = dayList(q.from, q.to);
   if (q.category !== 'perishable') { while (days.length && [0, 6].includes(days[0].getUTCDay())) days.shift(); }
   const free = q.category === 'perishable' ? 0 : 2, paid = days.slice(free);
+  let stor = 0;
   if (paid.length) {
     let sum = 0, min = 815;
     if (q.category === 'valuable') { min = 2040; paid.forEach((_, i) => { sum += (i + 1 <= 5 ? 396 : 612) * Math.max(1, q.places || 1); }); }
     else if (q.category === 'perishable') { min = 1950; paid.forEach((_, i) => { sum += (i + 1 <= 2 ? 14.88 : 25.15) * q.weight; }); }
     else { const r1 = q.category === 'dangerous' ? 14.88 : 14.25; paid.forEach((_, i) => { sum += (i + 1 <= 5 ? r1 : 25.15) * q.weight; }); }
-    lines.push({ name: 'Хранение, ' + paid.length + ' сут.', sum: Math.max(min, sum) });
+    stor = Math.max(min, sum);
   }
-  if (q.load) lines.push({ name: 'Погрузочно-разгрузочные работы', sum: Math.max(1248, 6 * q.weight) });
-  if (q.coordination) lines.push({ name: 'Координация обслуживания импортного груза', sum: 1620 });
-  if (q.inspection) lines.push({ name: 'Такелажные работы при таможенном досмотре', sum: Math.max(1248, 6 * q.weight) });
+  lines.push({ g: 'main', name: 'Хранение', sum: stor });
+  lines.push({ g: 'extra', name: 'Погран.тамож.формальности (1AWB)', sum: 995 }, { g: 'extra', name: 'Телеграмма (1AWB)', sum: 500 });
+  if (q.load) lines.push({ g: 'extra', name: 'Дополнительная погрузка в ТС', sum: Math.max(1248, 6 * q.weight) });
+  if (q.inspection) lines.push({ g: 'extra', name: 'Возврат с досмотра', sum: Math.max(468, 4.68 * q.weight) });
+  if (q.coordination) lines.push({ g: 'extra', name: 'Координация обслуживания импортного груза', sum: 1620 });
   const net = lines.reduce((s, x) => s + x.sum, 0);
-  return { ok: true, terminal: 'sher', source: 'тарифам Шереметьево-Карго МВЛ с 01.11.2026', live: false, vatIncluded: true, lines: lines.map(x => ({ name: x.name, sum: money(x.sum * (1 + VAT / 100)) })), total: money(net * (1 + VAT / 100)) };
+  return { ok: true, terminal: 'sher', source: 'тарифам Шереметьево-Карго МВЛ с 01.11.2026', live: false, vatIncluded: true, lines: lines.map(x => ({ g: x.g, name: x.name, sum: money(x.sum * (1 + VAT / 100)) })), total: money(net * (1 + VAT / 100)) };
 }
 
 // ---------- авианакладная в Шереметьево-Карго

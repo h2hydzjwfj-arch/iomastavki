@@ -142,7 +142,7 @@
         }).join('');
         box.innerHTML = '<div class="tq-h">Терминальные в аэропорту прибытия</div>' +
           '<table class="tq-t"><thead><tr><th>Терминал</th><th>Терминальные, с НДС</th>' + (freight ? '<th>Итого с перевозкой</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
-          '<p class="tq-note">Обработка ' + k.w + ' кг, хранение по платному весу ' + Math.round(k.ch) + ' кг при выдаче в бесплатный срок. Терминал зависит от авиакомпании; точнее — в «Инструменты → Терминальные в Шереметьево».' + (freight ? '' : ' Итог с перевозкой появится, когда ставка будет в рублях.') + '</p>';
+          '<p class="tq-note">При выдаче в бесплатный срок хранения. Терминал определяет авиакомпания.</p>';
       }).catch(function () { busy = false; box.remove(); });
   }
   new MutationObserver(function () { setTimeout(render, 150); }).observe(res, { childList: true, subtree: true });
