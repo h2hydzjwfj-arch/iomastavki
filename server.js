@@ -210,11 +210,37 @@ function auth(req, res, next) {
 }
 
 // Страница всегда свежая, скрипты и стили кэшируются на час (в index.html они подключаются с ?v=...).
-app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(ROOT, 'index.html'), { cacheControl: false }); });
+// SEO: у каждого раздела свой заголовок, описание и canonical; коды подтверждения Яндекса и Google — из Render
+const PAGE_SEO = {
+  '/': ['Доставка грузов из Китая в Россию под ключ — iomastavka', 'Доставка грузов из Китая и Азии в Россию: авто, ЖД, море, авиа. Выкуп и оплата поставщику, растаможка и сертификация, груз на вашем складе. Расчёт ставки онлайн.'],
+  '/raschet': ['Расчёт доставки из Китая — калькулятор ставок | iomastavka', 'Посчитайте стоимость и срок доставки груза из Китая в Россию: авто, ЖД, море, авиа, сборные и целые партии.'],
+  '/uslugi': ['Услуги: доставка, выкуп, растаможка грузов из Китая | iomastavka', 'Доставка из Китая под ключ, оплата поставщику, таможенное оформление, сертификация, сборные грузы.'],
+  '/kejsy': ['Кейсы доставки из Китая | iomastavka', 'Примеры перевозок из Китая в Россию: маршруты, сроки, решения.'],
+  '/tnved': ['Проверка кода ТН ВЭД: пошлина, НДС, сертификаты | iomastavka', 'Проверьте код ТН ВЭД: ставка пошлины, НДС, маркировка и разрешительные документы.'],
+  '/novosti': ['Новости ВЭД и логистики Китай — Россия | iomastavka', 'Свежие новости ВЭД, таможни и логистики из Китая в Россию.'],
+  '/zayavka': ['Оставить заявку на доставку из Китая | iomastavka', 'Опишите груз — менеджер посчитает ставку и срок доставки из Китая.'],
+  '/otsledit': ['Отследить груз | iomastavka', 'Статус вашего груза из Китая.']
+};
+let INDEX_HTML = null;
+function renderIndex(p) {
+  if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const site = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
+  const [title, desc] = PAGE_SEO[p] || PAGE_SEO['/'];
+  const e = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const ver = [process.env.YANDEX_VERIFICATION && `<meta name="yandex-verification" content="${e(process.env.YANDEX_VERIFICATION)}">`, process.env.GOOGLE_SITE_VERIFICATION && `<meta name="google-site-verification" content="${e(process.env.GOOGLE_SITE_VERIFICATION)}">`].filter(Boolean).join('');
+  const noindex = /^\/(vhod|kabinet|rabota|akkaunt)$/.test(p);
+  return INDEX_HTML.replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
+    .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
+    .replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="${noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${e(title)}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(site + p)}">`);
+}
+app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.type('html').send(renderIndex('/')); });
 // Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
 const PAGE_PATHS = ['/raschet', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn'];
 app.get('/assistent', (req, res) => res.redirect(301, '/')); // ИИ-ассистент убран: вместо него — робот-помощник администратора
-app.get(PAGE_PATHS, (req,res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(ROOT, 'index.html'), { cacheControl: false }); });
+app.get(PAGE_PATHS, (req,res) => { res.set('Cache-Control', 'no-cache'); res.type('html').send(renderIndex(req.path)); });
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
 app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
 app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
@@ -229,7 +255,7 @@ app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, max-ag
 for (const f of ['i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'etrn-my.js', 'home-quick.js', 'etrn.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 app.get('/robots.txt', (req,res) => { res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE_URL}/sitemap.xml\n`); });
-app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(['/', '/raschet', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/etrn', '/zayavka'].concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
+app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(['/', '/raschet', '/uslugi', '/kejsy', '/tnved', '/novosti', '/gid', '/etrn', '/zayavka'].concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
 let seoPages = null;
 // Почему хранилище не подключилось — без значений ключей, только что не так (видно в проверке сайта и в «Работе»).
 let cloudError = '';
@@ -630,7 +656,9 @@ app.get('/api/rates/recommend', (req,res) => {
   const prices=matches.filter(r=>Number.isFinite(Number(r.rate))).map(r=>Number(r.rate));
   const isAdmin = portal.roleOf(req).role === 'admin';
   // Гостям и клиентам — только ориентир: без названий агентов, контактов и внутренних заметок.
-  const shown = isAdmin ? matches : matches.map(r => ({ from: r.from, to: r.to, mode: r.mode, rate: r.rate, currency: r.currency, basis: r.basis, container: r.container, transitDays: r.transitDays, company: '', notes: '', approximate: true }));
+  // Гостям и клиентам ставки агентов (себестоимость) не отдаём совсем — цену для них считает /api/estimate
+  if (!isAdmin) return res.json({ ok: true, matches: [], range: null });
+  const shown = matches;
   res.json({ok:true,matches:shown,range:prices.length?{min:Math.min(...prices),max:Math.max(...prices),currency:matches.find(r=>Number.isFinite(Number(r.rate)))?.currency||'RUB'}:null});
 });
 app.put('/api/rates', auth, (req,res) => {
