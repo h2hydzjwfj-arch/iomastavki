@@ -46,10 +46,10 @@ app.use(['/api/rates/import', '/api/rates/import-text', '/api/agents/import'], i
 // контакты и ставки агентов, — только администратору.
 const cloud = require('./cloud').createCloud();
 // Лучшая ставка из базы для КП (тот же подбор, что и в /api/rates/recommend).
-function bestRate({ from, to, mode, distance }) {
+function bestRate({ from, to, mode, distance, container }) {
   const db = ensureRateDb();
   const m = db.records.map(r => ({ ...r, _score: routeScore(r, from, to, mode, Number.isFinite(distance) ? distance : null) }))
-    .filter(r => rateRouteMatches(r, from, to, mode) && r.rate != null && Number.isFinite(Number(r.rate)) && Number(r.rate) > 0)
+    .filter(r => (!container || String(r.container || '').includes(container)) && rateRouteMatches(r, from, to, mode) && r.rate != null && Number.isFinite(Number(r.rate)) && Number(r.rate) > 0)
     .sort((a, b) => b._score - a._score || new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
   return m[0] || null;
 }
@@ -97,7 +97,13 @@ const RATE_CITY_ALIASES = Object.freeze({
   'st petersburg': 'saint petersburg', '圣彼得堡': 'saint petersburg',
   'екатеринбург': 'yekaterinburg', 'yekaterinburg': 'yekaterinburg', '叶卡捷琳堡': 'yekaterinburg',
   'новосибирск': 'novosibirsk', 'novosibirsk': 'novosibirsk', '新西伯利亚': 'novosibirsk',
-  'минск': 'minsk', 'minsk': 'minsk', '明斯克': 'minsk'
+  'минск': 'minsk', 'minsk': 'minsk', '明斯克': 'minsk',
+  'тяньцзинь': 'tianjin', 'синган': 'tianjin', 'tianjin': 'tianjin', '天津': 'tianjin',
+  'шэньчжэнь': 'shenzhen', 'шеньчжень': 'shenzhen', 'shenzhen': 'shenzhen', '深圳': 'shenzhen',
+  'иу': 'yiwu', 'yiwu': 'yiwu', '义乌': 'yiwu', 'чэнду': 'chengdu', 'chengdu': 'chengdu', '成都': 'chengdu',
+  'сиань': 'xian', "xi'an": 'xian', 'xian': 'xian', '西安': 'xian', 'чанша': 'changsha', 'changsha': 'changsha', '长沙': 'changsha',
+  'шэньян': 'shenyang', 'shenyang': 'shenyang', '沈阳': 'shenyang', 'пекин': 'beijing', 'beijing': 'beijing', '北京': 'beijing',
+  'гуанчжоу': 'guangzhou', 'guangzhou': 'guangzhou', '广州': 'guangzhou', 'маньчжурия': 'manzhouli', 'manzhouli': 'manzhouli', '满洲里': 'manzhouli'
 });
 function canonicalRateCity(value) {
   const s = normalizeText(value).split(/[;,]/, 1)[0].trim().replace(/\s+/g, ' ');
@@ -158,13 +164,27 @@ function mergeRateRecords(records, sourceLabel='manual') {
   const db=ensureRateDb(); const now=new Date().toISOString();
   const incoming=(records||[]).filter(x=>x&&typeof x==='object').map(x=>({...x, source:x.source||sourceLabel, updatedAt:now}));
   for(const rec of incoming){
-    const key=[normalizeText(rec.company),normalizeText(rec.from),normalizeText(rec.to),normalizeText(rec.mode),normalizeText(rec.incoterms),String(rec.weightKg||''),String(rec.volumeM3||'')].join('|');
-    const idx=db.records.findIndex(old=>[normalizeText(old.company),normalizeText(old.from),normalizeText(old.to),normalizeText(old.mode),normalizeText(old.incoterms),String(old.weightKg||''),String(old.volumeM3||'')].join('|')===key);
+    const key=[normalizeText(rec.company),normalizeText(rec.from),normalizeText(rec.to),normalizeText(rec.mode),normalizeText(rec.incoterms),String(rec.weightKg||''),String(rec.volumeM3||''),normalizeText(rec.container)].join('|');
+    const idx=db.records.findIndex(old=>[normalizeText(old.company),normalizeText(old.from),normalizeText(old.to),normalizeText(old.mode),normalizeText(old.incoterms),String(old.weightKg||''),String(old.volumeM3||''),normalizeText(old.container)].join('|')===key);
     if(idx>=0) db.records[idx]={...db.records[idx],...rec,updatedAt:now}; else db.records.push(rec);
   }
   db.records=db.records.slice(-MAX_RATE_RECORDS); db.updatedAt=now; saveRates(db); return {db, added:incoming.length};
 }
 
+// Пакеты ставок из репозитория (rates-seed/*.json): применяются один раз, отметка — в самой базе ставок.
+function applyRateSeeds() {
+  const dir = path.join(ROOT, 'rates-seed'); let files = [];
+  try { files = fs.readdirSync(dir).filter(f => /\.json$/.test(f)).sort(); } catch { return; }
+  for (const f of files) {
+    try {
+      const pack = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), name = pack.name || f;
+      const db = ensureRateDb(); if ((db.appliedSeeds || []).includes(name)) continue;
+      const res = mergeRateRecords(pack.records || [], name);
+      res.db.appliedSeeds = [...(res.db.appliedSeeds || []), name]; saveRates(res.db);
+      console.log('Ставки: добавлен пакет', name, '—', (pack.records || []).length);
+    } catch (e) { console.error('Ставки: пакет', f, e.message); }
+  }
+}
 function saveRates(data) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(RATES_FILE, JSON.stringify(data, null, 2), 'utf8');
@@ -803,6 +823,7 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
       // Бесплатный Supabase ставит проект на паузу после недели тишины — раз в 12 часов обращаемся к нему.
       setInterval(() => { cloud.get('state/portal.json').catch(() => {}); }, 12 * 60 * 60 * 1000).unref();
     } else console.warn('Хранилище: локальные файлы. На бесплатном Render они стираются при перезапуске — подключите Supabase.');
+    applyRateSeeds();
     await portal.store.init();
     await portal.tnved.init();
     portal.setEnvAdminCheck(verifyPassword);
