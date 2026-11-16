@@ -15,14 +15,14 @@
   }
   var I = {
     user: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20a7.5 7.5 0 0115 0"/>', gear: '<path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
-    wallet: '<path d="M3 7a2 2 0 012-2h13v4M3 7v11a2 2 0 002 2h15V9H5a2 2 0 01-2-2zM16 14.5h.01"/>', pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>', robot: '<rect x="5" y="8" width="14" height="11" rx="4"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M10 16h4"/>',
+    wallet: '<path d="M3 7a2 2 0 012-2h13v4M3 7v11a2 2 0 002 2h15V9H5a2 2 0 01-2-2zM16 14.5h.01"/>', pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>', robot: '<rect x="5" y="8" width="14" height="11" rx="4"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M10 16h4"/>',
     box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/>', bell: '<path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2 2 0 004 0"/>', out: '<path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 16l-4-4 4-4M6 12h10"/>', chev: '<path d="M6 9l6 6 6-6"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>'; }
   var btn, menu, me = { name: '', email: '' }, loaded = '';
 
   function items() {
-    if (role() === 'admin') return [['profile', 'user', 'Профиль и пароль'], ['company', 'gear', 'Настройки компании'], ['wallet', 'wallet', 'Мои средства'], ['site', 'pulse', 'Состояние сайта'], ['robot', 'robot', 'Робот-помощник'], ['-'], ['out', 'out', 'Выйти']];
+    if (role() === 'admin') return [['profile', 'user', 'Профиль и пароль'], ['company', 'gear', 'Настройки компании'], ['wallet', 'wallet', 'Мои средства'], ['edit', 'pen', 'Редактировать сайт'], ['site', 'pulse', 'Состояние сайта'], ['robot', 'robot', 'Робот-помощник'], ['-'], ['out', 'out', 'Выйти']];
     return [['ships', 'box', 'Мои грузы'], ['profile', 'user', 'Профиль'], ['notify', 'bell', 'Уведомления'], ['-'], ['out', 'out', 'Выйти']];
   }
   function draw() {
@@ -49,6 +49,7 @@
   function pick(e) {
     var b = e.target.closest('[data-am]'); if (!b) return; var k = b.dataset.am; close();
     if (k === 'out') { var lo = document.getElementById('logoutButton'); if (lo) lo.click(); else fetch('/api/logout', { method: 'POST' }).finally(function () { location.href = '/'; }); return; }
+    if (k === 'edit') { if (window.IOMA_EDIT) window.IOMA_EDIT.toggle(); return; }
     if (k === 'profile') return profile();
     if (k === 'site' || k === 'notify') return go('accountView');
     if (k === 'ships') return go('cabinetView');
