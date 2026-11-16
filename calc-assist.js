@@ -139,7 +139,7 @@
         if (!d.ok || !d.terminals) { box.innerHTML = '<p class="tq-note">Терминальные не посчитались — откройте «Инструменты → Терминальные в Шереметьево».</p>'; return; }
         var rubEl = res.querySelector('.v3c-rub'), freight = rubEl ? num((rubEl.textContent.match(/≈\s*([\d\s ,.]+)₽/) || [])[1]) : 0;
         var rows = d.terminals.map(function (t) {
-          return '<tr><td>' + t.name + '</td><td>' + money(t.total) + '</td>' + (freight ? '<td><b>' + money(freight + t.total) + '</b></td>' : '') + '</tr>';
+          return '<tr><td>' + t.name + '</td><td data-l="Терминальные, с НДС">' + money(t.total) + '</td>' + (freight ? '<td data-l="Итого с перевозкой"><b>' + money(freight + t.total) + '</b></td>' : '') + '</tr>';
         }).join('');
         box.innerHTML = '<div class="tq-h">Терминальные в аэропорту прибытия</div>' +
           '<table class="tq-t"><thead><tr><th>Терминал</th><th>Терминальные, с НДС</th>' + (freight ? '<th>Итого с перевозкой</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
