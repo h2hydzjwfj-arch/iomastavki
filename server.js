@@ -99,7 +99,7 @@ const RATE_CITY_ALIASES = Object.freeze({
   'екатеринбург': 'yekaterinburg', 'yekaterinburg': 'yekaterinburg', '叶卡捷琳堡': 'yekaterinburg',
   'новосибирск': 'novosibirsk', 'novosibirsk': 'novosibirsk', '新西伯利亚': 'novosibirsk',
   'минск': 'minsk', 'minsk': 'minsk', '明斯克': 'minsk',
-  'тяньцзинь': 'tianjin', 'синган': 'tianjin', 'tianjin': 'tianjin', '天津': 'tianjin',
+  'тяньцзинь': 'tianjin', 'синьган (ксинган)': 'xingang', 'синьган': 'xingang', 'синган': 'xingang', 'ксинган': 'xingang', 'ксинганг': 'xingang', 'xingang': 'xingang', 'магадан': 'magadan', 'magadan': 'magadan', 'tianjin': 'tianjin', '天津': 'tianjin',
   'шэньчжэнь': 'shenzhen', 'шеньчжень': 'shenzhen', 'shenzhen': 'shenzhen', '深圳': 'shenzhen',
   'иу': 'yiwu', 'yiwu': 'yiwu', '义乌': 'yiwu', 'чэнду': 'chengdu', 'chengdu': 'chengdu', '成都': 'chengdu',
   'сиань': 'xian', "xi'an": 'xian', 'xian': 'xian', '西安': 'xian', 'чанша': 'changsha', 'changsha': 'changsha', '长沙': 'changsha',
@@ -108,7 +108,7 @@ const RATE_CITY_ALIASES = Object.freeze({
 });
 function canonicalRateCity(value) {
   const s = normalizeText(value).split(/[;,]/, 1)[0].trim().replace(/\s+/g, ' ');
-  return RATE_CITY_ALIASES[s] || s;
+  return RATE_CITY_ALIASES[s] || RATE_CITY_ALIASES[s.replace(/\s*\(.*\)\s*/g, '')] || s;
 }
 function rateCityMatches(recordCity, requestedCity) {
   const a = canonicalRateCity(recordCity), b = canonicalRateCity(requestedCity);

@@ -31,6 +31,7 @@ function mergeTariffs(saved) {
   return t;
 }
 const r10 = n => Math.max(10, Math.round(n / 10) * 10);
+const SEA_ONLY = /магадан|петропавловск|камчат|анадыр|певек|билибино|чукот|охотск|северо-курильск|эгвекинот|провидени/;
 // КП на условиях FOB: агент сам пишет, сколько добавить для EXW/FCA («EXW/FCA = FOB + 600 $»)
 // доставка по Китаю до пункта из КП, если ставки из города клиента нет: 500–700 $ (берём 600 $); у FOB-ставок её покрывает «FOB + N $»
 function inlandCn(b) { return b && b.viaHub && !fobToExw(b) ? 600 : 0; }
@@ -79,12 +80,17 @@ function estimate(q, t, baseRate) {
     if (s && Number(s.rate) > 0 && String(s.currency || 'USD').toUpperCase() === 'USD') {
       const total = Number(s.rate) + fobToExw(s) + inlandCn(s) + (Number(s.plusRub) || 0) / q.usdRub;
       out.push({ kind: 'fcl_sea', mode: 'sea', price: r10(total * n * dgK), currency: 'USD', days: [30, 45], source: 'base', units: n,
-        note: `Море до ДВ ${Math.round(Number(s.rate))} $` + (s.plusRub ? ` + ЖД ${Math.round(s.plusRub).toLocaleString('ru-RU')} ₽` : '') + (fobToExw(s) && !s.viaHub ? ` + забор ${fobToExw(s)} $` : '') + ' · по КП агента' + viaNote(s) });
+        note: `${s.seaLabel || 'Море до ДВ'} ${Math.round(Number(s.rate))} $` + (s.plusRub ? ` + ${s.plusRubLabel || 'ЖД'} ${Math.round(s.plusRub).toLocaleString('ru-RU')} ₽` : '') + (fobToExw(s) && !s.viaHub ? ` + забор ${fobToExw(s)} $` : '') + ' · по КП агента' + viaNote(s) });
     }
   }
   if (V >= 25 || W >= 8000) {
     const n = Math.max(1, Math.ceil(Math.max(V / t.ftl_auto.capM3, W / t.ftl_auto.capKg)));
     add('ftl_auto', t.ftl_auto.price * n, { units: n, note: n > 1 ? `${n} машины` : 'Машина целиком' });
+  }
+  // Магадан, Камчатка, Чукотка: дорог и ЖД с материка нет — только море из Владивостока (или авиа), дальше авто по городу
+  if (SEA_ONLY.test(String(q.to || '').toLowerCase())) {
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].mode === 'auto' || out[i].mode === 'rail') out.splice(i, 1);
+    out.forEach(o => { if (o.mode === 'sea' && !/Владивосток|Магадан/.test(o.note || '')) o.note = (o.note ? o.note + ' · ' : '') + 'морем через Владивосток, далее авто до адреса'; });
   }
   if (!out.length) return { ok: false, error: 'Для такого груза нужен индивидуальный расчёт — оставьте заявку' };
   // метки: дешевле, быстрее, оптимально (цена с поправкой на срок)
