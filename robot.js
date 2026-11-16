@@ -125,7 +125,8 @@ const AI_PROMPT = `Ты — робот-помощник администрато
 Определи, что это, и верни ТОЛЬКО JSON без markdown: {"items":[...]} — элементы любых видов (обычно один-два):
 {"kind":"agent","data":{"company":"","contact":"","phone":"","email":"","wechat":"","site":"","transport":"Авиа, Авто, ЖД, Море — через запятую","notes":""}} — новый агент/экспедитор и его контакты;
 {"kind":"rates","data":{"company":"агент","from":"город отправления","to":"город назначения","mode":"air|auto|rail|sea|","rates":[{"rate":число,"currency":"USD|CNY|EUR|RUB","basis":"weight|volume|container|shipment","unit":"кг|м³|контейнер|машина|партия","container":"","transitDays":"","validUntil":"ГГГГ-ММ-ДД или пусто","minCharge":число или null,"quote":"кусок текста со ставкой"}]}} — КП агента со ставками;
-{"kind":"cargo","data":{"cargo":"что за груз","from":"","to":"","weight":кг,"volume":м³,"places":число,"dims":"Д×Ш×В с единицами","mode":"air|auto|rail|sea|","note":""}} — груз клиента для заявки;
+{"kind":"cargo","data":{"cargo":"что за груз, коротко по-русски (мешки, сумки, станки…)","from":"","to":"","weight":кг брутто,"net":кг нетто,"volume":м³,"places":число мест,"packing":"упаковка: мешки, коробки, паллеты…","dims":"Д×Ш×В см одного места или по типам мест через «; »","invoice":сумма инвойса,"currency":"USD|CNY|EUR|RUB","incoterms":"EXW|FOB|…","hs":"коды ТН ВЭД через запятую","seller":"поставщик","mode":"air|auto|rail|sea|","note":""}} — груз: из сообщения или из документа (инвойс, упаковочный лист, спецификация, CMR, коносамент). Из документа вытащи всё, что там есть: вес, объём, места, габариты, упаковку, сумму. Объём не указан, но есть габариты и места — посчитай;
+{"kind":"answer","data":{}} — это вопрос или просьба объяснить, посоветовать, проверить расчёт, рассказать, как что-то устроено на сайте (ответ подготовят отдельно);
 {"kind":"text","data":{"find":"точный текст на сайте","replace":"новый текст","en":"перевод нового текста на английский","zh":"перевод на китайский"}} — правка текста сайта;
 {"kind":"theme","data":{"accent":"#RRGGBB"}} или {"kind":"theme","data":{"reset":true}} — цвет сайта (акцент).
 Города пиши по-русски в именительном падеже. Не выдумывай: чего нет — пусто или null. Если ничего не подходит — {"items":[]}.`;
@@ -138,6 +139,30 @@ async function aiParse(ai, text, file) {
   const s = String(out || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
   const j = JSON.parse(s.slice(a, b + 1));
   return Array.isArray(j.items) ? j.items.filter(x => x && ['agent', 'rates', 'cargo', 'text', 'theme', 'agents'].includes(x.kind) && x.data && typeof x.data === 'object') : [];
+}
+
+// «Мозги» бота: вся логика сайта (ai-brain.md — только на сервере, клиентам и гостям не отдаётся)
+const fs = require('fs'), path = require('path');
+let BRAIN = ''; try { BRAIN = fs.readFileSync(path.join(__dirname, 'ai-brain.md'), 'utf8'); } catch {}
+const ASK_PROMPT = `Ты — ИИ-помощник администратора сайта IOMASTAVKA (логистика Китай/Азия → Россия, ВЭД). Ты знаешь всю логику сайта — она ниже.
+Отвечай по-русски, коротко, по делу, простыми словами: что сделать и где на сайте. Цифры — только из логики ниже, из данных сайта или из сообщения; не выдумывай тарифы, сроки и статусы.
+Если чего-то не знаешь — так и скажи и подскажи, где посмотреть. Если просят что-то изменить — объясни, где это меняется (Работа → Настройки, таблица «Наш контракт», «Редактировать сайт», робот: агент/ставки/груз), и что именно ввести.
+Это служебный помощник: себестоимость, маржу и ставки агентов можно обсуждать — его видят только администратор и сотрудники.`;
+// Готовая сводка по грузу — как пишет логист: «Груз - мешки / Вес груза - 11 000 кг / …»
+function cargoSummary(c) {
+  const f = v => Number(v).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
+  const L = [];
+  if (c.cargo) L.push('Груз - ' + c.cargo);
+  if (+c.weight) L.push('Вес груза - ' + f(c.weight) + ' кг' + (+c.net ? ' (нетто ' + f(c.net) + ' кг)' : ''));
+  if (+c.volume) L.push('Объем - ' + f(c.volume) + ' м3');
+  if (+c.places) L.push('Мест - ' + f(c.places) + (c.packing ? ' (' + c.packing + ')' : ''));
+  else if (c.packing) L.push('Упаковка - ' + c.packing);
+  if (c.dims) L.push('Габариты : ' + c.dims);
+  if (+c.invoice) L.push('Сумма инвойса - ' + f(c.invoice) + (c.currency ? ' ' + c.currency : '') + (c.incoterms ? ', ' + c.incoterms : ''));
+  if (c.hs) L.push('Коды ТН ВЭД - ' + c.hs);
+  if (c.seller) L.push('Поставщик - ' + c.seller);
+  if (c.from || c.to) L.push('Маршрут - ' + (c.from || '…') + ' → ' + (c.to || '…'));
+  return L.join('\n');
 }
 
 function setup(app, ctx) {
@@ -153,7 +178,7 @@ function setup(app, ctx) {
   // на сайте — для всех: правки текстов и цвет
   app.get('/api/site/custom', (req, res) => { const c = custom(db()); res.set('Cache-Control', 'no-store'); res.json({ ok: true, texts: c.texts.map(t => ({ find: t.find, replace: t.replace, en: t.en || '', zh: t.zh || '' })), theme: c.theme ? { accent: c.theme.accent } : null }); });
 
-  app.get('/api/robot', admin, (req, res) => { const c = custom(db()); res.json({ ok: true, ai: aiOn(), texts: c.texts, theme: c.theme }); });
+  app.get('/api/robot', admin, (req, res) => { const c = custom(db()); res.json({ ok: true, ai: aiOn(), providers: ctx.ai && ctx.ai.providers ? ctx.ai.providers().map(p => p.label) : [], texts: c.texts, theme: c.theme }); });
 
   app.post('/api/robot/parse', admin, upload ? upload.single('file') : (q, r, nx) => nx(), async (req, res) => {
     const text = String((req.body || {}).text || '').slice(0, 20000).trim();
@@ -166,11 +191,34 @@ function setup(app, ctx) {
     const ruleItems = rules(all, file, d.settings.siteTheme);
     if (!items.length || ruleItems.some(x => x.kind === 'agents')) items = ruleItems.length ? ruleItems : items;
     if (file && !file.text && !items.length) return res.json({ ok: true, items: [], ai, aiError, note: file.kind === 'pdf' || file.kind === 'image' ? 'PDF и фото робот читает только с подключённым ИИ. Скопируйте текст в сообщение или подключите ИИ (OPENAI_API_KEY в Render).' : 'Этот файл робот не читает: пришлите Excel, Word или текст.' });
+    // вопрос — отвечаем со всей логикой сайта
+    let answer = '';
+    if (aiOn() && (items.some(x => x.kind === 'answer') || (!items.length && text))) { try { answer = await ask(text, file, req.body && req.body.history); } catch (e) { aiError = aiError || String(e.message || e).slice(0, 160); } }
+    items = items.filter(x => x.kind !== 'answer');
+    items.forEach(x => { if (x.kind === 'cargo') x.data.summary = cargoSummary(x.data); });
+    if (answer && !items.length) return res.json({ ok: true, items: [], answer, ai, via: ctx.ai.run && ctx.ai.run.last });
     items = items.slice(0, 6).map(x => ({ id: newId(4), kind: x.kind, data: x.data }));
     // для агента — есть ли уже такой
     for (const it of items) if (it.kind === 'agent' || it.kind === 'rates') { const ex = find(d, it.data); if (ex) it.exists = { id: ex.id, company: ex.company }; }
-    res.json({ ok: true, items, ai, aiError, note: items.length ? '' : 'Не понял, что сделать. Примеры: «Добавь агента …», КП агента со ставками, «Груз 1200 кг из Иу в Москву», «Замени «…» на «…»», «Сделай акцент #D35400».' });
+    res.json({ ok: true, items, ai, aiError, answer, note: items.length ? '' : 'Не понял, что сделать. Примеры: «Добавь агента …», КП агента со ставками, «Груз 1200 кг из Иу в Москву», «Замени «…» на «…»», «Сделай акцент #D35400».' });
   });
+
+  // живые данные сайта для ответа: настройки контракта, сколько агентов и ставок
+  function live() {
+    const d = db(), o = { агентов: d.crmAgents.length };
+    try { if (d.settings.contract) o.настройки_контракта = d.settings.contract; } catch {}
+    try { if (ctx.ratesCount) o.ставок = ctx.ratesCount(); } catch {}
+    return JSON.stringify(o).slice(0, 4000);
+  }
+  async function ask(text, file, history) {
+    const content = [{ type: 'input_text', text: (text || 'Разбери файл и коротко расскажи, что в нём важно для логиста.') }];
+    if (file && file.text) content.push({ type: 'input_text', text: 'Файл «' + file.name + '»:\n' + file.text.slice(0, 30000) });
+    else if (file && file.kind === 'pdf') content.push({ type: 'input_file', filename: file.name, file_data: 'data:application/pdf;base64,' + file.buf.toString('base64') });
+    else if (file && file.kind === 'image') content.push({ type: 'input_image', image_url: 'data:' + (file.mime || 'image/jpeg') + ';base64,' + file.buf.toString('base64') });
+    let hist = []; try { hist = (typeof history === 'string' ? JSON.parse(history) : history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: [{ type: m.role === 'user' ? 'input_text' : 'output_text', text: String(m.text).slice(0, 3000) }] })); } catch {}
+    const input = [{ role: 'system', content: [{ type: 'input_text', text: ASK_PROMPT + '\n\n=== ЛОГИКА САЙТА ===\n' + BRAIN + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() }] }, ...hist, { role: 'user', content }];
+    return String(await ctx.ai.run(input, { maxTokens: 2500, timeoutMs: 90000 })).trim();
+  }
 
   function find(d, a) { const e = low(a.email), c = low(a.company); return d.crmAgents.find(x => (e && low(x.email) === e) || (c && c !== 'агент' && low(x.company) === c)); }
   function addAgent(d, a) {
@@ -236,4 +284,4 @@ function setup(app, ctx) {
   return { rules, aiParse };
 }
 
-module.exports = { setup, rules, cities, route, cargoOf, textEdit, themeEdit, hex, shade, agentsFromRows };
+module.exports = { cargoSummary, setup, rules, cities, route, cargoOf, textEdit, themeEdit, hex, shade, agentsFromRows };

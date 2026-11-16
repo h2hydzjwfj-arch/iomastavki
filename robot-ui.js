@@ -19,6 +19,9 @@
   var MODES = [['', '—'], ['auto', 'Авто'], ['rail', 'ЖД'], ['sea', 'Море + ЖД'], ['air', 'Авиа']];
   var BASIS = [['weight', 'за кг'], ['volume', 'за м³'], ['container', 'за контейнер'], ['shipment', 'за партию / машину']];
   var EX = ['Добавь агента ООО «Восток Карго», Иван Петров, ivan@vostok.ru, +7 914 555-12-34, авто и ЖД', 'Груз: сумки и рюкзаки, 780 кг, 6 мест, из Синьчжоу в Москву, авиа', 'Замени «Купим и привезём» на «Купим, проверим и привезём»', 'Сделай акцентный цвет #D35400'];
+  var hist = [];
+  // ответ ИИ: абзацы, списки, **жирный** — без лишней разметки
+  function fmt(t) { return String(t || '').split(/\n{2,}/).map(function (b) { var L = b.split('\n'); var li = L.every(function (x) { return /^\s*([-•*]|\d+[.)])\s+/.test(x); }); var h = function (x) { return esc(x).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }; return li ? '<ul class="rb-ul">' + L.map(function (x) { return '<li>' + h(x.replace(/^\s*([-•*]|\d+[.)])\s+/, '')) + '</li>'; }).join('') + '</ul>' : '<p>' + L.map(h).join('<br>') + '</p>'; }).join(''); }
   var btn, panel, log, ta, fileIn, file = null, aiOn = null, suppress = false, drag = null;
 
   function pos() { try { var p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p && isFinite(p.x) && isFinite(p.y)) return p; } catch (e) {} return null; }
@@ -43,7 +46,7 @@
     panel = document.createElement('div'); panel.className = 'rb-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Робот-помощник');
     panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b><small data-ai>…</small></div><button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
       + '<div class="rb-log" aria-live="polite"></div>'
-      + '<form class="rb-in"><div class="rb-file" hidden></div><textarea rows="2" placeholder="Текст или файл: агент, КП со ставками, груз, «замени «…» на «…»», цвет"></textarea>'
+      + '<form class="rb-in"><div class="rb-file" hidden></div><textarea rows="2" placeholder="Спросите что угодно о сайте или пришлите файл: инвойс, КП, упаковочный"></textarea>'
       + '<div class="rb-act"><label class="rb-att" title="Приложить файл: Excel, Word, текст' + '; PDF и фото — с ИИ">' + CLIP + '<input type="file" hidden accept=".xlsx,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp"></label><button type="button" class="rb-site">Правки сайта</button><button type="submit" class="rb-send" aria-label="Отправить">' + SEND + '</button></div></form>'
       + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div>';
     document.body.appendChild(panel);
@@ -82,24 +85,26 @@
     if (open) { placePanel(); status(); setTimeout(function () { ta.focus(); }, 60); }
   }
   function status() {
-    api('/api/robot').then(function (d) { aiOn = !!d.ai; $('[data-ai]', panel).innerHTML = aiOn ? '<i class="ok"></i>ИИ подключён — понимаю свободный текст, PDF и фото' : '<i></i>Работаю по правилам. С ИИ пойму больше: ключ OPENAI_API_KEY в Render'; }).catch(function (e) { $('[data-ai]', panel).textContent = e.message; });
+    api('/api/robot').then(function (d) { aiOn = !!d.ai; $('[data-ai]', panel).innerHTML = aiOn ? '<i class="ok"></i>ИИ подключён' + (d.providers && d.providers.length ? ': ' + esc(d.providers.join(' → ')) : '') + ' — отвечаю на вопросы, читаю PDF и фото' : '<i></i>Работаю по правилам. С ИИ пойму больше: ключ OPENAI_API_KEY в Render'; }).catch(function (e) { $('[data-ai]', panel).textContent = e.message; });
   }
   function say(html, who) { var d = document.createElement('div'); d.className = 'rb-m ' + (who || 'bot'); d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function hello() {
     say('<p>Пришлите текст или файл — разложу по местам. Ничего не меняю без вашего «Применить».</p><div class="rb-ex">' + EX.map(function (x) { return '<button type="button" data-ex="' + esc(x) + '">' + esc(x.length > 58 ? x.slice(0, 56) + '…' : x) + '</button>'; }).join('') + '</div>'
-      + '<p class="rb-small">Умею: новый агент · КП агента → ставки · груз → сделка в CRM · тексты сайта · цвет сайта · список агентов из Excel.</p>');
+      + '<p class="rb-small">Умею: ответить и объяснить, как устроен сайт и расчёты · разобрать инвойс, упаковочный и другие документы → сводка по грузу · новый агент · КП агента → ставки · груз → сделка · тексты и цвет сайта.</p>');
   }
 
   function send() {
     var text = ta.value.trim(); if (!text && !file) { ta.focus(); return; }
     say(esc(text || '').replace(/\n/g, '<br>') + (file ? '<span class="rb-fchip">' + CLIP + esc(file.name) + '</span>' : ''), 'me');
-    var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file);
+    var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6)));
+    hist.push({ role: 'user', text: text || (file ? 'Файл: ' + file.name : '') });
     ta.value = ''; grow(); var fb = $('.rb-file', panel); fb.hidden = true; fb.innerHTML = ''; file = null;
     var wait = say('<span class="rb-typing"><i></i><i></i><i></i></span> Разбираю…');
     api('/api/robot/parse', { method: 'POST', form: fd }).then(function (d) {
       wait.remove();
       if (d.ai === 'failed') say('<p class="rb-small">ИИ не ответил' + (d.aiError ? ' (' + esc(d.aiError) + ')' : '') + ' — разобрал по правилам.</p>');
-      if (!d.items.length) { say('<p>' + esc(d.note || 'Не понял, что сделать.') + '</p>'); return; }
+      if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); say(fmt(d.answer) + (d.via ? '<p class="rb-small">Ответил: ' + esc(d.via) + '</p>' : '')); }
+      if (!d.items.length) { if (!d.answer) say('<p>' + esc(d.note || 'Не понял, что сделать.') + '</p>'); return; }
       var m = say('<p>Вот что я понял — поправьте, если нужно, и нажмите «Применить»:</p>');
       d.items.forEach(function (it) { m.appendChild(card(it)); });
       log.scrollTop = log.scrollHeight;
@@ -122,6 +127,7 @@
     var title = TITLE[it.kind] || it.kind; if (it.kind === 'agent' && it.exists) title = 'Агент уже есть — дополню контакты';
     h += '<div class="rb-ch"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[it.kind] || '') + '</svg><b>' + title + '</b></div><div class="rb-fs">';
     if (it.kind === 'agent') h += inp('company', 'Компания', d.company, { wide: true }) + inp('contact', 'Контакт', d.contact) + inp('phone', 'Телефон', d.phone) + inp('email', 'Почта', d.email) + inp('wechat', 'WeChat', d.wechat) + inp('transport', 'Виды транспорта', d.transport, { wide: true }) + inp('notes', 'Заметка', d.notes, { wide: true });
+    if (it.kind === 'cargo' && d.summary) h += '<div class="rb-sum w"><pre>' + esc(d.summary) + '</pre><button type="button" class="rb-copy" data-copy>Скопировать</button></div>';
     if (it.kind === 'cargo') h += inp('cargo', 'Груз', d.cargo, { wide: true }) + inp('from', 'Откуда', d.from) + inp('to', 'Куда', d.to) + inp('weight', 'Вес, кг', d.weight, { num: 1 }) + inp('volume', 'Объём, м³', d.volume, { num: 1 }) + inp('places', 'Мест', d.places, { num: 1 }) + inp('mode', 'Транспорт', d.mode || '', { opts: MODES }) + inp('dims', 'Габариты', d.dims, { wide: true }) + inp('note', 'Заметка', d.note, { wide: true });
     if (it.kind === 'rates') {
       h += inp('company', 'Агент', d.company, { wide: true }) + inp('from', 'Откуда', d.from) + inp('to', 'Куда', d.to) + inp('mode', 'Транспорт', d.mode || '', { opts: MODES, wide: true }) + '</div><div class="rb-rates">'
@@ -146,6 +152,7 @@
     return d;
   }
   function onLog(e) {
+    var cp = e.target.closest('[data-copy]'); if (cp) { var pre = cp.parentNode.querySelector('pre'); try { navigator.clipboard.writeText(pre.textContent); cp.textContent = 'Скопировано'; setTimeout(function () { cp.textContent = 'Скопировать'; }, 1500); } catch (er) {} return; }
     var ex = e.target.closest('[data-ex]'); if (ex) { ta.value = ex.dataset.ex; grow(); ta.focus(); return; }
     var c = e.target.closest('.rb-card'); if (!c) return;
     if (e.target.closest('[data-no]')) { c.classList.add('gone'); setTimeout(function () { c.remove(); }, 250); return; }
