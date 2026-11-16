@@ -197,9 +197,12 @@
       + '</details>'
       + '<div class="cx-dacts">' + (closed ? '' : '<button type="button" class="cx-btn danger" data-y="close">Закрыть сделку</button><button type="button" class="cx-btn ok" data-y="won">✓ Успешно</button>') + '<button type="submit" class="cx-btn primary">Сохранить</button></div>'
       + (x.status !== 'deleted' ? '<button type="button" class="cx-link danger" data-y="archive">🗑 Перенести в архив</button>' : '') + '</form>';
+    side += checklistHtml(x, closed);
     var acts = x.activity || [], tasks = r.tasks || [];
     var main = '<div class="cx-dtabs" role="tablist">' + [['act', 'Активность (' + acts.filter(function (a) { return !a.internal; }).length + ')'], ['tasks', 'Задачи (' + tasks.length + ')'], ['rates', 'Ставки'], ['files', 'Файлы (' + (x.files || []).length + ')'], ['calc', 'Калькулятор ВЭД' + (r.calcs.length ? ' (' + r.calcs.length + ')' : '')], ['kp', 'КП (' + r.quotes.length + ')'], ['fin', 'Финансы']].concat(x.status === 'won' || x.fact ? [['fact', 'Факт']] : [], [['etrn', 'ЭТрН']]).map(function (t) { return '<button type="button" class="chip' + (lastTab === t[0] ? ' on' : '') + '" data-y="tab" data-t="' + t[0] + '">' + t[1].replace(/ \((\d+)\)$/, function (_, n) { return n === '0' ? '' : ' <small>' + n + '</small>'; }) + '</button>'; }).join('') + '</div>'
       + '<div class="cx-dpane" data-dp="act"></div><div class="cx-dpane" data-dp="tasks" hidden></div><div class="cx-dpane" data-dp="rates" hidden></div><div class="cx-dpane" data-dp="files" hidden></div><div class="cx-dpane" data-dp="calc" hidden></div><div class="cx-dpane" data-dp="kp" hidden></div><div class="cx-dpane" data-dp="fin" hidden></div><div class="cx-dpane" data-dp="fact" hidden></div><div class="cx-dpane" data-dp="etrn" hidden></div>';
+    var left = closed ? [] : CHECK.filter(function (c) { return !(x.checklist || {})[c[0]]; });
+    if (left.length && left.length < CHECK.length + 1) main = '<div class="cx-remind"><b>Осталось по сделке:</b> ' + left.map(function (c) { return esc(c[1]); }).join(', ') + '</div>' + main;
     box.innerHTML = '<div class="cx-deal"><aside class="cx-dside k">' + side + '</aside><div class="cx-dmain k">' + main + '</div></div>';
     bindDeal(box);
     showTab(lastTab);
@@ -238,6 +241,23 @@
   }
   function formBody() { var b = {}; $$('#cxDealForm [name]').forEach(function (i) { if (i.closest('form') && i.name !== 'stage' && i.name !== 'manager') b[i.name] = i.value; }); var n = $('#crmDeal .cx-dname'); if (n) b.title = n.value; return b; }
   function save() { return patch(formBody()).then(function () { toast('Сохранено'); }); }
+  // Чек-лист сделки: документы для декларанта и КП — что сделано, что осталось
+  var CHECK = [['kp', 'КП отправлено клиенту'], ['invoice', 'Инвойс'], ['packing', 'Упаковочный лист'], ['znk', 'ЗНК'], ['ppFreight', 'ПП за фрахт'], ['ppPay', 'ПП по оплате инвойса'], ['waybill', 'Накладная'], ['description', 'Описание товара'], ['upd', 'УПД']];
+  function checklistHtml(x, closed) {
+    var c = x.checklist || {}, done = CHECK.filter(function (k) { return c[k[0]]; }).length;
+    return '<div class="cx-check"><div class="cx-check-h"><b>Документы и шаги</b><small>' + done + ' из ' + CHECK.length + '</small></div>'
+      + CHECK.map(function (k) { return '<label class="cx-ci"><input type="checkbox" data-chk="' + k[0] + '"' + (c[k[0]] ? ' checked' : '') + (closed ? ' disabled' : '') + '><span>' + esc(k[1]) + '</span></label>'; }).join('') + '</div>';
+  }
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (!el || !el.dataset || !el.dataset.chk || !cur || !el.closest('#crmDeal')) return;
+    var b = { checklist: {} }; b.checklist[el.dataset.chk] = el.checked;
+    api('/api/deals/' + encodeURIComponent(cur.item.id), { method: 'PATCH', body: b }).then(function (r) {
+      cur.item.checklist = (r.item && r.item.checklist) || cur.item.checklist; var box = $('#crmDeal'), x = cur.item;
+      var h = $('.cx-check-h small', box); if (h) h.textContent = CHECK.filter(function (k) { return (x.checklist || {})[k[0]]; }).length + ' из ' + CHECK.length;
+      var rm = $('.cx-remind', box), left = CHECK.filter(function (k) { return !(x.checklist || {})[k[0]]; });
+      if (rm) { if (left.length) rm.innerHTML = '<b>Осталось по сделке:</b> ' + left.map(function (c) { return esc(c[1]); }).join(', '); else rm.remove(); }
+    }).catch(function (er) { el.checked = !el.checked; toast(er.message, 'err'); });
+  });
   function patch(b) { return api('/api/deals/' + encodeURIComponent(cur.item.id), { method: 'PATCH', body: b }).then(function () { K.meta(true); K.badges(); return reload(); }).catch(function (e) { toast(e.message, 'err'); }); }
   function maybeCloseTasks() {
     if (!cur || cur.item.status === 'active') return; var open = (cur.tasks || []).filter(function (t) { return t.status !== 'done'; }); if (!open.length) return;

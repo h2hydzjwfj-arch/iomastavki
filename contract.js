@@ -32,7 +32,12 @@
     taxPct: 2.2,
     marginFactor: 2,            // маржа = 2 × «на налоги»
     declarant: { ecp: 25000, broker: 20000, codesIncluded: 3, perCode: 350, chzBase: 2500, chzIncluded: 2, chzPerCode: 500 },
-    clientMarkupsUSD: { exw: 150, sea: 200, rail: 150, auto: 150, air: 100 },
+    clientMarkupsUSD: { exw: 150, sea: 200, rail: 150, auto: 150, air: 100 }, // старые расчёты; новые — markups
+    // Честный знак (Юрий): первое обращение — регистрация и личный кабинет, дальше — только работа; плюс за каждую единицу товара с маркировкой
+    chz: { first: 15000, work: 8000, perUnit: 0.62 },
+    // Наценки к себестоимости — кнопками в расчёте; клиент видит только итоговые цены
+    markups: { exw: { amount: 150, currency: 'USD' }, sea: { amount: 325, currency: 'USD' }, rail: { amount: 15000, currency: 'RUB' }, terminal: { amount: 2.5, currency: 'RUB', perKg: true },
+      auto: { amount: 20000, currency: 'RUB' }, delivery: { amount: 5000, currency: 'RUB' }, air: { amount: 100, currency: 'USD' } },
     clientTaxPct: 0,
     feeBase: 'invoice',         // сбор — от стоимости товара (решение владельца); 'cv' — от таможенной стоимости
     excelCompat: false,         // true — как в Excel-шаблоне: база сбора и перевод сбора по курсу «ЦБ − 1»
@@ -148,7 +153,7 @@
     // ---- позиции
     var items = (inp.items || []).slice(0, 300).map(function (it, i) {
       return { src: it, i: i, name: String(it.name || ''), code: cleanCode(it.code), value: num(it.value), gross: num(it.gross), duty: parseDuty(it.duty),
-        vat: has(it.vat) ? num(it.vat) : 22, radio: !!it.radio, chz: !!it.chz };
+        vat: has(it.vat) ? num(it.vat) : 22, radio: !!it.radio, chz: !!it.chz, chzUnits: num(it.chzUnits) };
     });
     var invoice = items.reduce(function (s, it) { return s + it.value; }, 0);
     if (!items.length) missing.push('Добавьте хотя бы одну позицию инвойса');
@@ -215,7 +220,7 @@
     else if (decl !== 'none' && items.length) {
       declRub = num(D[decl]) + num(D.perCode) * Math.max(0, nCodes - num(D.codesIncluded));
       declNote = (decl === 'ecp' ? 'с ЭЦП клиента' : 'под печать нашего брокера') + ', кодов: ' + nCodes;
-      if (nChz) { declRub += num(D.chzBase) + num(D.chzPerCode) * Math.max(0, nChz - num(D.chzIncluded)); declNote += ', с ЧЗ: ' + nChz; }
+      if (nChz && inp.legacyEcp) { declRub += num(D.chzBase) + num(D.chzPerCode) * Math.max(0, nChz - num(D.chzIncluded)); declNote += ', с ЧЗ: ' + nChz; }
     }
 
     // ---- строки
@@ -238,6 +243,14 @@
       line('fee', C.feeRadio ? 'Таможенный сбор (радиоэлектроника)' : 'Таможенный сбор', feeCur, { rub: C.feeRub });
     }
     if (declRub) line('declarant', 'Декларант', declRub / rubRate, { rub: declRub, note: declNote });
+    // Честный знак — отдельной строкой: первое обращение 15 000 ₽, дальше работа 8 000 ₽ + 0,62 ₽ за единицу с маркировкой
+    var chzUnits = items.filter(function (it) { return it.chz; }).reduce(function (s, it) { return s + it.chzUnits; }, 0), chzRub = 0;
+    if (items.some(function (it) { return it.chz; }) && !inp.legacyEcp) {
+      var Z = S.chz, zFirst = !!inp.chzFirst;
+      chzRub = r2(num(zFirst ? Z.first : Z.work) + num(Z.perUnit) * chzUnits);
+      if (!chzUnits) warnings.push('Честный знак: укажите количество единиц товара с маркировкой');
+      line('chz', 'Честный знак: ' + (zFirst ? 'регистрация и личный кабинет' : 'работа по маркировке') + (chzUnits ? ', ' + chzUnits + ' ед.' : ''), chzRub / rubRate, { rub: chzRub, first: zFirst, units: chzUnits });
+    }
     (inp.permits || []).forEach(function (p, i) { var c = conv(p.amount, p.currency || 'RUB', 0, p.label); line('permit' + i, p.label || 'Разрешительные документы', c.cur, { rub: r2(c.rub) }); });
     extras.forEach(function (e, i) { line('extra' + i, e.label, e.cur, { rub: r2(e.rub), inCV: e.inCV }); });
 
@@ -302,13 +315,14 @@
           qty: (u === 'шт' || u === 'пар') ? q : null, area: u === 'м²' ? q : null, liters: u === 'л' ? q : null, cm3: u === 'см³' ? q : null,
           // ставка из справочника — как написана; доллары, тонны, см³ и «за 1000 шт» в полях калькулятора не выразить — тоже по тексту
           duty: it.duty_text && ((it.auto_lookup && it.tnved_code) || /usd|долл|\$|за\s*1\s*т(?![а-яё])|см3|см³|1000\s*шт/i.test(it.duty_text)) ? (parseDuty(it.duty_text) || dutyFromVed(it)) : dutyFromVed(it),
-          vat: has(it.vat_rate) ? num(it.vat_rate) : 22, radio: !!it.radio, chz: !!it.chz };
+          vat: has(it.vat_rate) ? num(it.vat_rate) : 22, radio: !!it.radio, chz: !!it.chz, chzUnits: num(it.chz_units) };
       }),
       freight: num(doc.freight_total) ? [{ label: 'Фрахт + локальные расходы КНР', amount: num(doc.freight_total), currency: doc.freight_currency || cur, fx: num(doc.freight_fx) }] : [],
       extras: (doc.extra_costs || []).filter(function (e) { return !e.is_percent_of_invoice && num(e.amount); }).map(function (e) {
         var c = String(e.currency || 'RUB').toUpperCase();
         return e.rate_mode === 'manual' && c !== 'RUB' ? { label: e.label, amount: num(e.amount) * num(e.manual_rate), currency: 'RUB' } : { label: e.label, amount: num(e.amount), currency: c };
       }),
+      chzFirst: !!doc.chz_first,
       permits: num(doc.permits_rub) ? [{ label: 'ДС / СС (разрешительные)', amount: num(doc.permits_rub), currency: 'RUB' }] : [],
       markups: (doc.markups || []).filter(function (m) { return num(m.amount); }).map(function (m) { return { label: m.label || 'Наценка', amount: num(m.amount), currency: m.currency || 'USD' }; }),
     };
