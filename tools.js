@@ -318,30 +318,58 @@
   var AIR = [['SU', 'Аэрофлот (555)'], ['FV', 'Россия (195)'], ['CZ', 'China Southern (784)'], ['MU', 'China Eastern (112)'], ['HU', 'Hainan Airlines (880)'], ['3U', 'Sichuan Airlines (876)'], ['GS', 'Tianjin Airlines (826)'], ['JD', 'Beijing Capital (898)'], ['QR', 'Qatar Airways (157)'], ['VI', 'Волга-Днепр (412)'], ['N4', 'Северный ветер (216)'], ['EO', 'Икар (770)'], ['5N', 'Смартавиа (316)'], ['WZ', 'Red Wings (309)'], ['SV', 'Saudia (065)'], ['GF', 'Gulf Air (072)'], ['ZR', 'Авиакон Цитотранс (410)']];
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function renderTerminal(root) {
-    var saved = store('term') || { t: 'mc' }, today = new Date(), later = new Date(Date.now() + 4 * 864e5);
-    root.innerHTML = head('Инструменты', 'Терминальные в Шереметьево', 'Груз прилетает в SVO-1 — это Москва Карго, в SVO-2 — Шереметьево-Карго. Считаем обработку, хранение и сборы с НДС.') +
+    // Поля и подписи повторяют калькуляторы на сайтах терминалов: moscow-cargo.com и shercargo.ru
+    var saved = store('term') || { t: 'mc' }, today = new Date(), later = new Date(Date.now() + 2 * 864e5);
+    var AIRS = [['SU', 'Аэрофлот'], ['FV', 'Россия'], ['CZ', 'China Southern Airlines'], ['MU', 'China Eastern Airlines'], ['HU', 'Hainan Airlines'], ['JD', 'Beijing Capital Airlines'], ['GS', 'Tianjin Airlines'], ['3U', 'Sichuan Airlines'], ['QR', 'Qatar Airways'], ['SV', 'Saudia'], ['GF', 'Gulf Air'], ['2S', 'Southwind Airlines'], ['N4', 'Северный ветер'], ['VI', 'Волга-Днепр'], ['OTHER', 'Другие авиакомпании']];
+    var radio = function (k, v, label, on) { return '<label class="tm-r"><input type="radio" name="' + k + '" data-k="' + k + '" value="' + v + '"' + (on ? ' checked' : '') + '> ' + label + '</label>'; };
+    var box = function (k, label) { return '<label class="tm-c"><input type="checkbox" data-k="' + k + '"> ' + label + '</label>'; };
+    root.innerHTML = head('Инструменты', 'Терминальные в Шереметьево', 'SVO-1 — Москва Карго, SVO-2 — Шереметьево-Карго. Поля как в калькуляторах на сайтах терминалов, расчёт по их прейскурантам, с НДС.') +
       '<div class="tl-grid"><form class="tl-card tl-form" novalidate><div class="tl-seg" role="tablist"><button type="button" role="tab" data-t="mc">SVO-1 · Москва Карго</button><button type="button" role="tab" data-t="sher">SVO-2 · Шереметьево-Карго</button></div>' +
-      field('Авиакомпания', '<select data-k="airline">' + AIR.map(function (a) { return '<option value="' + a[0] + '">' + a[1] + '</option>'; }).join('') + '</select>', 'tl-mc') +
-      field('Характер груза', '<select data-k="category"><option value="general">Генеральный</option><option value="dangerous">Опасный</option><option value="perishable">Скоропортящийся, с температурой</option><option value="valuable">Ценный</option><option value="animals">Живые животные</option></select>') +
-      field('Вес фактический, кг', '<input inputmode="decimal" data-k="weight" value="' + esc(saved.weight || '') + '">') + field('Платный вес, кг', '<input inputmode="decimal" data-k="chargeable" value="' + esc(saved.chargeable || '') + '" placeholder="объёмный, если больше">') +
-      field('Мест', '<input inputmode="numeric" data-k="places" value="' + esc(saved.places || 1) + '">') +
-      field('Прибытие на склад', '<input type="date" data-k="from" value="' + iso(today) + '">') + field('Получение груза', '<input type="date" data-k="to" value="' + iso(later) + '">') +
-      '<div class="tl-checks"><label class="tl-mc"><input type="checkbox" data-k="after16"> Груз готов к выдаче после 16:00</label><label><input type="checkbox" data-k="load"> Погрузка в машину</label><label class="tl-sher"><input type="checkbox" data-k="coordination"> Координация обслуживания</label></div>' +
-      '<button class="tl-go" type="submit">Рассчитать</button></form><div class="tl-card tl-out" aria-live="polite"><p class="tl-empty">Укажите вес и даты — посчитаем по тарифам терминала.</p></div></div>';
+      // --- Москва Карго: «Калькулятор стоимости»
+      '<div class="tm-mc"><h3 class="tm-h">Калькулятор стоимости</h3>' +
+      field('Технология', '<select data-k="tech"><option value="IMP">Импорт</option></select>') +
+      field('Авиакомпания', '<select data-k="airline"><option value="" disabled>--- Авиакомпания ---</option>' + AIRS.map(function (a) { return '<option value="' + a[0] + '">' + a[1] + '</option>'; }).join('') + '</select>') +
+      '<div class="tm-row">' + radio('mvl', 'mvl', 'МВЛ', true) + radio('mvl', 'vvl', 'ВВЛ', false) + '</div>' +
+      field('Физический вес', '<input inputmode="decimal" data-k="weight" value="' + esc(saved.weight || '') + '">') +
+      field('Платный вес', '<input inputmode="decimal" data-k="chargeable" value="' + esc(saved.chargeable || '') + '">') +
+      '<p class="tm-cap"><b>Укажите дополнительные особенности</b><br>(по умолчанию генеральный груз)</p>' +
+      '<div class="tm-col">' + [['dangerous', 'Опасный'], ['radio', 'Радиоактивный'], ['perishable', 'Скоропортящийся и/или с заявленным температурным режимом'], ['valuable', 'Ценный'], ['animals', 'Живые животные'], ['remains', 'Человеческие останки']].map(function (c) { return '<label class="tm-c"><input type="checkbox" data-cat="' + c[0] + '"> ' + c[1] + '</label>'; }).join('') + '</div>' +
+      '<div class="tm-2">' + field('Дата прилёта', '<input type="date" data-k="from" value="' + iso(today) + '">') + field('Дата выдачи', '<input type="date" data-k="to" value="' + iso(later) + '">') + '</div>' +
+      box('load', 'Включить погрузку/разгрузку') + box('after16', 'Груз готов к выдаче после 16:00') + '</div>' +
+      // --- Шереметьево-Карго: «Калькулятор стоимости хранения и обработки импортного груза»
+      '<div class="tm-sher"><h3 class="tm-h">Калькулятор стоимости хранения и обработки импортного груза</h3>' +
+      field('Дата прилета рейса:', '<input type="date" data-k="sfrom" value="' + iso(today) + '">') +
+      field('Дата выдачи груза со склада:', '<input type="date" data-k="sto" value="' + iso(later) + '">') +
+      '<div class="tm-col">' + radio('person', 'legal', 'Юридическое лицо', true) + '<label class="tm-r tm-off" title="Работаем только с ИП и юрлицами"><input type="radio" name="person" disabled> Физическое лицо</label></div>' +
+      field('Тип прибытия груза:', '<select data-k="arrival"><option value="air">Авиатранспорт</option></select>') +
+      field('Тип груза:', '<select data-k="scat"><option value="general">Генеральный груз</option><option value="dangerous">Опасный груз</option><option value="perishable">Скоропортящийся груз</option><option value="valuable">Ценный груз</option><option value="animals">Живые животные</option></select>') +
+      field('Вес (кг):', '<input inputmode="decimal" data-k="sweight" value="' + esc(saved.weight || '') + '">') +
+      box('sload', 'Дополнительная погрузка в ТС') + box('inspection', 'Возврат с досмотра') + '</div>' +
+      '<button class="tl-go" type="submit">Рассчитать</button></form><div class="tl-card tl-out" aria-live="polite"><p class="tl-empty">Заполните поля — посчитаем по тарифам терминала.</p></div></div>';
     var f = $('form', root), out = $('.tl-out', root), t = saved.t;
-    if (saved.airline) $('[data-k="airline"]', f).value = saved.airline; if (saved.category) $('[data-k="category"]', f).value = saved.category;
+    $('[data-k="airline"]', f).value = saved.airline || 'OTHER';
+    if (saved.scat) $('[data-k="scat"]', f).value = saved.scat;
     function seg() { $$('[data-t]', f).forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); f.classList.toggle('is-sher', t === 'sher'); }
     seg();
+    // одна особенность за раз — как на сайте отмечают характер груза
+    f.addEventListener('change', function (e) { if (e.target.dataset.cat && e.target.checked) $$('[data-cat]', f).forEach(function (c) { if (c !== e.target) c.checked = false; }); });
     f.addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (b) { t = b.dataset.t; seg(); out.innerHTML = '<p class="tl-empty">Нажмите «Рассчитать».</p>'; } });
     f.addEventListener('submit', function (e) {
-      e.preventDefault(); var q = { terminal: t }; $$('[data-k]', f).forEach(function (x) { q[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; });
-      store('term', { t: t, airline: q.airline, category: q.category, weight: q.weight, chargeable: q.chargeable, places: q.places });
-      var btn = $('.tl-go', f); busy(btn, true); out.innerHTML = '<p class="tl-load">' + (t === 'mc' ? 'Считаем в калькуляторе Москва Карго…' : 'Считаем по тарифам Шереметьево-Карго…') + '</p>';
+      e.preventDefault(); var v = {}; $$('[data-k]', f).forEach(function (x) { if (x.type === 'radio') { if (x.checked) v[x.dataset.k] = x.value; } else v[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; });
+      var cat = ($$('[data-cat]', f).filter(function (c) { return c.checked; })[0] || {}).dataset; cat = cat ? cat.cat : 'general';
+      if (cat === 'radio' || cat === 'remains') { out.innerHTML = '<p class="tl-note">Радиоактивный груз и человеческие останки терминал считает отдельно — уточните на moscow-cargo.com или по телефону +7 (495) 737-60-60.</p>'; return; }
+      var q = t === 'mc'
+        ? { terminal: 'mc', airline: v.airline, weight: v.weight, chargeable: v.chargeable, category: cat, from: v.from, to: v.to, load: v.load, after16: v.after16, domestic: v.mvl === 'vvl' }
+        : { terminal: 'sher', weight: v.sweight, category: v.scat, from: v.sfrom, to: v.sto, load: v.sload, inspection: v.inspection };
+      if (t === 'mc' && v.mvl === 'vvl') { out.innerHTML = '<p class="tl-note">ВВЛ — грузы, не требующие таможенного оформления. Для импорта из Китая выбирайте МВЛ.</p>'; return; }
+      store('term', { t: t, airline: v.airline, scat: v.scat, weight: q.weight, chargeable: v.chargeable });
+      var btn = $('.tl-go', f); busy(btn, true); out.innerHTML = '<p class="tl-load">Считаем…</p>';
       api('/api/tools/terminal', q).then(function (r) {
         busy(btn, false); if (!r.ok) { out.innerHTML = '<p class="tl-err">' + esc(r.error || 'Не получилось') + '</p>'; return; }
-        out.innerHTML = '<div class="tl-big"><b>' + rub(r.total) + '</b><span>с НДС · ' + (t === 'mc' ? 'Москва Карго, SVO-1' : 'Шереметьево-Карго, SVO-2') + '</span>' + copyBtn(rub(r.total)) + '</div>' +
-          '<table class="tl-tbl tl-lines"><tbody>' + r.lines.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + rub(x.sum) + '</td></tr>'; }).join('') + '</tbody></table>' +
-          (r.note ? '<p class="tl-note">' + esc(r.note) + '</p>' : '') + '<p class="tl-src">' + (r.live ? 'Посчитано калькулятором терминала на moscow-cargo.com' : 'Посчитано по ' + esc(r.source)) + '. Сумма ориентировочная, точную выставит терминал.</p>';
+        out.innerHTML = '<div class="tl-big"><b>' + rub(r.total) + '</b><span>Стоимость с НДС · ' + (t === 'mc' ? 'Москва Карго, SVO-1' + (r.airline ? ' · ' + esc(r.airline) : '') : 'Шереметьево-Карго, SVO-2') + '</span>' + copyBtn(rub(r.total)) + '</div>' +
+          '<table class="tl-tbl tl-lines"><tbody>' + r.lines.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + (x.sum ? rub(x.sum) : '—') + '</td></tr>'; }).join('') + '</tbody></table>' +
+          (r.freeDays ? '<p class="tl-note">Бесплатное хранение у этой авиакомпании — ' + r.freeDays + ' сут., включая день размещения.</p>' : '') +
+          (r.note ? '<p class="tl-note">' + esc(r.note) + '</p>' : '') + '<p class="tl-src">' + (r.live ? 'Посчитано калькулятором на moscow-cargo.com' : 'Посчитано по ' + esc(r.source)) + '. Обработка — по физическому весу, хранение — по платному. Стоимость ориентировочная, не публичная оферта.</p>';
       });
     });
   }
