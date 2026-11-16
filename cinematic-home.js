@@ -64,5 +64,32 @@
     }
   });
 
+
+  /* Compact mobile navigation. All destinations use the application's existing view handlers. */
+  var menuButton = document.querySelector('.cine-mobile-toggle');
+  var mobileMenu = document.getElementById('cineMobileMenu');
+  function closeMobileMenu() {
+    if (!menuButton || !mobileMenu) return;
+    menuButton.setAttribute('aria-expanded', 'false');
+    mobileMenu.hidden = true;
+  }
+  if (menuButton && mobileMenu) {
+    menuButton.addEventListener('click', function (event) {
+      event.preventDefault();
+      var open = menuButton.getAttribute('aria-expanded') !== 'true';
+      menuButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+      mobileMenu.hidden = !open;
+    });
+    mobileMenu.addEventListener('click', function (event) {
+      if (event.target.closest('button')) closeMobileMenu();
+    });
+    document.addEventListener('click', function (event) {
+      if (!mobileMenu.contains(event.target) && !menuButton.contains(event.target)) closeMobileMenu();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeMobileMenu();
+    });
+  }
+
   setMode('sea');
 })();
