@@ -53,8 +53,10 @@ test('телефон: иностранный номер — страна и по
 });
 test('терминальные: Шереметьево-Карго — минимальный сбор, бесплатные сутки и НДС 22%', () => {
   const r = T.sherTariff({ weight: 50, chargeable: 50, category: 'general', from: '2026-11-09', to: '2026-11-10', places: 1 });
-  assert.ok(r.ok); assert.strictEqual(r.lines.length, 2); // формальности + обработка, хранение бесплатно
-  assert.strictEqual(r.lines[1].sum, Math.round(2724 * 1.22 * 100) / 100);
+  assert.ok(r.ok); // как на shercargo.ru: обработка, хранение, формальности, телеграмма
+  assert.strictEqual(r.lines.find(l => l.name === 'Обработка').sum, Math.round(2724 * 1.22 * 100) / 100);
+  assert.strictEqual(r.lines.find(l => l.name === 'Хранение').sum, 0);
+  assert.strictEqual(T.sherTariff({ weight: 106, category: 'general', from: '2026-11-16', to: '2026-11-18', load: true }).total, 7815.76); // пример с сайта терминала
   const long = T.sherTariff({ weight: 100, chargeable: 100, category: 'general', from: '2026-11-09', to: '2026-11-19', places: 1 });
   assert.ok(long.lines.some(l => /Хранение/.test(l.name)));
 });
