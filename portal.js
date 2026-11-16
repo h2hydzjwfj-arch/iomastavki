@@ -189,6 +189,7 @@ function setup(app, opts) {
   // после сделки: «Факт», «Мои средства», ЭТрН
   require('./crm4').setup(app, { store, admin, need, upload, str, newId, who: req => roleOf(req).name || 'Менеджер', contractFor: id => crm2.contractFor(id) });
   // робот-помощник администратора: агенты, КП → ставки, груз → сделка, тексты и цвет сайта
+  require('./site-edit-api').setup(app, { store, admin, upload, cloud: opts.cloud || null, DATA_DIR });
   require('./robot').setup(app, { store, admin, upload, str, newId, ai: opts.ai, crm, who: req => roleOf(req).name || 'Администратор', mergeRates: opts.mergeRates || null });
   const splitContact = c => { c = String(c || '').trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) ? { contactEmail: c } : { contactPhone: c }; };
   function dealFromLead(lead, extraText) {
