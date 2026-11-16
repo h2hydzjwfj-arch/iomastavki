@@ -138,7 +138,7 @@
     if (our) h += fld('Оплата инвойса', sel('payment', [['cbr', 'по курсу ЦБ + ' + pc(pp.cbr) + '%'], ['bank', 'по внутреннему курсу банка + ' + pc(pp.bank) + '%']]))
       + fld('Оплата поставщику', '<select class="cv-sel" data-d="td"><option value=""' + (d.td ? '' : ' selected') + '>напрямую, ВТБ Шанхай</option><option value="1"' + (d.td ? ' selected' : '') + '>через торговый дом (+' + pc(tdp) + '%)</option></select>');
     h += fld('Страхование, % инвойса', numIn('data-d="insurance_pct" data-null="1"', d.insurance_pct, our ? '0.15' : '0', '80px'))
-      + fld('Декларант', sel('declarant', our ? [['ecp', 'с ЭЦП клиента'], ['broker', 'под печать брокера'], ['none', 'без декларанта']] : [['none', 'без декларанта'], ['ecp', 'с ЭЦП клиента'], ['broker', 'под печать брокера']]))
+      + fld('Декларант', sel('declarant', our ? [['broker', 'под печать нашего брокера'], ['none', 'без декларанта']] : [['none', 'без декларанта'], ['ecp', 'с ЭЦП клиента'], ['broker', 'под печать брокера']]))
       + fld('Декларант, ₽', numIn('data-d="declarant_rub" data-null="1"', d.declarant_rub, 'авто', '110px'));
     if (our) h += fld('Маржа, ' + cc, numIn('data-d="margin" data-null="1"', d.margin, 'авто', '110px'));
     h += '</div>';

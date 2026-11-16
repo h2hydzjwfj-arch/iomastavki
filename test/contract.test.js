@@ -11,7 +11,7 @@ const rates = { CNY: 12.567, USD: 90.1, EUR: 104.2 };
 const compat = { settings: { excelCompat: true }, rates };
 
 test('шаблон «Контракт»: те же строки, но сбор в итоге один раз (147 385,38 ¥ вместо 147 820,44 ¥)', () => {
-  const r = K.calc({ mode: 'our', insuranceInCV: false, currency: 'CNY', payment: 'bank', paymentPct: 3, insurancePct: 0.15,
+  const r = K.calc({ mode: 'our', insuranceInCV: false, legacyEcp: true, currency: 'CNY', payment: 'bank', paymentPct: 3, insurancePct: 0.15,
     items: [{ name: 'Корпус', value: 70296, duty: '12.5%' }],
     freight: [{ label: 'Фрахт', amount: 25800, currency: 'CNY' }], declarant: 'ecp', margin: 7519.6 }, compat);
   assert.ok(r.ok, r.missing.join('; '));
@@ -28,7 +28,7 @@ test('шаблон «Контракт»: те же строки, но сбор �
 });
 
 test('шаблон d15548: страховка 10 000 ₽ в ТС — 147 346,05 ¥', () => {
-  const r = K.calc({ mode: 'our', currency: 'CNY', payment: 'bank', paymentPct: 3, insuranceFixedRub: 10000, insuranceInCV: true,
+  const r = K.calc({ mode: 'our', legacyEcp: true, currency: 'CNY', payment: 'bank', paymentPct: 3, insuranceFixedRub: 10000, insuranceInCV: true,
     items: [{ name: 'Корпус турбины', value: 70296, duty: '12.5%' }],
     freight: [{ label: 'Фрахт', amount: 25800, currency: 'CNY' }], declarant: 'ecp', margin: 6400 }, compat);
   near(lineOf(r, 'insurance'), 864.53, 0.01, 'страховка');
@@ -39,7 +39,7 @@ test('шаблон d15548: страховка 10 000 ₽ в ТС — 147 346,05 
 
 test('шаблон c15855: три позиции, фрахт по весу брутто 10,03 ¥/кг, своя пошлина у каждой', () => {
   const w = [8934, 8935, 8934];
-  const r = K.calc({ mode: 'our', insuranceInCV: false, currency: 'CNY', items: [
+  const r = K.calc({ mode: 'our', insuranceInCV: false, legacyEcp: true, currency: 'CNY', items: [
     { name: 'Стул', code: '9401', value: 3373467, gross: w[0], duty: '10%' },
     { name: 'Стол', code: '9403', value: 3373467, gross: w[1], duty: '12,5%' },
     { name: 'Качалка', code: '9401', value: 3373467, gross: w[2], duty: '8%' }],
@@ -58,7 +58,7 @@ test('шаблон c15855: три позиции, фрахт по весу бр�
 });
 
 test('решения из ответов: ТД вместе с +6%, сбор от стоимости товара, таможня по чистому ЦБ, рубли по «ЦБ − 1»', () => {
-  const r = K.calc({ mode: 'our', insuranceInCV: false, currency: 'CNY', payment: 'cbr', td: true,
+  const r = K.calc({ mode: 'our', insuranceInCV: false, legacyEcp: true, currency: 'CNY', payment: 'cbr', td: true,
     items: [{ name: 'Сумка', code: '4202229000', value: 100000, gross: 700, duty: '12.5%' }],
     freight: [{ amount: 30000, currency: 'CNY' }, { label: 'Терминал', amount: 54750, currency: 'RUB', inCV: false }] }, { rates });
   assert.equal(lineOf(r, 'td'), 4000);                         // 4% от инвойса
@@ -111,7 +111,7 @@ test('пошлина за м², «но не менее» за кг, нет ст�
 test('радиоэлектроника — сбор 73 860 ₽ при любой стоимости; часть фрахта до границы', () => {
   let r = K.calc({ mode: 'our', items: [{ value: 100, duty: '0', radio: true }] }, { rates });
   assert.equal(r.customs.feeRub, 73860); assert.ok(r.customs.feeRadio);
-  r = K.calc({ mode: 'our', insuranceInCV: false, borderShare: 30, items: [{ value: 1000, duty: '10%' }], freight: [{ amount: 1000, currency: 'CNY' }] }, { rates });
+  r = K.calc({ mode: 'our', insuranceInCV: false, legacyEcp: true, borderShare: 30, items: [{ value: 1000, duty: '10%' }], freight: [{ amount: 1000, currency: 'CNY' }] }, { rates });
   assert.equal(r.customs.cvRub, K.round(1000 * 12.567 + 0.3 * 1000 * 12.567, 2));
 });
 
