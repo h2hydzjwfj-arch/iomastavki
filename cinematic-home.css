@@ -165,3 +165,20 @@ body.role-admin .ioma-top-nav .cine-staff-link{display:inline-flex}
 @media(prefers-reduced-motion:reduce){
  .cine-service,.cine-primary,.cine-calc-submit,.cine-hero-modes>button{transition:none!important}
 }
+
+.topbar .v3-acc .am-name,.topbar .v3-acc .am-chev{display:none!important}
+.topbar .v3-acc:after{content:"Личный кабинет";font-size:13px!important}
+.cine-mobile-toggle{display:none}
+.cine-mobile-menu[hidden]{display:none!important}
+.cine-mobile-menu{display:none}
+@media(max-width:620px){
+ .cine-mobile-toggle{all:unset;box-sizing:border-box;width:34px;height:34px;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:0 8px;border:1px solid rgba(255,255,255,.35);border-radius:50%;cursor:pointer}
+ .cine-mobile-toggle span{display:block;width:16px;height:1px;background:#fff;transition:transform .2s}
+ .cine-mobile-toggle[aria-expanded="true"] span:first-child{transform:translateY(3px) rotate(45deg)}
+ .cine-mobile-toggle[aria-expanded="true"] span:last-child{transform:translateY(-3px) rotate(-45deg)}
+ .cine-mobile-menu:not([hidden]){position:absolute;top:calc(100% + 12px);right:0;z-index:800;width:min(250px,calc(100vw - 32px));display:flex;flex-direction:column;gap:0;padding:8px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(20,26,29,.97);box-shadow:0 18px 40px rgba(0,0,0,.3);backdrop-filter:blur(16px)}
+ .cine-mobile-menu button{all:unset;box-sizing:border-box;display:block;padding:12px 13px;border-radius:10px;color:#f7f7f5;font:400 14px/1.2 Inter,Arial,sans-serif;cursor:pointer}
+ .cine-mobile-menu button:hover{background:rgba(255,255,255,.09)}
+ .cine-mobile-menu button[data-roles="admin"]{display:none}
+ body.role-admin .cine-mobile-menu button[data-roles="admin"]{display:block}
+}
