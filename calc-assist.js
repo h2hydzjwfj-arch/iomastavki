@@ -110,3 +110,40 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.iomaCalcCheck = function () { try { check(); } catch (e) {} };
 })();
+
+/* Терминальные в Шереметьево рядом с расчётом авиадоставки */
+(function () {
+  var res = document.getElementById('result'); if (!res) return;
+  var busy = false, lastKey = '';
+  function num(s) { return Number(String(s || '').replace(/[^\d,.-]/g, '').replace(',', '.')) || 0; }
+  function money(n) { return Math.round(n).toLocaleString('ru-RU') + ' ₽'; }
+  function isAir() { try { if (typeof selectedMode !== 'undefined' && selectedMode) return selectedMode === 'air'; } catch (e) {} var on = document.querySelector('.mode-chip.on,.mode-chip.active,[data-mode].on,[data-mode].active'); return !!(on && /air|авиа/i.test((on.dataset.mode || '') + on.textContent)); }
+  function weights() {
+    var w = num((document.getElementById('weight') || {}).value), v = 0;
+    var av = document.getElementById('autoVolume'); if (av) v = num(av.textContent);
+    return { w: w, ch: Math.max(w, v * 167) };
+  }
+  function render() {
+    if (busy || !res.querySelector('.result-price-window') || res.querySelector('.tq-box')) return;
+    if (!isAir()) return;
+    var k = weights(); if (!k.w) return;
+    var dang = document.querySelector('#dangerous:checked,[data-k="dangerous"]:checked,.ca-danger:checked');
+    var key = k.w + '|' + k.ch + '|' + !!dang + '|' + res.textContent.length; if (key === lastKey && res.querySelector('.tq-box')) return; lastKey = key;
+    busy = true;
+    var box = document.createElement('div'); box.className = 'tq-box'; box.innerHTML = '<p class="tq-load">Считаем терминальные в Шереметьево…</p>';
+    res.querySelector('.result-price-window').appendChild(box);
+    fetch('/api/tools/terminal-estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weight: k.w, chargeable: k.ch, category: dang ? 'dangerous' : 'general' }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        busy = false;
+        if (!d.ok || !d.terminals) { box.innerHTML = '<p class="tq-note">Терминальные не посчитались — откройте «Инструменты → Терминальные в Шереметьево».</p>'; return; }
+        var rubEl = res.querySelector('.v3c-rub'), freight = rubEl ? num((rubEl.textContent.match(/≈\s*([\d\s ,.]+)₽/) || [])[1]) : 0;
+        var rows = d.terminals.map(function (t) {
+          return '<tr><td>' + t.name + '</td><td>' + money(t.total) + '</td>' + (freight ? '<td><b>' + money(freight + t.total) + '</b></td>' : '') + '</tr>';
+        }).join('');
+        box.innerHTML = '<div class="tq-h">Терминальные в аэропорту прибытия</div>' +
+          '<table class="tq-t"><thead><tr><th>Терминал</th><th>Терминальные, с НДС</th>' + (freight ? '<th>Итого с перевозкой</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+          '<p class="tq-note">Обработка ' + k.w + ' кг, хранение по платному весу ' + Math.round(k.ch) + ' кг при выдаче в бесплатный срок. Терминал зависит от авиакомпании; точнее — в «Инструменты → Терминальные в Шереметьево».' + (freight ? '' : ' Итог с перевозкой появится, когда ставка будет в рублях.') + '</p>';
+      }).catch(function () { busy = false; box.remove(); });
+  }
+  new MutationObserver(function () { setTimeout(render, 150); }).observe(res, { childList: true, subtree: true });
+})();

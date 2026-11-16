@@ -147,22 +147,44 @@ async function moscowCargo(q) {
 // дни хранения: со следующего дня после прибытия по день выдачи включительно
 function dayList(from, to) { const a = new Date(from + 'T00:00:00Z'), b = new Date(to + 'T00:00:00Z'), out = []; for (let d = new Date(a.getTime() + 864e5); d <= b; d = new Date(d.getTime() + 864e5)) out.push(d); return out; }
 const money = n => Math.round(n * 100) / 100;
-// Москва Карго по тарифам «на рейсах других авиакомпаний» (если их калькулятор недоступен)
+// Москва Карго — тарифы МВЛ «импорт» по авиакомпаниям, из PDF-прейскурантов moscow-cargo.com (ноябрь 2026, без НДС).
+// h: обработка по категориям [₽/кг, минимум за AWB]; free: бесплатное хранение, суток включая день размещения;
+// a16: +1 сутки, если груз готов к выдаче после 16:00; incl: обработка входит в стоимость перевозки.
+const MC_STD_ST = { gen: [14.32, 25.19, 821.11], valuable: [43.5, 2260.15], cool: [21.53, 2000.35], animals: [30.81, 978.66] };
+const MC_AIR = {
+  SU: { name: 'Аэрофлот, Россия (AWB 555, 195)', incl: true, free: 3, a16: true },
+  FV: { name: 'Аэрофлот, Россия (AWB 555, 195)', incl: true, free: 3, a16: true },
+  HU: { name: 'Hainan, Beijing Capital, Tianjin', h: { general: [18.69, 2302.76], valuable: [18.69, 9786.30], animals: [18.69, 3649.48], perishable: [18.69, 3649.48], dangerous: [18.69, 3649.48] }, free: 5, a16: false },
+  CZ: { name: 'China Southern', h: { general: [19.91, 2302.76], valuable: [71.24, 9786.30], animals: [38.67, 3649.48], perishable: [38.67, 3649.48], dangerous: [38.67, 3649.48] }, free: 4, a16: false },
+  MU: { name: 'China Eastern', h: { general: [19.91, 2302.76], valuable: [19.91, 2302.76], animals: [19.91, 2302.76], perishable: [19.91, 2302.76], dangerous: [19.91, 2302.76] }, free: 4, a16: false },
+  '3U': { name: 'Sichuan Airlines', h: { general: [20.37, 2302.76], valuable: [20.37, 9786.30], animals: [20.37, 3649.48], perishable: [24.31, 3649.48], dangerous: [20.37, 3649.48] }, free: 3, a16: true },
+  QR: { name: 'Qatar Airways', h: { general: [21.92, 2302.76], valuable: [71.24, 9786.30], animals: [38.67, 3649.48], perishable: [21.92, 3649.48], dangerous: [21.92, 3649.48] }, free: 4, a16: true },
+  SV: { name: 'Saudia', h: { general: [21.85, 2302.76], valuable: [71.24, 9786.30], animals: [38.67, 3649.48], perishable: [25.66, 3649.48], dangerous: [38.67, 3649.48] }, free: 3, a16: true },
+  GF: { name: 'Gulf Air', h: { general: [21.92, 2302.76], valuable: [71.24, 9786.30], animals: [38.67, 3649.48], perishable: [21.92, 3649.48], dangerous: [21.92, 3649.48] }, free: 4, a16: true },
+  '2S': { name: 'Southwind Airlines', h: { general: [28.60, 2302.76], valuable: [28.60, 9786.30], animals: [28.60, 3649.48], perishable: [28.60, 3649.48], dangerous: [28.60, 3649.48] }, free: 3, a16: true },
+  N4: { name: 'Северный ветер', h: { general: [31.19, 2302.76], valuable: [71.24, 9786.30], animals: [38.67, 3649.48], perishable: [38.67, 3649.48], dangerous: [38.67, 3649.48] }, free: 3, a16: true },
+  VI: { name: 'Волга-Днепр', h: { general: [22.93, 2302.76], valuable: [22.93, 9786.30], animals: [22.93, 3649.48], perishable: [27.38, 3649.48], dangerous: [22.93, 3649.48] }, free: 7, a16: false, flat: true },
+  OTHER: { name: 'другие авиакомпании', h: { general: [31.19, 2302.76], valuable: [71.24, 9786.30], animals: [38.67, 3649.48], perishable: [38.67, 3649.48], dangerous: [38.67, 3649.48] }, free: 3, a16: true }
+};
+MC_AIR.JD = MC_AIR.GS = MC_AIR.HU;
 function mcTariff(q) {
-  const H = { general: [31.19, 2302.76], valuable: [71.24, 9786.30], animals: [38.67, 3649.48], perishable: [38.67, 3649.48], dangerous: [38.67, 3649.48] }[q.category] || [31.19, 2302.76];
-  const lines = [{ name: 'Наземная обработка груза (МВЛ)', sum: Math.max(H[1], H[0] * q.weight) }];
-  const all = dayList(q.from, q.to); const special = q.category !== 'general' && q.category !== 'dangerous';
-  const free = special ? 0 : 2 + (q.after16 ? 1 : 0); // 3 суток бесплатно, включая день размещения; если готов после 16:00 — ещё сутки
+  const A = MC_AIR[q.airline] || MC_AIR.OTHER, cat = q.category || 'general', lines = [];
+  if (A.incl) lines.push({ name: 'Наземная обработка — входит в стоимость перевозки', sum: 0 });
+  else { const H = A.h[cat] || A.h.general; lines.push({ name: 'Наземная обработка (' + H[0].toFixed(2).replace('.', ',') + ' ₽/кг, физ. вес)', sum: Math.max(H[1], H[0] * q.weight) }); }
+  const all = dayList(q.from, q.to), special = !['general', 'dangerous'].includes(cat) && !A.flat;
+  const free = special ? 0 : Math.max(0, A.free - 1 + (A.a16 && q.after16 ? 1 : 0)); // день размещения уже не входит в dayList
   const paid = all.slice(free), cw = q.chargeable || q.weight;
   if (paid.length) {
-    const rate = (i) => special ? (q.category === 'valuable' ? 43.5 : q.category === 'animals' ? 30.81 : 21.53) : (i + 1 <= 5 ? 14.32 : 25.19); // до 5 суток платного хранения — нижняя ставка
-    const min = special ? (q.category === 'valuable' ? 2260.15 : q.category === 'animals' ? 978.66 : 2000.35) : 821.11;
-    lines.push({ name: 'Хранение, ' + paid.length + ' сут.', sum: Math.max(min, paid.reduce((s, _, i) => s + rate(i) * cw, 0)) });
+    let rate, min;
+    if (A.flat) { rate = () => 14.32; min = 821.11; }
+    else if (special) { const r = cat === 'valuable' ? MC_STD_ST.valuable : cat === 'animals' ? MC_STD_ST.animals : MC_STD_ST.cool; rate = () => r[0]; min = r[1]; }
+    else { rate = (i) => (i + 1 <= 5 ? 14.32 : 25.19); min = 821.11; }
+    lines.push({ name: 'Хранение, ' + paid.length + ' сут. (платный вес)', sum: Math.max(min, paid.reduce((s, _, i) => s + rate(i) * cw, 0)) });
   }
-  lines.push({ name: 'Извещение о прибытии груза', sum: 594.22 }, { name: 'Обработка данных о товарах МВЛ по прилёту', sum: 1017 });
+  lines.push({ name: 'Извещение о прибытии груза', sum: 594.22 }, { name: 'Сбор за обработку данных о товарах МВЛ по прилёту', sum: 1017 });
   if (q.load) lines.push({ name: 'Погрузо-разгрузочные работы', sum: Math.max(1214.69, 6.06 * q.weight) });
   const net = lines.reduce((s, x) => s + x.sum, 0);
-  return { ok: true, terminal: 'mc', source: 'тарифы Москва Карго (другие авиакомпании, 26.10.2026)', live: false, vatIncluded: true, lines: lines.map(x => ({ name: x.name, sum: money(x.sum * (1 + VAT / 100)) })), total: money(net * (1 + VAT / 100)) };
+  return { ok: true, terminal: 'mc', airline: A.name, freeDays: A.free, source: 'тарифам Москва Карго для рейсов: ' + A.name, live: false, vatIncluded: true, lines: lines.filter(x => x.sum > 0 || A.incl).map(x => ({ name: x.name, sum: money(x.sum * (1 + VAT / 100)) })), total: money(net * (1 + VAT / 100)) };
 }
 // Шереметьево-Карго, тарифы МВЛ с 01.11.2026 (без НДС)
 function sherTariff(q) {
@@ -181,8 +203,9 @@ function sherTariff(q) {
   }
   if (q.load) lines.push({ name: 'Погрузочно-разгрузочные работы', sum: Math.max(1248, 6 * q.weight) });
   if (q.coordination) lines.push({ name: 'Координация обслуживания импортного груза', sum: 1620 });
+  if (q.inspection) lines.push({ name: 'Такелажные работы при таможенном досмотре', sum: Math.max(1248, 6 * q.weight) });
   const net = lines.reduce((s, x) => s + x.sum, 0);
-  return { ok: true, terminal: 'sher', source: 'тарифы Шереметьево-Карго МВЛ с 01.11.2026', live: false, vatIncluded: true, lines: lines.map(x => ({ name: x.name, sum: money(x.sum * (1 + VAT / 100)) })), total: money(net * (1 + VAT / 100)) };
+  return { ok: true, terminal: 'sher', source: 'тарифам Шереметьево-Карго МВЛ с 01.11.2026', live: false, vatIncluded: true, lines: lines.map(x => ({ name: x.name, sum: money(x.sum * (1 + VAT / 100)) })), total: money(net * (1 + VAT / 100)) };
 }
 
 // ---------- авианакладная в Шереметьево-Карго
@@ -255,14 +278,22 @@ function setup(app, opts = {}) {
 
   app.post('/api/tools/terminal', staff, limit, wrap(async (req, res) => {
     const b = req.body || {}, today = new Date().toISOString().slice(0, 10);
-    const q = { airline: /^[A-Z0-9]{2}$/.test(b.airline || '') ? b.airline : 'SU', weight: num(b.weight), chargeable: num(b.chargeable), places: Math.round(num(b.places, 1)), category: MC_TYPES.hasOwnProperty(b.category) ? b.category : 'general',
-      from: date(b.from) || today, to: date(b.to) || today, after16: !!b.after16, load: !!b.load, coordination: !!b.coordination };
+    const q = { airline: /^([A-Z0-9]{2}|OTHER)$/.test(b.airline || '') ? b.airline : 'OTHER', weight: num(b.weight), chargeable: num(b.chargeable), places: Math.round(num(b.places, 1)), category: MC_TYPES.hasOwnProperty(b.category) ? b.category : 'general',
+      from: date(b.from) || today, to: date(b.to) || today, after16: !!b.after16, load: !!b.load, coordination: !!b.coordination, inspection: !!b.inspection };
     if (!(q.weight > 0) || q.weight > 200000) return res.status(400).json({ ok: false, error: 'Укажите фактический вес груза, кг' });
     if (!q.chargeable || q.chargeable < q.weight) q.chargeable = q.weight;
     if (q.to < q.from) return res.status(400).json({ ok: false, error: 'Дата получения раньше даты прибытия' });
     if (b.terminal === 'sher') return res.json(sherTariff(q));
     try { res.json(await cached('mc:' + JSON.stringify(q), 30 * 60 * 1000, () => moscowCargo(q))); }
-    catch (e) { const t = mcTariff(q); t.note = 'Калькулятор Москва Карго не ответил (' + e.message + '), посчитано по их тарифам на рейсах других авиакомпаний'; res.json(t); }
+    catch (e) { const t = mcTariff(q); t.note = 'Калькулятор Москва Карго не ответил, посчитано по прейскуранту для рейсов: ' + t.airline + '.'; res.json(t); }
+  }));
+
+  app.post('/api/tools/terminal-estimate', limit, wrap(async (req, res) => {
+    const b = req.body || {}, today = new Date().toISOString().slice(0, 10), w = num(b.weight);
+    if (!(w > 0) || w > 200000) return res.status(400).json({ ok: false, error: 'Укажите вес' });
+    const base = { weight: w, chargeable: Math.max(w, num(b.chargeable)), places: 1, category: b.category === 'dangerous' ? 'dangerous' : 'general', from: today, to: today };
+    const mc = mcTariff(Object.assign({ airline: 'OTHER' }, base)), sh = sherTariff(base);
+    res.json({ ok: true, note: 'Груз забирают в бесплатный срок хранения; без таможенного оформления и доставки.', terminals: [{ id: 'mc', name: 'Москва Карго (SVO-1)', total: mc.total, lines: mc.lines }, { id: 'sher', name: 'Шереметьево-Карго (SVO-2)', total: sh.total, lines: sh.lines }] });
   }));
 
   app.get('/api/tools/awb', staff, limit, wrap(async (req, res) => {
