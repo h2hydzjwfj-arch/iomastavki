@@ -128,3 +128,21 @@ html:root body.night .rb-btn:not(#_)::before,html:root body.night .rb-btn:not(#_
 html:root body.night .se-cur:focus{outline:1px solid var(--m-ink)!important}
 html:root body.night :is(h1,h2,h3,.hx-h1,.hx-h1 span,.brand,.brand span):not(#_){color:var(--m-ink)!important;-webkit-text-fill-color:var(--m-ink)!important;background:none!important}
 html:root body.night .brand :is(i,b,.dot,.brand-dot):not(#_){background:var(--m-ink)!important;box-shadow:none!important}
+
+/* ---------- v5.1: тонкий системный шрифт как у Apple, оранжевые кнопки ---------- */
+html:root body.night{--m-font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','Helvetica Neue','Inter',system-ui,sans-serif}
+html:root body.night.manual-light{--m-act:#C96442;--m-act-h:#A9522F}
+html:root body.night:not(.manual-light){--m-act:#E39274;--m-act-h:#F0A88C}
+html:root body.night:not(#_),html:root body.night :is(button,input,textarea,select,h1,h2,h3,h4,p,li,span,b,small,label,a,td,th,.hx-h1,.pg-h h2):not(#_){font-family:var(--m-font)!important}
+html:root body.night:not(#_){font-weight:400;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.005em}
+html:root body.night :is(h1,h2,.hx-h1,.pg-h h2):not(#_){font-weight:600!important;letter-spacing:-.025em!important}
+html:root body.night .hx-h1 .hx-w:not(.hx-w2):not(#_){font-weight:600!important}
+html:root body.night .hx-h1 .hx-w2:not(#_){font-weight:300!important}
+html:root body.night :is(h3,h4,b,strong,th,.v3c-title,.hq-h b):not(#_){font-weight:500!important}
+/* кнопки — оранжевый текст, без плашек */
+html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_),
+html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_) *{color:var(--m-act)!important;-webkit-text-fill-color:var(--m-act)!important;text-decoration-color:color-mix(in srgb,var(--m-act) 45%,transparent)!important;font-weight:500!important}
+html:root body.night :is(.calculate,#calculate,.hx-btn-o,.rmap-go,.nbtn.pri,.assistant-save,.v3p-btn,.btn-primary,.hq-go,.tl-go,.topbar .v3-loginbtn,.nbtn,.hx-btn,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-savebtn,.v3c-hero button,.tl-copy,.hx-num,.se-a):not(#_):hover{color:var(--m-act-h)!important;-webkit-text-fill-color:var(--m-act-h)!important;text-decoration-color:var(--m-act-h)!important}
+html:root body.night .hx-num:not(#_) svg{stroke:var(--m-act)!important;color:var(--m-act)!important}
+html:root body.night .se-danger:not(#_){color:#B42318!important;-webkit-text-fill-color:#B42318!important}
+html:root body.night .brand:not(#_)::before{background:var(--m-act)!important;background-image:none!important;box-shadow:none!important}
