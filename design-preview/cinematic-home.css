@@ -182,5 +182,31 @@ body.role-admin .ioma-top-nav .cine-staff-link{display:inline-flex}
  .cine-mobile-menu button[data-roles="admin"]{display:none}
  body.role-admin .cine-mobile-menu button[data-roles="admin"]{display:block}
 }
+/* Employee tools remain reachable without crowding the public navigation. */
+.cine-staff-group{display:none;position:relative}
+body.role-admin .cine-staff-group{display:block}
+.cine-staff-toggle{all:unset;display:inline-flex;align-items:center;gap:7px;color:rgba(255,255,255,.9);font:400 13px/1.2 Inter,Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.cine-staff-toggle span{color:var(--cine-gold-light);font-size:17px;transition:transform .2s}
+.cine-staff-group.is-open .cine-staff-toggle span{transform:rotate(180deg)}
+.cine-staff-dropdown{display:none;position:absolute;top:calc(100% + 15px);right:0;z-index:900;width:260px;max-height:min(72vh,620px);overflow:auto;padding:7px;border:1px solid rgba(255,255,255,.13);border-radius:15px;background:rgba(21,28,31,.97);box-shadow:0 20px 45px rgba(0,0,0,.28);backdrop-filter:blur(16px)}
+.cine-staff-group.is-open .cine-staff-dropdown{display:flex;flex-direction:column}
+.cine-staff-dropdown button{all:unset;box-sizing:border-box;display:block;padding:10px 11px;border-radius:9px;color:rgba(255,255,255,.9);font:400 12px/1.25 Inter,Arial,sans-serif;cursor:pointer}
+.cine-staff-dropdown button:hover{background:rgba(255,255,255,.09);color:#fff}
+.cine-staff-dropdown button[data-cine-proxy]{color:var(--cine-gold-light)}
+.topbar .control-dock{display:none!important}
+body.role-admin .topbar .control-dock{display:block!important;position:absolute!important;left:18px!important;top:22px!important;z-index:980!important}
+body.role-admin .topbar .brand{margin-left:48px!important}
+body.role-admin .topbar .control-launcher{width:34px!important;height:34px!important;border:1px solid rgba(255,255,255,.28)!important;border-radius:50%!important;background:rgba(255,255,255,.07)!important;color:var(--cine-gold-light)!important;box-shadow:none!important}
+body.role-admin .topbar .control-launcher span{color:var(--cine-gold-light)!important}
+.cine-mobile-staff{display:none}
+@media(max-width:620px){
+ .cine-mobile-menu .cine-mobile-staff{display:none;border-top:1px solid rgba(255,255,255,.14);margin-top:6px;padding-top:8px}
+ body.role-admin .cine-mobile-menu .cine-mobile-staff{display:flex;flex-direction:column}
+ .cine-mobile-staff>span{padding:9px 13px 5px;color:var(--cine-gold-light);font:600 10px/1 Inter,Arial,sans-serif;letter-spacing:.1em}
+ .cine-mobile-staff button[data-cine-proxy]{color:var(--cine-gold-light)}
+ body.role-admin .topbar .control-dock{display:none!important}
+ body.role-admin .topbar .brand{margin-left:0!important}
+}
+
 .cine-preview-toast{position:fixed;left:50%;bottom:22px;z-index:9999;max-width:calc(100vw - 32px);padding:12px 17px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(24,31,34,.94);color:#fff;font:400 12px/1.4 Inter,Arial,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.22);transform:translateX(-50%)}
 .cine-preview-toast[hidden]{display:none}
