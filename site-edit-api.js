@@ -15,7 +15,7 @@ function setup(app, ctx) {
   try { const multer = require('multer'); up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024 } }); } catch { /* в тестах без multer */ }
   const dir = path.join(DATA_DIR || 'data', 'media');
   const bad = (res, error, code = 400) => res.status(code).json({ ok: false, error });
-  const load = () => { const d = store.load(); d.settings = d.settings || {}; const e = d.settings.siteEdits || {}; return { d, e: { texts: e.texts || {}, media: Array.isArray(e.media) ? e.media : [], hidden: Array.isArray(e.hidden) ? e.hidden : [] } }; };
+  const load = () => { const d = store.load(); d.settings = d.settings || {}; const e = d.settings.siteEdits || {}; return { d, e: { texts: e.texts || {}, media: Array.isArray(e.media) ? e.media : [], hidden: Array.isArray(e.hidden) ? e.hidden : [], layout: Array.isArray(e.layout) ? e.layout : [] } }; };
   const save = (d, e) => { d.settings.siteEdits = e; store.save(d); };
   const clean = s => String(s == null ? '' : s).replace(/\r/g, '').slice(0, 4000);
 
@@ -27,6 +27,39 @@ function setup(app, ctx) {
     const { d, e } = load(); const t = clean(req.body.text);
     if (req.body.reset || !t.trim()) delete e.texts[key]; else e.texts[key] = t;
     save(d, e); res.json({ ok: true });
+  });
+
+  // Разработчик: раскладка блоков — упорядоченный список действий (перенос, стиль, новый блок, скрытие), применяется по порядку
+  const STYLE = { w: [25, 33, 50, 66, 75, 100], align: ['left', 'center', 'right'], pad: [0, 8, 16, 32, 56, 88], zoom: [0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5], bg: ['none', 'soft', 'warm', 'dark'], radius: [0, 8, 16, 24], gap: [0, 8, 16, 32, 56] };
+  const BLOCK = ['heading', 'text', 'button', 'media', 'spacer', 'divider', 'quote'];
+  function cleanOp(o) {
+    if (!o || typeof o !== 'object') return null;
+    const id = String(o.id || '').replace(/[^\w-]/g, '').slice(0, 24); if (!id) return null;
+    const key = String(o.key || ''); if (!KEY.test(key)) return null;
+    if (o.t === 'move') { const ref = String(o.ref || ''); if (!KEY.test(ref)) return null; return { id, t: 'move', key, ref, pos: o.pos === 'before' ? 'before' : o.pos === 'inside' ? 'inside' : 'after' }; }
+    if (o.t === 'hide') return { id, t: 'hide', key };
+    if (o.t === 'style') { const css = {}; for (const [k, list] of Object.entries(STYLE)) if (o.css && o.css[k] != null && list.map(String).includes(String(o.css[k]))) css[k] = list.find(v => String(v) === String(o.css[k])); return { id, t: 'style', key, css }; }
+    if (o.t === 'add') {
+      const b = o.block || {}; if (!BLOCK.includes(b.type)) return null;
+      const block = { type: b.type, text: clean(b.text).slice(0, 2000), href: /^(https?:\/\/|\/|#|tel:|mailto:)/.test(String(b.href || '')) ? String(b.href).slice(0, 400) : '',
+        media: /^[a-f0-9]{16}\.(jpg|png|webp|gif|avif|mp4|webm|mov)$/.test(String(b.media || '')) ? b.media : '', level: [1, 2, 3].includes(+b.level) ? +b.level : 2 };
+      return { id, t: 'add', key, pos: o.pos === 'before' ? 'before' : o.pos === 'inside' ? 'inside' : 'after', block };
+    }
+    return null;
+  }
+  app.post('/api/site/edits/layout', admin, (req, res) => {
+    const list = Array.isArray((req.body || {}).ops) ? req.body.ops.slice(0, 3000) : null; if (!list) return bad(res, 'Нет списка действий');
+    const ops = list.map(cleanOp).filter(Boolean);
+    const { d, e } = load(); e.layout = ops; save(d, e); res.json({ ok: true, count: ops.length });
+  });
+  // загрузка файла для нового блока (без привязки к месту)
+  app.post('/api/site/edits/upload', admin, up ? up.single('file') : (q, r, n) => n(), async (req, res) => {
+    const f = req.file; if (!f || !f.buffer || !f.buffer.length) return bad(res, 'Выберите файл');
+    const ext = TYPES[f.mimetype]; if (!ext) return bad(res, 'Подходят JPG, PNG, WebP, GIF, MP4, WebM и MOV');
+    const id = crypto.randomBytes(8).toString('hex') + '.' + ext;
+    try { if (cloud) await cloud.put('media/' + id, f.buffer, f.mimetype); else { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, id), f.buffer); } }
+    catch (err) { return bad(res, 'Файл не сохранился: ' + String(err.message || err).slice(0, 120), 502); }
+    res.json({ ok: true, id, type: /^video/.test(f.mimetype) ? 'video' : 'image' });
   });
 
   // скрыть или вернуть блок
@@ -73,3 +106,4 @@ function setup(app, ctx) {
 }
 
 module.exports = { setup };
+

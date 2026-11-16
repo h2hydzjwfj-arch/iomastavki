@@ -5,7 +5,7 @@
   'use strict';
   var E = { texts: {}, media: [], hidden: [] }, on = false, cur = null, bar = null, panel = null, file = null, timer = 0, applying = false;
   var LEAF_SKIP = 'script,style,input,select,textarea,svg,canvas,iframe,video,img';
-  var ZONE_SKIP = '.se-ui,.se-media,#workView,.cx-ov,.rb-panel,.am-menu,[data-se-skip]';
+  var ZONE_SKIP = '.se-ui,.sd-ui,.se-media,.se-block,#workView,.cx-ov,.rb-panel,.am-menu,[data-se-skip]';
   var INLINE = /^(B|I|EM|STRONG|SPAN|BR|SMALL|U|MARK|SUB|SUP)$/;
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -20,7 +20,7 @@
     var parts = [];
     while (el && el !== document.body) {
       if (el.id && !/^se-/.test(el.id) && /^[\w-]+$/.test(el.id)) { parts.unshift('#' + el.id); return parts.join('>'); }
-      var i = 1, s = el; while ((s = s.previousElementSibling)) if (s.tagName === el.tagName && !s.classList.contains('se-media')) i++;
+      var i = 1, s = el; while ((s = s.previousElementSibling)) if (s.tagName === el.tagName && !s.classList.contains('se-media') && !s.classList.contains('se-block')) i++;
       parts.unshift(el.tagName.toLowerCase() + ':nth-of-type(' + i + ')');
       el = el.parentElement;
     }
@@ -32,7 +32,7 @@
     for (var i = 1; el && i < p.length; i++) {
       var m = p[i].match(/^([a-z0-9]+):nth-of-type\((\d+)\)$/); if (!m) return null;
       var n = +m[2], c = null;
-      for (var ch = el.firstElementChild; ch; ch = ch.nextElementSibling) if (ch.tagName.toLowerCase() === m[1] && !ch.classList.contains('se-media') && --n === 0) { c = ch; break; }
+      for (var ch = el.firstElementChild; ch; ch = ch.nextElementSibling) if (ch.tagName.toLowerCase() === m[1] && !ch.classList.contains('se-media') && !ch.classList.contains('se-block') && --n === 0) { c = ch; break; }
       el = c;
     }
     return el;
