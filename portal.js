@@ -589,7 +589,21 @@ function setup(app, opts) {
   // ---------- сравнение видов транспорта (ориентир) ----------
   const EST = require('./estimate');
   const tariffs = () => EST.mergeTariffs((store.load().settings || {}).tariffs);
-  const baseRate = (from, to, mode, container) => { try { const b = engine({ from, to, mode, container }); return b && b.mode === mode && (b._score || 0) >= 13 && /container/i.test(b.basis || 'container') ? b : null; } catch { return null; } };
+  const baseRate0 = (from, to, mode, container) => { try { const b = engine({ from, to, mode, container }); return b && b.mode === mode && (b._score || 0) >= 13 && /container/i.test(b.basis || 'container') ? b : null; } catch { return null; } };
+  // Нет ставки из этого города Китая — берём ставку ближайшего пункта отправки из КП, доставка по Китаю до него ~500–700 $ (правило владельца)
+  const PLACES = require('./places');
+  const HUBS = ['Shanghai', 'Qingdao', 'Ningbo', 'Xiamen', 'Tianjin', 'Nansha', 'Zengcheng', 'Xian', 'Changsha', 'Chengdu', 'Gaoyi', 'Shenyang', 'Yiwu', 'Guangzhou', 'Shenzhen', 'Manzhouli'];
+  const HUB_RU = { Shanghai: 'Шанхая', Qingdao: 'Циндао', Ningbo: 'Нинбо', Xiamen: 'Сямэня', Tianjin: 'Тяньцзиня', Nansha: 'Наньши', Zengcheng: 'Цзэнчэна', Xian: 'Сианя', Changsha: 'Чанши', Chengdu: 'Чэнду', Gaoyi: 'Гаои', Shenyang: 'Шэньяна', Yiwu: 'Иу', Guangzhou: 'Гуанчжоу', Shenzhen: 'Шэньчжэня', Manzhouli: 'Маньчжурии' };
+  const baseRate = (from, to, mode, container) => {
+    const b = baseRate0(from, to, mode, container); if (b) return b;
+    const c = PLACES.coords(from); if (!c || c.cc !== 'cn') return null;
+    const km = h => { const x = PLACES.coords(h); return x ? Math.hypot(x.lat - c.lat, (x.lon - c.lon) * Math.cos(c.lat * Math.PI / 180)) * 111 : 1e9; };
+    for (const h of HUBS.map(h => [h, km(h)]).filter(x => x[1] < 1800).sort((a, b) => a[1] - b[1])) {
+      const r = baseRate0(h[0], to, mode, container);
+      if (r) return { ...r, viaHub: HUB_RU[h[0]] || h[0], viaKm: Math.round(h[1]) };
+    }
+    return null;
+  };
   function runEstimate(b, usdRub) { return EST.estimate({ usdRub: usdRub || 0, from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), baseRate); }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
   app.post('/api/estimate', quoteLimiter, async (req, res) => {

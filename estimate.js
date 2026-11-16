@@ -32,6 +32,9 @@ function mergeTariffs(saved) {
 }
 const r10 = n => Math.max(10, Math.round(n / 10) * 10);
 // КП на условиях FOB: агент сам пишет, сколько добавить для EXW/FCA («EXW/FCA = FOB + 600 $»)
+// доставка по Китаю до пункта из КП, если ставки из города клиента нет: 500–700 $ (берём 600 $); у FOB-ставок её покрывает «FOB + N $»
+function inlandCn(b) { return b && b.viaHub && !fobToExw(b) ? 600 : 0; }
+function viaNote(b) { return b && b.viaHub ? ` · из ${b.viaHub} (≈${b.viaKm} км), доставка по Китаю ${fobToExw(b) ? 'входит в FOB + ' + fobToExw(b) + ' $' : '≈ 500–700 $'}` : ''; }
 function fobToExw(b) { if (!b || String(b.incoterms || '').toUpperCase() !== 'FOB') return 0; const m = String(b.notes || '').match(/FOB\s*\+\s*(\d+)\s*\$/i); return m ? Number(m[1]) : 0; }
 
 /**
@@ -68,15 +71,15 @@ function estimate(q, t, baseRate) {
       const chinese = /中国|china|chinese|\.cn$/i.test(`${b.company || ''} ${b.source || ''} ${b.notes || ''}`);
       price = Number(b.rate) * (chinese ? 1.05 : 1); source = 'base';
       const m = String(b.transitDays || '').match(/(\d+)\D+(\d+)/); if (m) days = [+m[1], +m[2]];
-      price += fobToExw(b);
+      price += fobToExw(b) + inlandCn(b);
     }
-    out.push({ kind: 'fcl_rail', mode: 'rail', price: r10(price * n * dgK), currency: 'USD', days, source, units: n, note: (n > 1 ? `${n} контейнера 40'` : 'Контейнер 40\' целиком') + (source === 'base' ? ' · по КП агента' + (fobToExw(b) ? ', с забором (FOB + ' + fobToExw(b) + ' $)' : '') : '') });
+    out.push({ kind: 'fcl_rail', mode: 'rail', price: r10(price * n * dgK), currency: 'USD', days, source, units: n, note: (n > 1 ? `${n} контейнера 40'` : 'Контейнер 40\' целиком') + (source === 'base' ? ' · по КП агента' + (b.viaHub ? viaNote(b) : (fobToExw(b) ? ', с забором (FOB + ' + fobToExw(b) + ' $)' : '')) : '') });
     // море до Дальнего Востока + ЖД — только по КП агента (ставка $ + ЖД в ₽ по курсу ЦБ)
     const s = baseRate && q.usdRub > 0 && baseRate(q.from, q.to, 'multimodal', '40');
     if (s && Number(s.rate) > 0 && String(s.currency || 'USD').toUpperCase() === 'USD') {
-      const total = Number(s.rate) + fobToExw(s) + (Number(s.plusRub) || 0) / q.usdRub;
+      const total = Number(s.rate) + fobToExw(s) + inlandCn(s) + (Number(s.plusRub) || 0) / q.usdRub;
       out.push({ kind: 'fcl_sea', mode: 'sea', price: r10(total * n * dgK), currency: 'USD', days: [30, 45], source: 'base', units: n,
-        note: `Море до ДВ ${Math.round(Number(s.rate))} $` + (s.plusRub ? ` + ЖД ${Math.round(s.plusRub).toLocaleString('ru-RU')} ₽` : '') + (fobToExw(s) ? ` + забор ${fobToExw(s)} $` : '') + ' · по КП агента' });
+        note: `Море до ДВ ${Math.round(Number(s.rate))} $` + (s.plusRub ? ` + ЖД ${Math.round(s.plusRub).toLocaleString('ru-RU')} ₽` : '') + (fobToExw(s) && !s.viaHub ? ` + забор ${fobToExw(s)} $` : '') + ' · по КП агента' + viaNote(s) });
     }
   }
   if (V >= 25 || W >= 8000) {
