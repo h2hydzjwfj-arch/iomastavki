@@ -607,7 +607,7 @@ function setup(app, opts) {
   function runEstimate(b, usdRub) { return EST.estimate({ usdRub: usdRub || 0, from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), baseRate); }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
   app.post('/api/estimate', quoteLimiter, async (req, res) => {
-    let usd = 0; try { const rt = opts.rates ? await opts.rates() : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; } catch {}
+    let usd = 0; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; } catch {}
     const b = req.body || {}; const r = runEstimate(b, usd);
     const src = { map: 'Карта на главной', calc: 'Калькулятор', home: 'Главная' }[String(b.source || '')] || 'Калькулятор';
     if (!r.ok) { log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), result: 'Не посчитано: ' + (r.error || ''), source: src }); return res.status(400).json(r); }

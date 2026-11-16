@@ -101,7 +101,7 @@
     var R = window.IOMA_RMAP, l = lang(), g = r.gw ? R.gwKeys(r.gw) : [], ruSide = g[0], cnSide = g[1] || g[0], p = r.path;
     var nm = function (k) { return R.name(k, l); };
     if (leg.kind === 'air') return [nm(from) + ' → ' + nm(to), T(W.air)];
-    if (leg.kind === 'sea') return [nm(from) + ' → ' + nm('vvo'), T(W.sea)];
+    if (leg.kind === 'sea') return i && r.seaOnly ? [nm('vvo') + ' → ' + nm(to), T(W.sea)] : [nm(from) + ' → ' + nm('vvo'), T(W.sea)];
     if (leg.kind === 'rail') return [nm('vvo') + ' → ' + nm(to), T(W.rail)];
     if (leg.kind === 'china') return [nm(from) + ' → ' + nm(cnSide), T(W.china)];
     if (leg.kind === 'transit') return [nm(cnSide) + ' → ' + nm(ruSide), T(W.transit)];
@@ -110,7 +110,7 @@
   function routeHtml(r, from, to, notes) {
     var R = window.IOMA_RMAP, l = lang(), legs = r.legs.filter(function (x) { return x.km > 0; });
     var g = r.gw ? R.gwNames(r.gw, l) : [];
-    var sub = R.modeName(r.mode, l) + (r.mode === 'air' ? ' · ' + T(W.direct) : g.length ? ' · ' + T(W.via) + ' ' + g.join(' · ') : '');
+    var sub = (r.seaOnly ? ['Море', 'Sea', '海运'][['ru', 'en', 'zh'].indexOf(l)] || 'Море' : R.modeName(r.mode, l)) + (r.mode === 'air' ? ' · ' + T(W.direct) : g.length ? ' · ' + T(W.via) + ' ' + g.join(' · ') : '');
     var total = legs.reduce(function (s, x) { return s + x.km; }, 0);
     var h = '<div class="cxr-od"><b>' + esc(R.name(from, l)) + '</b><i aria-hidden="true"></i><b>' + esc(R.name(to, l)) + '</b></div><div class="cxr-sub">' + esc(sub) + '</div>';
     h += '<div class="cxr-map" data-r="' + esc(JSON.stringify(r)) + '">' + R.routeSvg(r, l, { px: mapPx(), aspect: aspect() }) + '</div>';
@@ -131,9 +131,11 @@
   function adviceHtml(fromT, toT) {
     var A = window.IOMA_ADVICE, R = window.IOMA_RMAP; if (!A || !fromT) return '';
     var ll = function (k) { var c = k && R && R.cities && R.cities[k]; return c ? [c[3], c[4]] : null; };
-    var fk = R && R.find(fromT), tk = R && R.find(toT || 'Москва');
+    var dk = function (n) { var k = 'x_' + String(n || '').toLowerCase(); return R && R.cities && R.cities[k] ? k : null; };
+    var fk = R && (R.find(fromT) || dk(fromT)), tk = R && (R.find(toT || 'Москва') || dk(toT));
     var a = A.advise({ from: fromT, to: toT || 'Москва', fromLL: ll(fk), toLL: ll(tk), fromLabel: fk && lang() !== 'ru' ? R.name(fk) : undefined, toLabel: tk && lang() !== 'ru' ? R.name(tk) : undefined, weight: nval('weight'), volume: nval('autoVolume'), lang: lang() });
     if (!a.ok) return '';
+    if (SEA_ONLY.test(String(toT || '').toLowerCase())) { var so = a.options.filter(function (o) { return o.mode === 'sea' || o.mode === 'air'; }); if (so.length) a.options = so; a.impossible = [{ mode: 'rail', why: 'дорог и ЖД с материка нет — только морем через Владивосток или авиа' }]; }
     var X = A.text[a.lang], b = a.options[0], cm = ($('.v3c-chips .chip.on') || {}).dataset;
     var tag = function (o) { return o.tags.indexOf('cheap') >= 0 ? X.cheap : o.tags.indexOf('fast') >= 0 ? X.fast : ''; };
     var rubs = function (o) { return '<i class="cxa-r" aria-label="цена">' + '₽₽₽₽₽'.slice(0, o.rub) + '<s>' + '₽₽₽₽₽'.slice(o.rub) + '</s></i>'; };
@@ -148,17 +150,31 @@
     var b = e.target.closest && e.target.closest('[data-cxm]'); if (!b || !window.__v3setMode) return;
     window.__v3setMode(CHIP[b.dataset.cxm] || 'rail', true); setTimeout(function () { draw(true); }, 30);
   });
+  // города, которых нет на схеме: координаты из справочника сайта — и точка на карте
+  var DYN = {}, PEND = {}, SEA_ONLY = /магадан|петропавловск|камчат|анадыр|певек|билибино|чукот|охотск|северо-курильск|эгвекинот|провидени/;
+  function dyn(name, scope) {
+    var R = window.IOMA_RMAP; if (!name || !R || !R.cities) return null; var k = 'x_' + name.toLowerCase();
+    if (DYN[k]) return k; if (PEND[k]) return null; PEND[k] = 1;
+    fetch('/api/geocode?q=' + encodeURIComponent(name) + '&scope=' + scope).then(function (r) { return r.json(); }).then(function (d) {
+      var x = (d.results || []).find(function (v) { return isFinite(+v.latitude) && isFinite(+v.longitude) && String(v.country_code || '').toUpperCase() === (scope === 'asia' ? 'CN' : 'RU'); }) || (d.results || [])[0];
+      if (!x || !isFinite(+x.latitude)) return;
+      R.cities[k] = [name, x.nameEn || name, name, +x.longitude, +x.latitude]; DYN[k] = 1; draw(true);
+    }).catch(function () {}).finally(function () { delete PEND[k]; });
+    return null;
+  }
   function draw(force) {
     if (!card || !window.IOMA_RMAP) return;
     var R = window.IOMA_RMAP, fromT = clean(val('fromCity')), toT = clean(val('toCity')), m = mode();
+    if (SEA_ONLY.test(toT.toLowerCase()) && m !== 'air') m = 'sea';
     var key = [fromT, toT, m, lang(), grid.classList.contains('cx-res'), nval('weight'), nval('autoVolume')].join('|');
     steps();
     if (!force && key === lastKey) return; lastKey = key;
-    var from = R.find(fromT), to = R.find(toT) || (toT ? null : 'msk'), notes = [], body; TOTAL = '';
+    var from = R.find(fromT) || dyn(fromT, 'asia'), to = R.find(toT) || dyn(toT, 'russia') || (toT ? null : 'msk'), notes = [], body; TOTAL = '';
     if (!fromT) body = ghost() + '<p class="cxr-hint">' + T(W.empty) + '</p>';
     else if (!from) body = ghost() + '<p class="cxr-hint"><b>' + esc(fromT) + '</b> — ' + T(W.unknownFrom) + '</p>';
     else {
       var dest = to || 'msk', r = R.routeTo(from, dest, m);
+      if (r && SEA_ONLY.test(toT.toLowerCase())) { r = JSON.parse(JSON.stringify(r)); r.legs.forEach(function (x) { if (x.kind === 'rail' || x.kind === 'ru') x.kind = 'sea'; }); r.seaOnly = true; }
       if (!r) body = ghost() + '<p class="cxr-hint">' + T(W.unknownFrom) + '</p>';
       else {
         if (!to && toT) notes.push('<b>' + esc(toT) + '</b>: ' + T(W.unknownTo));

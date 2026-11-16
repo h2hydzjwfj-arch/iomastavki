@@ -183,15 +183,19 @@
     var box = $('#caPlaces'); if (!box) { box = document.createElement('div'); box.id = 'caPlaces'; box.className = 'ca-places'; var strip = $('.ca-dims .auto-calc-strip'); strip ? host.insertBefore(box, strip) : host.appendChild(box); }
     var p = pieces(), h = $('.ca-dims-h b');
     if (h) h.textContent = p > 1 && !same ? 'Габариты мест' : p > 1 ? 'Габариты одного места × ' + p : 'Габариты места';
-    if (p < 2) { box.innerHTML = ''; return; }
-    var html = '<label class="ca-same"><input type="checkbox" id="caSame"' + (same ? ' checked' : '') + '> Все места одинаковые</label>';
+    var g = $('.ca-dims .grid.three'), l1 = $('#caP1');
+    if (p > 1 && !same) { if (!l1 && g) { l1 = document.createElement('span'); l1.id = 'caP1'; l1.className = 'ca-plabel'; g.parentNode.insertBefore(l1, g); } if (l1) l1.textContent = 'Место 1'; } else if (l1) l1.remove();
+    if (p < 2) { box.innerHTML = ''; var s0 = $('#caSameWrap'); if (s0) s0.innerHTML = ''; return; }
+    var sw = $('#caSameWrap'); if (!sw) { sw = document.createElement('div'); sw.id = 'caSameWrap'; var dimsEl = $('.ca-dims .dimensions'); dimsEl && dimsEl.parentNode.insertBefore(sw, dimsEl); }
+    sw.innerHTML = '<label class="ca-same"><input type="checkbox" id="caSame"' + (same ? ' checked' : '') + '> Все места одинаковые</label>';
+    var html = '';
     if (!same) {
       if (p - 1 > MAX) html += '<p class="ca-hint">Мест больше ' + (MAX + 1) + ' — отметьте «одинаковые» или приложите упаковочный лист в заявке.</p>';
       else {
-        html += '<p class="ca-hint">Место 1 — в полях выше. Остальные места, ' + unitTxt() + ':</p>';
+
         for (var i = 1; i < p; i++) {
           var r = rows[i - 1] || (rows[i - 1] = ['', '', '']);
-          html += '<div class="ca-row"><span>Место ' + (i + 1) + '</span>' + ['Длина', 'Ширина', 'Высота'].map(function (t, k) { return '<input inputmode="decimal" data-r="' + (i - 1) + '" data-k="' + k + '" placeholder="' + t + '" value="' + (r[k] || '') + '">'; }).join('') + '</div>';
+          html += '<div class="ca-row"><span>Место ' + (i + 1) + '</span>' + ['Длина', 'Ширина', 'Высота'].map(function (t, k) { return '<label class="ca-cell"><small>' + t + '</small><input inputmode="decimal" data-r="' + (i - 1) + '" data-k="' + k + '" placeholder="0" value="' + (r[k] || '') + '"></label>'; }).join('') + '</div>';
         }
       }
     }
