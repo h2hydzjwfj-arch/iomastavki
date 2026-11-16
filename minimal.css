@@ -285,3 +285,34 @@ html:root body.night #customsView .dt-f :is(input,select):not(#_):focus{border-c
 html:root body.night #customsView .dt-code input:not(#_){letter-spacing:.06em!important}
 html:root body.night #customsView .eyebrow:not(#_){color:var(--m-mut)!important;background:none!important}
 html:root body.night #customsView .customs-shell:not(#_){max-width:880px}
+
+/* ================= выравнивание: габариты и поля калькулятора ================= */
+html:root body.night .dimension-unit-label:not(#_){display:none!important}
+html:root body.night .ca-dims #dimensionsTitle:not(#_){display:none!important}
+html:root body.night .ca-dims .dimensions-head:not(#_){display:flex;justify-content:flex-start;margin:0 0 10px!important;padding:0!important;background:none!important}
+html:root body.night .ca-dims .grid.three:not(#_){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;align-items:end}
+html:root body.night .ca-dims .grid.three .field:not(#_){min-width:0;padding:8px 12px!important;display:flex!important;flex-direction:column;justify-content:flex-end;gap:2px}
+html:root body.night .ca-dims .grid.three label:not(#_){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px!important;line-height:1.3!important;margin:0!important}
+html:root body.night .ca-dims .grid.three input:not(#_){width:100%!important;min-width:0}
+html:root body.night .ca-dims-h:not(#_){display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+html:root body.night .ca-dims-h small:not(#_){white-space:nowrap}
+html:root body.night .auto-calc-strip:not(#_){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin-top:10px}
+html:root body.night .auto-calc-strip>div:not(#_){text-align:center;padding:8px 6px!important;border-radius:12px!important;min-width:0}
+html:root body.night .auto-calc-strip span:not(#_){display:block;font-size:10.5px!important;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--m-mut)!important}
+html:root body.night .auto-calc-strip b:not(#_){display:block;font-size:14px!important;font-weight:600}
+html:root body.night .ca-row:not(#_){grid-template-columns:64px repeat(3,minmax(0,1fr))}
+/* одинаковая высота полей и подписей во всех формах */
+html:root body.night :is(.v3c-two,.route):not(#_){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px!important;align-items:stretch}
+html:root body.night :is(.v3c-two,.route) .field:not(#_){min-width:0}
+html:root body.night .field label:not(#_){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body.night .ca-row:not(#_){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+html:root body.night .ca-row span:not(#_){grid-column:1/-1;font-size:12.5px;margin-top:4px}
+html:root body.night .ca-dims .auto-calc-strip:not(#_),html:root body.night .ca-strip:not(#_){border:0!important;background:transparent!important;padding:0!important;box-shadow:none!important}
+html:root body.night .ca-dims .auto-calc-strip>div:not(#_){background:var(--m-surf)!important;border:1px solid var(--m-line)!important}
+html:root body.night .ca-places:not(#_){margin:12px 0 0!important}
+html:root body.night .v3c-params svg:not(#_) :is(path,circle,line,polyline){stroke:currentColor}
+html:root body.night .v3c-params [class*="dg"] svg:not(#_),html:root body.night .v3c-params .warn-ic:not(#_){color:var(--m-ink)!important}
+html:root body.night .ca-dims .dimensions:not(#_){padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+html:root body.night .ca-dims .grid.three .field:not(#_){background:var(--m-surf)!important;border:1px solid var(--m-line)!important;border-radius:12px!important}
+html:root body.night .ca-row input:not(#_){height:52px!important;border-radius:12px!important}
+html:root body.night .ca-dims .auto-calc-strip:not(#_){margin-top:12px!important}
