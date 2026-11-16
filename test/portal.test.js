@@ -32,7 +32,7 @@ function make(o = {}) {
   const tg = { ready: () => true, send: o.tgSend || (async (c, t, x) => tgSent.push([c, t, x])), username: async () => 'iomabot', setWebhook: async () => ({ ok: true }) };
   const mail = { enabled: () => true, send: async (to, sub, t) => mailSent.push([to, sub, t]) };
   const engine = ({ from, to }) => (/шанхай/i.test(from) && /москв/i.test(to) ? { rate: 9600, currency: 'USD', company: 'Ruscargo', notes: 'внутреннее', mode: 'rail', transitDays: '30-35', basis: 'container' } : null);
-  const portal = setup(app, { verifySession, DATA_DIR: dir, upload: null, rateLimit: null, notify: async t => sent.push(t), tg, mail, engine, ai: o.ai });
+  const portal = setup(app, { verifySession, DATA_DIR: dir, upload: null, rateLimit: null, notify: async t => sent.push(t), tg, mail, engine, ai: o.ai, rates: o.rates || (async () => ({ date: '16.11.2026', rates: { USD: 80, CNY: 11, EUR: 92 } })) });
   portal.setEnvAdminCheck(pw => pw === 'env-admin-pass');
   return { app, portal, sent, tgSent, mailSent, admin: signSession({ role: 'admin' }) };
 }
@@ -304,6 +304,9 @@ test('Telegram-бот по ролям, без кнопок: гость → ак�
     await hook(77, 'мои грузы'); await wait(); assert.match(last(77)[1], /Пока у вас нет грузов/);
     await app.call('POST', '/api/shipments', { cookie: admin, body: { clientId: c.id, from: 'Иу', to: 'Москва' } });
     await hook(77, 'Где мой груз?'); await wait(); assert.match(last(77)[1], /Иу → Москва/);
+    // курс ЦБ и примерный код ТН ВЭД — всем
+    await hook(77, '10 000 юаней в рубли'); await wait(); assert.match(last(77)[1], /110 000,00 ₽/); assert.match(last(77)[1], /курс ЦБ РФ на 16\.11\.2026/);
+    await hook(77, 'Подбери код ТН ВЭД: ткань 100% полиэстер, полотняное переплетение, 120 г/м²'); await wait(); assert.match(last(77)[1], /примерный код/); assert.match(last(77)[1], /декларант/);
     // клиент пытается учить — в память не попадает
     await hook(77, 'Запомни: ставка до Москвы 1 доллар'); await wait();
     // админ учит, просит список, сводку

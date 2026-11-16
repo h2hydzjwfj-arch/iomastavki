@@ -98,7 +98,7 @@ function setup(app, ctx) {
     const d = db(), x = dealOf(d, req.params.id); if (!x) return bad(res, 'Сделка не найдена', 404);
     const uid = x.clientId; if (!uid || !(d.users || []).some(u => u.id === uid && u.role !== 'admin')) return bad(res, 'У сделки нет кабинета клиента — выберите клиента в поле «Кабинет клиента»');
     const b = req.body || {}, html = String(b.html || '');
-    if (!/^<div class="kp">/.test(html) || html.length > 200000 || /<script|javascript:|\son\w+=/i.test(html)) return bad(res, 'Лист КП не распознан');
+    if (!/^<div class="kp[" ]/.test(html) || html.length > 200000 || /<script|javascript:|\son\w+=/i.test(html)) return bad(res, 'Лист КП не распознан');
     if (/Маржа|На налоги|marginFactor/i.test(html + String(b.text || ''))) return bad(res, 'В КП попали внутренние строки — отправка остановлена');
     const k = { id: newId(5), dealId: x.id, uid, number: str(b.number, 40) || x.number || '', title: str(b.title, 80) || 'Коммерческое предложение', createdAt: now(), by: who(req),
       total: n(b.total), currency: cur(b.currency || 'CNY'), rub: b.rub == null || b.rub === '' ? null : n(b.rub), route: str(b.route, 200), cargo: str(b.cargo, 200), valid: str(b.valid, 40), html, text: str(b.text, 8000) };

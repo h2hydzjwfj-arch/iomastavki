@@ -323,6 +323,7 @@
     var cell = function (label, val) { return val ? '<div class="kp-cell"><span>' + label + '</span><b>' + e(val) + '</b></div>' : ''; };
     var chips = [D.transport ? '<span class="kp-chip"><svg viewBox="0 0 24 24">' + (TR_ICON[D.mode] || TR_ICON.multimodal) + '</svg>' + e(D.transport) + '</span>' : '', D.transit ? '<span class="kp-chip">Срок: ' + e(D.transit) + '</span>' : '', D.valid ? '<span class="kp-chip">Ставка до ' + e(D.valid) + '</span>' : ''].join('');
     return '<div class="kp">'
+      + '<div class="kp-stamp" aria-hidden="true"><span>IOMASTAVKA</span><b>Китай → Россия</b><span>логистика · ВЭД</span></div>'
       + '<div class="kp-top"><div class="kp-brand"><i></i>iomastavka</div><div class="kp-meta"><b>Коммерческое предложение</b><span>' + (D.number ? '№ ' + e(D.number) + ' · ' : '') + e(D.date) + '</span></div></div>'
       + '<div class="kp-hero"><div class="kp-hero-l"><span class="kp-k">' + e(D.title) + '</span><div class="kp-sum">' + fmtInt(D.total) + ' <small>' + e(D.sign) + '</small></div>'
       + (D.rub ? '<div class="kp-rub">≈ ' + fmtInt(D.rub) + ' ₽ по курсу ЦБ' + (D.rateDate ? ' на ' + e(D.rateDate) : '') + ' — ориентировочно' + (D.bank ? '; оплата по курсу банка' : '') + '</div>' : '') + '</div>'
@@ -333,6 +334,7 @@
       + (!D.rows.length && D.inc.length ? '<div class="kp-inc"><h4>В стоимость включено</h4><ul>' + D.inc.map(function (t) { return '<li>' + e(t.charAt(0).toUpperCase() + t.slice(1)) + '</li>'; }).join('') + '</ul></div>' : '')
       + (D.customsAside ? '<p class="kp-note">Таможенные платежи оплачиваются отдельно (справочно): пошлина ' + fmtInt(D.customsAside.dutyRub) + ' ₽, НДС ' + fmtInt(D.customsAside.vatRub) + ' ₽, сбор ' + fmtInt(D.customsAside.feeRub) + ' ₽.</p>' : '')
       + '<p class="kp-note">' + e(EXTRA) + '</p>'
+      + '<div class="kp-sign"><span>Логист</span><i></i><span>Роман</span></div>'
       + '<div class="kp-foot"><span><b>iomastavka</b> · Китай → Россия: выкуп, доставка, растаможка</span><span>' + (D.client ? 'Для: ' + e(D.client) + ' · ' : '') + '+7 953 550-56-54</span></div>'
       + '</div>';
   };
