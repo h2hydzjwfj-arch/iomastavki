@@ -32,10 +32,10 @@ function search(q, scope, limit) {
       if (k.startsWith(a) || k.startsWith(c)) tier = Math.min(tier, 1);
       else if (tier > 2 && max && (lev(k.slice(0, a.length), a, max) <= max || lev(k.slice(0, c.length), c, max) <= max)) tier = 3;
     }
-    if (tier < 9) out.push([tier + (P[i][3] === pref ? 0 : 0.5), i]);
+    if (tier < 9) out.push([tier + (P[i][3] === pref ? 0 : 0.5) - (P[i][7] || 0) * 0.3, i]);
   }
   out.sort((x, y) => x[0] - y[0] || P[x[1]][0].length - P[y[1]][0].length);
-  return out.slice(0, limit || 20).map(([t, i]) => { const p = P[i]; return { name: p[0], nameEn: p[1] || p[0], nameZh: p[1] || p[0], admin1: p[2], country: p[3] === 'cn' ? 'Китай' : 'Россия', country_code: p[3].toUpperCase(), latitude: p[4], longitude: p[5], fuzzy: t >= 3 }; });
+  return out.slice(0, limit || 20).map(([t, i]) => { const p = P[i]; return { name: p[0], nameEn: p[1] || p[0], nameZh: p[1] || p[0], admin1: p[3] === 'cn' && p[1] ? p[1] + ', ' + p[2] : p[2], country: p[3] === 'cn' ? 'Китай' : 'Россия', country_code: p[3].toUpperCase(), latitude: p[4], longitude: p[5], fuzzy: t >= 3 }; });
 }
 function coords(name) { const a = norm(name); if (!a) return null; const i = IDX.findIndex(k => k.includes(a)); return i < 0 ? null : { lat: P[i][4], lon: P[i][5], name: P[i][0], cc: P[i][3] }; }
 const PROV = { Anhui: 'Аньхой', Beijing: 'Пекин', Chongqing: 'Чунцин', Fujian: 'Фуцзянь', Gansu: 'Ганьсу', Guangdong: 'Гуандун', Guangxi: 'Гуанси', Guizhou: 'Гуйчжоу', Hainan: 'Хайнань', Hebei: 'Хэбэй', Heilongjiang: 'Хэйлунцзян', Henan: 'Хэнань', Hubei: 'Хубэй', Hunan: 'Хунань', 'Inner Mongolia': 'Внутренняя Монголия', Jiangsu: 'Цзянсу', Jiangxi: 'Цзянси', Jilin: 'Цзилинь', Liaoning: 'Ляонин', Ningxia: 'Нинся', Qinghai: 'Цинхай', Shaanxi: 'Шэньси', Shandong: 'Шаньдун', Shanghai: 'Шанхай', Shanxi: 'Шаньси', Sichuan: 'Сычуань', Tianjin: 'Тяньцзинь', Tibet: 'Тибет', Xinjiang: 'Синьцзян', Yunnan: 'Юньнань', Zhejiang: 'Чжэцзян', 'Hong Kong': 'Гонконг', Macau: 'Макао' };

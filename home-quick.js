@@ -26,3 +26,21 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+/* подсказки быстрого расчёта — из полного справочника сервера (Китай и Россия, порты, переходы) */
+(function () {
+  var t = 0;
+  function hook(id, list, scope) {
+    var i = document.querySelector('input[list="' + list + '"]'), dl = document.getElementById(list); if (!i || !dl || i.dataset.live) return; i.dataset.live = '1';
+    i.addEventListener('input', function () {
+      var q = i.value.trim(); clearTimeout(t); if (q.length < 2) return;
+      t = setTimeout(function () {
+        fetch('/api/geocode?q=' + encodeURIComponent(q) + '&scope=' + scope).then(function (r) { return r.json(); }).then(function (d) {
+          if (i.value.trim() !== q || !d || !d.results) return;
+          dl.innerHTML = d.results.slice(0, 12).map(function (x) { var o = document.createElement('option'); o.value = x.name; o.label = [x.admin1, x.country].filter(Boolean).join(' · '); return o.outerHTML; }).join('');
+        }).catch(function () {});
+      }, 250);
+    });
+  }
+  function go() { hook('hqFromI', 'hqFrom', 'asia'); hook('hqToI', 'hqTo', 'russia'); }
+  go(); setTimeout(go, 1500);
+})();
