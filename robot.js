@@ -178,7 +178,7 @@ function setup(app, ctx) {
   // на сайте — для всех: правки текстов и цвет
   app.get('/api/site/custom', (req, res) => { const c = custom(db()); res.set('Cache-Control', 'no-store'); res.json({ ok: true, texts: c.texts.map(t => ({ find: t.find, replace: t.replace, en: t.en || '', zh: t.zh || '' })), theme: c.theme ? { accent: c.theme.accent } : null }); });
 
-  app.get('/api/robot', admin, (req, res) => { const c = custom(db()); res.json({ ok: true, ai: aiOn(), providers: ctx.ai && ctx.ai.providers ? ctx.ai.providers().map(p => p.label) : [], texts: c.texts, theme: c.theme }); });
+  app.get('/api/robot', admin, (req, res) => { const c = custom(db()); res.json({ ok: true, ai: aiOn(), texts: c.texts, theme: c.theme }); });
 
   app.post('/api/robot/parse', admin, upload ? upload.single('file') : (q, r, nx) => nx(), async (req, res) => {
     const text = String((req.body || {}).text || '').slice(0, 20000).trim();
@@ -196,7 +196,7 @@ function setup(app, ctx) {
     if (aiOn() && (items.some(x => x.kind === 'answer') || (!items.length && text))) { try { answer = await ask(text, file, req.body && req.body.history); } catch (e) { aiError = aiError || String(e.message || e).slice(0, 160); } }
     items = items.filter(x => x.kind !== 'answer');
     items.forEach(x => { if (x.kind === 'cargo') x.data.summary = cargoSummary(x.data); });
-    if (answer && !items.length) return res.json({ ok: true, items: [], answer, ai, via: ctx.ai.run && ctx.ai.run.last });
+    if (answer && !items.length) return res.json({ ok: true, items: [], answer, ai });
     items = items.slice(0, 6).map(x => ({ id: newId(4), kind: x.kind, data: x.data }));
     // для агента — есть ли уже такой
     for (const it of items) if (it.kind === 'agent' || it.kind === 'rates') { const ex = find(d, it.data); if (ex) it.exists = { id: ex.id, company: ex.company }; }

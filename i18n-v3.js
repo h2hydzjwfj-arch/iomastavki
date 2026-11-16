@@ -67,6 +67,7 @@
     'Почта или логин': ['Email or login', '邮箱或登录名', 'E-posta veya kullanıcı adı'],
     'почта или admin': ['email or admin', '邮箱或 admin', 'e-posta veya admin'],
     'Нет кабинета?': ['No account?', '还没有账户？', 'Hesabınız yok mu?'],
+    'Создать аккаунт': ['Create account', '创建账户', 'Hesap oluştur'], 'Нет аккаунта?': ['No account?', '没有账户？', 'Hesabınız yok mu?'],
     'Создать за минуту': ['Create one in a minute', '一分钟创建', 'Bir dakikada oluşturun'],
     'Новый кабинет': ['New account', '新建账户', 'Yeni hesap'],
     'Сохраняйте расчёты и КП, следите за грузами, получайте статусы в Telegram.': ['Save quotes and offers, track shipments and get status updates in Telegram.', '保存运价与报价，跟踪货物，并在 Telegram 接收状态通知。', 'Hesapları ve teklifleri kaydedin, gönderileri izleyin, durum bildirimlerini Telegram’dan alın.'],

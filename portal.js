@@ -389,8 +389,10 @@ function setup(app, opts) {
   //  Аккаунт: смена пароля и логина, «запомнить меня», восстановление
   // =====================================================================
   const tg = opts.tg || telegram();
+
   const mail = opts.mail || mailer();
   const SITE = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
+  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE, publicShipment });
   const sha = v => crypto.createHash('sha256').update(String(v)).digest('hex');
   const okPw = pw => typeof pw === 'string' && pw.length >= 8 && pw.length <= 128;
 
@@ -506,32 +508,51 @@ function setup(app, opts) {
   //  Telegram: привязка клиента к боту и уведомления
   // =====================================================================
   app.post('/api/account/telegram', async (req, res) => {
-    const r = roleOf(req); if (r.role !== 'client') return res.status(401).json({ ok: false, error: 'Войдите' });
+    const r = roleOf(req); if (r.role === 'guest') return res.status(401).json({ ok: false, error: 'Войдите' });
     if (!tg.ready()) return res.status(503).json({ ok: false, error: 'Telegram-бот ещё не подключён администратором' });
+    if (r.role === 'admin') {
+      const db = store.load(); db.settings = db.settings || {}; const code = crypto.randomBytes(12).toString('hex');
+      db.settings.tgAdminLink = { h: sha(code), exp: Date.now() + 15 * 60 * 1000, name: r.name || 'Администратор' }; store.save(db);
+      return res.json({ ok: true, url: `https://t.me/${await tg.username()}?start=${code}` });
+    }
     const db = store.load(); const u = db.users.find(x => x.id === r.uid);
     const code = crypto.randomBytes(12).toString('hex'); u.tgLink = { h: sha(code), exp: Date.now() + 15 * 60 * 1000 }; store.save(db);
     res.json({ ok: true, url: `https://t.me/${await tg.username()}?start=${code}` });
+  });
+  // кабинет, созданный по ссылке из бота, сам подключается к чату
+  app.post('/api/account/telegram/claim', need('client'), (req, res) => {
+    const code = String((req.body || {}).code || '').toLowerCase(); if (!/^[a-f0-9]{24}$/.test(code)) return res.status(400).json({ ok: false, error: 'Неверная ссылка' });
+    const c = tgBot.claim(code, req.who.uid); if (!c) return res.status(400).json({ ok: false, error: 'Ссылка устарела — нажмите «Создать аккаунт» в боте ещё раз' });
+    tg.send(c.chat, `Готово, ${c.name}! Кабинет подключён: здесь ваши грузы, КП и статусы.`, tgBot.kb('client')).catch(() => {});
+    res.json({ ok: true });
   });
   app.delete('/api/account/telegram', (req, res) => {
     const r = roleOf(req); if (r.role !== 'client') return res.status(401).json({ ok: false, error: 'Войдите' });
     const db = store.load(); const u = db.users.find(x => x.id === r.uid); delete u.tgChatId; store.save(db); res.json({ ok: true });
   });
   app.post('/api/telegram/webhook', async (req, res) => {
-    const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    const secret = tgSecret();
     if (!secret || req.get('x-telegram-bot-api-secret-token') !== secret) return res.status(401).end();
     res.json({ ok: true }); // Telegram ждёт быстрый ответ
     // Отправка без исключений: заблокированный бот, сбой сети или 5xx Telegram не роняют процесс.
-    const send = (chat, text) => tg.send(chat, text).catch(e => console.warn('telegram send:', String(e.message || e).slice(0, 200)));
+    const send = (chat, text, extra) => tg.send(chat, text, extra).catch(e => console.warn('telegram send:', String(e.message || e).slice(0, 200)));
     try {
       const m = req.body && req.body.message; if (!m || !m.chat || typeof m.text !== 'string') return;
       const chat = m.chat.id, text = m.text.trim();
       const db = store.load();
       const start = text.match(/^\/start\s+([a-f0-9]{24})$/i);
       if (start) {
+        // сотрудник или администратор подключает себя: полный доступ в боте
+        const al = db.settings && db.settings.tgAdminLink;
+        if (al && al.h === sha(start[1].toLowerCase()) && al.exp > Date.now()) {
+          db.settings.tgAdmins = (db.settings.tgAdmins || []).filter(a => String(a.chat) !== String(chat)).concat([{ chat, name: al.name || 'Сотрудник', at: new Date().toISOString() }]);
+          delete db.settings.tgAdminLink; store.save(db);
+          return send(chat, `Готово, ${al.name || 'администратор'}! У вас полный доступ: сводка, сделки, задачи и любые вопросы по работе.`, tgBot.kb('admin'));
+        }
         const u = db.users.find(x => x.tgLink && x.tgLink.h === sha(start[1].toLowerCase()) && x.tgLink.exp > Date.now());
         if (!u) return send(chat, 'Ссылка устарела. Откройте «Аккаунт» на сайте и нажмите «Подключить Telegram» ещё раз.');
         u.tgChatId = chat; delete u.tgLink; store.save(db);
-        return send(chat, `Готово, ${u.name}! Сюда будут приходить ваши КП, статусы грузов и документы.\nОтключить: /stop`);
+        return send(chat, `Готово, ${u.name}! Сюда будут приходить ваши КП, статусы грузов и документы.\nОтключить: /stop`, tgBot.kb('client'));
       }
       const tnCmd = TNV.parseCommand(text);
       if (tnCmd) {
@@ -544,6 +565,11 @@ function setup(app, opts) {
         try { crm2.botLog({ channel: 'telegram', user_id: acc.uid, username: acc.u.display_name || acc.u.username, q: text, a: ans, ms: Date.now() - t0 }); } catch {}
         return send(chat, ans);
       }
+      if (/^\/stop/.test(text)) { const u = db.users.find(x => x.tgChatId === chat); if (u) { delete u.tgChatId; store.save(db); } return send(chat, 'Уведомления отключены.'); }
+      // ответы по ролям: гость / клиент / администратор
+      const notify = t => { for (const c of [process.env.TELEGRAM_CHAT_ID].concat(((store.load().settings || {}).tgAdmins || []).map(a => a.chat)).filter(Boolean)) send(c, t); };
+      const rb = await tgBot.handle(m, notify);
+      if (rb) return send(chat, rb.text, rb.extra);
       if (!/^\//.test(text)) {
         let ans = null;
         try { ans = await crm2.telegramMessage(m); } catch (e) { console.error('bot', e.message); ans = crm2.botFallback(); }
@@ -708,6 +734,11 @@ function tgBase() {
   const b = String(process.env.TELEGRAM_API_BASE || '').replace(/\/+$/, '');
   return /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(b) ? b : 'https://api.telegram.org';
 }
+// Секрет вебхука: из TELEGRAM_WEBHOOK_SECRET, а если его нет — выводится из токена бота (вручную задавать не нужно)
+function tgSecret() {
+  if (process.env.TELEGRAM_WEBHOOK_SECRET) return process.env.TELEGRAM_WEBHOOK_SECRET;
+  const t = process.env.TELEGRAM_BOT_TOKEN; return t ? crypto.createHash('sha256').update('tgwh:' + t + ':' + (process.env.SESSION_SECRET || '')).digest('hex').slice(0, 48) : '';
+}
 function telegram() {
   const token = process.env.TELEGRAM_BOT_TOKEN; let name = process.env.TELEGRAM_BOT_USERNAME || '';
   async function call(method, body) {
@@ -717,7 +748,7 @@ function telegram() {
   }
   return {
     ready: () => !!token,
-    send: async (chat, text) => { if (!token) throw new Error('no bot'); const r = await call('sendMessage', { chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true }); if (!r.ok) throw new Error(r.description || 'telegram'); },
+    send: async (chat, text, extra) => { if (!token) throw new Error('no bot'); const r = await call('sendMessage', Object.assign({ chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true }, extra || {})); if (!r.ok) throw new Error(r.description || 'telegram'); },
     username: async () => { if (!name && token) { const r = await call('getMe'); name = r.result && r.result.username || ''; } return name; },
     setWebhook: async (url, secret) => call('setWebhook', { url, secret_token: secret, allowed_updates: ['message'] }),
   };
@@ -759,4 +790,4 @@ async function telegramNotify(text) {
   } finally { clearTimeout(t); }
 }
 
-module.exports = { setup, createStore, hashPassword, verifyHash, publicShipment, STATUSES, telegram, mailer };
+module.exports = { tgSecret, setup, createStore, hashPassword, verifyHash, publicShipment, STATUSES, telegram, mailer };
