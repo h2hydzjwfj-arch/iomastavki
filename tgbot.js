@@ -29,7 +29,7 @@ const RX = {
 };
 
 function make(o) {
-  const { store, ai, crm2, SITE, publicShipment, tg, docText } = o;
+  const { store, ai, crm2, SITE, publicShipment, tg, docText, rates } = o;
   const K = KN.make(store);
   const db = () => { const d = store.load(); d.settings = d.settings || {}; d.users = d.users || []; d.shipments = d.shipments || []; d.deals = d.deals || []; return d; };
   const adminChats = d => [String(process.env.TELEGRAM_CHAT_ID || '')].concat((d.settings.tgAdmins || []).map(a => String(a.chat))).filter(Boolean);
@@ -110,6 +110,43 @@ function make(o) {
   }
   const log = (chat, name, q, a, src) => { try { crm2 && crm2.botLog && crm2.botLog({ channel: 'telegram', user_id: String(chat), username: name || '', q, a, ms: 0, src }); } catch {} };
 
+  // ---------- курс ЦБ: «10 000 юаней в рубли», «500 долларов», «150 000 рублей в юани» ----------
+  const CUR = [['CNY', /^(юан\S*|¥|cny|rmb|жэньминь\S*)$/i, '¥'], ['USD', /^(доллар\S*|\$|usd|бакс\S*)$/i, '$'], ['EUR', /^(евро|€|eur)$/i, '€'], ['RUB', /^(руб\S*|₽|rub|р\.?)$/i, '₽']];
+  const curOf = w => { const c = CUR.find(x => x[1].test(String(w || '').trim())); return c ? c[0] : null; };
+  const SIGN = { CNY: '¥', USD: '$', EUR: '€', RUB: '₽' };
+  const money = (v, c) => Number(v).toLocaleString('ru-RU', { minimumFractionDigits: c === 'RUB' ? 2 : 0, maximumFractionDigits: 2 }).replace(/\u00a0/g, ' ') + ' ' + SIGN[c];
+  function parseFx(text) {
+    const t = String(text || '').toLowerCase().replace(/ё/g, 'е');
+    const m = t.match(/(\d[\d\s]*(?:[.,]\d+)?)\s*(тыс\.?|тысяч[аи]?|к|k|млн|миллион\S*)?\s*(юан\S*|¥|cny|rmb|доллар\S*|\$|usd|бакс\S*|евро|€|eur|руб\S*|₽|rub)(?:\s*(?:в|во|на|to|->|→|=)\s*(юан\S*|cny|доллар\S*|usd|евро|eur|руб\S*|rub))?/i);
+    if (!m) return null;
+    let amount = Number(m[1].replace(/\s/g, '').replace(',', '.')); if (!amount) return null;
+    if (m[2]) amount *= /млн|миллион/.test(m[2]) ? 1e6 : 1000;
+    const from = curOf(m[3]); let to = m[4] ? curOf(m[4]) : null;
+    if (!from) return null; if (!to) to = from === 'RUB' ? null : 'RUB';
+    return { amount, from, to };
+  }
+  async function fxAnswer(q) {
+    let r = null; try { r = rates ? await Promise.race([rates(), new Promise(ok => setTimeout(() => ok(null), 5000))]) : null; } catch {}
+    const R = r && r.rates || {}; const rub = c => c === 'RUB' ? 1 : Number(R[c]) || 0;
+    const targets = q.to ? [q.to] : ['CNY', 'USD', 'EUR'];
+    if (!rub(q.from) || targets.some(c => !rub(c))) return 'Не получилось взять курс ЦБ прямо сейчас — попробуйте через пару минут.';
+    const lines = targets.map(c => '= ' + money(q.amount * rub(q.from) / rub(c), c) + (c !== 'RUB' && q.from === 'RUB' ? '  (1 ' + SIGN[c] + ' = ' + money(rub(c), 'RUB') + ')' : ''));
+    const per = q.from !== 'RUB' ? '\nКурс: 1 ' + SIGN[q.from] + ' = ' + money(rub(q.from), 'RUB') : '';
+    return '💱 ' + money(q.amount, q.from) + '\n' + lines.join('\n') + per + '\n\nЭто курс ЦБ РФ' + (r.date ? ' на ' + r.date : ' на сегодня') + '. Обратите внимание: при оплате поставщику курс банка или платёжного агента будет другим — точную сумму к оплате подскажет менеджер.';
+  }
+
+  // ---------- примерный код ТН ВЭД по описанию товара ----------
+  const TNVED_RX = /(тн\s?вэд|тнвэд|код\s+(товара|тн)|подбери\s+код|какой\s+код|подобрать\s+код|классифиц)/i;
+  async function tnvedAnswer(text, role) {
+    const sys = 'Ты помогаешь подобрать ПРИМЕРНЫЙ код ТН ВЭД ЕАЭС по описанию товара (состав, материал, переплетение, плотность, назначение). Ответь по-русски, обычным текстом без markdown, кратко:\n'
+      + '1) 1–3 наиболее вероятных кода (10 знаков, если уверен; иначе 4–6 знаков) с наименованием позиции;\n2) от чего зависит выбор между ними (каких данных не хватает);\n3) какие разрешительные документы вероятно нужны: декларация (ДС), сертификат (СС), СГР, маркировка «Честный знак» — если применимо.\n'
+      + 'Не называй ставки пошлин наизусть. Не выдумывай. Если описания мало — спроси, чего не хватает.';
+    const a = await run([{ role: 'system', content: sys }, { role: 'user', content: text }], 40000);
+    if (!a) return 'Сейчас не получилось подобрать код — напишите менеджеру, он поможет.';
+    return a + '\n\n⚠️ Это примерный код для ориентира по пошлинам и разрешительным документам. Окончательный код определяет декларант — обязательно уточните у декларанта или у менеджера по логистике.'
+      + (role !== 'guest' ? '\nСтавки по конкретному коду: /tnved 0000000000' : '');
+  }
+
   // ответ: { text, extra } или null — не отвечать
   async function handle(m, notifyAdmin) {
     const chat = m.chat.id, w = who(chat), role = w.role;
@@ -124,6 +161,11 @@ function make(o) {
       return R('Здравствуйте! Это IOMASTAVKA — доставка грузов из Китая и Азии в Россию.\n\nСпросите что угодно о доставке. Чтобы видеть свои грузы, КП и документы, напишите «создать аккаунт».');
     }
     if (/^\//.test(text)) return null; // прочие команды — старой логикой (/tnved, /stop)
+    const isTeach = role === 'admin' && KN.intent(text);
+    if (!isTeach && !hasFile) {
+      const fx = parseFx(text); if (fx && /(курс|в рубл|в юан|в доллар|в евро|перевед|сколько|=|→|->)/i.test(text) || (fx && text.length < 40)) return R(await fxAnswer(fx));
+      if (TNVED_RX.test(text) && !/^\s*\d{10}\s*$/.test(text)) return R(await tnvedAnswer(text, role));
+    }
 
     // ---------- администратор и сотрудники ----------
     if (role === 'admin') {
