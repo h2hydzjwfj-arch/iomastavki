@@ -10,7 +10,7 @@
      → Фрахт (как дал агент, с его надбавкой к курсу) → Страхование (0,15% от инвойса, входит в ТС)
      → Таможенные платежи: пошлина + НДС (ТС = инвойс + фрахт + страхование; можно взять в ТС только часть фрахта до границы)
      → Таможенный сбор (по шкале от стоимости товара в ₽; радиоэлектроника — 73 860 ₽)
-     → Декларант (25 000 ₽ с ЭЦП клиента / 30 000 ₽ под печать брокера, до 3 кодов, +350 ₽ за код; ЧЗ — 2 500 ₽ за 2 кода, +500 ₽)
+     → Декларант (наш контракт — только под печать нашего брокера, 30 000 ₽; контракт клиента — 25 000 ₽ с ЭЦП клиента / 30 000 ₽ под печать брокера; до 3 кодов, +350 ₽ за код; ЧЗ — 2 500 ₽ за 2 кода, +500 ₽)
      → Разрешительные документы → Прочие расходы → Маржа (по умолчанию 2 × «на налоги») → На налоги 2,2% → Итого.
    Таможенные платежи считаются в рублях по чистому курсу ЦБ до копейки, как в декларации, и переводятся в валюту инвойса по ЦБ.
    Рублёвые расходы переводятся по курсу «ЦБ − 1 ₽» (запас). Валютные — по кросс-курсу ЦБ.
@@ -208,12 +208,13 @@
     var codes = {}, chzCodes = {};
     items.forEach(function (it) { if (it.code) { codes[it.code] = 1; if (it.chz) chzCodes[it.code] = 1; } });
     var nCodes = Object.keys(codes).length || (items.length ? 1 : 0), nChz = Object.keys(chzCodes).length;
-    var D = S.declarant, decl = inp.declarant === 'none' ? 'none' : inp.declarant === 'broker' ? 'broker' : 'ecp';
+    // наш контракт: груз ввозим на себя — подаёмся только под печать нашего брокера (правило владельца, 16.11.2026)
+    var D = S.declarant, decl = inp.declarant === 'none' ? 'none' : ((mode === 'our' && !inp.legacyEcp) || inp.declarant === 'broker') ? 'broker' : 'ecp'; // legacyEcp — только для сверки со старыми расчётами
     var declRub = 0, declNote = '';
     if (has(inp.declarantRub)) { declRub = num(inp.declarantRub); declNote = 'вручную'; }
     else if (decl !== 'none' && items.length) {
       declRub = num(D[decl]) + num(D.perCode) * Math.max(0, nCodes - num(D.codesIncluded));
-      declNote = (decl === 'ecp' ? 'с ЭЦП клиента' : 'под печать брокера') + ', кодов: ' + nCodes;
+      declNote = (decl === 'ecp' ? 'с ЭЦП клиента' : 'под печать нашего брокера') + ', кодов: ' + nCodes;
       if (nChz) { declRub += num(D.chzBase) + num(D.chzPerCode) * Math.max(0, nChz - num(D.chzIncluded)); declNote += ', с ЧЗ: ' + nChz; }
     }
 
@@ -289,7 +290,7 @@
     var pctRow = (doc.extra_costs || []).filter(function (e) { return e.is_percent_of_invoice; })[0];
     var payment = doc.payment === 'bank' || doc.payment === 'cbr' ? doc.payment : pctRow && num(pctRow.amount) === 3 ? 'bank' : 'cbr';
     var inp = {
-      mode: mode, currency: cur, payment: payment, td: !!doc.td, declarant: doc.declarant || (mode === 'our' ? 'ecp' : 'none'),
+      mode: mode, currency: cur, payment: payment, td: !!doc.td, declarant: doc.declarant || (mode === 'our' ? 'broker' : 'none'),
       declarantRub: has(doc.declarant_rub) ? num(doc.declarant_rub) : null, margin: has(doc.margin) ? num(doc.margin) : null,
       insurancePct: has(doc.insurance_pct) ? num(doc.insurance_pct) : null, radio: !!doc.radio_fee,
       borderShare: doc.border_split_enabled ? (has(doc.border_split_percent) ? num(doc.border_split_percent) : 30) : null,
@@ -319,7 +320,7 @@
   }
 
   function newInput(mode, cur) {
-    return { mode: mode === 'client' ? 'client' : 'our', currency: cur || 'CNY', payment: 'cbr', td: false, declarant: 'ecp', borderShare: null,
+    return { mode: mode === 'client' ? 'client' : 'our', currency: cur || 'CNY', payment: 'cbr', td: false, declarant: mode === 'client' ? 'none' : 'broker', borderShare: null,
       items: [{ name: '', code: '', value: 0, gross: 0, net: null, qty: null, area: null, duty: '', vat: 22, radio: false, chz: false }],
       freight: [{ label: 'Фрахт + локальные расходы КНР', amount: 0, currency: cur || 'CNY', fx: 0 }], permits: [], extras: [], markups: [], margin: null };
   }
