@@ -182,3 +182,5 @@ body.role-admin .ioma-top-nav .cine-staff-link{display:inline-flex}
  .cine-mobile-menu button[data-roles="admin"]{display:none}
  body.role-admin .cine-mobile-menu button[data-roles="admin"]{display:block}
 }
+.cine-preview-toast{position:fixed;left:50%;bottom:22px;z-index:9999;max-width:calc(100vw - 32px);padding:12px 17px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(24,31,34,.94);color:#fff;font:400 12px/1.4 Inter,Arial,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.22);transform:translateX(-50%)}
+.cine-preview-toast[hidden]{display:none}
