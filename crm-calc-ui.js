@@ -64,7 +64,9 @@
     else if (cc && !KC) body += '<div class="cv-card" data-part="simple">' + self.simpleHtml() + '</div>';
     else body += '<div class="cv-card"><div class="cv-ct">Позиции <button type="button" class="cx-btn primary sm" data-c="additem">+ Позиция</button></div><div data-part="items">' + self.itemsHtml() + '</div>'
       + '<label class="cv-check"><input type="checkbox" data-d="radio_fee"' + (d.radio_fee ? ' checked' : '') + '> Товар из Приложения № 1 к ПП № 1637 — таможенный сбор ' + K.money(self.settings.radioFee, 'RUB') + ' вместо шкалы</label></div>';
-    if (!no || (cc && KC)) body += '<div class="cv-card"><div class="cv-row">' + fld('Фрахт (ставка агента)', '<span class="cv-combo">' + numIn('data-d="freight_total"', d.freight_total, '0', '120px') + cur(d.freight_currency, 'data-d="freight_currency"') + '</span>') + (KC ? fld('Надбавка агента к курсу, %', numIn('data-d="freight_fx" data-null="1"', d.freight_fx, '0', '80px')) : fld('Страховка', '<span class="cv-combo">' + numIn('data-d="insurance_amount"', d.insurance_amount, '0', '120px') + cur(d.insurance_currency, 'data-d="insurance_currency"') + '</span>')) + '</div>' + (d.freight_src ? '<p class="cv-src">Фрахт из ставки агента <b>' + esc(d.freight_src.agent) + '</b>: ' + Number(d.freight_src.amount).toLocaleString('ru-RU') + ' ' + esc(d.freight_currency) + (d.freight_src.unit && d.freight_src.unit !== 'партия' ? ' / ' + esc(d.freight_src.unit) + (d.freight_src.qty !== 1 ? ' × ' + Number(d.freight_src.qty).toLocaleString('ru-RU') : '') : '') + ' · ' + K.d(d.freight_src.at) + '</p>' : '')
+    var sheet = KC && d.calc_type === 'our_contract';
+    if (sheet) body += '<div class="cv-card cs-card" data-part="sheet">' + self.sheetHtml() + '</div><div class="cv-card" data-part="cond">' + self.condHtml() + '</div>';
+    else if (!no || (cc && KC)) body += '<div class="cv-card"><div class="cv-row">' + fld('Фрахт (ставка агента)', '<span class="cv-combo">' + numIn('data-d="freight_total"', d.freight_total, '0', '120px') + cur(d.freight_currency, 'data-d="freight_currency"') + '</span>') + (KC ? fld('Надбавка агента к курсу, %', numIn('data-d="freight_fx" data-null="1"', d.freight_fx, '0', '80px')) : fld('Страховка', '<span class="cv-combo">' + numIn('data-d="insurance_amount"', d.insurance_amount, '0', '120px') + cur(d.insurance_currency, 'data-d="insurance_currency"') + '</span>')) + '</div>' + (d.freight_src ? '<p class="cv-src">Фрахт из ставки агента <b>' + esc(d.freight_src.agent) + '</b>: ' + Number(d.freight_src.amount).toLocaleString('ru-RU') + ' ' + esc(d.freight_currency) + (d.freight_src.unit && d.freight_src.unit !== 'партия' ? ' / ' + esc(d.freight_src.unit) + (d.freight_src.qty !== 1 ? ' × ' + Number(d.freight_src.qty).toLocaleString('ru-RU') : '') : '') + ' · ' + K.d(d.freight_src.at) + '</p>' : '')
       + '<div class="cv-split"' + (d.transport_mode === 'auto' || d.transport_mode === 'rail' ? '' : ' hidden') + '><label class="cv-check"><input type="checkbox" data-d="border_split_enabled"' + (d.border_split_enabled ? ' checked' : '') + '> Делить фрахт до/после границы</label>' + fld('% до границы (в тамож. базу)', numIn('data-d="border_split_percent"', d.border_split_percent, String(self.settings.borderSplitPercent), '80px')) + '<small>При авто и прямом ЖД в таможенную стоимость по закону идёт только участок до границы ЕАЭС — остальное реальный расход, пошлиной и НДС не облагается.</small></div>'
       + '<small class="cv-hint">' + (KC ? 'Фрахт — как дал агент, с локальными расходами в Китае. Делится между позициями по весу брутто; «фрахт за кг» считается сам. Терминал, если агент его не включил, — строкой в «Доп. расходы».' : 'Фрахт делится между позициями по весу. Для своей доли впишите сумму в «Фрахт вручную» у позиции.') + '</small></div>'
       + (KC ? '<div class="cv-card" data-part="cond">' + self.condHtml() + '</div>' : '');
@@ -128,21 +130,70 @@
         + '<b class="cv-exres" data-r="ex_' + i + '"></b><button type="button" class="cx-ib danger" data-c="delextra" data-i="' + i + '" title="Удалить">✕</button></div>';
     }).join('');
   };
+  // «Наш контракт» — таблица как в рабочем Excel: что вводите — белые поля, что считается само — серым и не правится
+  Calc.prototype.sheetHtml = function () {
+    var d = this.doc, cc = String((d.items[0] && d.items[0].invoice_currency) || d.freight_currency || 'CNY');
+    var cs = this.cset || {}, pp = Object.assign({}, KC.DEFAULTS.payPct, cs.payPct || {}), tdp = cs.tdPct != null ? cs.tdPct : KC.DEFAULTS.tdPct, pc = function (v) { return String(v).replace('.', ','); };
+    var dec = Object.assign({}, KC.DEFAULTS.declarant, cs.declarant || {});
+    var sel = function (key, opts, cur0) { return '<select class="cv-sel" data-d="' + key + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(cur0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
+    var lock = '<i class="cs-lock" title="Клиент не видит">🔒</i>';
+    var row = function (label, input, key, opt) { opt = opt || {}; return '<div class="cs-r' + (opt.cls ? ' ' + opt.cls : '') + '"><div class="cs-l">' + label + (opt.secret ? lock : '') + (opt.hint ? '<small>' + opt.hint + '</small>' : '') + '</div><div class="cs-in">' + (input || '<span class="cs-auto">считается само</span>') + '</div><div class="cs-v" data-r="s_' + key + '">—</div><div class="cs-rub" data-r="s_' + key + '_rub"></div></div>'; };
+    var h = '<div class="cv-ct">Расчёт контракта <small>валюта контракта — ' + esc(cc) + ' · белые поля заполняете вы, серые считаются сами</small></div>'
+      + '<div class="cs-t"><div class="cs-r cs-hd"><div>Статья</div><div>Ввод</div><div>Сумма, ' + esc(cc) + '</div><div>₽</div></div>'
+      + row('Инвойс поставщика', '<span class="cs-auto">сумма позиций выше</span>', 'invoice')
+      + row('Оплата поставщику', sel('td', [['', 'напрямую, ВТБ Шанхай'], ['1', 'через торговый дом +' + pc(tdp) + '%']], d.td ? '1' : ''), 'td', { secret: true })
+      + row('Оплата инвойса', sel('payment', [['cbr', 'по курсу ЦБ + ' + pc(pp.cbr) + '%'], ['bank', 'по курсу банка + ' + pc(pp.bank) + '%']], d.payment || 'cbr'), 'payment', { secret: true })
+      + row('Фрахт агента', '<span class="cv-combo">' + numIn('data-d="freight_total"', d.freight_total, '0', '110px') + cur(d.freight_currency, 'data-d="freight_currency"') + '</span>', 'freight', { hint: 'с локальными расходами в Китае' })
+      + row('Надбавка агента к курсу, %', numIn('data-d="freight_fx" data-null="1"', d.freight_fx, '0', '80px'), 'fx')
+      + row('Фрахт в таможенной стоимости', '<label class="cs-chk"><input type="checkbox" data-d="border_split_enabled"' + (d.border_split_enabled ? ' checked' : '') + '> только до границы</label>' + numIn('data-d="border_split_percent"', d.border_split_percent, String(this.settings.borderSplitPercent), '64px') + '<span class="cs-u">%</span>', 'cvfreight')
+      + row('Страхование, % инвойса', numIn('data-d="insurance_pct" data-null="1"', d.insurance_pct, '0,15', '80px'), 'insurance', { hint: 'входит в таможенную стоимость' })
+      + row('Таможенная стоимость', '', 'cv', { cls: 'cs-calc', hint: 'инвойс + фрахт + страхование' })
+      + row('Пошлина', '', 'duty', { cls: 'cs-calc', hint: 'по кодам ТН ВЭД' })
+      + row('НДС', '', 'vat', { cls: 'cs-calc' })
+      + row('Таможенный сбор', '', 'fee', { cls: 'cs-calc', hint: 'по шкале от инвойса' })
+      + row('Декларант — наш брокер', '<span class="cs-auto">' + K.money(dec.broker, 'RUB') + ', до ' + dec.codesIncluded + ' кодов, +' + dec.perCode + ' ₽ за код</span>', 'declarant')
+      + row('ДС / СС', numIn('data-d="permits_rub" data-null="1"', d.permits_rub, 'если нужны', '110px') + '<span class="cs-u">₽</span>', 'permits', { hint: 'сумму указываете сами' })
+      + row('Доп. расходы', '<span class="cs-auto">статьи — в блоке ниже</span>', 'extras')
+      + row('Маржа', '', 'margin', { cls: 'cs-calc', secret: true, hint: '2 × «на налоги»' })
+      + row('На налоги', '', 'taxes', { cls: 'cs-calc', secret: true })
+      + '<div class="cs-r cs-tot"><div class="cs-l">Итого контракт</div><div class="cs-in"></div><div class="cs-v" data-r="s_total">—</div><div class="cs-rub" data-r="s_total_rub"></div></div></div>';
+    return h;
+  };
+  Calc.prototype.paintSheet = function (k) {
+    var R = this.root; if (!$('[data-part=sheet]', R)) return;
+    var cc = k.currency, f = function (v) { return v ? K.money(v, cc) : '—'; }, fr = function (v) { return v ? K.money(v, 'RUB') : ''; };
+    var set = function (key, v, rub) { var a = $('[data-r="s_' + key + '"]', R), b = $('[data-r="s_' + key + '_rub"]', R); if (a) a.innerHTML = v; if (b) b.innerHTML = rub || ''; };
+    var L = {}; k.lines.forEach(function (l) { L[l.key] = l; });
+    var sumBy = function (re) { return k.lines.filter(function (l) { return re.test(l.key); }).reduce(function (s, l) { return [s[0] + l.amount, s[1] + (l.rub || 0)]; }, [0, 0]); };
+    set('invoice', f(L.invoice && L.invoice.amount), fr(k.customs.invoiceRub));
+    set('td', f(L.td && L.td.amount)); set('payment', f(L.payment && L.payment.amount));
+    var fq = sumBy(/^freight/); set('freight', f(fq[0]), fr(fq[1])); set('fx', '');
+    set('cvfreight', '', fr(k.freightInCVRub) + (k.borderShare < 100 ? ' <small>' + k.borderShare + '%</small>' : ''));
+    set('insurance', f(L.insurance && L.insurance.amount), fr(L.insurance && L.insurance.rub));
+    set('cv', f(k.customs.cvRub / k.rate), '<b>' + fr(k.customs.cvRub) + '</b>');
+    set('duty', f(k.customs.dutyRub / k.rate), fr(k.customs.dutyRub)); set('vat', f(k.customs.vatRub / k.rate), fr(k.customs.vatRub));
+    set('fee', f(L.fee && L.fee.amount), fr(k.customs.feeRub));
+    set('declarant', f(L.declarant && L.declarant.amount), fr(L.declarant && L.declarant.rub));
+    var pq = sumBy(/^permit/); set('permits', f(pq[0]), fr(pq[1]));
+    var eq = sumBy(/^extra/); set('extras', f(eq[0]), fr(eq[1]));
+    set('margin', f(L.margin && L.margin.amount)); set('taxes', f(L.taxes && L.taxes.amount));
+    set('total', '<b>' + K.money(k.total, cc) + '</b>', k.totalRub ? '≈ ' + K.money(k.totalRub, 'RUB') : '');
+  };
   Calc.prototype.rerenderCond = function () { var box = $('[data-part=cond]', this.root); if (box) box.innerHTML = this.condHtml(); this.paint(); };
   Calc.prototype.condHtml = function () {
     var d = this.doc, our = d.calc_type === 'our_contract', cc = String((d.items[0] && d.items[0].invoice_currency) || d.freight_currency || 'CNY');
     var sel = function (key, opts) { return '<select class="cv-sel" data-d="' + key + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(d[key] || opts[0][0]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
     var txt = function (key, ph, w) { return '<input class="cv-txt" data-d="' + key + '" value="' + esc(d[key] || '') + '" placeholder="' + esc(ph) + '" style="width:' + (w || '180px') + '">'; };
-    var h = '<div class="cv-ct">Условия расчёта</div><div class="cv-row">';
+    var h = '';
+    if (!our) h += '<div class="cv-ct">Условия расчёта</div><div class="cv-row">';
     var cs = this.cset || {}, pp = Object.assign({}, KC ? KC.DEFAULTS.payPct : { cbr: 6, bank: 3 }, cs.payPct || {}), tdp = cs.tdPct != null ? cs.tdPct : (KC ? KC.DEFAULTS.tdPct : 4), pc = function (v) { return String(v).replace('.', ','); };
-    if (our) h += fld('Оплата инвойса', sel('payment', [['cbr', 'по курсу ЦБ + ' + pc(pp.cbr) + '%'], ['bank', 'по внутреннему курсу банка + ' + pc(pp.bank) + '%']]))
+    if (false) h += fld('Оплата инвойса', sel('payment', [['cbr', 'по курсу ЦБ + ' + pc(pp.cbr) + '%'], ['bank', 'по внутреннему курсу банка + ' + pc(pp.bank) + '%']]))
       + fld('Оплата поставщику', '<select class="cv-sel" data-d="td"><option value=""' + (d.td ? '' : ' selected') + '>напрямую, ВТБ Шанхай</option><option value="1"' + (d.td ? ' selected' : '') + '>через торговый дом (+' + pc(tdp) + '%)</option></select>');
-    h += fld('Страхование, % инвойса', numIn('data-d="insurance_pct" data-null="1"', d.insurance_pct, our ? '0.15' : '0', '80px'))
+    if (!our) h += fld('Страхование, % инвойса', numIn('data-d="insurance_pct" data-null="1"', d.insurance_pct, our ? '0.15' : '0', '80px'))
       + fld('Декларант', sel('declarant', our ? [['broker', 'под печать нашего брокера'], ['none', 'без декларанта']] : [['none', 'без декларанта'], ['ecp', 'с ЭЦП клиента'], ['broker', 'под печать брокера']]))
       + fld('Декларант, ₽', numIn('data-d="declarant_rub" data-null="1"', d.declarant_rub, 'авто', '110px'));
-    if (our) h += fld('Маржа, ' + cc, numIn('data-d="margin" data-null="1"', d.margin, 'авто', '110px'));
-    h += '</div>';
-    if (!our) h += '<div class="cv-ct">Наценки к ставке агента <small>в КП клиент видит их внутри фрахта</small></div>'
+    if (!our) h += '</div>';
+    h += '<div class="cv-ct">Наценки к ставке агента <small>в КП клиент видит их внутри фрахта</small></div>'
       + ((d.markups || []).map(function (m, i) { return '<div class="cv-ex"><input class="cv-exl" data-m="' + i + '" data-k="label" value="' + esc(m.label || '') + '" placeholder="Например: море">' + numIn('data-m="' + i + '" data-k="amount"', m.amount, '0', '90px') + cur(m.currency || 'USD', 'data-m="' + i + '" data-k="currency"') + '<button type="button" class="cx-ib danger" data-c="delmk" data-i="' + i + '" title="Удалить">✕</button></div>'; }).join('') || '<p class="cx-empty">Наценок нет</p>')
       + '<div class="cv-more">' + [['Забор EXW по Китаю', 150], ['Море', 200], ['ЖД', 150], ['Авто', 150], ['Авиа', 100]].map(function (x) { return '<button type="button" class="cx-link" data-c="addmk" data-l="Наценка: ' + x[0].toLowerCase() + '" data-a="' + x[1] + '">+ ' + x[0] + ' ' + x[1] + ' $</button>'; }).join(' ') + '</div>';
     var x = this.deal || {}, ph = function (v, def) { return v ? String(v) : def; };
@@ -150,7 +201,7 @@
       + '<div class="cv-row">' + fld('Откуда', txt('kp_from', ph(x.from, 'например: Чжэнчжоу'), '160px')) + fld('Куда', txt('kp_to', ph(x.to, 'например: Москва'), '160px')) + fld('Условия поставки', txt('kp_terms', ph(x.incoterms, 'EXW, FOB…'), '140px')) + fld('Поставщик', txt('kp_supplier', 'название, город — если есть', '200px')) + '</div>'
       + '<div class="cv-row">' + fld('Груз', txt('kp_cargo', ph(x.cargo, 'по названиям позиций'), '200px')) + fld('Объём, м³', txt('kp_volume', ph(x.volume, '0'), '90px')) + fld('Места и габариты', txt('kp_places', 'например: 3 места, 1,2×1,0×1,1 м', '230px')) + '</div>'
       + '<div class="cv-row">' + fld('Срок доставки', txt('kp_transit', 'например: 20–25 дней')) + fld('Ставка действительна до', txt('kp_valid', 'например: 15.11.2026', '150px')) + '</div>'
-      + '<small class="cv-hint">Пошлина и НДС берутся из справочника по коду и руками не правятся — снимите «авто» у позиции, только если декларант дал другую ставку. ' + (our ? 'Маржа по умолчанию — 2 × «на налоги». ' : '') + 'Декларант: 25 000 ₽ с ЭЦП / 30 000 ₽ под печать брокера, до 3 кодов, +350 ₽ за код; Честный знак — 2 500 ₽ за 2 кода, +500 ₽ за код.</small>';
+      + '<small class="cv-hint">Пошлина и НДС берутся из справочника по коду и руками не правятся — снимите «авто» у позиции, только если декларант дал другую ставку. ' + (our ? 'Маржа по умолчанию — 2 × «на налоги». ' : '') + 'Декларант: в нашем контракте — только наш брокер, 20 000 ₽, до 3 кодов, +350 ₽ за код; в контракте клиента — 25 000 ₽ с ЭЦП клиента; Честный знак — 2 500 ₽ за 2 кода, +500 ₽ за код.</small>';
     return h;
   };
   Calc.prototype.paintContract = function (k) {
@@ -177,6 +228,7 @@
       + '<small class="cv-sub">' + (k.customs.inTotal ? 'На таможне' : 'Таможня справочно (платит клиент)') + ': ТС ' + K.money(k.customs.cvRub, 'RUB') + ' · пошлина ' + K.money(k.customs.dutyRub, 'RUB') + ' · НДС ' + K.money(k.customs.vatRub, 'RUB') + ' · сбор ' + K.money(k.customs.feeRub, 'RUB') + ' = <b>' + K.money(k.customs.paymentsRub, 'RUB') + '</b></small>'
       + '<small class="cv-sub">Прибыль' + lock + ': ' + f(k.profit) + (k.ratio != null ? ' · сверх инвойса ' + K.num(Math.round(k.ratio * 1000) / 10) + '%' : '') + '</small>';
     var box = $('[data-r=result]', R); if (box) box.innerHTML = h;
+    self.paintSheet(k);
     // кнопка КП живёт вне перерисовываемого итога: иначе клик после ввода суммы терялся (поле теряет фокус → итог перерисован → кнопка заменена)
     var kb = $('[data-c=kp]', R); if (kb) { kb.disabled = !k.ok; kb.title = k.ok ? '' : 'Сначала заполните то, чего не хватает'; }
   };
@@ -302,7 +354,7 @@
   };
   Calc.prototype.payload = function () { var d = this.doc; var o = {}; ['name', 'transport_mode', 'freight_total', 'freight_currency', 'insurance_amount', 'insurance_currency', 'border_split_enabled', 'border_split_percent', 'radio_fee', 'cargo_rate_basis', 'cargo_rate_value', 'cargo_qty', 'cargo_rate_currency', 'cargo_goods_value', 'cargo_goods_currency', 'cargo_insurance_percent',
     // условия расчёта контракта и данные для КП
-    'payment', 'td', 'declarant', 'declarant_rub', 'margin', 'insurance_pct', 'freight_fx', 'markups', 'kp_transit', 'kp_valid', 'kp_note', 'kp_from', 'kp_to', 'kp_terms', 'kp_cargo', 'kp_volume', 'kp_places', 'kp_supplier'].forEach(function (k) { if (d[k] !== undefined) o[k] = d[k]; }); o.extra_costs = d.extra_costs; o.items = d.items.map(function (it) { var c = {}; for (var k in it) if (k[0] !== '_') c[k] = it[k]; return c; }); return o; };
+    'payment', 'td', 'declarant', 'declarant_rub', 'margin', 'insurance_pct', 'freight_fx', 'permits_rub', 'markups', 'kp_transit', 'kp_valid', 'kp_note', 'kp_from', 'kp_to', 'kp_terms', 'kp_cargo', 'kp_volume', 'kp_places', 'kp_supplier'].forEach(function (k) { if (d[k] !== undefined) o[k] = d[k]; }); o.extra_costs = d.extra_costs; o.items = d.items.map(function (it) { var c = {}; for (var k in it) if (k[0] !== '_') c[k] = it[k]; return c; }); return o; };
   // сохранения идут строго по одному; если во время сохранения пришло ещё одно — после него выполняется ровно одно со свежими данными
   Calc.prototype.persist = function () {
     var self = this; if (!self.curId) return Promise.resolve();

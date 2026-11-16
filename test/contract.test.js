@@ -90,7 +90,7 @@ test('декларант: до 3 кодов включено, +350 ₽ за ко
   const items = ['6201', '6202', '6203', '6204', '6205'].map((c, i) => ({ code: c + '000000', value: 1000, gross: 10, duty: '10%', chz: i < 3 }));
   const r = K.calc({ mode: 'our', items, declarant: 'broker' }, { rates });
   assert.equal(r.declarant.codes, 5); assert.equal(r.declarant.chzCodes, 3);
-  assert.equal(r.declarant.rub, 30000 + 2 * 350 + 2500 + 500);
+  assert.equal(r.declarant.rub, 20000 + 2 * 350 + 2500 + 500);
   assert.equal(K.calc({ mode: 'our', items, declarantRub: 18000 }, { rates }).declarant.rub, 18000);
 });
 

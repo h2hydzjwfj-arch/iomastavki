@@ -10,7 +10,7 @@
      → Фрахт (как дал агент, с его надбавкой к курсу) → Страхование (0,15% от инвойса, входит в ТС)
      → Таможенные платежи: пошлина + НДС (ТС = инвойс + фрахт + страхование; можно взять в ТС только часть фрахта до границы)
      → Таможенный сбор (по шкале от стоимости товара в ₽; радиоэлектроника — 73 860 ₽)
-     → Декларант (наш контракт — только под печать нашего брокера, 30 000 ₽; контракт клиента — 25 000 ₽ с ЭЦП клиента / 30 000 ₽ под печать брокера; до 3 кодов, +350 ₽ за код; ЧЗ — 2 500 ₽ за 2 кода, +500 ₽)
+     → Декларант (наш контракт — только под печать нашего брокера, 20 000 ₽; контракт клиента — 25 000 ₽ с ЭЦП клиента / 30 000 ₽ под печать брокера; до 3 кодов, +350 ₽ за код; ЧЗ — 2 500 ₽ за 2 кода, +500 ₽)
      → Разрешительные документы → Прочие расходы → Маржа (по умолчанию 2 × «на налоги») → На налоги 2,2% → Итого.
    Таможенные платежи считаются в рублях по чистому курсу ЦБ до копейки, как в декларации, и переводятся в валюту инвойса по ЦБ.
    Рублёвые расходы переводятся по курсу «ЦБ − 1 ₽» (запас). Валютные — по кросс-курсу ЦБ.
@@ -31,7 +31,7 @@
     insurancePct: 0.15,
     taxPct: 2.2,
     marginFactor: 2,            // маржа = 2 × «на налоги»
-    declarant: { ecp: 25000, broker: 30000, codesIncluded: 3, perCode: 350, chzBase: 2500, chzIncluded: 2, chzPerCode: 500 },
+    declarant: { ecp: 25000, broker: 20000, codesIncluded: 3, perCode: 350, chzBase: 2500, chzIncluded: 2, chzPerCode: 500 },
     clientMarkupsUSD: { exw: 150, sea: 200, rail: 150, auto: 150, air: 100 },
     clientTaxPct: 0,
     feeBase: 'invoice',         // сбор — от стоимости товара (решение владельца); 'cv' — от таможенной стоимости
@@ -309,6 +309,7 @@
         var c = String(e.currency || 'RUB').toUpperCase();
         return e.rate_mode === 'manual' && c !== 'RUB' ? { label: e.label, amount: num(e.amount) * num(e.manual_rate), currency: 'RUB' } : { label: e.label, amount: num(e.amount), currency: c };
       }),
+      permits: num(doc.permits_rub) ? [{ label: 'ДС / СС (разрешительные)', amount: num(doc.permits_rub), currency: 'RUB' }] : [],
       markups: (doc.markups || []).filter(function (m) { return num(m.amount); }).map(function (m) { return { label: m.label || 'Наценка', amount: num(m.amount), currency: m.currency || 'USD' }; }),
     };
     if (num(doc.insurance_amount) && !has(doc.insurance_pct)) { // старый документ: страховка суммой
