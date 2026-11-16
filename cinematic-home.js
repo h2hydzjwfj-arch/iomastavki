@@ -80,12 +80,11 @@
       menuButton.setAttribute('aria-expanded', open ? 'true' : 'false');
       mobileMenu.hidden = !open;
     });
-    mobileMenu.addEventListener('click', function (event) {
-      if (event.target.closest('button')) closeMobileMenu();
-    });
     document.addEventListener('click', function (event) {
+      if (event.target.closest('.cine-mobile-toggle')) return;
+      if (event.target.closest('#cineMobileMenu button')) { closeMobileMenu(); return; }
       if (!mobileMenu.contains(event.target) && !menuButton.contains(event.target)) closeMobileMenu();
-    });
+    }, true);
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') closeMobileMenu();
     });
