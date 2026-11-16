@@ -9,7 +9,7 @@ const PROVIDERS = {
   gemini: { env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_AI_API_KEY'], files: true, label: 'Gemini' },
   openai: { env: ['OPENAI_API_KEY'], files: true, label: 'OpenAI' },
   anthropic: { env: ['ANTHROPIC_API_KEY', 'CLAUDE_API_KEY'], files: true, label: 'Claude' },
-  groq: { env: ['GROQ_API_KEY'], files: false, label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'GROQ_MODEL', def: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'] },
+  groq: { env: ['GROQ_API_KEY'], files: false, label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'GROQ_MODEL', def: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'], images: true, vision: 'GROQ_VISION_MODEL', visionDef: ['qwen/qwen3.8-27b', 'qwen/qwen3.6-27b', 'meta-llama/llama-4-scout-17b-16e-instruct'] },
   deepseek: { env: ['DEEPSEEK_API_KEY', 'DEEPSEAK_API_KEY'], files: false, label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'DEEPSEEK_MODEL', def: 'deepseek-chat' },
   openrouter: { env: ['OPENROUTER_API_KEY'], files: false, label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'OPENROUTER_MODEL', def: 'openrouter/auto' },
   mistral: { env: ['MISTRAL_API_KEY'], files: false, label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'MISTRAL_MODEL', def: 'mistral-large-latest' },
@@ -28,6 +28,7 @@ const br = id => breakers[id] || (breakers[id] = RES.breaker({ limit: 3, coolMs:
 // ---- перевод входа в форматы разных API
 const parts = input => (Array.isArray(input) ? input : [{ role: 'user', content: String(input || '') }]).map(m => ({ role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user',
   content: typeof m.content === 'string' ? [{ type: 'input_text', text: m.content }] : (m.content || []) }));
+const hasPdf = input => parts(input).some(m => m.content.some(c => c.type === 'input_file'));
 const hasBinary = input => parts(input).some(m => m.content.some(c => c.type === 'input_image' || c.type === 'input_file'));
 const dataUrl = u => { const m = /^data:([^;]+);base64,(.*)$/s.exec(String(u || '')); return m ? { mime: m[1], b64: m[2] } : null; };
 const textOnly = input => parts(input).map(m => ({ role: m.role, content: m.content.filter(c => c.type === 'input_text' || c.type === 'output_text').map(c => c.text).join('\n\n') }));
@@ -79,10 +80,13 @@ const CALL = {
 };
 async function compat(id, key, input, o) {
   const P = PROVIDERS[id];
-  const models = [...new Set([process.env[P.model]].concat(P.def).filter(Boolean))]; let last;
+  // фото — модели со зрением (у Groq есть бесплатные), текст — обычные
+  const img = P.images && hasBinary(input);
+  const models = [...new Set(img ? [process.env[P.vision]].concat(P.visionDef) : [process.env[P.model]].concat(P.def))].filter(Boolean); let last;
+  const messages = img ? parts(input).map(m => ({ role: m.role, content: m.role === 'system' ? m.content.map(c => c.text || '').join('\n') : m.content.map(c => c.type === 'input_image' ? { type: 'image_url', image_url: { url: c.image_url } } : { type: 'text', text: String(c.text || '') }) })) : textOnly(input);
   for (const model of models) {
     try {
-      const d = await post(P.url, { Authorization: 'Bearer ' + key }, { model, max_tokens: o.maxTokens || 4000, messages: textOnly(input) }, o.ms);
+      const d = await post(P.url, { Authorization: 'Bearer ' + key }, { model, max_tokens: o.maxTokens || 4000, messages }, o.ms);
       const t = String((((d.choices || [])[0] || {}).message || {}).content || '').trim(); if (t) return t; last = new Error('пустой ответ');
     } catch (e) { last = e; if (e.status === 401 || e.status === 403 || e.status === 429) break; }
   }
@@ -97,7 +101,7 @@ function make({ openai } = {}) {
     const deadline = Date.now() + (opt.timeoutMs || 120000), bin = hasBinary(input), tried = [];
     for (const id of order()) {
       const b = br(id); if (!b.allow()) { tried.push(PROVIDERS[id].label + ': отдыхает после ошибок'); continue; }
-      if (bin && !PROVIDERS[id].files) { tried.push(PROVIDERS[id].label + ': не читает файлы'); continue; }
+      if (bin && !PROVIDERS[id].files && !(PROVIDERS[id].images && !hasPdf(input))) { tried.push(PROVIDERS[id].label + ': не читает ' + (hasPdf(input) ? 'PDF' : 'файлы')); continue; }
       const left = deadline - Date.now(); if (left < 2000) break;
       try {
         let text;
