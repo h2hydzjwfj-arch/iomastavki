@@ -177,7 +177,7 @@ function setup(app, ctx) {
     if (b.payment !== undefined) doc.payment = b.payment === 'bank' ? 'bank' : 'cbr';
     if (b.declarant !== undefined) doc.declarant = ['ecp', 'broker', 'none'].includes(b.declarant) ? b.declarant : 'ecp';
     if (b.td !== undefined) doc.td = !!b.td;
-    for (const f of ['declarant_rub', 'margin', 'insurance_pct', 'freight_fx']) if (b[f] !== undefined) doc[f] = b[f] === '' || b[f] == null ? null : n(b[f]);
+    for (const f of ['declarant_rub', 'margin', 'insurance_pct', 'freight_fx', 'permits_rub']) if (b[f] !== undefined) doc[f] = b[f] === '' || b[f] == null ? null : n(b[f]);
     for (const f of ['kp_transit', 'kp_valid', 'kp_note', 'kp_from', 'kp_to', 'kp_terms', 'kp_cargo', 'kp_volume', 'kp_places', 'kp_supplier']) if (b[f] !== undefined) doc[f] = str(b[f], 300);
     if (Array.isArray(b.markups)) doc.markups = b.markups.slice(0, 20).map(m => ({ label: str(m.label, 120), amount: n(m.amount), currency: curOk(m.currency || 'USD') }));
     if (Array.isArray(b.extra_costs)) doc.extra_costs = b.extra_costs.slice(0, 60).map(ec => ({ label: str(ec.label, 120), amount: n(ec.amount), is_percent_of_invoice: !!ec.is_percent_of_invoice, currency: curOk(ec.currency || 'RUB'), rate_mode: ec.rate_mode === 'manual' ? 'manual' : 'cbr', manual_rate: n(ec.manual_rate) }));
@@ -215,7 +215,7 @@ function setup(app, ctx) {
   const LOCKED = [
     ['tdPct', 'Торговый дом, % к инвойсу', 0, 20], ['payPct.cbr', 'Оплата инвойса по курсу ЦБ, +%', 0, 20], ['payPct.bank', 'Оплата по внутреннему курсу банка, +%', 0, 20],
     ['insurancePct', 'Страхование, % инвойса', 0, 5], ['marginFactor', 'Маржа = налоги ×', 0, 10], ['rubCushion', 'Рублёвые строки: курс ЦБ − ₽', 0, 10],
-    ['declarant.ecp', 'Декларант под ЭЦП клиента, ₽', 0, 1e6], ['declarant.broker', 'Декларант под печать брокера, ₽', 0, 1e6], ['declarant.codesIncluded', 'Кодов ТН ВЭД включено', 0, 100],
+    ['declarant.ecp', 'Декларант под ЭЦП клиента, ₽', 0, 1e6], ['declarant.broker', 'Декларант под печать нашего брокера, ₽', 0, 1e6], ['declarant.codesIncluded', 'Кодов ТН ВЭД включено', 0, 100],
     ['declarant.perCode', 'Каждый следующий код, ₽', 0, 1e5], ['declarant.chzBase', 'Честный знак: база, ₽', 0, 1e5], ['declarant.chzIncluded', 'Честный знак: кодов в базе', 0, 100], ['declarant.chzPerCode', 'Честный знак: следующий код, ₽', 0, 1e5],
     ['clientMarkupsUSD.exw', 'Контракт клиента: наценка EXW, $', 0, 1e5], ['clientMarkupsUSD.sea', 'Контракт клиента: наценка море, $', 0, 1e5], ['clientMarkupsUSD.rail', 'Контракт клиента: наценка ЖД, $', 0, 1e5], ['clientMarkupsUSD.auto', 'Контракт клиента: наценка авто, $', 0, 1e5], ['clientMarkupsUSD.air', 'Контракт клиента: наценка авиа, $', 0, 1e5],
   ];
