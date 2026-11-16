@@ -127,7 +127,7 @@
     if (busy || !res.querySelector('.result-price-window') || res.querySelector('.tq-box')) return;
     if (!isAir()) return;
     var k = weights(); if (!k.w) return;
-    var dang = document.querySelector('#dangerous:checked,[data-k="dangerous"]:checked,.ca-danger:checked');
+    var dang = document.querySelector('#v3dg[aria-pressed="true"],#v3dg.on,#dangerous:checked,[data-k="dangerous"]:checked,.ca-danger:checked');
     var key = k.w + '|' + k.ch + '|' + !!dang + '|' + res.textContent.length; if (key === lastKey && res.querySelector('.tq-box')) return; lastKey = key;
     busy = true;
     var box = document.createElement('div'); box.className = 'tq-box'; box.innerHTML = '<p class="tq-load">Считаем терминальные в Шереметьево…</p>';
