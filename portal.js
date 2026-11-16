@@ -389,10 +389,12 @@ function setup(app, opts) {
   //  Аккаунт: смена пароля и логина, «запомнить меня», восстановление
   // =====================================================================
   const tg = opts.tg || telegram();
+  const SITE0 = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
+  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE: SITE0, publicShipment, tg, docText: require('./robot').fileText });
 
   const mail = opts.mail || mailer();
   const SITE = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
-  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE, publicShipment });
+  
   const sha = v => crypto.createHash('sha256').update(String(v)).digest('hex');
   const okPw = pw => typeof pw === 'string' && pw.length >= 8 && pw.length <= 128;
 
@@ -537,8 +539,8 @@ function setup(app, opts) {
     // Отправка без исключений: заблокированный бот, сбой сети или 5xx Telegram не роняют процесс.
     const send = (chat, text, extra) => tg.send(chat, text, extra).catch(e => console.warn('telegram send:', String(e.message || e).slice(0, 200)));
     try {
-      const m = req.body && req.body.message; if (!m || !m.chat || typeof m.text !== 'string') return;
-      const chat = m.chat.id, text = m.text.trim();
+      const m = req.body && req.body.message; if (!m || !m.chat || (typeof m.text !== 'string' && !m.document && !(m.photo && m.photo.length))) return;
+      const chat = m.chat.id, text = String(m.text || m.caption || '').trim();
       const db = store.load();
       const start = text.match(/^\/start\s+([a-f0-9]{24})$/i);
       if (start) {
@@ -554,7 +556,7 @@ function setup(app, opts) {
         u.tgChatId = chat; delete u.tgLink; store.save(db);
         return send(chat, `Готово, ${u.name}! Сюда будут приходить ваши КП, статусы грузов и документы.\nОтключить: /stop`, tgBot.kb('client'));
       }
-      const tnCmd = TNV.parseCommand(text);
+      const tnCmd = m.text ? TNV.parseCommand(text) : null;
       if (tnCmd) {
         const acc = crm2.telegramAccess(m); if (!acc) return;
         if (tnCmd.code.length !== 10) return send(chat, TNV.HELP);
@@ -751,6 +753,13 @@ function telegram() {
     send: async (chat, text, extra) => { if (!token) throw new Error('no bot'); const r = await call('sendMessage', Object.assign({ chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true }, extra || {})); if (!r.ok) throw new Error(r.description || 'telegram'); },
     username: async () => { if (!name && token) { const r = await call('getMe'); name = r.result && r.result.username || ''; } return name; },
     setWebhook: async (url, secret) => call('setWebhook', { url, secret_token: secret, allowed_updates: ['message'] }),
+    // файл из чата (до 20 МБ — ограничение Telegram для ботов)
+    download: async (fileId) => {
+      const r = await call('getFile', { file_id: fileId }); if (!r.ok || !r.result || !r.result.file_path) throw new Error((r && r.description) || 'Файл не получен');
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 30000);
+      try { const f = await fetch(`${tgBase()}/file/bot${token}/${r.result.file_path}`, { signal: ctrl.signal }); if (!f.ok) throw new Error('Файл не скачался'); return Buffer.from(await f.arrayBuffer()); }
+      finally { clearTimeout(t); }
+    },
   };
 }
 function mailer() {

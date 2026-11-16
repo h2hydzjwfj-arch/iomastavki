@@ -67,7 +67,7 @@ const CALL = {
           Object.assign({ contents, generationConfig: { maxOutputTokens: o.maxTokens || 4000 } }, sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}), o.ms);
         const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('').trim();
         if (t) return t; last = new Error('пустой ответ');
-      } catch (e) { last = e; if (e.status === 401 || e.status === 403) break; }
+      } catch (e) { last = e; if (e.status === 401 || e.status === 403 || e.status === 402) break; }
     }
     throw last;
   },
@@ -88,7 +88,7 @@ async function compat(id, key, input, o) {
     try {
       const d = await post(P.url, { Authorization: 'Bearer ' + key }, { model, max_tokens: o.maxTokens || 4000, messages }, o.ms);
       const t = String((((d.choices || [])[0] || {}).message || {}).content || '').trim(); if (t) return t; last = new Error('пустой ответ');
-    } catch (e) { last = e; if (e.status === 401 || e.status === 403 || e.status === 429) break; }
+    } catch (e) { last = e; if (e.status === 401 || e.status === 403 || e.status === 402 || (e.status === 429 && /quota|billing|insufficient|balance/i.test(e.message))) break; } // лимит в минуту у одной модели — пробуем следующую
   }
   throw last;
 }

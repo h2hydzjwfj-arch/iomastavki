@@ -143,7 +143,7 @@
   // Курсор: точка следует точно, кольцо — с мягкой задержкой. Над кнопками кольцо растёт,
   // над группами кнопок становится терракотовой «капсулой», над полями ввода прячется.
   safe(function () {
-    if (!fine || reduce) return;
+    return; // свой курсор отключён — у всех обычный курсор устройства (просьба владельца)
     var root = document.createElement('div'); root.className = 'ccur is-hidden'; root.setAttribute('aria-hidden', 'true');
     root.innerHTML = '<span class="ccur-ring"></span><span class="ccur-dot"></span>';
     document.body.appendChild(root); document.documentElement.classList.add('has-ccur');

@@ -142,12 +142,12 @@ async function aiParse(ai, text, file) {
 }
 
 // «Мозги» бота: вся логика сайта (ai-brain.md — только на сервере, клиентам и гостям не отдаётся)
-const fs = require('fs'), path = require('path');
-let BRAIN = ''; try { BRAIN = fs.readFileSync(path.join(__dirname, 'ai-brain.md'), 'utf8'); } catch {}
+const KN = require('./knowledge');
 const ASK_PROMPT = `Ты — ИИ-помощник администратора сайта IOMASTAVKA (логистика Китай/Азия → Россия, ВЭД). Ты знаешь всю логику сайта — она ниже.
 Отвечай по-русски, коротко, по делу, простыми словами: что сделать и где на сайте. Цифры — только из логики ниже, из данных сайта или из сообщения; не выдумывай тарифы, сроки и статусы.
 Если чего-то не знаешь — так и скажи и подскажи, где посмотреть. Если просят что-то изменить — объясни, где это меняется (Работа → Настройки, таблица «Наш контракт», «Редактировать сайт», робот: агент/ставки/груз), и что именно ввести.
-Это служебный помощник: себестоимость, маржу и ставки агентов можно обсуждать — его видят только администратор и сотрудники.`;
+Это служебный помощник: себестоимость, маржу и ставки агентов можно обсуждать — его видят только администратор и сотрудники.
+Администратор учит тебя фразами «Запомни: …» — выученное главнее общей логики.`;
 // Готовая сводка по грузу — как пишет логист: «Груз - мешки / Вес груза - 11 000 кг / …»
 function cargoSummary(c) {
   const f = v => Number(v).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
@@ -174,6 +174,7 @@ function setup(app, ctx) {
   const db = () => { const d = store.load(); d.settings = d.settings || {}; d.crmAgents = d.crmAgents || []; return d; };
   const custom = d => ({ texts: Array.isArray(d.settings.siteTexts) ? d.settings.siteTexts : [], theme: d.settings.siteTheme || null });
   const aiOn = () => !!(ctx.ai && ctx.ai.enabled());
+  let _k = null; const K = () => _k || (_k = KN.make(store));
 
   // на сайте — для всех: правки текстов и цвет
   app.get('/api/site/custom', (req, res) => { const c = custom(db()); res.set('Cache-Control', 'no-store'); res.json({ ok: true, texts: c.texts.map(t => ({ find: t.find, replace: t.replace, en: t.en || '', zh: t.zh || '' })), theme: c.theme ? { accent: c.theme.accent } : null }); });
@@ -184,6 +185,22 @@ function setup(app, ctx) {
     const text = String((req.body || {}).text || '').slice(0, 20000).trim();
     let file = null; try { file = fileText(req.file); } catch (e) { return bad(res, 'Не удалось прочитать файл: ' + e.message); }
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
+    // память помощников (общая с Telegram): учит только администратор и сотрудники — этот раздел только для них
+    const it = KN.intent(text);
+    if (it === 'list') return res.json({ ok: true, items: [], answer: K().listText(true) });
+    if (it === 'forget') { const h = K().forget(text); return res.json({ ok: true, items: [], answer: h.length ? 'Забыл: ' + h.map(n => '«' + n.text.slice(0, 60) + '»').join(', ') : 'Не нашёл такой заметки — «Что ты помнишь?» покажет список.' }); }
+    if (it === 'teach') {
+      let body = text;
+      if (file) {
+        let sum = '';
+        if (aiOn()) { try { const parts = file.text ? [{ type: 'input_text', text: 'Файл «' + file.name + '»:\n' + file.text.slice(0, 20000) }] : file.kind === 'pdf' ? [{ type: 'input_file', filename: file.name, file_data: 'data:application/pdf;base64,' + file.buf.toString('base64') }] : file.kind === 'image' ? [{ type: 'input_image', image_url: 'data:' + (file.mime || 'image/jpeg') + ';base64,' + file.buf.toString('base64') }] : [];
+          sum = String(await ctx.ai.run([{ role: 'system', content: 'Сделай из присланного памятку для логиста IOMASTAVKA: ставки, формулы, условия, контакты, сроки — всё важное, кратко, по пунктам, обычным текстом. Ничего не выдумывай.' }, { role: 'user', content: [{ type: 'input_text', text }].concat(parts) }], { maxTokens: 1500, timeoutMs: 60000 })).trim(); } catch {} }
+        if (!sum && !file.text) return res.json({ ok: true, items: [], answer: 'Файл получил, но прочитать его сейчас не смог — пришлите текстом, Excel или Word.' });
+        body = text.replace(KN.TEACH, '').trim() + '\n' + (sum || file.text.slice(0, 6000));
+      }
+      const n = K().remember(body, (req.who && req.who.name) || 'Администратор', 'site', { title: file ? file.name : '' });
+      return res.json({ ok: true, items: [], answer: n ? 'Запомнил' + (n.pub ? ' (можно говорить клиентам)' : '') + '. Бот в Telegram тоже это знает.' : 'Что запомнить? Напишите после «Запомни:».' });
+    }
     const all = [text, file && file.text].filter(Boolean).join('\n\n');
     const d = db(); let items = [], ai = 'none', aiError = '';
     if (aiOn()) { try { items = await aiParse(ctx.ai, text, file); ai = 'ok'; } catch (e) { ai = 'failed'; aiError = String(e.message || e).slice(0, 160); } }
@@ -216,7 +233,7 @@ function setup(app, ctx) {
     else if (file && file.kind === 'pdf') content.push({ type: 'input_file', filename: file.name, file_data: 'data:application/pdf;base64,' + file.buf.toString('base64') });
     else if (file && file.kind === 'image') content.push({ type: 'input_image', image_url: 'data:' + (file.mime || 'image/jpeg') + ';base64,' + file.buf.toString('base64') });
     let hist = []; try { hist = (typeof history === 'string' ? JSON.parse(history) : history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: [{ type: m.role === 'user' ? 'input_text' : 'output_text', text: String(m.text).slice(0, 3000) }] })); } catch {}
-    const input = [{ role: 'system', content: [{ type: 'input_text', text: ASK_PROMPT + '\n\n=== ЛОГИКА САЙТА ===\n' + BRAIN + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() }] }, ...hist, { role: 'user', content }];
+    const input = [{ role: 'system', content: [{ type: 'input_text', text: ASK_PROMPT + '\n\n' + K().context(text || (file && file.name) || '', { admin: true, brainChars: 9000 }) + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() }] }, ...hist, { role: 'user', content }];
     return String(await ctx.ai.run(input, { maxTokens: 2500, timeoutMs: 90000 })).trim();
   }
 
@@ -284,4 +301,4 @@ function setup(app, ctx) {
   return { rules, aiParse };
 }
 
-module.exports = { cargoSummary, setup, rules, cities, route, cargoOf, textEdit, themeEdit, hex, shade, agentsFromRows };
+module.exports = { fileText, cargoSummary, setup, rules, cities, route, cargoOf, textEdit, themeEdit, hex, shade, agentsFromRows };

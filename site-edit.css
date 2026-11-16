@@ -108,3 +108,8 @@ html body .sd-ui .sd-seg .sd-b:not(#_):not(#_){background:transparent!important;
 html body .sd-ui .sd-seg .sd-b.on:not(#_):not(#_){background:#fff!important}
 html body .se-ui .se-a:not(#_):not(#_),html body .sd-ui .sd-b:not(#_):not(#_){-webkit-text-fill-color:currentColor!important}
 html body .sd-ui .sd-plus:not(#_):not(#_){-webkit-text-fill-color:currentColor!important}
+/* шапка в режиме «Разработчик»: меню ужимается и прокручивается, кнопки справа всегда видны */
+html.sd-dock .topbar{min-width:0;max-width:100%}
+html.sd-dock .topbar .v3-nav{min-width:0;flex:1 1 auto;overflow-x:auto;scrollbar-width:none}
+html.sd-dock .topbar .v3-nav::-webkit-scrollbar{display:none}
+html.sd-dock .topbar .top-actions{flex:0 0 auto}
