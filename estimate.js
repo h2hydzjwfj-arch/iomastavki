@@ -4,17 +4,20 @@
 // для крупного — контейнер и целая машина. Тарифы — ориентиры по рынку (администратор меняет их
 // в «Работа → Тарифы»); ставки из базы агентов, если есть, имеют приоритет для контейнера.
 
+// Ориентиры откалиброваны по ответам агентов 01.05–16.11.2026 (сводная таблица владельца):
+// сборное авто Китай → Москва ≈ 250–295 $/м³ (минимум ~690 $), сборное ЖД ≈ 205–265 $/м³ (минимум ~490–510 $),
+// авиа «под ключ» 4,5–8 $/кг (минимум для мелких ~500 $), 40' ЖД EXW 10 300–12 300 $, фура из Китая 14 800–15 800 $.
 const DEFAULT_TARIFFS = {
-  air:      { perKg: 5.2, factor: 167, minUsd: 250, days: [5, 10] },
-  ltl_auto: { perM3: 240, perKg: 1.4, minM3: 1, days: [18, 28] },
-  lcl_rail: { perM3: 200, perKg: 1.0, minM3: 1, days: [25, 35] },
+  air:      { perKg: 6.5, factor: 167, minUsd: 500, days: [5, 10] },
+  ltl_auto: { perM3: 265, perKg: 1.25, minM3: 2.6, days: [18, 28] },
+  lcl_rail: { perM3: 235, perKg: 0.9, minM3: 2.1, days: [20, 35] },
   lcl_sea:  { perM3: 130, perKg: 0.55, minM3: 2, days: [40, 60] },
-  fcl_rail: { price: 9600, capM3: 67, capKg: 26000, days: [30, 35] },
-  ftl_auto: { price: 12500, capM3: 82, capKg: 20000, days: [18, 25] },
+  fcl_rail: { price: 10300, capM3: 67, capKg: 26000, days: [30, 35] },
+  ftl_auto: { price: 14000, capM3: 82, capKg: 20000, days: [18, 25] },
   dangerousPct: 35,
 };
-const MODE = { air: 'air', ltl_auto: 'auto', lcl_rail: 'rail', lcl_sea: 'sea', fcl_rail: 'rail', ftl_auto: 'auto' };
-const KINDS = Object.keys(MODE);
+const MODE = { air: 'air', ltl_auto: 'auto', lcl_rail: 'rail', lcl_sea: 'sea', fcl_rail: 'rail', fcl_sea: 'sea', ftl_auto: 'auto' };
+const KINDS = Object.keys(MODE).filter(k => k !== 'fcl_sea'); // fcl_sea — только по КП агентов, своего тарифа нет
 
 function mergeTariffs(saved) {
   const t = JSON.parse(JSON.stringify(DEFAULT_TARIFFS));
@@ -28,6 +31,8 @@ function mergeTariffs(saved) {
   return t;
 }
 const r10 = n => Math.max(10, Math.round(n / 10) * 10);
+// КП на условиях FOB: агент сам пишет, сколько добавить для EXW/FCA («EXW/FCA = FOB + 600 $»)
+function fobToExw(b) { if (!b || String(b.incoterms || '').toUpperCase() !== 'FOB') return 0; const m = String(b.notes || '').match(/FOB\s*\+\s*(\d+)\s*\$/i); return m ? Number(m[1]) : 0; }
 
 /**
  * @param {object} q { from, to, weight (кг), volume (м³), places, dangerous }
@@ -63,8 +68,16 @@ function estimate(q, t, baseRate) {
       const chinese = /中国|china|chinese|\.cn$/i.test(`${b.company || ''} ${b.source || ''} ${b.notes || ''}`);
       price = Number(b.rate) * (chinese ? 1.05 : 1); source = 'base';
       const m = String(b.transitDays || '').match(/(\d+)\D+(\d+)/); if (m) days = [+m[1], +m[2]];
+      price += fobToExw(b);
     }
-    out.push({ kind: 'fcl_rail', mode: 'rail', price: r10(price * n * dgK), currency: 'USD', days, source, units: n, note: n > 1 ? `${n} контейнера 40'` : 'Контейнер 40\' целиком' });
+    out.push({ kind: 'fcl_rail', mode: 'rail', price: r10(price * n * dgK), currency: 'USD', days, source, units: n, note: (n > 1 ? `${n} контейнера 40'` : 'Контейнер 40\' целиком') + (source === 'base' ? ' · по КП агента' + (fobToExw(b) ? ', с забором (FOB + ' + fobToExw(b) + ' $)' : '') : '') });
+    // море до Дальнего Востока + ЖД — только по КП агента (ставка $ + ЖД в ₽ по курсу ЦБ)
+    const s = baseRate && q.usdRub > 0 && baseRate(q.from, q.to, 'multimodal', '40');
+    if (s && Number(s.rate) > 0 && String(s.currency || 'USD').toUpperCase() === 'USD') {
+      const total = Number(s.rate) + fobToExw(s) + (Number(s.plusRub) || 0) / q.usdRub;
+      out.push({ kind: 'fcl_sea', mode: 'sea', price: r10(total * n * dgK), currency: 'USD', days: [30, 45], source: 'base', units: n,
+        note: `Море до ДВ ${Math.round(Number(s.rate))} $` + (s.plusRub ? ` + ЖД ${Math.round(s.plusRub).toLocaleString('ru-RU')} ₽` : '') + (fobToExw(s) ? ` + забор ${fobToExw(s)} $` : '') + ' · по КП агента' });
+    }
   }
   if (V >= 25 || W >= 8000) {
     const n = Math.max(1, Math.ceil(Math.max(V / t.ftl_auto.capM3, W / t.ftl_auto.capKg)));
