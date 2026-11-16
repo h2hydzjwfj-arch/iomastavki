@@ -90,7 +90,7 @@
   function say(html, who) { var d = document.createElement('div'); d.className = 'rb-m ' + (who || 'bot'); d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function hello() {
     say('<p>Пришлите текст или файл — разложу по местам. Ничего не меняю без вашего «Применить».</p><div class="rb-ex">' + EX.map(function (x) { return '<button type="button" data-ex="' + esc(x) + '">' + esc(x.length > 58 ? x.slice(0, 56) + '…' : x) + '</button>'; }).join('') + '</div>'
-      + '<p class="rb-small">Умею: ответить и объяснить, как устроен сайт и расчёты · разобрать инвойс, упаковочный и другие документы → сводка по грузу · новый агент · КП агента → ставки · груз → сделка · тексты и цвет сайта.</p>');
+      + '<p class="rb-small">Отвечаю на вопросы, разбираю документы и КП, добавляю агентов и ставки. Учите меня: «Запомни: …» — это же будет знать бот в Telegram. «Что ты помнишь?» — список.</p>');
   }
 
   function send() {
