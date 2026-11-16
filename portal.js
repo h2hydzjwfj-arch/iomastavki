@@ -172,10 +172,11 @@ function setup(app, opts) {
   const tnvedGuestLimiter = rateLimit ? rateLimit({ windowMs: 10 * 60 * 1000, max: 15, standardHeaders: true, legacyHeaders: false, skip: req => roleOf(req).role === 'admin', message: { ok: false, error: 'Слишком много проверок. Подождите несколько минут или войдите в кабинет.' } }) : (q, s, n) => n();
   const tnvedOut = r => ({ ok: true, code: r.code, report: r.report, url: r.url, levels: r.levels, duty: r.duty, dutyAmount: r.dutyCalc.amount == null ? null : Math.round(r.dutyCalc.amount),
     dutyDetail: r.dutyCalc.detail, missing: r.dutyCalc.missing, vat: r.vat, vatRate: r.vatRate, vatAmount: r.vatAmount, excise: r.excise, value: r.value, fee: r.fee, feeSource: r.feeSource, radio: r.radio,
-    permits: r.permits, ratesDate: r.ratesDate });
+    permits: r.permits, ratesDate: r.ratesDate, levels: r.levels, money: r.money, freight: r.freight, freightMoney: r.freightMoney, insurance: r.insurance, insuranceMoney: r.insuranceMoney, cv: r.cv,
+    dutyExact: r.dutyCalc.amount, rates: r.rates ? { USD: r.rates.USD, CNY: r.rates.CNY, EUR: r.rates.EUR } : null });
   app.post('/api/tnved/check', tnvedLimiter, tnvedGuestLimiter, async (req, res) => {
     const b = req.body || {}; const isAdmin = roleOf(req).role === 'admin';
-    try { res.json(tnvedOut(await TNV.check({ code: b.code, value: b.value, currency: b.currency, freight: b.freight, weight: b.weight, qty: b.qty }, { ...tnvedDeps, forClient: !isAdmin }))); }
+    try { res.json(tnvedOut(await TNV.check({ code: b.code, value: b.value, currency: b.currency, freight: b.freight, freightCurrency: b.freightCurrency, insurance: b.insurance, insuranceCurrency: b.insuranceCurrency, weight: b.weight, qty: b.qty, withRates: !!b.withRates }, { ...tnvedDeps, forClient: !isAdmin }))); }
     catch (e) {
       if (e instanceof TNV.TnvedError) return res.status(e.status).json({ ok: false, error: e.message, kind: e.kind });
       console.error('tnved check', e.message); res.status(500).json({ ok: false, error: 'Не удалось проверить код. Попробуйте позже.' });
