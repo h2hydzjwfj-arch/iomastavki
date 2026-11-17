@@ -875,6 +875,7 @@ app.post('/api/ai', async (req,res) => {
   const who=portal.roleOf(req), isAdm=who.role==='admin', AS=require('./assistant');
   if(!SITE_K) SITE_K=require('./knowledge').make(portal.store);
   const admName=(portal.store.load().settings||{}).adminName||'Рома';
+  if(AS.isSmallTalk(message)&&AS.smallReply(message,isAdm?admName:'')) return res.json({ok:true,text:AS.smallReply(message,isAdm?admName:'')});
   if(AS.isSmallTalk(message)){ let a=''; try{ a=String(await AI_CHAIN.run([{role:'system',content:AS.SMALL_SYS(isAdm?admName:'')},{role:'user',content:message}],{maxTokens:120,timeoutMs:8000,fast:true})).trim(); }catch{} return res.json({ok:true,text:a&&a.length<400?a:AS.smallFallback(message,isAdm?admName:'')}); }
   try{ kbExtra='\n\n'+AS.persona(isAdm?'admin':who.role,isAdm?admName:'')+SITE_K.context(history.slice(-4).map(x=>String(x.content||'')).join('\n')+'\n'+message,{admin:isAdm,brainChars:isAdm?16000:0,notesChars:8000})+kbExtra; }catch{}
   const t0=Date.now();

@@ -248,6 +248,7 @@ function make(o) {
     const past = AS.history(chat);
     const askedBack = past.length && /\?\s*$/.test(past[past.length - 1].content || ''); // «да/ок» в ответ на вопрос бота — не болтовня
     if (!isTeach && !hasFile && !(askedBack && /^(да|нет|ок|окей|хорошо|ага|угу)/i.test(text)) && AS.isSmallTalk(text)) {
+      const fixed = AS.smallReply(text, nm); if (fixed) return R(fixed);
       const a = await run([{ role: 'system', content: AS.SMALL_SYS(nm) }].concat(past.slice(-4), [{ role: 'user', content: text }]), 8000, { fast: true, maxTokens: 120 });
       return R(a && a.length < 400 ? a : AS.smallFallback(text, nm));
     }

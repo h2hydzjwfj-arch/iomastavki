@@ -25,11 +25,14 @@ test('болтовня и рабочие вопросы различаются',
 
 test('«Привет» — быстрый короткий ответ без «Думаю…»', async () => {
   const b = bot(() => 'Привет, Рома! Всё супер, а у тебя как?');
-  const r = await b.say('Привет');
-  assert.match(r.text, /Рома/);
-  assert.strictEqual(b.calls[0].o.fast, true);
-  assert.ok(b.calls[0].o.timeoutMs <= 8000);
+  let r = await b.say('Привет');
+  assert.strictEqual(r.text, 'Привет, Рома! 👋'); // не спрашивали «как дела» — не рассказывает
+  assert.strictEqual(b.calls.length, 0);
   assert.ok(!b.api.includes('deleteMessage'));
+  r = await b.say('Привет, как дела?'); assert.strictEqual(r.text, 'Привет, Рома! Всё отлично, спасибо. А у тебя как?');
+  r = await b.say('как дела'); assert.strictEqual(r.text, 'Отлично, спасибо, Рома! А у тебя как?');
+  r = await b.say('Добрый вечер'); assert.strictEqual(r.text, 'Добрый вечер, Рома!');
+  r = await b.say('спасибо'); assert.strictEqual(r.text, 'Пожалуйста, Рома! 🙌');
 });
 
 test('курс — в виде, который задал администратор, с курсами ЦБ внизу', async () => {
