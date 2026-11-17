@@ -102,7 +102,12 @@ function make(o) {
     const id = doc ? doc.file_id : ph && ph.file_id; if (!id || !tg || !tg.download) return null;
     const size = doc ? doc.file_size : ph.file_size; if (size > 20 * 1024 * 1024) throw new Error('файл больше 20 МБ — Telegram не отдаёт его боту');
     const buf = await tg.download(id), name = doc ? doc.file_name || 'файл' : 'фото.jpg', mime = doc ? doc.mime_type || '' : 'image/jpeg';
-    let f = null; try { f = docText ? docText({ buffer: buf, originalname: Buffer.from(name, 'utf8').toString('latin1'), mimetype: mime }) : null; } catch {}
+    const xt = require('./reminders').xmlText(buf, name);
+    let f = xt != null ? { text: xt } : null;
+    if (!f) try { f = docText ? docText({ buffer: buf, originalname: Buffer.from(name, 'utf8').toString('latin1'), mimetype: mime }) : null; } catch {}
+    if (!f && /pdf/.test(mime + name)) try { const t = require('./pdftext').pdfText(buf); if (t.length > 50) f = { text: t }; } catch {}
+    // всё, что администратор присылает боту, — во «Входящие для Claude» (только текст, в базе сайта)
+    if (o.keepFile) try { o.keepFile({ name, size, from: 'telegram', text: f && f.text ? f.text : '', reminder: /\.(xml|zip)$/i.test(name) ? 'kontur-xml' : null }); } catch {}
     if (f && f.text) return { name, parts: [{ type: 'input_text', text: 'Файл «' + name + '»:\n' + f.text.slice(0, 20000) }], text: f.text };
     if (/^image\//.test(mime)) return { name, parts: [{ type: 'input_image', image_url: 'data:' + mime + ';base64,' + buf.toString('base64') }] };
     if (/pdf/.test(mime) || /\.pdf$/i.test(name)) return { name, parts: [{ type: 'input_file', filename: name, file_data: 'data:application/pdf;base64,' + buf.toString('base64') }] };

@@ -195,7 +195,8 @@ function setup(app, opts) {
   require('./etrn-assist').setup(app, { store, admin, upload, ai: opts.ai });
   // робот-помощник администратора: агенты, КП → ставки, груз → сделка, тексты и цвет сайта
   require('./site-edit-api').setup(app, { store, admin, upload, cloud: opts.cloud || null, DATA_DIR });
-  require('./robot').setup(app, { store, admin, upload, str, newId, ai: opts.ai, crm, who: req => roleOf(req).name || 'Администратор', mergeRates: opts.mergeRates || null, disloc: t => opts.disloc ? opts.disloc(t) : null });
+  let REM = null; const keepFile = f => REM ? REM.keep(f) : null;
+  require('./robot').setup(app, { store, admin, upload, str, newId, ai: opts.ai, crm, who: req => roleOf(req).name || 'Администратор', mergeRates: opts.mergeRates || null, disloc: t => opts.disloc ? opts.disloc(t) : null, keepFile });
   const splitContact = c => { c = String(c || '').trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) ? { contactEmail: c } : { contactPhone: c }; };
   function dealFromLead(lead, extraText) {
     const text = ['Новая заявка с сайта', `Имя: ${lead.name}`, `Контакт: ${lead.contact}`, `Маршрут: ${lead.from || '—'} → ${lead.to || '—'}`, lead.cargo ? `Груз: ${lead.cargo}` : '', lead.weight != null ? `Вес: ${lead.weight} кг` : '', lead.volume != null ? `Объём: ${lead.volume} м³` : '', lead.estimate ? `Оценка с сайта: ${lead.estimate}` : '', lead.comment ? `Комментарий: ${lead.comment}` : '', extraText || ''].filter(Boolean).join('\n');
@@ -397,7 +398,9 @@ function setup(app, opts) {
   // =====================================================================
   const tg = opts.tg || telegram();
   const SITE0 = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
-  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE: SITE0, publicShipment, tg, docText: require('./robot').fileText, rates: opts.rates, disloc: t => opts.disloc ? opts.disloc(t) : null });
+  REM = require('./reminders').setup(app, { store, admin, upload, tg, fileText: require('./robot').fileText });
+  if (process.env.NODE_ENV !== 'test') { setTimeout(() => REM.tgTick().catch(() => {}), 90e3).unref(); setInterval(() => REM.tgTick().catch(() => {}), 15 * 60e3).unref(); }
+  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE: SITE0, publicShipment, tg, docText: require('./robot').fileText, keepFile, rates: opts.rates, disloc: t => opts.disloc ? opts.disloc(t) : null });
 
   const mail = opts.mail || mailer();
   const SITE = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');

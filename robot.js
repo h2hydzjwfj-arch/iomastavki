@@ -223,6 +223,7 @@ function setup(app, ctx) {
     const text = String((req.body || {}).text || '').slice(0, 20000).trim();
     let file = null; try { file = fileText(req.file); } catch (e) { return bad(res, 'Не удалось прочитать файл: ' + e.message); }
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
+    if (req.file && ctx.keepFile) try { ctx.keepFile({ name: Buffer.from(req.file.originalname || 'файл', 'latin1').toString('utf8'), size: req.file.size, from: 'site', text: file && file.text || '' }); } catch {}
     // память помощников (общая с Telegram): учит только администратор и сотрудники — этот раздел только для них
     const it = KN.intent(text);
     if (it === 'list') return res.json({ ok: true, items: [], answer: K().listText(true) });
