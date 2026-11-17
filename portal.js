@@ -189,6 +189,8 @@ function setup(app, opts) {
     mail: { enabled: () => mail.enabled(), kind: () => mail.kind(), send: (...a) => mail.send(...a) }, who: req => roleOf(req).name || 'Менеджер', publicAgents: opts.agents || null, newCalcDoc: (d, o) => crm2.newCalcDoc(d, o) });
   // после сделки: «Факт», «Мои средства», ЭТрН
   require('./crm4').setup(app, { store, admin, need, upload, str, newId, who: req => roleOf(req).name || 'Менеджер', contractFor: id => crm2.contractFor(id) });
+  // «Помощник ЭТрН»: перевозка → документы → анализ → пошаговый план с объяснениями (только админ и сотрудники)
+  require('./etrn-assist').setup(app, { store, admin, upload, ai: opts.ai });
   // робот-помощник администратора: агенты, КП → ставки, груз → сделка, тексты и цвет сайта
   require('./site-edit-api').setup(app, { store, admin, upload, cloud: opts.cloud || null, DATA_DIR });
   require('./robot').setup(app, { store, admin, upload, str, newId, ai: opts.ai, crm, who: req => roleOf(req).name || 'Администратор', mergeRates: opts.mergeRates || null });

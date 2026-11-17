@@ -82,6 +82,7 @@ function plainText(file) {
     if (k === 'xlsx') return xlsxText(file.buf);
     if (k === 'docx') return docxText(file.buf);
     if (k === 'text') return file.buf.toString('utf8').slice(0, 60000);
+    if (k === 'pdf') return require('./pdftext').pdfText(file.buf, { max: 60000 });
   } catch (e) { return ''; }
   return '';
 }

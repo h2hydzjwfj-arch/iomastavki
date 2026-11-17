@@ -90,7 +90,10 @@ function fileText(f) {
   if (/\.docx$/.test(low)) return { text: docparse.docxText(f.buffer), kind: 'docx', name };
   if (/\.csv$/.test(low)) { const text = f.buffer.toString('utf8').replace(/^\uFEFF/, ''); let rows = null; try { rows = require('./tnved').csvRows(text); } catch (e) {} return { text, rows, kind: 'text', name }; }
   if (/\.(txt|eml|md)$/.test(low)) return { text: f.buffer.toString('utf8').replace(/^\uFEFF/, ''), kind: 'text', name };
-  return { text: '', kind: docparse.kindOf(name, f.mimetype), name, buf: f.buffer, mime: f.mimetype };
+  const kind = docparse.kindOf(name, f.mimetype);
+  // PDF с текстовым слоем читаем сами — так документы понимает любая нейросеть, даже без поддержки файлов
+  if (kind === 'pdf') { const t = require('./pdftext').pdfText(f.buffer); if (t.replace(/\s/g, '').length > 30) return { text: t, kind, name, buf: f.buffer, mime: f.mimetype }; }
+  return { text: '', kind, name, buf: f.buffer, mime: f.mimetype };
 }
 
 function agentsFromRows(rows) {
