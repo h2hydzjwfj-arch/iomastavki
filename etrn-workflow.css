@@ -7,7 +7,7 @@
 .ew-head h2{margin:0;font-size:clamp(22px,2.3vw,31px);letter-spacing:-.04em}
 .ew-head p{margin:5px 0 0;color:var(--ioma-muted,#778797);font-size:13px}
 .ew-head-actions{display:flex;gap:8px;flex-wrap:wrap}
-.ew-btn{border:1px solid var(--ioma-line,rgba(40,70,95,.16));border-radius:11px;padding:10px 14px;font:600 12px inherit;cursor:pointer;background:#fff;color:#32485b}
+.ew-btn{border:1px solid var(--ioma-line,rgba(40,70,95,.16));border-radius:11px;padding:10px 14px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;background:#fff;color:#32485b}
 .ew-btn:disabled{opacity:.45;cursor:not-allowed}
 .ew-primary{background:#d97732;color:#fff;border-color:#d97732}
 .ew-ghost{background:var(--ioma-card,#fff)}
@@ -19,7 +19,7 @@
 .ew-save-state{font-size:11px;color:var(--ioma-muted,#778797);padding:0 2px 8px}
 .ew-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;min-height:0;flex:1}
 .ew-steps{display:flex;flex-direction:column;gap:5px;padding:7px;border:1px solid var(--ioma-line,rgba(40,70,95,.13));border-radius:14px;background:var(--ioma-card,#fff);overflow:auto}
-.ew-steps button{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;border-radius:9px;padding:12px 10px;color:var(--ioma-muted,#718195);font:600 12px inherit;cursor:pointer}
+.ew-steps button{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;border-radius:9px;padding:12px 10px;color:var(--ioma-muted,#718195);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .ew-steps button span{font-size:10px;color:#d97732;font-weight:800}
 .ew-steps button.on{background:rgba(217,119,50,.10);color:var(--ioma-text,#20364a)}
 .ew-main{display:flex;flex-direction:column;min-height:0;border:1px solid var(--ioma-line,rgba(40,70,95,.13));border-radius:15px;background:var(--ioma-card,#fff);overflow:hidden}
