@@ -13,6 +13,11 @@ const PROVIDERS = {
   deepseek: { env: ['DEEPSEEK_API_KEY', 'DEEPSEAK_API_KEY'], files: false, label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'DEEPSEEK_MODEL', def: 'deepseek-chat' },
   openrouter: { env: ['OPENROUTER_API_KEY'], files: false, label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'OPENROUTER_MODEL', def: 'openrouter/auto' },
   mistral: { env: ['MISTRAL_API_KEY'], files: false, label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'MISTRAL_MODEL', def: 'mistral-large-latest' },
+  cerebras: { env: ['CEREBRAS_API_KEY'], files: false, label: 'Cerebras', url: 'https://api.cerebras.ai/v1/chat/completions', model: 'CEREBRAS_MODEL', def: ['gpt-oss-120b', 'llama-3.3-70b'] },
+  zai: { env: ['ZAI_API_KEY', 'GLM_API_KEY'], files: false, label: 'GLM', url: 'https://api.z.ai/api/paas/v4/chat/completions', model: 'ZAI_MODEL', def: ['glm-4.7-flash', 'glm-4.5-flash'] },
+  cohere: { env: ['COHERE_API_KEY'], files: false, label: 'Cohere', url: 'https://api.cohere.ai/compatibility/v1/chat/completions', model: 'COHERE_MODEL', def: ['command-a-03-2025'] },
+  nvidia: { env: ['NVIDIA_API_KEY'], files: false, label: 'NVIDIA', url: 'https://integrate.api.nvidia.com/v1/chat/completions', model: 'NVIDIA_MODEL', def: ['meta/llama-3.3-70b-instruct'] },
+  cloudflare: { env: ['CLOUDFLARE_API_TOKEN'], files: false, label: 'Cloudflare AI', model: 'CLOUDFLARE_MODEL', def: ['@cf/meta/llama-3.3-70b-instruct-fp8-fast'] },
   yandex: { env: ['YANDEX_API_KEY'], files: false, label: 'YandexGPT' },
   gigachat: { env: ['GIGACHAT_API_KEY'], files: false, label: 'GigaChat' }
 };
@@ -21,8 +26,11 @@ const keyOf = id => { for (const e of PROVIDERS[id].env) if (process.env[e]) ret
 function order() {
   const custom = String(process.env.AI_ORDER || '').split(/[,\s]+/).map(s => s.trim().toLowerCase()).filter(id => PROVIDERS[id]);
   const all = [...new Set([...custom, ...Object.keys(PROVIDERS)])];
-  return all.filter(id => keyOf(id) && !(id === 'yandex' && !process.env.YANDEX_FOLDER_ID) && id !== 'gigachat');
+  return all.filter(id => keyOf(id) && !(id === 'yandex' && !process.env.YANDEX_FOLDER_ID) && !(id === 'cloudflare' && !process.env.CLOUDFLARE_ACCOUNT_ID) && id !== 'gigachat');
 }
+// быстрый режим (бот в Telegram): сначала самые быстрые, без «размышлений», короткие таймауты на каждую
+const FAST = ['groq', 'cerebras', 'zai', 'mistral', 'cloudflare', 'gemini', 'openrouter', 'nvidia', 'cohere', 'deepseek', 'openai', 'anthropic', 'yandex'];
+const FAST_MODELS = { groq: ['llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'], cerebras: ['llama-3.3-70b', 'gpt-oss-120b'], mistral: ['mistral-small-latest'], zai: ['glm-4.5-flash', 'glm-4.7-flash'] };
 const br = id => breakers[id] || (breakers[id] = RES.breaker({ limit: 3, coolMs: 120000 }));
 
 // ---- перевод входа в форматы разных API
@@ -59,7 +67,7 @@ const CALL = {
       return d ? { inline_data: { mime_type: d.mime, data: d.b64 } } : { text: String(c.text || '') };
     }) }));
     // бесплатный уровень Google: модели Flash; «-latest» — всегда актуальная, без ручной смены названий
-    const models = [...new Set([process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean))];
+    const models = [...new Set((o.fast ? ['gemini-flash-lite-latest', process.env.GEMINI_MODEL, 'gemini-flash-latest'] : [process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest']).filter(Boolean))];
     let last;
     for (const model of models) {
       try {
@@ -82,11 +90,12 @@ async function compat(id, key, input, o) {
   const P = PROVIDERS[id];
   // фото — модели со зрением (у Groq есть бесплатные), текст — обычные
   const img = P.images && hasBinary(input);
-  const models = [...new Set(img ? [process.env[P.vision]].concat(P.visionDef) : [process.env[P.model]].concat(P.def))].filter(Boolean); let last;
+  const models = [...new Set(img ? [process.env[P.vision]].concat(P.visionDef) : o.fast && FAST_MODELS[id] ? FAST_MODELS[id] : [process.env[P.model]].concat(P.def))].filter(Boolean); let last;
+  const url = id === 'cloudflare' ? 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID || '') + '/ai/v1/chat/completions' : P.url;
   const messages = img ? parts(input).map(m => ({ role: m.role, content: m.role === 'system' ? m.content.map(c => c.text || '').join('\n') : m.content.map(c => c.type === 'input_image' ? { type: 'image_url', image_url: { url: c.image_url } } : { type: 'text', text: String(c.text || '') }) })) : textOnly(input);
   for (const model of models) {
     try {
-      const d = await post(P.url, { Authorization: 'Bearer ' + key }, { model, max_tokens: o.maxTokens || 4000, messages }, o.ms);
+      const d = await post(url, { Authorization: 'Bearer ' + key }, { model, max_tokens: o.maxTokens || 4000, messages }, o.ms);
       const t = String((((d.choices || [])[0] || {}).message || {}).content || '').trim(); if (t) return t; last = new Error('пустой ответ');
     } catch (e) { last = e; if (e.status === 401 || e.status === 403 || e.status === 402 || (e.status === 429 && /quota|billing|insufficient|balance/i.test(e.message))) break; } // лимит в минуту у одной модели — пробуем следующую
   }
@@ -98,16 +107,17 @@ function make({ openai } = {}) {
   const enabled = () => order().some(id => br(id).allow());
   const providers = () => order().map(id => ({ id, label: PROVIDERS[id].label, files: PROVIDERS[id].files, state: br(id).state() }));
   async function run(input, opt = {}) {
-    const deadline = Date.now() + (opt.timeoutMs || 120000), bin = hasBinary(input), tried = [];
-    for (const id of order()) {
+    const deadline = Date.now() + (opt.timeoutMs || 120000), bin = hasBinary(input), tried = [], fast = !!opt.fast, cap = fast ? 12000 : 90000;
+    const ids = fast ? order().slice().sort((a, b) => (FAST.indexOf(a) + 1 || 99) - (FAST.indexOf(b) + 1 || 99)) : order();
+    for (const id of ids) {
       const b = br(id); if (!b.allow()) { tried.push(PROVIDERS[id].label + ': отдыхает после ошибок'); continue; }
       if (bin && !PROVIDERS[id].files && !(PROVIDERS[id].images && !hasPdf(input))) { tried.push(PROVIDERS[id].label + ': не читает ' + (hasPdf(input) ? 'PDF' : 'файлы')); continue; }
       const left = deadline - Date.now(); if (left < 2000) break;
       try {
         let text;
-        if (id === 'openai') { if (!openai) continue; text = await openai(input, { maxTokens: opt.maxTokens, timeoutMs: Math.min(left, 90000) }); }
-        else if (CALL[id]) text = await CALL[id](keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, 90000) });
-        else text = await compat(id, keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, 90000) });
+        if (id === 'openai') { if (!openai) continue; text = await openai(input, { maxTokens: opt.maxTokens, timeoutMs: Math.min(left, cap) }); }
+        else if (CALL[id]) text = await CALL[id](keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, cap), fast });
+        else text = await compat(id, keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, cap), fast });
         if (!text) throw new Error('пустой ответ');
         b.success(); run.last = PROVIDERS[id].label; return text;
       } catch (e) { b.failure({ status: e.status, error: String(e.message || e).slice(0, 200) }); tried.push(PROVIDERS[id].label + ': ' + String(e.message || e).slice(0, 120)); }
