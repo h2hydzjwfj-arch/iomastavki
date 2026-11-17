@@ -84,6 +84,8 @@ test('ЭТрН: перевозка → документы → сведения �
   assert.ok(r.final.required.length && Array.isArray(r.final.missing));
   const x = await h.call('GET', '/api/etrn/cases/' + id + '/export.xlsx');
   assert.strictEqual(x.body.slice(0, 2).toString(), 'PK');
+  const w = await h.call('GET', '/api/etrn/cases/' + id + '/export.docx');
+  assert.strictEqual(w.body.slice(0, 2).toString(), 'PK'); fs.writeFileSync('/tmp/etrn-test.docx', w.body);
 });
 
 test('ЭТрН: «Нужна помощь» без ИИ — объяснение «почему сейчас / зачем / где найти»', async () => {

@@ -395,6 +395,13 @@ function setup(app, o) {
     store.save(d); res.json(Object.assign({ ok: true, answer }, view(c)));
   });
 
+  // итог в Word
+  app.get('/api/etrn/cases/:id/export.docx', admin, (req, res) => {
+    const c = find(db(), req.params.id); if (!c) return res.status(404).end();
+    res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(c.number + '.docx')}`);
+    res.send(docx(c, view(c)));
+  });
   // итог в Excel (XLSX собираем сами, без библиотек)
   app.get('/api/etrn/cases/:id/export.xlsx', admin, (req, res) => {
     const c = find(db(), req.params.id); if (!c) return res.status(404).end();
@@ -409,6 +416,38 @@ function setup(app, o) {
     res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(c.number + '.xlsx')}`);
     res.send(xlsx(R));
   });
+}
+
+// Word: итог оформления — заголовок, решения, сведения, шаги, документы (таблицы), без библиотек
+function docx(c, v) {
+  const { zipStore } = require('./crm');
+  const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const run = (t, o = {}) => '<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' + (o.b ? '<w:b/>' : '') + (o.color ? '<w:color w:val="' + o.color + '"/>' : '') + '<w:sz w:val="' + (o.sz || 20) + '"/></w:rPr><w:t xml:space="preserve">' + e(t) + '</w:t></w:r>';
+  const p = (t, o = {}) => '<w:p><w:pPr><w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 80 : o.after) + '"/></w:pPr>' + run(t, o) + '</w:p>';
+  const h = t => p(t, { b: true, sz: 26, before: 240, after: 100 });
+  const W = [3000, 3400, 2600, 1640];
+  const cell = (t, w, head) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (head ? '<w:shd w:val="clear" w:color="auto" w:fill="F3F0EA"/>' : '') + '<w:tcMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tcMar></w:tcPr>' + p(t, { b: head, sz: 18, after: 0 }) + '</w:tc>';
+  const table = (head, rows) => { const n = head.length, ws = n === 4 ? W : n === 3 ? [3600, 3000, 4040] : [5320, 5320];
+    return '<w:tbl><w:tblPr><w:tblW w:w="10640" w:type="dxa"/><w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => '<w:' + b + ' w:val="single" w:sz="4" w:space="0" w:color="D9D2C5"/>').join('') + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' + ws.map(w => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>'
+      + '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + head.map((t, i) => cell(t, ws[i], true)).join('') + '</w:tr>' + rows.map(r => '<w:tr>' + r.map((t, i) => cell(t, ws[i])).join('') + '</w:tr>').join('') + '</w:tbl>'; };
+  const ST = { todo: 'не начат', progress: 'в процессе', review: 'ожидает проверки', done: 'выполнен', skipped: 'пропущен', fix: 'требуется исправление' };
+  const f = v.final, li = (a, fn) => a.length ? a.map(x => p('— ' + fn(x), { sz: 20 })).join('') : p('—', { color: '888888' });
+  const body = p('IOMASTAVKA · Помощник ЭТрН', { color: 'C96442', sz: 18, after: 40 })
+    + p(c.number + ' · ' + c.title, { b: true, sz: 34, after: 60 })
+    + p([(c.from || '') + (c.to ? ' → ' + c.to : ''), new Date().toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow' })].filter(Boolean).join(' · '), { color: '666666' })
+    + h('Решения') + table(['Вопрос', 'Решение', 'Основание', 'Уверенность'], v.decisions.map(x => [x.title, x.value, x.basis, x.review ? 'требуется проверка' : x.confidence]))
+    + h('Сведения из документов') + table(['Сведение', 'Значение', 'Источник', 'Статус'], Object.entries(c.facts).map(([k, x]) => [FACTS[k], String(x.value), ((x.source || {}).file || '') + ((x.source || {}).page ? ', стр. ' + x.source.page : ''), x.status === 'auto' ? 'не проверено' : 'подтверждено']))
+    + h('Шаги') + table(['Шаг', 'Статус', 'Не хватает'], v.steps.map(s => [s.title, (ST[s.status] || s.status) + (s.reason ? ': ' + s.reason : ''), s.missing.map(m => m.label).join('; ')]))
+    + h('Документы') + table(['Файл', 'Тип', 'Проверен'], c.files.map(x => [x.name, DOC_TYPES[x.type] || '', x.checked ? 'да' : 'нет']))
+    + h('Нужны') + li(f.required, x => x) + h('Не хватает') + li(f.missing, x => x.label) + h('Юридические вопросы на проверку') + li(f.legal, x => x.title + ' — ' + x.basis) + h('Не выполнено') + li(f.open, x => x)
+    + p('Рабочий чек-лист для подготовки. Не является электронным перевозочным документом: ЭТрН, ЭЗЗ, ЭПЭ и ЭЭР оформляются и подписываются у оператора ЭПД.', { color: '888888', sz: 16, before: 240 });
+  const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="633" w:bottom="1000" w:left="633" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const files = {
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    'word/document.xml': doc
+  };
+  return zipStore(Object.entries(files).map(([name, data]) => ({ name, buf: Buffer.from(data, 'utf8') })));
 }
 
 // минимальный XLSX: один лист, строки как inline-строки

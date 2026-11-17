@@ -93,7 +93,7 @@
     var conf = { 'высокая': 'g', 'средняя': 'b', 'низкая': 'w' };
     root.innerHTML = '<div class="ea">'
       + '<div class="ea-top"><div><button type="button" class="cx-link" data-a="back">← Все перевозки</button><h2>' + esc(c.number) + ' · ' + esc(c.title) + '</h2><p class="cx-mut">' + esc([c.from, c.to].filter(Boolean).join(' → ') || 'Маршрут не указан') + (c.mode ? ' · ' + esc((MODES.find(function (m) { return m[0] === c.mode; }) || [0, ''])[1]) : '') + '</p></div>'
-      + '<div class="ea-tb"><span class="ea-p"><i><b style="width:' + Math.round(p.done / p.total * 100) + '%"></b></i><small>' + p.done + ' из ' + p.total + '</small></span><button type="button" class="cx-btn ghost" data-a="final">Итог</button><a class="cx-btn ghost" href="/api/etrn/cases/' + esc(c.id) + '/export.xlsx">Excel</a>'
+      + '<div class="ea-tb"><span class="ea-p"><i><b style="width:' + Math.round(p.done / p.total * 100) + '%"></b></i><small>' + p.done + ' из ' + p.total + '</small></span><button type="button" class="cx-btn ghost" data-a="final">Итог</button><a class="cx-btn ghost" href="/api/etrn/cases/' + esc(c.id) + '/export.docx">Word</a><a class="cx-btn ghost" href="/api/etrn/cases/' + esc(c.id) + '/export.xlsx">Excel</a>'
       + (c.status === 'done' ? '<button type="button" class="cx-btn ghost" data-a="reopen">Открыть снова</button>' : '<button type="button" class="cx-btn ghost" data-a="finish">Завершить</button>') + '</div></div>'
       + '<div class="ea-grid"><div class="ea-main">'
       + (last ? '<div class="ea-bot"><span class="ea-av" aria-hidden="true">Э</span><p>' + esc(last.text) + '</p></div>' : '')
@@ -121,7 +121,7 @@
       + '<section><h4>Не выполнено</h4>' + li(f.open, function (x) { return '<li>' + esc(x) + '</li>'; }) + '</section>'
       + (f.conflicts.length ? '<section><h4>Расхождения между файлами</h4>' + li(f.conflicts, function (x) { return '<li>' + esc(x.label) + ': ' + esc(x.value) + ' — в других: ' + x.others.map(function (o) { return esc(o.value) + ' (' + esc(o.file) + ')'; }).join(', ') + '</li>'; }) + '</section>' : '') + '</div>'
       + '<p class="ea-hint">Это рабочий чек-лист для подготовки. Он не является электронным перевозочным документом: ЭТрН, ЭЗЗ, ЭПЭ и ЭЭР оформляются и подписываются у оператора ЭПД.</p>'
-      + '<div class="ea-act"><button type="button" class="cx-btn ghost" data-a="print">Печать / PDF</button><a class="cx-btn ghost" href="/api/etrn/cases/' + esc(v.case.id) + '/export.xlsx">Скачать Excel</a></div></article>';
+      + '<div class="ea-act"><button type="button" class="cx-btn ghost" data-a="print">Печать / PDF</button><a class="cx-btn ghost" href="/api/etrn/cases/' + esc(v.case.id) + '/export.docx">Скачать Word</a><a class="cx-btn ghost" href="/api/etrn/cases/' + esc(v.case.id) + '/export.xlsx">Скачать Excel</a></div></article>';
   }
 
   // ---------- действия ----------
