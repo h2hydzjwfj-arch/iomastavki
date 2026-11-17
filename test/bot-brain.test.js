@@ -88,3 +88,21 @@ test('клиенту — на «вы», администратору — на «
   assert.match(c.text, /курс ЦБ РФ на 18\.11\.2026:[\s\S]*1 CNY = 11\.0000 ₽/);
   assert.doesNotMatch(c.text, /действовал/);
 });
+
+test('«как менялся юань с этого момента по сегодня» — считает по курсам ЦБ, «а доллар?» — тоже', async () => {
+  process.env.TELEGRAM_CHAT_ID = '100';
+  const db = { settings: {}, users: [], shipments: [], deals: [] }, asked = [];
+  const B = require('../tgbot').make({ store: { load: () => db, save: () => {} }, ai: { enabled: () => false }, tg: null,
+    rates: async () => ({ date: '18.11.2026', rates: { USD: 81.5, CNY: 11.32, EUR: 94.1 } }),
+    ratesOn: async () => ({ date: '31.12.2025', rates: { USD: 78.2267, CNY: 11.1592, EUR: 92.0938 } }),
+    ratesSeries: async (c) => { asked.push(c); return c === 'CNY' ? [{ date: '31.12.2025', value: 11.1592 }, { date: '15.06.2026', value: 10.71 }, { date: '18.11.2026', value: 11.32 }] : [{ date: '31.12.2025', value: 78.2267 }, { date: '18.11.2026', value: 81.5 }]; } });
+  const say = text => B.handle({ chat: { id: 100 }, text });
+  await say('Какой курс юаня к рублю был 12.01.2026 году');
+  let r = await say('Как сильно с этого момента менялся юань по сегодняшний день?');
+  assert.match(r.text, /юань с 12\.01\.2026 по 18\.11\.2026/);
+  assert.match(r.text, /Изменение: \+0,1608 ₽ \(\+1,44%\) — юань подорожал/);
+  assert.match(r.text, /Минимум за период: 10\.7100 ₽ \(15\.06\.2026\)/);
+  r = await say('а доллар?');
+  assert.match(r.text, /доллар с 12\.01\.2026[\s\S]*Изменение: \+3,2733 ₽/);
+  assert.deepStrictEqual(asked, ['CNY', 'USD']);
+});

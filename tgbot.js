@@ -30,7 +30,7 @@ const RX = {
 };
 
 function make(o) {
-  const { store, ai, crm2, SITE, publicShipment, tg, docText, rates, ratesOn } = o;
+  const { store, ai, crm2, SITE, publicShipment, tg, docText, rates, ratesOn, ratesSeries } = o;
   const K = KN.make(store);
   // вид ответа по таможенным платежам — Рома задал образцом в чате; кладём в память один раз (при первом сообщении, когда база уже загружена)
   let seededOnce = false;
@@ -185,6 +185,38 @@ function make(o) {
     }
     return out;
   }
+  // «Как менялся юань с 12.01.2026 по сегодня?» — курс ЦБ на начало, сейчас, изменение, минимум и максимум за период
+  const DCUR = [['CNY', /юан|cny|¥/i, 'юань'], ['USD', /доллар|usd|\$/i, 'доллар'], ['EUR', /евро|eur|€/i, 'евро']];
+  const DYN = /(как (сильно )?(менял|изменил|вырос|упал|колебал)|насколько (вырос|упал|подорожал|подешевел|изменил)|динамик|разниц[аеу] (курс|с тех)|с (того|этого) (момента|дня|времени)|по сегодня|до сегодня|за (этот|то|весь) период)/i;
+  async function rateDynamics(text, past, name) {
+    const hist = past.filter(m => m.role === 'user').map(m => m.content).reverse();
+    let dt = parseDate(text); for (const h of hist) { if (dt && dt.day) break; dt = parseDate(h); }
+    if (!dt || !dt.day) return null;
+    let cur = DCUR.find(c => c[1].test(text)); for (const h of hist) { if (cur) break; cur = DCUR.find(c => c[1].test(h)); } cur = cur || DCUR[0];
+    const to = parseDate(text.replace(dt.raw, ' ')); const end = to && to.day && to.day > dt.day ? to.day : new Date();
+    const head = name ? name + ', ' : '';
+    let series = null; try { series = ratesSeries ? await Promise.race([ratesSeries(cur[0], new Date(dt.day.getTime() - 20 * 864e5), end), new Promise(ok => setTimeout(() => ok(null), 9000))]) : null; } catch {}
+    if (!series || !series.length) {
+      // запасной путь: две точки — на дату и сегодня
+      let a = null, b = null; try { a = ratesOn ? await ratesOn(dt.day) : null; b = rates ? await rates() : null; } catch {}
+      if (!a || !b || !a.rates[cur[0]] || !b.rates[cur[0]]) return head + 'не получилось взять курсы ЦБ за этот период — попробуй через минуту.';
+      series = [{ date: a.date, value: a.rates[cur[0]] }, { date: b.date, value: b.rates[cur[0]] }];
+    }
+    const p2 = n => String(n).padStart(2, '0'), dstr = d => p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear();
+    const toDate = s => { const m = String(s).match(/(\d{2})\.(\d{2})\.(\d{4})/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : 0; };
+    const startT = dt.day.getTime(), inPeriod = series.filter(x => toDate(x.date) >= startT);
+    const first = series.filter(x => toDate(x.date) <= startT).pop() || series[0], last = series[series.length - 1];
+    const span = [first].concat(inPeriod.filter(x => x !== first));
+    const lo = span.reduce((m, x) => x.value < m.value ? x : m), hi = span.reduce((m, x) => x.value > m.value ? x : m);
+    const diff = last.value - first.value, pct = diff / first.value * 100, sign = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(4).replace('.', ',');
+    const word = Math.abs(pct) < 0.05 ? 'почти не изменился' : diff > 0 ? (cur[0] === 'EUR' ? 'подорожало' : 'подорожал') : (cur[0] === 'EUR' ? 'подешевело' : 'подешевел');
+    return head + cur[2] + ' с ' + dstr(dt.day) + ' по ' + last.date + ':\n\n'
+      + 'Было: 1 ' + cur[0] + ' = ' + r4(first.value) + ' ₽' + (first.date !== dstr(dt.day) ? ' (курс ЦБ от ' + first.date + ', действовал на ' + dstr(dt.day) + ')' : '') + '\n'
+      + 'Сейчас: 1 ' + cur[0] + ' = ' + r4(last.value) + ' ₽ (' + last.date + ')\n\n'
+      + 'Изменение: ' + sign(diff) + ' ₽ (' + (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toFixed(2).replace('.', ',') + '%) — ' + cur[2] + ' ' + word + '\n'
+      + (span.length > 2 ? 'Минимум за период: ' + r4(lo.value) + ' ₽ (' + lo.date + ')\nМаксимум: ' + r4(hi.value) + ' ₽ (' + hi.date + ')\n' : '')
+      + '\nКурсы — ЦБ РФ.';
+  }
   // вид ответа задал администратор: «Рома, пересчитываю: 285 USD × 77.2264 ₽ = …  Итог: ~…  💱 Курс ЦБ РФ на …»
   const r4 = v => Number(v).toFixed(4);
   const amt = (v, c) => Number(v).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u00a0/g, ' ') + ' ' + (c === 'RUB' ? '₽' : c);
@@ -253,6 +285,9 @@ function make(o) {
       return R(a && a.length < 400 ? a : AS.smallFallback(text, nm, role !== 'admin'));
     }
     if (!isTeach && !hasFile) {
+      const lastA = (past.filter(m => m.role === 'assistant').pop() || {}).content || '';
+      if (/^\s*(а|и)?\s*(доллар|евро|юан|usd|eur|cny)\S*\s*\??\s*$/i.test(text) && /Изменение:/.test(lastA)) { const dy = await rateDynamics(text, past, nm); if (dy) return R(dy); }
+      if (DYN.test(text) && (DCUR.some(c => c[1].test(text)) || /курс/i.test(text) || past.some(m => m.role === 'user' && /курс|юан|доллар|евро/i.test(m.content)))) { const dy = await rateDynamics(text, past, nm); if (dy) return R(dy); }
       const dt = parseDate(text);
       if (dt && (RATE_Q.test(text) || parseFx(text.replace(dt.raw, ' ')))) return R(await rateOn(dt, parseFx(text.replace(dt.raw, ' ')), nm, role));
       // «курс юаня», «какой сейчас курс доллара» — без суммы и даты: курсы ЦБ на сегодня
