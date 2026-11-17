@@ -228,7 +228,7 @@ function renderIndex(p) {
   const [title, desc] = PAGE_SEO[p] || PAGE_SEO['/'];
   const e = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const ver = [process.env.YANDEX_VERIFICATION && `<meta name="yandex-verification" content="${e(process.env.YANDEX_VERIFICATION)}">`, process.env.GOOGLE_SITE_VERIFICATION && `<meta name="google-site-verification" content="${e(process.env.GOOGLE_SITE_VERIFICATION)}">`].filter(Boolean).join('');
-  const noindex = /^\/(vhod|kabinet|rabota|akkaunt)$/.test(p);
+  const noindex = /^\/(vhod|kabinet|rabota|akkaunt|oformlenie)$/.test(p);
   return INDEX_HTML.replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
