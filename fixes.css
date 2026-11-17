@@ -49,3 +49,45 @@ html body .cx-red:not(#_),html body .v3p-err:not(#_),html body .fx-warn:not(#_),
 html body.night:not(.manual-light) .cx-red:not(#_){color:#F07A6E!important;-webkit-text-fill-color:#F07A6E!important}
 html body .v3p-warn:not(#_){background:rgba(192,57,43,.07)!important;color:#8E2A20!important;-webkit-text-fill-color:#8E2A20!important;border:1px solid rgba(192,57,43,.18)!important}
 html body .cx-green:not(#_){color:#2E8B57!important;-webkit-text-fill-color:#2E8B57!important}
+
+/* ===================== Единый стиль IOMASTAVKA =====================
+   Шрифт — Onest (один на весь сайт). Белый фон, чёрный текст, оранжевый только для действий и активного состояния.
+   Одна залитая кнопка, одна контурная. Без градиентов, свечений и цветных плашек под иконками. */
+@font-face{font-family:'Onest';src:url('/fonts/Onest.ttf') format('truetype');font-weight:100 900;font-style:normal;font-display:swap}
+:root{--io-acc:#C96442;--io-acc-d:#B5583A;--io-ink:#111;--io-mut:#6E6E73;--io-line:#E7E7E9;--io-soft:#F4F4F5;--m-font:'Onest',system-ui,-apple-system,sans-serif}
+html body,html body :is(h1,h2,h3,h4,h5,h6,p,span,b,strong,em,small,label,a,button,summary,input,select,textarea,li,td,th,div,i,.brand,.hx-h1,.hx-h1 *):not(code):not(pre):not(kbd):not(svg):not(svg *):not(#_){font-family:'Onest',system-ui,-apple-system,sans-serif!important}
+
+/* залитая кнопка — одна на весь сайт */
+html body :is(.cx-btn.primary,.calculate,#calculate,.hx-btn-o,.tl-go,.rb-go,.rm-main,.directory-upload,.v3p-btn,.ops-go,.cx-newbox>summary.cx-btn.primary):not(#_):not(#_){
+  background:var(--io-acc)!important;background-image:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+  border:1px solid var(--io-acc)!important;border-radius:12px!important;box-shadow:none!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important}
+html body :is(.cx-btn.primary,.calculate,#calculate,.hx-btn-o,.tl-go,.rb-go,.rm-main,.v3p-btn,.ops-go):not(#_):not(#_):hover{background:var(--io-acc-d)!important;border-color:var(--io-acc-d)!important}
+html body .cx-newbox[open]>summary.cx-btn.primary:not(#_):not(#_){background:var(--io-soft)!important;border-color:var(--io-line)!important;color:var(--io-ink)!important;-webkit-text-fill-color:var(--io-ink)!important}
+/* контурная кнопка */
+html body :is(.cx-btn:not(.primary),.hx-btn-l):not(#_):not(#_){background:#fff!important;background-image:none!important;color:var(--io-ink)!important;-webkit-text-fill-color:var(--io-ink)!important;border:1px solid var(--io-line)!important;border-radius:12px!important;box-shadow:none!important}
+html body :is(.cx-btn:not(.primary),.hx-btn-l):not(#_):not(#_):hover{border-color:var(--io-acc)!important}
+/* выбранный фильтр/чип — везде одинаково: белый, оранжевая рамка */
+html body :is(.directory-filter.active,.chip.on,.cx-seg button.on,.jrn-types .chip.on):not(#_):not(#_){background:#fff!important;color:var(--io-ink)!important;-webkit-text-fill-color:var(--io-ink)!important;border:1px solid var(--io-acc)!important;box-shadow:none!important}
+
+/* без «ИИ-декора»: иконки на нейтральной подложке, без градиентов и свечений */
+html body .sv-i:not(#_){background:var(--io-soft)!important;background-image:none!important;box-shadow:none!important;color:var(--io-ink)!important}
+html body .sv-i svg:not(#_),html body .sv-i svg *:not(#_){stroke:var(--io-ink)!important}
+html body .cs-frame.empty:not(#_){background:var(--io-soft)!important;background-image:none!important;box-shadow:none!important}
+html body .cs-frame.empty svg:not(#_),html body .cs-frame.empty svg *:not(#_){stroke:#9A9AA0!important;color:#9A9AA0!important}
+html body .cs-mode:not(#_){background:var(--io-soft)!important;background-image:none!important;color:var(--io-ink)!important;-webkit-text-fill-color:var(--io-ink)!important;box-shadow:none!important}
+html body .cxr-map.cxr-ghost:not(#_){background:#FAFAFA!important;background-image:none!important}
+html body .kb-st:not(#_){background:var(--io-soft)!important;color:var(--io-ink)!important;-webkit-text-fill-color:var(--io-ink)!important}
+/* цифры и подписи — чёрным, не оранжевым */
+html body .view-layer em:not(#_){color:var(--io-ink)!important;-webkit-text-fill-color:var(--io-ink)!important;font-style:normal}
+html body .eyebrow:not(#_){color:var(--io-mut)!important;-webkit-text-fill-color:var(--io-mut)!important;letter-spacing:.04em}
+
+/* поиск в справочнике — светлое поле, как все поля сайта; фильтры слева */
+html body .directory-search:not(#_){background:var(--io-soft)!important;border:1px solid transparent!important;color:var(--io-ink)!important}
+html body .directory-search input:not(#_){background:transparent!important;color:var(--io-ink)!important;-webkit-text-fill-color:var(--io-ink)!important}
+html body .directory-filters:not(#_){justify-content:flex-start}
+/* подписи полей — обычными буквами, без КРИКА */
+html body :is(.crm-f>span,.cx-f>span,.ops-cmpf span):not(#_){text-transform:none!important;letter-spacing:0!important}
+html body #workView select:not(#_){text-transform:none!important}
+/* «Мой процент» — обычное поле */
+html body .wl-pct .fx-amt:not(#_){background:none!important;padding:0!important}
+html body .wl-pct input:not(#_){background:var(--io-soft)!important;border:1px solid transparent!important;border-radius:10px!important;padding:8px 10px!important}

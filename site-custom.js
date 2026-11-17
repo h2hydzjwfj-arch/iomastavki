@@ -122,5 +122,20 @@
     return n;
   }
   window.IOMA_SITE = { reload: load, count: count, get state() { return S; } };
+  // без смайликов в интерфейсе: цветные эмодзи убираем из текста страниц (простые знаки ✓ ✕ ✎ → остаются)
+  var EMO = /(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?![✓✕✎→←↗↑↓©®™•№])\p{Extended_Pictographic})[️‍]*(?:[\u{1F3FB}-\u{1F3FF}])?\s?/gu;
+  var NOEMO = 'textarea,input,script,style,code,pre,[contenteditable],svg';
+  function deEmoji(root) {
+    if (!root) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, list = [];
+    while ((n = w.nextNode())) { EMO.lastIndex = 0; if (EMO.test(n.nodeValue)) list.push(n); }
+    list.forEach(function (t) { var p = t.parentElement; if (!p || p.closest(NOEMO)) return; EMO.lastIndex = 0; var v = t.nodeValue.replace(EMO, ''); if (v !== t.nodeValue) t.nodeValue = v; });
+  }
+  var emoT = 0;
+  function emoWatch() {
+    deEmoji(document.body);
+    new MutationObserver(function () { clearTimeout(emoT); emoT = setTimeout(function () { deEmoji(document.body); }, 150); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', emoWatch); else emoWatch();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
 })();
