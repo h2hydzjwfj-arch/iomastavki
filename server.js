@@ -338,8 +338,10 @@ async function cbrRatesToday() {
   if (process.env.IOMA_FIXED_RATES) { try { return { date: 'тест', rates: JSON.parse(process.env.IOMA_FIXED_RATES) }; } catch {} }
   if (cbrToday.data && Date.now() - cbrToday.at < 30 * 60 * 1000) return cbrToday.data;
   let data = null;
-  try { const p = parseCbrDaily(await fetchText('https://www.cbr.ru/scripts/XML_daily.asp')); if (p.items.USD) { const rates = {}; for (const k of Object.keys(p.items)) rates[k] = p.items[k].value; data = { date: p.date, rates }; } } catch {}
-  if (!data) { try { const j = JSON.parse(await fetchText('https://www.cbr-xml-daily.ru/daily_json.js')); const rates = {}; for (const k of Object.keys(CBR_IDS)) { const x = j.Valute && j.Valute[k]; if (x && x.Value) rates[k] = +(x.Value / (x.Nominal || 1)).toFixed(4); } if (rates.USD) { const d = new Date(j.Date); data = { date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, rates }; } } catch {} }
+  // курс, действующий СЕГОДНЯ по Москве (вечером ЦБ уже публикует завтрашний — его не берём)
+  const msk = new Date(Date.now() + 3 * 3600e3), today = `${pad2(msk.getUTCDate())}/${pad2(msk.getUTCMonth() + 1)}/${msk.getUTCFullYear()}`;
+  try { const p = parseCbrDaily(await fetchText('https://www.cbr.ru/scripts/XML_daily.asp?date_req=' + today)); if (p.items.USD) { const rates = {}; for (const k of Object.keys(p.items)) rates[k] = p.items[k].value; data = { date: p.date, rates }; } } catch {}
+  if (!data) { try { const j = JSON.parse(await fetchText('https://www.cbr-xml-daily.ru/daily_json.js')); const rates = {}; for (const k of Object.keys(CBR_IDS)) { const x = j.Valute && j.Valute[k]; const ahead = String(j.Date).slice(0, 10) > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); if (x && (ahead ? x.Previous : x.Value)) rates[k] = +((ahead ? x.Previous : x.Value) / (x.Nominal || 1)).toFixed(4); } if (rates.USD) { const d = new Date(String(j.Date).slice(0, 10) > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10) ? j.PreviousDate : j.Date); data = { date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, rates }; } } catch {} }
   if (data) cbrToday = { at: Date.now(), data };
   return data || (cbrToday.data || { date: '', rates: {} });
 }
@@ -841,9 +843,10 @@ ${baseFacts}
   }
 });
 
+let SITE_K=null;
 app.post('/api/ai', async (req,res) => {
   const key=process.env.OPENAI_API_KEY;
-  if(!key) return res.status(503).json({ok:false,error:'OPENAI_API_KEY не настроен на сервере'});
+  if(!key&&!AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Нейросеть не подключена на сервере'});
   const message=String(req.body?.message||'').trim();
   const history=Array.isArray(req.body?.history)?req.body.history.slice(-10):[];
   const context=req.body?.context&&typeof req.body.context==='object'?req.body.context:{};
@@ -856,10 +859,17 @@ app.post('/api/ai', async (req,res) => {
   const chargeableKg=Math.max(Number(context.weightKg||0),volume*factor);
   const system=`Ты AI-ассистент сайта iomastavka — специализированный помощник по международной логистике, ВЭД, Китай/Азия → Россия, ставкам, маршрутам, Incoterms, таможне, документам и анализу КП. Отвечай на языке интерфейса пользователя, если он не попросил другой язык. Для tr используй естественный турецкий язык. Не превращай короткие запросы вроде «курс» в случайный ответ: уточни, какой курс нужен. Для свежих фактов используй web search. Не выдумывай ставки и таможенные данные. Исторические ставки из базы ниже помечай как исторические/ориентировочные, если срок не подтверждён. Текущий расчётный вес: ${chargeableKg.toFixed(1)} кг. Фактор: ${factor} кг/м³. База ставок: ${JSON.stringify(relevantRates)}. Контекст калькулятора: ${JSON.stringify(context)}.`;
   let kbExtra=''; try{ if(portal.crm2.siteBotEnabled()) kbExtra=portal.crm2.botContext(message); }catch{}
+  // те же «мозги», что у бота в Telegram: логика сайта и всё, чему научил администратор
+  const who=portal.roleOf(req), isAdm=who.role==='admin', AS=require('./assistant');
+  if(!SITE_K) SITE_K=require('./knowledge').make(portal.store);
+  const admName=(portal.store.load().settings||{}).adminName||'Рома';
+  if(AS.isSmallTalk(message)){ let a=''; try{ a=String(await AI_CHAIN.run([{role:'system',content:AS.SMALL_SYS(isAdm?admName:'')},{role:'user',content:message}],{maxTokens:120,timeoutMs:8000,fast:true})).trim(); }catch{} return res.json({ok:true,text:a&&a.length<400?a:AS.smallFallback(message,isAdm?admName:'')}); }
+  try{ kbExtra='\n\n'+AS.persona(isAdm?'admin':who.role,isAdm?admName:'')+SITE_K.context(history.slice(-4).map(x=>String(x.content||'')).join('\n')+'\n'+message,{admin:isAdm,brainChars:isAdm?16000:0,notesChars:8000})+kbExtra; }catch{}
   const t0=Date.now();
   const input=[{role:'system',content:system+kbExtra},...history.map(x=>({role:x.role==='assistant'?'assistant':'user',content:String(x.content||'')})),{role:'user',content:message}];
+  if(!key){ try{ const text=String(await AI_CHAIN.run(input,{maxTokens:1800,timeoutMs:75000,fast:false})).replace(/\*\*/g,'').trim(); if(!text) throw new Error('Нейросеть не ответила'); try{ portal.crm2.botLog({channel:'site',username:who.name||'Гость',q:message,a:text,ms:Date.now()-t0}); }catch{} return res.json({ok:true,text}); }catch(e){ return res.status(502).json({ok:false,error:e.message||'AI unavailable'}); } }
   try{
-    let out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL,input,tools:[{type:'web_search',search_context_size:'medium'}],max_output_tokens:1200});
+    let out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL,input,tools:[{type:'web_search',search_context_size:'medium'}],max_output_tokens:1800});
     if(out.error) out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL,input,max_output_tokens:1200});
     if(out.error)return res.status(out.error.status||502).json({ok:false,error:out.error.error||'AI request failed'});
     const text=responseText(out.d);

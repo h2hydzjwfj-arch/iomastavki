@@ -1,0 +1,58 @@
+// Бот: болтовня — мгновенно; курс — в виде, заданном Ромой; указания без «Запомни» учатся; диалог помнит контекст.
+const test = require('node:test');
+const assert = require('node:assert');
+const AS = require('../assistant');
+
+function bot(aiReply) {
+  const db = { settings: {}, users: [], shipments: [], deals: [] }, calls = [], api = [];
+  process.env.TELEGRAM_CHAT_ID = '100';
+  const ai = { enabled: () => true, run: async (msgs, o) => { calls.push({ msgs, o }); return aiReply(msgs, o); } };
+  const tg = { api: async (m, b) => { api.push(m); return { result: { message_id: 7 } }; } };
+  const B = require('../tgbot').make({ store: { load: () => db, save: () => {} }, ai, tg, rates: async () => ({ date: '17.11.2026', rates: { USD: 82.45, CNY: 11.4512, EUR: 95.1 } }) });
+  const say = text => B.handle({ chat: { id: 100 }, text });
+  return { db, calls, api, say };
+}
+
+test('болтовня и рабочие вопросы различаются', () => {
+  for (const t of ['Привет', 'как дела?', 'Спасибо!', 'ок', 'Привет, как ты?']) assert.ok(AS.isSmallTalk(t), t);
+  for (const t of ['Что такое ТП', '285 USD в руб', 'Как это', 'Привет, сколько стоит контейнер?']) assert.ok(!AS.isSmallTalk(t), t);
+  assert.ok(AS.isCue('Снизу хочу видеть курсы на сегодняшнюю дату'));
+  assert.ok(AS.isCue('Когда прошу посчитать давай такого вида ответ'));
+  assert.ok(!AS.isCue('Что такое ТП'));
+  assert.strictEqual(AS.parseTeach('ок {"teach":true,"rule":"Внизу ответа о валюте — курсы ЦБ на сегодня"}'), 'Внизу ответа о валюте — курсы ЦБ на сегодня');
+  assert.strictEqual(AS.parseTeach('{"teach":false}'), null);
+});
+
+test('«Привет» — быстрый короткий ответ без «Думаю…»', async () => {
+  const b = bot(() => 'Привет, Рома! Всё супер, а у тебя как?');
+  const r = await b.say('Привет');
+  assert.match(r.text, /Рома/);
+  assert.strictEqual(b.calls[0].o.fast, true);
+  assert.ok(b.calls[0].o.timeoutMs <= 8000);
+  assert.ok(!b.api.includes('deleteMessage'));
+});
+
+test('курс — в виде, который задал администратор, с курсами ЦБ внизу', async () => {
+  const b = bot(() => '');
+  const r = await b.say('285 USD в руб');
+  assert.match(r.text, /^Рома, пересчитываю:/);
+  assert.match(r.text, /285 USD × 82\.4500 ₽ = 23 498,25 ₽/);
+  assert.match(r.text, /Итог: ~23 498 ₽/);
+  assert.match(r.text, /💱 Курс ЦБ РФ на 17\.11\.2026: 1 USD = 82\.4500 ₽, 1 CNY = 11\.4512 ₽, 1 EUR = 95\.1000 ₽/);
+});
+
+test('указание без «Запомни» сохраняется в память, вопрос «Как это?» идёт с историей и «Думаю…»', async () => {
+  const b = bot((msgs, o) => /Реши: это постоянное указание/.test(msgs[0].content) ? '{"teach":true,"rule":"В ответах о пересчёте валют внизу показывай курсы ЦБ на сегодня"}' : 'ТП — таможенные платежи: пошлина + НДС + сбор.');
+  const t = await b.say('Снизу хочу видеть курсы на сегодняшнюю дату');
+  assert.match(t.text, /Запомнил, Рома/);
+  assert.ok(b.db.settings.aiNotes.some(n => /курсы ЦБ на сегодня/.test(n.text)));
+  await b.say('Что такое ТП');
+  const last = b.calls[b.calls.length - 1];
+  assert.strictEqual(last.o.fast, false);
+  assert.ok(b.api.includes('deleteMessage'));
+  await b.say('Как это');
+  const q = b.calls[b.calls.length - 1].msgs;
+  assert.ok(q.some(m => m.role === 'assistant' && /таможенные платежи/.test(m.content)), 'история диалога передаётся');
+  assert.match(q[0].content, /Рома/);
+  assert.match(q[0].content, /ВЫУЧЕНО ОТ АДМИНИСТРАТОРА[\s\S]*курсы ЦБ на сегодня/);
+});

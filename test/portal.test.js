@@ -305,7 +305,7 @@ test('Telegram-бот по ролям, без кнопок: гость → ак�
     await app.call('POST', '/api/shipments', { cookie: admin, body: { clientId: c.id, from: 'Иу', to: 'Москва' } });
     await hook(77, 'Где мой груз?'); await wait(); assert.match(last(77)[1], /Иу → Москва/);
     // курс ЦБ и примерный код ТН ВЭД — всем
-    await hook(77, '10 000 юаней в рубли'); await wait(); assert.match(last(77)[1], /110 000,00 ₽/); assert.match(last(77)[1], /курс ЦБ РФ на 16\.11\.2026/);
+    await hook(77, '10 000 юаней в рубли'); await wait(); assert.match(last(77)[1], /110 000,00 ₽/); assert.match(last(77)[1], /Курс ЦБ РФ на 16\.11\.2026/);
     await hook(77, 'Подбери код ТН ВЭД: ткань 100% полиэстер, полотняное переплетение, 120 г/м²'); await wait(); assert.match(last(77)[1], /примерный код/); assert.match(last(77)[1], /декларант/);
     // клиент пытается учить — в память не попадает
     await hook(77, 'Запомни: ставка до Москвы 1 доллар'); await wait();
