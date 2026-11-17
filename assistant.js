@@ -51,8 +51,18 @@ function persona(role, name) {
 }
 const SMALL_SYS = name => 'Ты — помощник IOMASTAVKA в мессенджере. Это короткая реплика, не рабочий вопрос. Ответь ровно на то, что сказано, одной короткой фразой по-русски, на «ты»' + (name ? ', по имени (' + name + ')' : '') + '. Ничего не додумывай: если тебя не спросили, как дела, — не рассказывай, как у тебя дела, и не спрашивай в ответ. Без markdown, без предложений услуг.';
 // частые реплики — точный ответ без нейросети: мгновенно и ровно на то, что сказано
-function smallReply(t, name) {
+function smallReply(t, name, formal) {
   t = String(t || '').toLowerCase().replace(/ё/g, 'е'); const n = name ? ', ' + name : '';
+  if (formal) { // клиентам и гостям — на «вы»
+    if (/спасиб|спс|благодар|🙏/.test(t)) return 'Пожалуйста' + n + '! Обращайтесь.';
+    if (/(^|\s)(пока|до свидания)|спокойной ночи|доброй ночи/.test(t)) return 'До свидания' + n + '! Хорошего дня.';
+    const how = /как (дела|ты|вы|жизнь|поживаете?|сам|настроение)|что нового/.test(t);
+    const g = /утро/.test(t) ? 'Доброе утро' : /добр\S* день/.test(t) ? 'Добрый день' : /вечер/.test(t) ? 'Добрый вечер' : 'Здравствуйте';
+    if (/^(прив|здравств|здаров|хай|хей|hello|hi|салют|добр|👋)/.test(t)) return g + n + '!' + (how ? ' Спасибо, всё хорошо.' : '') + ' Чем могу помочь?';
+    if (how) return 'Спасибо, всё хорошо! Чем могу помочь?';
+    if (/^(ок|окей|ok|хорошо|понял\S*|ясно|ага|угу|да|норм\S*|👍|отлично|супер|класс)/.test(t)) return '👍';
+    return null;
+  }
   const howAre = /как (дела|ты|жизнь|поживаешь|сам|настроение)|что нового|че как|чо как|как оно/.test(t);
   const tod = (t.match(/добр\S* (утро|день|вечер)|доброй ночи|спокойной ночи/) || [])[0];
   const hi = /^(прив\S*|здравств\S*|здаров\S*|хай|хей|hello|hi|салют|йо|ку|👋)/.test(t);
@@ -65,6 +75,6 @@ function smallReply(t, name) {
   if (/^(отлично|супер|класс|круто)/.test(t)) return '🔥';
   return null;
 }
-const smallFallback = (t, name) => smallReply(t, name) || 'Привет' + (name ? ', ' + name : '') + '!';
+const smallFallback = (t, name, formal) => smallReply(t, name, formal) || (formal ? 'Здравствуйте' : 'Привет') + (name ? ', ' + name : '') + '!';
 
 module.exports = { history, remember, forget, isSmallTalk, isCue, teachPrompt, parseTeach, persona, SMALL_SYS, smallReply, smallFallback };

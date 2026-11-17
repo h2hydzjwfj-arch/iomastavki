@@ -173,11 +173,11 @@ function make(o) {
     const head = name ? name + ', ' : '';
     if (!dt.day) return head + 'не понял дату. Напиши так: 12.12.2020.';
     if (dt.day.getTime() > Date.now() + 864e5) return head + 'на будущую дату курса ещё нет — ЦБ устанавливает его накануне.';
-    let r = null; try { r = ratesOn ? await Promise.race([ratesOn(dt.day), new Promise(ok => setTimeout(() => ok(null), 8000))]) : null; } catch {}
+    let r = null; try { const src = dt.today && rates ? rates() : ratesOn ? ratesOn(dt.day) : null; r = src ? await Promise.race([src, new Promise(ok => setTimeout(() => ok(null), 8000))]) : null; } catch {}
     const R = r && r.rates || {}; if (!R.USD) return head + 'не получилось взять курс ЦБ на эту дату — попробуй через минуту.';
     const rub = c => c === 'RUB' ? 1 : Number(R[c]) || 0;
     const p2 = n => String(n).padStart(2, '0'), asked = p2(dt.day.getUTCDate()) + '.' + p2(dt.day.getUTCMonth() + 1) + '.' + dt.day.getUTCFullYear();
-    const note = r.date && r.date !== asked ? ' (действовал на ' + asked + ' — в тот день ЦБ новый курс не устанавливал)' : '';
+    const note = !dt.today && r.date && r.date !== asked ? ' (действовал на ' + asked + ' — в тот день ЦБ новый курс не устанавливал)' : '';
     let out = (name ? name + ', курс' : 'Курс') + ' ЦБ РФ на ' + r.date + note + ':\n\n' + ['CNY', 'USD', 'EUR'].filter(c => rub(c)).map(c => '1 ' + c + ' = ' + r4(rub(c)) + ' ₽').join('\n');
     if (amountQ && rub(amountQ.from)) {
       const targets = amountQ.to ? [amountQ.to] : ['RUB'];
@@ -247,16 +247,16 @@ function make(o) {
     const nm = role === 'admin' ? w.name : role === 'client' ? String(w.name || '').split(/\s+/)[0] : ((m.from && m.from.first_name) || '');
     const past = AS.history(chat);
     const askedBack = past.length && /\?\s*$/.test(past[past.length - 1].content || ''); // «да/ок» в ответ на вопрос бота — не болтовня
-    if (!isTeach && !hasFile && !(askedBack && /^(да|нет|ок|окей|хорошо|ага|угу)/i.test(text)) && AS.isSmallTalk(text)) {
-      const fixed = AS.smallReply(text, nm); if (fixed) return R(fixed);
+    if (!isTeach && !hasFile && !(askedBack && /^(да|нет)/i.test(text)) && AS.isSmallTalk(text)) {
+      const fixed = AS.smallReply(text, nm, role !== 'admin'); if (fixed) return R(fixed);
       const a = await run([{ role: 'system', content: AS.SMALL_SYS(nm) }].concat(past.slice(-4), [{ role: 'user', content: text }]), 8000, { fast: true, maxTokens: 120 });
-      return R(a && a.length < 400 ? a : AS.smallFallback(text, nm));
+      return R(a && a.length < 400 ? a : AS.smallFallback(text, nm, role !== 'admin'));
     }
     if (!isTeach && !hasFile) {
       const dt = parseDate(text);
       if (dt && (RATE_Q.test(text) || parseFx(text.replace(dt.raw, ' ')))) return R(await rateOn(dt, parseFx(text.replace(dt.raw, ' ')), nm, role));
       // «курс юаня», «какой сейчас курс доллара» — без суммы и даты: курсы ЦБ на сегодня
-      if (/^(\S+\s+){0,4}курс\S*(\s+\S+){0,4}\??$/i.test(text) && /(юан|cny|доллар|usd|евро|eur|цб|валют|сегодня|сейчас)/i.test(text) && !parseFx(text) && !(role === 'admin' && AS.isCue(text))) { const ms = new Date(Date.now() + 3 * 3600e3); return R(await rateOn({ day: new Date(Date.UTC(ms.getUTCFullYear(), ms.getUTCMonth(), ms.getUTCDate())), raw: '' }, null, nm, role)); }
+      if (/^(\S+\s+){0,4}курс\S*(\s+\S+){0,4}\??$/i.test(text) && /(юан|cny|доллар|usd|евро|eur|цб|валют|сегодня|сейчас)/i.test(text) && !parseFx(text) && !(role === 'admin' && AS.isCue(text))) { const ms = new Date(Date.now() + 3 * 3600e3); return R(await rateOn({ day: new Date(Date.UTC(ms.getUTCFullYear(), ms.getUTCMonth(), ms.getUTCDate())), raw: '', today: true }, null, nm, role)); }
       const fx = parseFx(text); if (fx && /(курс|в рубл|в руб|в юан|в доллар|в евро|перевед|сколько|=|→|->)/i.test(text) || (fx && text.length < 40)) return R(await fxAnswer(fx, nm, role));
       if (TNVED_RX.test(text) && !/^\s*\d{10}\s*$/.test(text)) return R(await tnvedAnswer(text, role));
     }
@@ -273,6 +273,7 @@ function make(o) {
       if (it !== 'teach' && o.disloc && /\b[A-Z]{3}[UJZ]\s?\d{6}\s?\d\b/.test(dlx) && /дислок|км\b|km\b|расстоян|осталось|станци|прибыл/i.test(dlx) && !(/ТРАНСПОРТНАЯ НАКЛАДНАЯ \(ФОРМА\)|поручение\s+экспедитору|Заявка на перевозку грузов/i.test(dlx) && !/дислок/i.test(dlx))) {
         const r = await o.disloc(dlx); if (r) return R('🚂 Дислокация\n\n' + (r.report || []).join('\n'));
       }
+      if (!file && /^(а )?(кто я|я кто|ты знаешь,? кто я|как меня зовут)[\s?!.]*$/i.test(text)) return R('Ты ' + w.name + ' — владелец и администратор IOMASTAVKA. Учить меня и менять сайт можешь только ты (и сотрудники, которым ты разрешишь).');
       if (!file && require('./site-audit').isAudit(text)) return R(require('./site-audit').audit(store.load(), { name: w.name }).text);
       // «сделай сайт #2055DA вместо оранжевого», «верни оранжевый» — меняет основной цвет всего сайта сразу
       if (!file && /(сделай|поменяй|смени|замени|верни|перекрась|преобразуй|измени|поставь|давай)/i.test(text)) {

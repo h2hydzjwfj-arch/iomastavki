@@ -1,0 +1,51 @@
+/* IOMASTAVKA — итоговые правки выравнивания по проверке всех страниц (подключается последним) */
+
+/* «Импорт из Excel» в сделках — в общей строке чипов, а не прижат к правому краю */
+html body .cx-funnels .cx-imp:not(#_){margin-left:0;align-self:center;padding:6px 4px}
+
+/* «Мои средства»: поле процента аккуратно, «%» рядом с числом */
+html body .wl-pct:not(#_){display:inline-flex;flex-direction:column;gap:4px;padding:0;background:none}
+html body .wl-pct .fx-amt:not(#_){display:inline-flex;align-items:center;gap:6px}
+html body .wl-pct input:not(#_){width:72px!important;text-align:right}
+
+/* почта: счётчики у чипов — через пробел, приглушённо */
+html body .cx-mcats .chip small:not(#_){margin-left:6px;font-size:.85em;opacity:.6;vertical-align:baseline}
+
+/* раскрывашки-ссылки (напр. «Доступ в личный кабинет») — цветом сайта */
+html body #workView details>summary:not(.cx-btn):not(#_){color:var(--v-acc,#C96442)}
+
+@media (max-width:600px){
+  /* безопасность: «название — значение — действие» в две строки, ничего не сжимается */
+  html body .cx-2fa-row:not(#_){grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+  html body .cx-2fa-row>span:first-child:not(#_){grid-column:1/-1;color:var(--v-mut,#6E6E73);font-size:13px}
+  /* таблицы в «Работе»: длинные слова переносятся, а не обрезаются */
+  html body #workView .cx-tr>*:not(#_){min-width:0;overflow-wrap:anywhere;white-space:normal}
+  /* отгулы: легенда переносится, календарь листается */
+  html body #workView .to-legend:not(#_),html body #workView [class*=legend]:not(#_){flex-wrap:wrap;gap:6px 12px}
+  /* справочник экспедиторов: заголовок, фильтры и поиск — друг под другом на всю ширину */
+  html body .directory-head:not(#_){flex-direction:column;align-items:stretch;gap:14px}
+  html body .directory-head>div:first-child:not(#_){width:auto}
+  html body .directory-filters:not(#_){flex-direction:row;flex-wrap:wrap;width:auto;height:auto;gap:6px}
+  html body .directory-filter:not(#_){height:auto;padding:7px 12px;white-space:nowrap}
+  html body .directory-search:not(#_){width:auto;position:static;transform:none}
+  html body .directory-search input:not(#_){width:100%;min-width:0}
+  html body .v3-drop:not(#_){flex-wrap:wrap;text-align:left;gap:6px 12px}
+  html body .v3-drop small:not(#_){flex-basis:100%}
+}
+@media (max-width:600px){
+  /* журнал: таблица листается вбок целиком, колонки не обрезаются */
+  html body .jrn-wrap:not(#_){overflow-x:auto;-webkit-overflow-scrolling:touch}
+  html body .jrn-wrap table.jrn:not(#_){min-width:520px}
+  html body .jrn-wrap table.jrn td:not(#_),html body .jrn-wrap table.jrn th:not(#_){white-space:nowrap}
+  /* отгулы: легенда отдельной строкой под месяцем */
+  html body .cx-calnav:not(#_){flex-wrap:wrap}
+  html body .cx-legend:not(#_){margin-left:0;flex-basis:100%;gap:6px 12px}
+}
+/* скрытые системные списки под красивыми выпадашками не дают странице уезжать вбок */
+html body select.ui-native:not(#_){left:0!important;top:0!important;right:auto!important;max-width:1px!important;overflow:hidden!important}
+html body .ui-select:not(#_),html body .ui-field:not(#_){position:relative}
+/* предупреждения и ошибки — всегда красные, при любом основном цвете сайта (красный оттенок не перекрашивается) */
+html body .cx-red:not(#_),html body .v3p-err:not(#_),html body .fx-warn:not(#_),html body .wl-c.red b:not(#_){color:#C0392B!important;-webkit-text-fill-color:#C0392B!important}
+html body.night:not(.manual-light) .cx-red:not(#_){color:#F07A6E!important;-webkit-text-fill-color:#F07A6E!important}
+html body .v3p-warn:not(#_){background:rgba(192,57,43,.07)!important;color:#8E2A20!important;-webkit-text-fill-color:#8E2A20!important;border:1px solid rgba(192,57,43,.18)!important}
+html body .cx-green:not(#_){color:#2E8B57!important;-webkit-text-fill-color:#2E8B57!important}

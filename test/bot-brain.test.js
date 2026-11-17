@@ -75,3 +75,16 @@ test('курс на прошлую дату: дата не путается с �
   r = await say('200 юаней в рубли по курсу на 12 декабря 2020');
   assert.match(r.text, /200 CNY = 2 249,12 ₽/);
 });
+
+test('клиенту — на «вы», администратору — на «ты»; «Кто я» без нейросети', async () => {
+  const AS = require('../assistant');
+  assert.strictEqual(AS.smallReply('Привет', 'Анна', true), 'Здравствуйте, Анна! Чем могу помочь?');
+  assert.strictEqual(AS.smallReply('спасибо', 'Анна', true), 'Пожалуйста, Анна! Обращайтесь.');
+  const db = { settings: {}, users: [], shipments: [], deals: [] }; process.env.TELEGRAM_CHAT_ID = '100';
+  const B = require('../tgbot').make({ store: { load: () => db, save: () => {} }, ai: { enabled: () => false }, tg: null, rates: async () => ({ date: '18.11.2026', rates: { USD: 81, CNY: 11, EUR: 94 } }) });
+  const r = await B.handle({ chat: { id: 100 }, text: 'Кто я' });
+  assert.match(r.text, /^Ты Рома — владелец и администратор IOMASTAVKA/);
+  const c = await B.handle({ chat: { id: 100 }, text: 'курс юаня' });
+  assert.match(c.text, /курс ЦБ РФ на 18\.11\.2026:[\s\S]*1 CNY = 11\.0000 ₽/);
+  assert.doesNotMatch(c.text, /действовал/);
+});

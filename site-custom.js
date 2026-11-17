@@ -45,9 +45,11 @@
   }
   // цвет: из одного акцента — светлый и тёмный оттенки, во все переменные темы
   function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
+  var BRAND = '#C96442'; // фирменный цвет по умолчанию: всё оранжевое и старое синее приводим к нему
   function theme() {
     var id = 'iomaSiteTheme', st = document.getElementById(id);
-    if (!S.theme || !/^#[0-9a-f]{6}$/i.test(S.theme.accent || '')) { if (st) st.remove(); recolor(null); return; }
+    if (!S.theme || !/^#[0-9a-f]{6}$/i.test(S.theme.accent || '')) { if (st) st.remove(); try { localStorage.removeItem('iomaAccent'); } catch (e) {} recolor(BRAND); return; }
+    try { localStorage.setItem('iomaAccent', S.theme.accent); } catch (e) {}
     var a = S.theme.accent, l = shade(a, .2), d = shade(a, -.2), dd = shade(a, -.34);
     var css = ':root,html:root body{--ui-o1:' + l + ';--ui-o2:' + a + ';--ui-o3:' + d + ';--c-clay:' + a + ';--c-clayd:' + d + ';--c-claydd:' + dd + ';--c-clayl:' + shade(a, .38) + ';--v-acc:' + d + ';--v-accd:' + dd + ';--v-amber:' + d + ';--v-amberd:' + dd + '}'
       + 'html:root body .calculate,html:root body #calculate,html:root body .hx-btn-o,html:root body .rmap-go{background:linear-gradient(120deg,' + l + ',' + a + ' 55%,' + d + ')!important}';
@@ -59,12 +61,15 @@
   function hsl(r, g, b) { r /= 255; g /= 255; b /= 255; var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0; if (mx !== mn) { var d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
   function rgbOf(h, s, l) { var f = function (n) { var k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; }
   function recolor(accent) {
-    var id = 'iomaSiteRecolor', st = document.getElementById(id);
-    if (!accent) { if (st) st.remove(); return; }
+    // вернуть исходные цвета, затем перекрасить заново
+    for (var k = CHANGED.length - 1; k >= 0; k--) { var c0 = CHANGED[k]; try { c0.r.style.setProperty(c0.p, c0.v, c0.pr); } catch (e) {} }
+    CHANGED = [];
+    if (!accent) return;
     var n = parseInt(accent.slice(1), 16), A = hsl(n >> 16, (n >> 8) & 255, n & 255);
+    var isBrand = accent.toUpperCase() === BRAND; // свой оранжевый не трогаем, только старые синие; кремовые фоны — никогда
     var conv = function (r, g, b, al) {
-      var c = hsl(r, g, b); if (!(c[0] >= 11 && c[0] <= 32 && c[1] >= .3)) return null; // только оранжевые/терракотовые
-      var t = rgbOf(A[0], Math.min(1, A[1] * (c[1] / .55)), c[2]);
+      var c = hsl(r, g, b); /* голубые подложки и прозрачные пятна не трогаем — фон остаётся белым */ if (!((!isBrand && c[0] >= 11 && c[0] <= 32 && c[1] >= .4 && c[2] < .92) || (c[0] >= 198 && c[0] <= 242 && c[1] >= .45 && c[2] > .2 && (c[2] < .8 || (TINT && c[2] < .96)) && (al == null || +al >= .5 || TINT)))) return null; // оранжевые и старые синие — в один фирменный цвет
+      var t = rgbOf(A[0], Math.min(1, A[1] * Math.min(1.25, c[1] / .55)), c[2]);
       return al != null ? 'rgba(' + t.join(',') + ',' + al + ')' : '#' + t.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
     };
     var fix = function (v) {
@@ -73,33 +78,38 @@
         .replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/gi, function (m, r, g, b, al) { var o = conv(+r, +g, +b, al); if (o) { ch = true; return o; } return m; });
       return ch ? v : null;
     };
-    var out = [];
+    // правим сами правила стилей на месте — порядок и сила правил сохраняются, ничего не «перебивается»
     var walk = function (rules) {
       for (var i = 0; i < rules.length; i++) {
         var r = rules[i];
-        if (r.cssRules && !r.selectorText) { var inner = []; var save = out; out = inner; walk(r.cssRules); out = save; if (inner.length && r.media) out.push('@media ' + r.media.mediaText + '{' + inner.join('') + '}'); continue; }
-        if (!r.style || !r.selectorText) continue;
-        var decl = [];
-        for (var j = 0; j < r.style.length; j++) { var p = r.style[j], v = r.style.getPropertyValue(p); if (!/#|rgb/i.test(v)) continue; var f = fix(v); if (f) decl.push(p + ':' + f + (r.style.getPropertyPriority(p) ? ' !important' : '')); } // важность как у исходного правила — каскад не ломаем
-        if (decl.length) out.push(r.selectorText + '{' + decl.join(';') + '}');
+        if (r.cssRules && !r.style) { walk(r.cssRules); continue; }
+        if (!r.style) continue;
+        for (var j = 0; j < r.style.length; j++) {
+          var p = r.style[j], v = r.style.getPropertyValue(p); if (!/#|rgb/i.test(v)) continue;
+          if (/radial-gradient/i.test(v) && isBrand) continue; /* мягкие фоновые пятна не перекрашиваем */
+          TINT = p === 'background-color' || /^--(v-mint|c-sand|sk-ice|gl-focus)$/.test(p); var f = fix(v); TINT = false; if (!f) continue; /* бледные синие подложки чипов — тоже в тон */
+          CHANGED.push({ r: r, p: p, v: v, pr: r.style.getPropertyPriority(p) });
+          r.style.setProperty(p, f, r.style.getPropertyPriority(p));
+        }
       }
     };
-    [].forEach.call(document.styleSheets, function (sh) { if (sh.ownerNode && sh.ownerNode.id === id) return; try { walk(sh.cssRules || []); } catch (e) {} });
-    if (!st) { st = document.createElement('style'); st.id = id; }
-    document.head.appendChild(st); // всегда последним
-    st.textContent = out.join('\n');
+    [].forEach.call(document.styleSheets, function (sh) { try { walk(sh.cssRules || []); } catch (e) {} });
   }
+  var CHANGED = [], TINT = false;
   function i18n() {
     if (!window.IOMA_T_ADD) return; var add = {};
     S.texts.forEach(function (t) { if (t.en || t.zh) add[t.replace] = [t.en || t.replace, t.zh || t.en || t.replace]; });
     if (Object.keys(add).length) window.IOMA_T_ADD(add);
   }
   function load() {
+    // сразу, до ответа сервера: последний известный цвет (без мигания старой палитры)
+    var last = null; try { last = localStorage.getItem('iomaAccent'); } catch (e) {}
+    recolor(/^#[0-9a-f]{6}$/i.test(last || '') ? last : BRAND);
     return fetch('/api/site/custom', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
       var had = S.texts.length || S.styles.length; S.texts = (d.texts || []).filter(function (t) { return t && t.find && t.replace; }); S.theme = d.theme || null; S.styles = (d.styles || []).filter(function (x) { return x && x.id && x.css; });
       document.querySelectorAll('[data-ioma-st]').forEach(function (e) { e.removeAttribute('data-ioma-st'); });
-      done = new WeakMap(); theme(); i18n(); apply(); styles(); if (S.theme) { setTimeout(theme, 1500); setTimeout(theme, 6000); }
+      done = new WeakMap(); theme(); i18n(); apply(); styles(); setTimeout(theme, 1500); setTimeout(theme, 6000);
       if (!had && (S.texts.length || S.styles.length)) new MutationObserver(function () { if (!busy) later(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
     }).catch(function () {});
   }
