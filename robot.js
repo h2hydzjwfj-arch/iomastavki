@@ -72,8 +72,8 @@ function hex(h) { h = String(h || '').trim(); if (/^#?[0-9a-f]{3}$/i.test(h)) h 
 function shade(h, k) { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); }
 function themeEdit(text, current) {
   const t = String(text || '');
-  if (!/(цвет|оттен|акцент|палитр|color|colour|кнопк)/i.test(t)) return null;
-  if (/(верни|сбрось|сброс|как было|по умолчанию|исходн|reset|default)/i.test(t)) return { reset: true };
+  if (!/(цвет|оттен|акцент|палитр|color|colour|кнопк|оранжев)/i.test(t)) return null;
+  if (/(верни|сбрось|сброс|как было|по умолчанию|исходн|reset|default)/i.test(t) && !/#[0-9a-f]{3,6}\b/i.test(t)) return { reset: true };
   const h = (t.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/i) || [])[0];
   if (h) return { accent: hex(h) };
   const base = (current && current.accent) || '#2B66F0';

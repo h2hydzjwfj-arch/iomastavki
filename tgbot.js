@@ -274,6 +274,16 @@ function make(o) {
         const r = await o.disloc(dlx); if (r) return R('🚂 Дислокация\n\n' + (r.report || []).join('\n'));
       }
       if (!file && require('./site-audit').isAudit(text)) return R(require('./site-audit').audit(store.load(), { name: w.name }).text);
+      // «сделай сайт #2055DA вместо оранжевого», «верни оранжевый» — меняет основной цвет всего сайта сразу
+      if (!file && /(сделай|поменяй|смени|замени|верни|перекрась|преобразуй|измени|поставь|давай)/i.test(text)) {
+        const RB = require('./robot'), th = RB.themeEdit(text, (store.load().settings || {}).siteTheme);
+        if (th) {
+          const d = store.load(); d.settings = d.settings || {};
+          if (th.reset) { delete d.settings.siteTheme; store.save(d); return R('Готово, ' + w.name + ': сайт снова в исходных цветах (оранжевый). Обнови страницу.'); }
+          d.settings.siteTheme = { accent: th.accent, at: new Date().toISOString(), by: w.name }; store.save(d);
+          return R('Готово, ' + w.name + ': основной цвет сайта теперь ' + th.accent + ' — кнопки, ссылки, подсветка и оттенки во всех разделах. Обнови страницу, чтобы увидеть.\n\nВернуть как было: «верни оранжевый».');
+        }
+      }
       // учит без слова «Запомни»: «давай такой вид ответа», «снизу хочу видеть…», «отвечай так…»
       if (it !== 'teach' && !file && AS.isCue(text)) {
         const j = await run([{ role: 'system', content: AS.teachPrompt(w.name) }].concat(past.slice(-6), [{ role: 'user', content: text }]), 20000, { fast: true, maxTokens: 1500 });
