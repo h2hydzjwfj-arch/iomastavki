@@ -18,6 +18,7 @@
     ['/akkaunt', 'accountView', 'Аккаунт', ''],
     ['/otsledit', 'trackView', 'Отследить груз', ''],
     ['/etrn', 'etrnView', 'Электронная транспортная накладная', ''],
+    ['/oformlenie', 'etrnWorkflowView', 'Оформление перевозки', ''],
     ['/vlezet', 'fitView', 'Влезет ли груз', ''],
     ['/obem', 'volumeView', 'Объём груза', ''],
     ['/terminal', 'terminalView', 'Терминальные в Шереметьево', ''],
