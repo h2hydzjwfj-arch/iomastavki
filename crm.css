@@ -1047,3 +1047,28 @@ html:root body .ea .cx-btn.ghost:not(#_){border-radius:999px}
 .ea-cos{display:grid;gap:8px;margin-top:12px}
 .ea-co{display:grid;grid-template-columns:1fr 170px;gap:10px}
 @media (max-width:760px){.ea-flow{grid-template-columns:1fr;gap:4px}.ea-flow em{justify-self:start}.ea-bar>span{min-width:0;width:100%}.ea-co{grid-template-columns:1fr}}
+/* Грузы: дислокация, хранение на станции, рубли по курсу ЦБ */
+.ops-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0 4px}
+.ops-i{border:1px solid #EFE3DC;border-radius:14px;padding:12px 14px;background:#FBF6F3;display:grid;gap:3px}
+.ops-i span{font-size:12px;color:#777}.ops-i b{font-size:17px;font-weight:600;color:#111}.ops-i small{font-size:12px;color:#666}
+.ops-i.warn{border-color:#E9B26A;background:#FFF8EC}.ops-i.bad{border-color:#C96442;background:#FDEFEA}.ops-i.bad b{color:#A2472B}
+.ops-rub{margin:8px 0 0;font-size:14px;color:#111;display:grid;gap:2px}.ops-rub small{font-size:12px;color:#777}
+/* Дислокация и сравнение ставок */
+.ops-dl{display:grid;gap:10px;margin-bottom:14px}.ops-dl b{font-size:17px}.ops-dl p{margin:4px 0 0;color:#666;font-size:13px;line-height:1.5}
+.ops-dl textarea{width:100%;box-sizing:border-box;border:1px solid #E2E2E2;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical}
+.ops-dlb{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.ops-dlr{border-top:1px solid #F1F1F1;padding-top:8px}.ops-dlr p{margin:4px 0;font-size:13.5px;color:#222}
+.ops-cfg{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.ops-cmp{margin-bottom:14px;display:grid;gap:10px}
+.ops-cmpf{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.ops-cmpf .crm-f{min-width:160px}
+.ops-g h4{margin:12px 0 6px;font-size:14px;font-weight:600;color:#444}
+.ops-t{border:1px solid #EEE;border-radius:12px;overflow:hidden}
+.ops-tr{display:grid;grid-template-columns:1.2fr 1.6fr .9fr .7fr 1fr;gap:10px;padding:9px 12px;border-top:1px solid #F3F3F3;font-size:13.5px;align-items:center}
+.ops-tr:first-child{border-top:0}.ops-th{background:#FAF7F5;font-size:12px;color:#777}
+.ops-tr.best{background:#FBF3EF}.ops-tr.best b{color:#A2472B}.ops-tr em{font-style:normal;font-size:11px;color:#fff;background:#C96442;border-radius:999px;padding:2px 8px;margin-left:4px}
+.ops-tr.old{color:#aaa}.ops-tr.old b{color:#aaa;font-weight:400}
+@media(max-width:760px){.ops-tr{grid-template-columns:1fr 1fr}.ops-th{display:none}}
+.ea-kontur .ea-kt{margin-top:10px}.ea-kontur .ea-kt>b{display:block;font-size:13px;color:#444;margin-bottom:4px}
+.ea-kr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-top:1px solid #F3F3F3;align-items:center}
+.ea-kr span{grid-column:1/-1;font-size:11.5px;color:#777}.ea-kr code{font:inherit;font-size:13px;color:#111;overflow-wrap:anywhere}
+.ea-kc:not(#_):not(#_){all:unset;cursor:pointer;font-size:12px;color:#C96442;-webkit-text-fill-color:currentColor;padding:2px 6px;border-radius:8px}.ea-kc:hover{background:#FBF3EF}

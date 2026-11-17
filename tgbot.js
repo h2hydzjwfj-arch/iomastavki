@@ -175,6 +175,11 @@ function make(o) {
       if (it === 'forget') { const h = K.forget(text); return R(h.length ? 'Забыл: ' + h.map(n => '«' + n.text.slice(0, 60) + '»').join(', ') : 'Не нашёл такой заметки. «Что ты помнишь?» — список с номерами.'); }
       let file = null;
       if (hasFile) { try { file = await fileInput(m); } catch (e) { return R('Не смог прочитать файл: ' + e.message); } }
+      // дислокация от агента: номера контейнеров + км/станции → обновить грузы и предупредить клиентов
+      const dlx = [text, file && file.text].filter(Boolean).join('\n');
+      if (it !== 'teach' && o.disloc && /\b[A-Z]{3}[UJZ]\s?\d{6}\s?\d\b/.test(dlx) && /дислок|км\b|km\b|расстоян|осталось|станци|прибыл/i.test(dlx)) {
+        const r = await o.disloc(dlx); if (r) return R('🚂 Дислокация\n\n' + (r.report || []).join('\n'));
+      }
       if (it === 'teach') {
         let body = text;
         if (file) {

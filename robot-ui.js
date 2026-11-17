@@ -120,8 +120,8 @@
       : '<input id="' + id + '" data-k="' + k + '" value="' + esc(v == null ? '' : v) + '"' + (o.num ? ' inputmode="decimal"' : '') + '>';
     return '<label class="rb-f' + (o.wide ? ' w' : '') + '" for="' + id + '"><span>' + label + '</span>' + ctl + '</label>';
   }
-  var TITLE = { agent: 'Новый агент', agents: 'Список агентов', rates: 'КП агента → ставки', cargo: 'Груз → сделка в CRM', text: 'Текст на сайте', theme: 'Цвет сайта', style: 'Вид сайта', wish: 'Пожелание для Claude' };
-  var ICON2 = { style: '<path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"/>', wish: '<path d="M6 4h12v16l-6-4-6 4z"/>' };
+  var TITLE = { agent: 'Новый агент', agents: 'Список агентов', rates: 'КП агента → ставки', cargo: 'Груз → сделка в CRM', text: 'Текст на сайте', theme: 'Цвет сайта', style: 'Вид сайта', wish: 'Пожелание для Claude', disloc: 'Дислокация контейнеров' };
+  var ICON2 = { style: '<path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"/>', wish: '<path d="M6 4h12v16l-6-4-6 4z"/>', disloc: '<path d="M7 3h10a3 3 0 013 3v8a3 3 0 01-3 3H7a3 3 0 01-3-3V6a3 3 0 013-3zM4 10h16M8 21l2-4M16 21l-2-4"/>' };
   var ICON = { agent: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 20a8 8 0 0116 0"/>', agents: '<path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 19a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 6.5M18 13.5a6.5 6.5 0 013.5 5.5"/>', rates: '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>', cargo: '<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/>', text: '<path d="M4 6h16M4 12h10M4 18h7M17 14l3 3-3 3"/>', theme: '<path d="M12 3a9 9 0 100 18c1.1 0 1.6-.9 1.2-1.8-.5-1.1.2-2.2 1.4-2.2H17a4 4 0 004-4c0-5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.5" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>' };
   function card(it) {
     var d = it.data || {}, c = document.createElement('div'), h = '';
@@ -129,6 +129,7 @@
     var title = TITLE[it.kind] || it.kind; if (it.kind === 'agent' && it.exists) title = 'Агент уже есть — дополню контакты';
     h += '<div class="rb-ch"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[it.kind] || ICON2[it.kind] || '') + '</svg><b>' + title + '</b></div><div class="rb-fs">';
     if (it.kind === 'style') h += inp('target', 'Элемент — его текст на сайте', d.target, { wide: true }) + (d.selector ? inp('selector', 'Часть сайта', d.selector, { wide: true }) : '') + inp('css', 'Что поменять', d.css, { wide: true, area: 1 }) + (d.note ? '<p class="rb-small w">' + esc(d.note) + '</p>' : '') + '<p class="rb-found w" data-found></p>';
+    if (it.kind === 'disloc') h += '<p class="rb-small w">Контейнеров в тексте: <b>' + (d.count || 0) + '</b>. Сопоставлю с грузами по полю «Контейнер или рейс», обновлю километры и срок прибытия. Клиенту напишу, когда контейнер подойдёт и когда прибудет.</p>' + inp('text', 'Дислокация', d.text, { wide: true, area: 1 });
     if (it.kind === 'wish') h += inp('text', 'Что доработать', d.text, { wide: true, area: 1 }) + '<p class="rb-small w">' + esc(d.why ? d.why + ' ' : '') + 'Сам это сделать не могу — запишу в список для Claude. Он заберёт весь список разом.</p>';
     if (it.kind === 'agent') h += inp('company', 'Компания', d.company, { wide: true }) + inp('contact', 'Контакт', d.contact) + inp('phone', 'Телефон', d.phone) + inp('email', 'Почта', d.email) + inp('wechat', 'WeChat', d.wechat) + inp('transport', 'Виды транспорта', d.transport, { wide: true }) + inp('notes', 'Заметка', d.notes, { wide: true });
     if (it.kind === 'cargo' && d.summary) h += '<div class="rb-sum w"><pre>' + esc(d.summary) + '</pre><button type="button" class="rb-copy" data-copy>Скопировать</button></div>';
@@ -164,7 +165,7 @@
     var go = e.target.closest('[data-go]'); if (go) {
       go.disabled = true; go.textContent = 'Применяю…';
       api('/api/robot/apply', { method: 'POST', body: { kind: c.dataset.kind, data: collect(c) } }).then(function (d) {
-        c.classList.add('done'); c.innerHTML = '<div class="rb-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>' + esc(d.message) + '</span>' + (d.dealId ? '<button type="button" data-deal="' + esc(d.dealId) + '">Открыть</button>' : '') + '</div>';
+        c.classList.add('done'); c.innerHTML = '<div class="rb-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>' + esc(d.message).replace(/\n/g, '<br>') + '</span>' + (d.dealId ? '<button type="button" data-deal="' + esc(d.dealId) + '">Открыть</button>' : '') + '</div>';
         if (d.open === 'site' && window.IOMA_SITE) window.IOMA_SITE.reload();
       }).catch(function (er) { go.disabled = false; go.textContent = 'Применить'; var p = $('.rb-cerr', c) || c.appendChild(Object.assign(document.createElement('p'), { className: 'rb-cerr' })); p.textContent = er.message; });
       return;

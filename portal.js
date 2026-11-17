@@ -91,6 +91,8 @@ function publicShipment(s) {
     nowCity: s.nowCity || '', customsPlace: s.customsPlace || '', address: s.address || '', stageAt: s.stageAt || {}, trackNo: s.trackNo || '',
     cargo: s.cargo, weight: s.weight, volume: s.volume, places: s.places, dims: s.dims,
     eta: s.eta, costs: s.costs || [], events: s.events || [],
+    kmLeft: s.kmLeft == null ? null : s.kmLeft, dislocAt: s.dislocAt || '', dislocStation: s.dislocStation || '', etaFrom: s.etaFrom || '', etaTo: s.etaTo || '',
+    arrivedAt: s.arrivedAt || '', pickedAt: s.pickedAt || '', freeDays: s.freeDays == null ? null : s.freeDays, storageRate: s.storageRate == null ? null : s.storageRate, storage: require('./ops').storage(s),
     docs: (s.docs || []).map(d => ({ id: d.id, name: d.name, size: d.size, uploadedAt: d.uploadedAt })),
     createdAt: s.createdAt, updatedAt: s.updatedAt,
   };
@@ -188,12 +190,12 @@ function setup(app, opts) {
   const crm3 = require('./crm3').setup(app, { store, admin, upload, str, newId, ai: opts.ai, rates: opts.rates || (async () => ({ rates: {} })),
     mail: { enabled: () => mail.enabled(), kind: () => mail.kind(), send: (...a) => mail.send(...a) }, who: req => roleOf(req).name || 'Менеджер', publicAgents: opts.agents || null, newCalcDoc: (d, o) => crm2.newCalcDoc(d, o) });
   // после сделки: «Факт», «Мои средства», ЭТрН
-  require('./crm4').setup(app, { store, admin, need, upload, str, newId, who: req => roleOf(req).name || 'Менеджер', contractFor: id => crm2.contractFor(id) });
+  require('./crm4').setup(app, { store, admin, need, upload, str, newId, who: req => roleOf(req).name || 'Менеджер', contractFor: id => crm2.contractFor(id), deliverKp: (u, data) => deliverKp(u, data) });
   // «Помощник ЭТрН»: перевозка → документы → анализ → пошаговый план с объяснениями (только админ и сотрудники)
   require('./etrn-assist').setup(app, { store, admin, upload, ai: opts.ai });
   // робот-помощник администратора: агенты, КП → ставки, груз → сделка, тексты и цвет сайта
   require('./site-edit-api').setup(app, { store, admin, upload, cloud: opts.cloud || null, DATA_DIR });
-  require('./robot').setup(app, { store, admin, upload, str, newId, ai: opts.ai, crm, who: req => roleOf(req).name || 'Администратор', mergeRates: opts.mergeRates || null });
+  require('./robot').setup(app, { store, admin, upload, str, newId, ai: opts.ai, crm, who: req => roleOf(req).name || 'Администратор', mergeRates: opts.mergeRates || null, disloc: t => opts.disloc ? opts.disloc(t) : null });
   const splitContact = c => { c = String(c || '').trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) ? { contactEmail: c } : { contactPhone: c }; };
   function dealFromLead(lead, extraText) {
     const text = ['Новая заявка с сайта', `Имя: ${lead.name}`, `Контакт: ${lead.contact}`, `Маршрут: ${lead.from || '—'} → ${lead.to || '—'}`, lead.cargo ? `Груз: ${lead.cargo}` : '', lead.weight != null ? `Вес: ${lead.weight} кг` : '', lead.volume != null ? `Объём: ${lead.volume} м³` : '', lead.estimate ? `Оценка с сайта: ${lead.estimate}` : '', lead.comment ? `Комментарий: ${lead.comment}` : '', extraText || ''].filter(Boolean).join('\n');
@@ -297,6 +299,8 @@ function setup(app, opts) {
   // ---------- грузы ----------
   function readShipment(b, s) {
     const out = s || {};
+    for (const k of ['arrivedAt', 'pickedAt']) if (b[k] != null) { const v = String(b[k]).slice(0, 10); if (!v) delete out[k]; else if (/^\d{4}-\d\d-\d\d$/.test(v)) out[k] = v; }
+    for (const k of ['freeDays', 'storageRate']) if (b[k] != null) { if (b[k] === '') delete out[k]; else out[k] = num(b[k]); }
     for (const [k, m] of [['number', 40], ['from', 120], ['to', 120], ['cargo', 200], ['dims', 120], ['eta', 40], ['note', 1000], ['crossing', 80], ['whCity', 80], ['nowCity', 80], ['customsPlace', 120], ['address', 300], ['trackNo', 40]]) if (b[k] != null) out[k] = str(b[k], m);
     if (b.customsAt === 'border' || b.customsAt === 'inland') out.customsAt = b.customsAt;
     for (const k of ['weight', 'volume', 'places']) if (b[k] != null) out[k] = num(b[k]);
@@ -304,7 +308,8 @@ function setup(app, opts) {
     if (b.costs != null) out.costs = cleanCosts(b.costs);
     return out;
   }
-  app.get('/api/shipments', admin, (req, res) => { const db = store.load(); res.json({ ok: true, items: db.shipments.map(s => ({ ...publicShipment(s), clientId: s.clientId, note: s.note || '' })) }); });
+  const cbr = async () => { try { const r = await (opts.rates ? opts.rates() : null); return r && r.rates ? { date: r.date || '', rates: { USD: r.rates.USD, EUR: r.rates.EUR, CNY: r.rates.CNY } } : {}; } catch { return {}; } };
+  app.get('/api/shipments', admin, async (req, res) => { const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.map(s => ({ ...publicShipment(s), clientId: s.clientId, note: s.note || '' })) }); });
   app.post('/api/shipments', admin, (req, res) => {
     const b = req.body || {}; const db = store.load();
     if (!db.users.some(u => u.id === b.clientId)) return res.status(400).json({ ok: false, error: 'Выберите клиента' });
@@ -349,9 +354,9 @@ function setup(app, opts) {
     db.shipments.splice(i, 1); store.save(db); res.json({ ok: true });
   });
   const cabSeen = new Map();
-  app.get('/api/my/shipments', need('client'), (req, res) => {
+  app.get('/api/my/shipments', need('client'), async (req, res) => {
     const last = cabSeen.get(req.who.uid) || 0; if (Date.now() - last > 30 * 60 * 1000) { cabSeen.set(req.who.uid, Date.now()); log(req, 'cabinet', {}); }
-    const db = store.load(); res.json({ ok: true, items: db.shipments.filter(s => s.clientId === req.who.uid).map(publicShipment) });
+    const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.filter(s => s.clientId === req.who.uid).map(publicShipment) });
   });
 
   // ---------- документы ----------
@@ -392,7 +397,7 @@ function setup(app, opts) {
   // =====================================================================
   const tg = opts.tg || telegram();
   const SITE0 = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
-  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE: SITE0, publicShipment, tg, docText: require('./robot').fileText, rates: opts.rates });
+  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE: SITE0, publicShipment, tg, docText: require('./robot').fileText, rates: opts.rates, disloc: t => opts.disloc ? opts.disloc(t) : null });
 
   const mail = opts.mail || mailer();
   const SITE = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
@@ -406,6 +411,16 @@ function setup(app, opts) {
     if (plain && pw && crypto.timingSafeEqual(Buffer.from(sha(pw)), Buffer.from(sha(plain)))) return true;
     const h = store.load().settings && store.load().settings.adminHash;
     return h ? verifyHash(pw, h) : envCheck(pw);
+  }
+  // КП клиенту файлом: Telegram (если подключён) и почта (если настроена и указана), кабинет — всегда
+  async function deliverKp(u, data) {
+    const out = { telegram: false, email: false, name: '', tgLinked: !!(u && u.tgChatId), hasEmail: !!(u && u.email), mailOn: mail.enabled() };
+    let pdf; try { pdf = require('./kp-pdf').build(data); } catch (e) { out.error = e.message; return out; }
+    out.name = pdf.name;
+    const D = pdf.data, line = 'Коммерческое предложение от IOMASTAVKA' + (D.from || D.to ? ': ' + [D.from, D.to].filter(Boolean).join(' — ') : '') + ', от ' + (D.date || '') + '. Итог — ' + Math.round(D.total).toLocaleString('ru-RU') + ' ' + (D.sign || D.word) + '.';
+    if (u && u.tgChatId && tg.ready()) { try { await tg.sendDocument(u.tgChatId, pdf.buffer, pdf.name, line + '\nТакже оно есть в вашем личном кабинете.'); out.telegram = true; } catch (e) { out.tgError = String(e.message || e).slice(0, 120); } }
+    if (u && u.email && mail.enabled()) { try { await mail.send(u.email, pdf.name.replace(/\.pdf$/, ''), line + '\n\nКП во вложении, а также в вашем личном кабинете: ' + SITE0 + '/kabinet\n\nIOMASTAVKA', [{ filename: pdf.name, content: pdf.buffer }]); out.email = true; } catch (e) { out.mailError = String(e.message || e).slice(0, 120); } }
+    return out;
   }
   async function tellUser(u, subject, text) {
     const out = { telegram: false, email: false };
@@ -742,7 +757,7 @@ function setup(app, opts) {
     try { await notify(`Новый клиент зарегистрировался на сайте\n${name} · ${email}${company ? '\n' + company : ''}${phone ? '\n' + phone : ''}`); } catch {}
     return { user: u };
   }
-  return { verifyHash, roleOf, need, admin, findClient, registerClient, store, journal, log, crm, crm2, tnved, adminPasswordOk: pw => adminPasswordOk(pw, envAdminCheck), setEnvAdminCheck: f => { envAdminCheck = f; }, tg, mail };
+  return { verifyHash, roleOf, need, admin, findClient, registerClient, store, journal, log, crm, crm2, tnved, adminPasswordOk: pw => adminPasswordOk(pw, envAdminCheck), setEnvAdminCheck: f => { envAdminCheck = f; }, tg, mail, tellUser: (u, s2, t) => tellUser(u, s2, t) };
 }
 
 
@@ -769,6 +784,15 @@ function telegram() {
     username: async () => { if (!name && token) { const r = await call('getMe'); name = r.result && r.result.username || ''; } return name; },
     setWebhook: async (url, secret) => call('setWebhook', { url, secret_token: secret, allowed_updates: ['message', 'callback_query'] }),
     api: (method, body) => call(method, body),
+    // файл в чат: КП, резервная копия и т. п. (до 50 МБ)
+    sendDocument: async (chat, buf, filename, caption) => {
+      if (!token) throw new Error('no bot');
+      const fd = new FormData(); fd.append('chat_id', String(chat)); if (caption) fd.append('caption', String(caption).slice(0, 1000));
+      fd.append('document', new Blob([buf]), filename);
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 60000);
+      try { const r = await fetch(`${tgBase()}/bot${token}/sendDocument`, { method: 'POST', body: fd, signal: ctrl.signal }); const d = await r.json().catch(() => ({})); if (!d.ok) throw new Error(d.description || 'Telegram не принял файл'); return d; }
+      finally { clearTimeout(t); }
+    },
     // файл из чата (до 20 МБ — ограничение Telegram для ботов)
     download: async (fileId) => {
       const r = await call('getFile', { file_id: fileId }); if (!r.ok || !r.result || !r.result.file_path) throw new Error((r && r.description) || 'Файл не получен');

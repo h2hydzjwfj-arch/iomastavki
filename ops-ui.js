@@ -1,0 +1,71 @@
+/* IOMASTAVKA — рабочие инструменты по контейнерам (только администратор и сотрудники):
+   «Грузы» → дислокация от агента; «Тарифы» → сравнение ставок агентов; «Безопасность» → резервная копия. */
+(function () {
+  'use strict';
+  var K = function () { return window.CX; };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var fmt = function (v) { return Number(v || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }); };
+  var MODES = [['', 'Любой'], ['rail', 'ЖД'], ['auto', 'Авто'], ['sea', 'Море'], ['air', 'Авиа'], ['multimodal', 'Море + ЖД']];
+  var BASIS = { container: 'за контейнер', weight: 'за кг', volume: 'за м³', shipment: 'за партию / машину' };
+
+  // ---------- Грузы: дислокация ----------
+  function ships() {
+    var list = document.getElementById('v3shipsList'); if (!list || document.getElementById('opsDisloc') || !K()) return;
+    var box = document.createElement('section'); box.id = 'opsDisloc'; box.className = 'k ops-dl';
+    box.innerHTML = '<div class="ops-dlh"><div><b>Дислокация от агента</b><p>Вставьте письмо или таблицу агента. Сайт найдёт контейнеры (по полю «Контейнер или рейс» в грузе), обновит километры и срок прибытия. Клиенту напишет сам: когда контейнер подойдёт и когда прибудет. То же можно переслать боту в Telegram или роботу на сайте.</p></div></div>'
+      + '<textarea rows="4" data-dl placeholder="TGHU1234567  ст. Тайшет  17.11.2026  осталось 4 120 км"></textarea>'
+      + '<div class="ops-dlb"><button type="button" class="calculate" data-dlgo>Обновить грузы</button><button type="button" class="v3c-link" data-dlst>Проверить хранение сейчас</button><button type="button" class="v3c-link" data-dlcfg>Настройки</button></div>'
+      + '<div class="ops-dlr" data-dlr hidden></div><div class="ops-cfg" data-cfg hidden></div>';
+    list.parentNode.insertBefore(box, list);
+    var out = box.querySelector('[data-dlr]');
+    box.querySelector('[data-dlgo]').onclick = function () {
+      var t = box.querySelector('[data-dl]').value.trim(); if (!t) return K().toast('Вставьте текст дислокации', 'err');
+      var b = this; K().guard(b, function () { return K().api('/api/ops/disloc', { method: 'POST', body: { text: t } }).then(function (r) { out.hidden = false; out.innerHTML = (r.report || []).map(function (l) { return '<p>' + esc(l) + '</p>'; }).join(''); if (r.ok) { box.querySelector('[data-dl]').value = ''; if (window.IOMA_PORTAL && window.IOMA_PORTAL.loadShips) window.IOMA_PORTAL.loadShips(); } }); });
+    };
+    box.querySelector('[data-dlst]').onclick = function () {
+      var b = this; K().guard(b, function () { return K().api('/api/ops/storage/check', { method: 'POST' }).then(function (r) { out.hidden = false; out.innerHTML = r.sent && r.sent.length ? r.sent.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') : '<p>Напоминать некому: нет контейнеров, у которых заканчивается бесплатное хранение или идёт простой.</p>'; }); });
+    };
+    box.querySelector('[data-dlcfg]').onclick = function () {
+      var c = box.querySelector('[data-cfg]'); if (!c.hidden) { c.hidden = true; return; }
+      K().api('/api/ops/cfg').then(function (r) { var g = r.cfg; c.hidden = false;
+        c.innerHTML = '<label class="crm-f"><span>«Подходит» — когда осталось, км</span><input type="number" min="100" name="nearKm" value="' + g.nearKm + '"></label><label class="crm-f"><span>Поезд проходит в сутки, км — от</span><input type="number" min="100" name="kmDayMin" value="' + g.kmDayMin + '"></label><label class="crm-f"><span>до</span><input type="number" min="100" name="kmDayMax" value="' + g.kmDayMax + '"></label><button type="button" class="cx-btn" data-cfgsave>Сохранить</button>';
+        c.querySelector('[data-cfgsave]').onclick = function () { var b = {}; ['nearKm', 'kmDayMin', 'kmDayMax'].forEach(function (k) { b[k] = c.querySelector('[name=' + k + ']').value; }); K().api('/api/ops/cfg', { method: 'PUT', body: b }).then(function () { K().toast('Сохранено'); c.hidden = true; }); };
+      });
+    };
+  }
+
+  // ---------- Тарифы: сравнение ставок агентов ----------
+  function tariffs(box) {
+    if (!box || box.querySelector('.ops-cmp') || !K()) return;
+    var el = document.createElement('section'); el.className = 'k ops-cmp';
+    el.innerHTML = '<b class="v3c-title">Сравнение ставок агентов</b><p class="v3p-hint">Все ставки из КП агентов по маршруту: лучшая среди действующих выделена, просроченные — серым. За 3 дня до окончания срока ставки придёт напоминание в Telegram.</p>'
+      + '<div class="ops-cmpf"><label class="crm-f"><span>Откуда</span><input data-cf="from" placeholder="Шанхай"></label><label class="crm-f"><span>Куда</span><input data-cf="to" placeholder="Москва"></label><label class="crm-f"><span>Транспорт</span><select data-cf="mode">' + MODES.map(function (m) { return '<option value="' + m[0] + '">' + m[1] + '</option>'; }).join('') + '</select></label><button type="button" class="calculate" data-cmpgo>Сравнить</button></div><div data-cmpr></div>';
+    box.insertBefore(el, box.firstChild);
+    var res = el.querySelector('[data-cmpr]');
+    var go = function () {
+      var q = ['from', 'to', 'mode'].map(function (k) { return k + '=' + encodeURIComponent(el.querySelector('[data-cf=' + k + ']').value.trim()); }).join('&');
+      res.innerHTML = '<p class="v3p-muted">Ищу…</p>';
+      K().api('/api/ops/rates/compare?' + q).then(function (r) {
+        if (!r.groups.length) { res.innerHTML = '<p class="v3p-muted">По этому маршруту ставок нет. Пришлите КП агента роботу — ставки появятся здесь.</p>'; return; }
+        res.innerHTML = r.groups.map(function (g) {
+          return '<div class="ops-g"><h4>' + esc(BASIS[g.basis] || g.basis) + (g.container ? ' · ' + esc(g.container) : '') + ' · ' + esc(g.currency) + '</h4><div class="ops-t"><div class="ops-tr ops-th"><span>Агент</span><span>Маршрут</span><span>Ставка</span><span>Срок</span><span>Действует до</span></div>'
+            + g.items.map(function (t) { return '<div class="ops-tr' + (t.best ? ' best' : '') + (t.expired ? ' old' : '') + '"><span>' + esc(t.company) + (t.best ? ' <em>лучшая</em>' : '') + '</span><span>' + esc((t.from || '…') + ' → ' + (t.to || '…')) + (t.incoterms ? ' · ' + esc(t.incoterms) : '') + '</span><b>' + fmt(t.rate) + ' ' + esc(t.currency) + '</b><span>' + esc(t.transitDays ? t.transitDays + ' дн.' : '—') + '</span><span>' + (t.validUntil ? esc(t.validUntil.split('-').reverse().join('.')) + (t.expired ? ' · истекла' : t.daysLeft <= 3 ? ' · через ' + t.daysLeft + ' дн.' : '') : 'не указан') + '</span></div>'; }).join('') + '</div></div>';
+        }).join('');
+      }).catch(function (e) { res.innerHTML = '<p class="v3p-err">' + esc(e.message) + '</p>'; });
+    };
+    el.querySelector('[data-cmpgo]').onclick = go;
+    el.querySelectorAll('[data-cf]').forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }); });
+  }
+
+  // ---------- Безопасность: резервная копия ----------
+  function backup(box) {
+    if (!box || box.querySelector('.ops-bk') || !K()) return;
+    var el = document.createElement('section'); el.className = 'k cx-2fa ops-bk';
+    el.innerHTML = '<h3>Резервная копия</h3><p class="cx-mut">Каждый день около 3:00 по Москве сайт присылает в ваш Telegram файл со всеми данными: сделки, клиенты, грузы, агенты, ставки, настройки (и на почту, если она подключена). Храните эти файлы — из них можно восстановить сайт.</p>'
+      + '<div class="cx-2fa-row"><a class="cx-btn" href="/api/ops/backup.json.gz" download>Скачать копию сейчас</a><button type="button" class="cx-btn ghost" data-bknow>Отправить в Telegram сейчас</button></div>';
+    box.appendChild(el);
+    el.querySelector('[data-bknow]').onclick = function () { var b = this; K().guard(b, function () { return K().api('/api/ops/backup', { method: 'POST' }).then(function (r) { var s = r.result || {}; K().toast(s.sent && s.sent.length ? 'Отправлено: ' + s.sent.join(', ') : 'Не отправилось — проверьте, что Telegram администратора подключён', s.sent && s.sent.length ? '' : 'err'); }); }); };
+  }
+
+  window.IOMA_OPS = { ships: ships, tariffs: tariffs, backup: backup };
+})();

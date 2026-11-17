@@ -136,10 +136,32 @@
       + '</div><aside class="ea-side">'
       + '<section class="ea-card"><h4>Решения</h4>' + (v.decisions.length ? v.decisions.map(function (x) { return '<div class="ea-dec"><div><b>' + esc(x.title) + '</b><em class="ea-chip ' + (x.review ? 'w' : conf[x.confidence] || '') + '">' + (x.review ? 'Требуется проверка' : 'уверенность ' + esc(x.confidence)) + '</em></div><p>' + esc(x.value) + '</p><small>Основание: ' + esc(x.basis) + '</small></div>'; }).join('') : '<p class="cx-mut">Появятся, когда станет понятна схема перевозки.</p>') + '</section>'
       + '<section class="ea-card"><h4>Документы</h4>' + (c.files.length ? c.files.map(function (f) { return '<div class="ea-file"><a href="/api/etrn/cases/' + esc(c.id) + '/files/' + esc(f.id) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a><select data-ftype="' + esc(f.id) + '" aria-label="Тип документа">' + Object.keys(DOCT).map(function (t) { return '<option value="' + t + '"' + (t === f.type ? ' selected' : '') + '>' + DOCT[t] + '</option>'; }).join('') + '</select><label class="ea-chk"><input type="checkbox" data-fchk="' + esc(f.id) + '"' + (f.checked ? ' checked' : '') + '> проверен</label>' + (f.via === 'none' ? '<small class="ea-conf">текст не прочитан — скан?</small>' : '') + '</div>'; }).join('') : '<p class="cx-mut">Пока нет.</p>') + '</section>'
+      + konturHtml(c)
       + '<section class="ea-card"><h4>Все сведения</h4>' + (Object.keys(c.facts).length ? '<div class="ea-facts sm">' + Object.keys(c.facts).map(function (k) { return factRow(k, c.facts[k]); }).join('') + '</div>' : '<p class="cx-mut">Появятся после загрузки документов.</p>') + '</section>'
       + '<details class="ea-card ea-hist"><summary>История</summary>' + c.history.slice().reverse().map(function (h) { return '<p><small>' + esc(K.dt(h.at)) + ' · ' + esc(h.by || '') + '</small>' + esc(h.text) + '</p>'; }).join('') + '</details>'
       + '</aside></div></div>';
     var dz = $('[data-drop2]', root); if (dz) K.dropzone(dz, function (fl) { addFiles(Array.prototype.slice.call(fl)); });
+  }
+  // Сведения в порядке разделов редактора Контур.Логистики — копировать в нужное поле одной кнопкой
+  var KONTUR = [
+    ['Общие данные', [['carrier_contract', 'Номер и дата заказа (заявки)']]],
+    ['Грузоотправитель', [['shipper_name', 'Организация'], ['shipper_inn', 'ИНН']]],
+    ['Заказчик (если «Является экспедитором»)', [['client_name', 'Организация — владелец груза'], ['client_inn', 'ИНН'], ['teo_contract', 'Договор на организацию перевозки']]],
+    ['Грузополучатель', [['consignee_name', 'Организация'], ['consignee_inn', 'ИНН'], ['unloading_address', 'Адрес доставки']]],
+    ['Список грузов', [['cargo_name', 'Наименование груза'], ['cargo_packaging', 'Способ упаковки'], ['cargo_places', 'Количество грузовых мест, шт'], ['gross_kg', 'Масса брутто, кг'], ['volume_m3', 'Объём груза, м³'], ['cargo_value', 'Ценность'], ['un_number', 'Номер ООН'], ['hazard_class', 'Класс и группа упаковки']]],
+    ['Указания грузоотправителя', [['temperature', 'Температурный режим']]],
+    ['Перевозчик', [['carrier_name', 'Организация'], ['carrier_inn', 'ИНН']]],
+    ['Водитель', [['driver_phone', 'Телефон (с 7, +7 или 8)'], ['driver_name', 'ФИО'], ['driver_license', 'Водительское удостоверение']]],
+    ['Сведения о ТС', [['vehicle_plate', 'Госномер'], ['vehicle_model', 'Марка'], ['trailer_plate', 'Прицеп: госномер']]],
+    ['Приём груза', [['loading_address', 'Адрес погрузки'], ['loading_date', 'Заявленные дата и время подачи ТС']]]
+  ];
+  function konturHtml(c) {
+    var f = c.facts || {}, any = false;
+    var h = KONTUR.map(function (sec) {
+      var rows = sec[1].filter(function (x) { return f[x[0]] && f[x[0]].value; }); if (!rows.length) return '';
+      any = true; return '<div class="ea-kt"><b>' + esc(sec[0]) + '</b>' + rows.map(function (x) { var v = String(f[x[0]].value); return '<div class="ea-kr"><span>' + esc(x[1]) + '</span><code>' + esc(v) + '</code><button type="button" class="ea-kc" data-kcopy="' + esc(v) + '" aria-label="Скопировать">Копировать</button></div>'; }).join('') + '</div>';
+    }).join('');
+    return '<section class="ea-card ea-kontur"><h4>Для Контур.Логистики</h4>' + (any ? '<p class="cx-mut cx-small">По разделам редактора Контура — нажмите «Копировать» и вставьте в нужное поле.</p>' + h : '<p class="cx-mut cx-small">Загрузите документы — здесь появятся данные по разделам редактора Контура, чтобы не набирать их вручную.</p>') + '<p class="cx-mut cx-small">Чтобы сайт собирал готовый XML для кнопки «Загрузить XML» в Контуре, пришлите Claude по одному XML-файлу заявки, поручения и накладной, выгруженному из Контура.</p></section>';
   }
   function whoHtml(w) {
     if (!w || !w.we) return '<section class="ea-who empty"><p>Выберите выше, кто вы в этой перевозке, — покажу, кто есть кто и кто кому что отправляет.</p></section>';
@@ -177,6 +199,7 @@
   }
   document.addEventListener('click', function (e) {
     if (!root || !root.contains(e.target)) return;
+    var kc = e.target.closest('[data-kcopy]'); if (kc) { try { navigator.clipboard.writeText(kc.getAttribute('data-kcopy')).then(function () { kc.textContent = 'Скопировано'; setTimeout(function () { kc.textContent = 'Копировать'; }, 1400); }); } catch (er) { toast('Выделите и скопируйте вручную', 'err'); } return; }
     var cp = e.target.closest('[data-tplcopy]'); if (cp) { var pre = cp.parentNode.querySelector('.ea-tpl'); try { navigator.clipboard.writeText(pre.textContent).then(function () { toast('Письмо скопировано'); }); } catch (er) { toast('Выделите текст и скопируйте', 'err'); } return; }
     var cb = e.target.closest('[data-myco],[data-cco],[data-cwe]');
     if (cb) {

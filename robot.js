@@ -107,9 +107,18 @@ function agentsFromRows(rows) {
 
 const UNIT_BASIS = { 'кг': 'weight', 'м³': 'volume', 'контейнер': 'container', 'машина': 'shipment', 'партия': 'shipment' };
 // разбор по правилам — без ИИ
+// дислокация от агента: номера контейнеров + километры / станции (текст письма или Excel)
+function dislocText(t, file) {
+  const rowsText = file && file.rows ? file.rows.map(r => (Array.isArray(r) ? r : Object.values(r || {})).join(' | ')).join('\n') : '';
+  const all = [t, rowsText, file && file.text].filter(Boolean).join('\n');
+  if (!/\b[A-Z]{3}[UJZ]\s?\d{6}\s?\d\b/.test(all)) return '';
+  if (!/дислок|км\b|km\b|расстоян|осталось|станци|прибыл/i.test(all)) return '';
+  return all.slice(0, 200000);
+}
 function rules(text, file, theme) {
   const t = String(text || ''), items = [];
   const wm = t.match(/^\s*(?:пожелани[ея]|доработк[аи]|задача для claude|для claude|claude)\s*[:—-]\s*([\s\S]{3,})/i); if (wm) return [{ kind: 'wish', data: { text: wm[1].trim().slice(0, 3000), why: '' } }];
+  const dl = dislocText(t, file); if (dl) return [{ kind: 'disloc', data: { text: dl, count: (dl.match(/\b[A-Z]{3}[UJZ]\s?\d{6}\s?\d\b/g) || []).length } }];
   const te = textEdit(t); if (te) return [{ kind: 'text', data: te }];
   const th = themeEdit(t, theme); if (th) return [{ kind: 'theme', data: th }];
   const list = file && file.rows && agentsFromRows(file.rows); if (list) return [{ kind: 'agents', data: { items: list.slice(0, 500) } }];
@@ -233,7 +242,7 @@ function setup(app, ctx) {
     if (aiOn()) { try { items = await aiParse(ctx.ai, text, file); ai = 'ok'; } catch (e) { ai = 'failed'; aiError = String(e.message || e).slice(0, 160); } }
     // правила — если ИИ нет, ошибся или ничего не нашёл; список агентов из Excel правила читают точнее
     const ruleItems = rules(all, file, d.settings.siteTheme);
-    if (!items.length || ruleItems.some(x => x.kind === 'agents')) items = ruleItems.length ? ruleItems : items;
+    if (!items.length || ruleItems.some(x => x.kind === 'agents' || x.kind === 'disloc')) items = ruleItems.length ? ruleItems : items;
     if (file && !file.text && !items.length) return res.json({ ok: true, items: [], ai, aiError, note: file.kind === 'pdf' || file.kind === 'image' ? 'PDF и фото робот читает только с подключённым ИИ. Скопируйте текст в сообщение или подключите ИИ (OPENAI_API_KEY в Render).' : 'Этот файл робот не читает: пришлите Excel, Word или текст.' });
     // вопрос — отвечаем со всей логикой сайта
     let answer = '';
@@ -273,7 +282,7 @@ function setup(app, ctx) {
     d.crmAgents.push(item); return { item, updated: false };
   }
 
-  app.post('/api/robot/apply', admin, (req, res) => {
+  app.post('/api/robot/apply', admin, async (req, res) => {
     const b = req.body || {}, kind = String(b.kind || ''), a = b.data && typeof b.data === 'object' ? b.data : {};
     const by = (req.who && req.who.name) || (ctx.who && ctx.who(req)) || 'Администратор';
     const d = db();
@@ -327,6 +336,11 @@ function setup(app, ctx) {
       const list = (Array.isArray(d.settings.siteStyles) ? d.settings.siteStyles : []).filter(x => !(x.target === st.target && x.selector === st.selector));
       list.push(Object.assign({ id: newId(4), at: now(), by }, st)); d.settings.siteStyles = list.slice(-200); store.save(d);
       return res.json({ ok: true, message: 'Вид сайта изменён' + (st.note ? ': ' + st.note : '') + '. Вернуть — «Правки сайта».', open: 'site' });
+    }
+    if (kind === 'disloc') {
+      if (!ctx.disloc) return bad(res, 'Модуль дислокации недоступен', 503);
+      const r = await ctx.disloc(String(a.text || '').slice(0, 200000)); if (!r) return bad(res, 'Модуль дислокации недоступен', 503);
+      return res.json({ ok: true, message: (r.report || []).join('\n'), open: 'ships' });
     }
     if (kind === 'wish') {
       const t = str(a.text, 3000); if (!t) return bad(res, 'Опишите пожелание');
