@@ -42,7 +42,7 @@
   var state = { dealId: '', step: 'parties', deals: [], dirty: false, saving: false, model: emptyModel() };
   function emptyModel() {
     return {
-      scenario: 'client_contract', ownCompany: '', parties: { client:'', supplier:'', carrier:'', carrierContractParty:'', customsBroker:'', shipper:'', consignee:'', buyer:'', importer:'', warehouse:'', contact:'', phone:'' },
+      scenario: 'client_contract', agreementType: 'forwarding', ownCompany: '', parties: { client:'', supplier:'', carrier:'', carrierContractParty:'', customsBroker:'', shipper:'', consignee:'', buyer:'', importer:'', warehouse:'', contact:'', phone:'' },
       cargo: { description:'', hsCode:'', weightKg:'', volumeM3:'', packages:'', dangerous:false, temperature:'', marks:'' },
       route: { mode:'multimodal', internationalMode:'road', origin:'', destination:'', internationalCarrier:'', russianRoad:true, russianFrom:'', russianTo:'', russianCarrier:'', internationalStatus:'planned', russianStatus:'planned' },
       custody: { ourCompanyTakesCargo:false, expeditorReceiptIssued:false, ourCompanyContractsCarrier:false },
@@ -104,8 +104,8 @@
   function renderParties() {
     var m = state.model, p = m.parties;
     return '<div class="ew-intro">Сначала выбери, кто покупает товар и на кого оформляется импорт. От этого зависит договорная цепочка и набор документов.</div>'
-      + '<div class="ew-choice"><label><input type="radio" name="ewScenario" data-field="scenario" value="our_contract"' + (m.scenario === 'our_contract' ? ' checked' : '') + '><span><b>Наш контракт</b><small>Товар выкупает наша компания, импорт оформляется на неё, затем продаём товар российскому клиенту.</small></span></label>'
-      + '<label><input type="radio" name="ewScenario" data-field="scenario" value="client_contract"' + (m.scenario === 'client_contract' ? ' checked' : '') + '><span><b>Контракт клиента</b><small>Клиент сам выкупает товар и остаётся импортёром. Мы организуем доставку и при необходимости помогаем с таможней.</small></span></label></div>'
+      + '<div class="ew-choice"><label><input type="radio" name="ewScenario" data-field="scenario" value="our_contract"' + (m.scenario === 'our_contract' ? ' checked' : '') + (m.ownCompany === 'asia_import' ? ' disabled' : '') + '><span><b>Договор поставки · только Аралия Трек</b><small>Товар выкупает ООО «Аралия Трек», импорт оформляется на неё, затем товар продаётся российскому клиенту.</small></span></label>
+      + '<label><input type="radio" name="ewScenario" data-field="scenario" value="client_contract"' + (m.scenario === 'client_contract' ? ' checked' : '') + '><span><b>Договор транспортной экспедиции (ТЭО)</b><small>Товар выкупает клиент. ООО «Аралия Трек» или ООО «Азия Импорт» организует доставку и при необходимости помогает с таможенным оформлением.</small></span></label></div>'
       + '<div class="ew-grid">'
       + field('Наша компания', 'ownCompany', m.ownCompany, 'Постоянный справочник. Реквизиты добавим после проверки карточек компаний.', {type:'select',options:[['','Выбрать компанию'],['asia_import','ООО «Азия Импорт» · УСН'],['araliu_track','ООО «Аралия Трек» · ОСНО']]})
       + '<div class="ew-company-note"><b>' + esc(ownName()) + '</b><span>' + esc(ownTax()) + '</span><small>Компания выбирается для этой сделки. Налоговый режим не определяет автоматически её роль в перевозке.</small></div>'
@@ -219,7 +219,9 @@
     var path = el.dataset.field; if (!path) return;
     var val = el.type === 'checkbox' ? el.checked : el.value;
     if (path === 'scenario') {
+      if (val === 'our_contract' && state.model.ownCompany === 'asia_import') { alert('ООО «Азия Импорт» работает в этой модели только по договору ТЭО. Для договора поставки выбери ООО «Аралия Трек».'); return; }
       state.model.scenario = val;
+      state.model.agreementType = val === 'our_contract' ? 'supply' : 'forwarding';
       if (val === 'our_contract') {
         state.model.parties.buyer = ownName(); state.model.parties.importer = ownName();
       } else {
@@ -231,6 +233,7 @@
       if (!state.model.parties.importer || state.model.parties.importer === oldClient) state.model.parties.importer = val;
     } else if (path === 'ownCompany') {
       state.model.ownCompany = val;
+      if (val === 'asia_import') { state.model.scenario = 'client_contract'; state.model.agreementType = 'forwarding'; state.model.parties.buyer = state.model.parties.client; state.model.parties.importer = state.model.parties.client; }
       if (state.model.scenario === 'our_contract') {
         state.model.parties.buyer = ownName(); state.model.parties.importer = ownName();
       }
