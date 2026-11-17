@@ -60,6 +60,12 @@ function cleanWorkflow(src = {}) {
       expeditorReceiptIssued: !!(src.custody && src.custody.expeditorReceiptIssued),
       ourCompanyContractsCarrier: !!(src.custody && src.custody.ourCompanyContractsCarrier)
     },
+    epd: {
+      operator: cleanEnum(src.epd && src.epd.operator, new Set(['kontur','other','none']), ''),
+      companyUKEP: !!(src.epd && src.epd.companyUKEP),
+      employeeMCHD: !!(src.epd && src.epd.employeeMCHD),
+      driverAppReady: !!(src.epd && src.epd.driverAppReady)
+    },
     documents: docOut,
     notes: cleanText(src.notes, 5000),
     updatedAt: new Date().toISOString()
