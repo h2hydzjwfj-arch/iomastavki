@@ -220,9 +220,8 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.waitForSelector('#trackView [data-provider-url]'); if (!/Maersk/.test(await p.textContent('#trackView .tl-out'))) throw new Error('B/L не выбрал линию Maersk');
       await p.click('#trackView [data-t=wagon]'); await p.fill('#trackView [data-k=no]', '12345678'); await p.click('#trackView .tl-go');
       await p.waitForFunction(() => document.querySelectorAll('#trackView [data-provider-url]').length === 2);
-      await p.evaluate(() => window.__v3open('etrnView')); await p.waitForSelector('#etrnView .et-card');
-      await p.click('#etrnView [data-et-tab=t12]'); const et = await p.textContent('#etrnRoot');
-      if (!/Титул 1/.test(et) || !/Титул 2/.test(et) || !/QR-код/.test(et)) throw new Error('в гиде ЭТРН отсутствует алгоритм титулов 1–2');
+      await p.evaluate(() => window.__v3open('etrnView')); await p.waitForSelector('#etrnView .ea');
+      if (!/ЭТрН/.test(await p.textContent('#etrnRoot'))) throw new Error('помощник ЭТрН не открылся');
       await shot(p, '08c_etrn_guide');
     });
     await step('Админ: меню аккаунта — состояние сайта, профиль, меню закрывается после выбора', async () => {

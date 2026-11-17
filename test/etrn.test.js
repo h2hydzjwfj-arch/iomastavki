@@ -32,7 +32,7 @@ test('ЭТрН: гость не видит перевозки', async () => {
 
 test('ЭТрН: перевозка → документы → сведения с источником → решения с основанием → шаги по одному', async () => {
   const h = harness();
-  const c = (await h.call('POST', '/api/etrn/cases', { title: 'Мешки Иу — Москва', from: 'Забайкальск', to: 'Москва', mode: 'auto', org: 'ООО «Иомаставка»' })).out;
+  const c = (await h.call('POST', '/api/etrn/cases', { title: 'Мешки Иу — Москва', from: 'Забайкальск', to: 'Москва', mode: 'auto', org: 'ООО «Иомаставка»', we: 'forwarder' })).out;
   assert.strictEqual(c.current, 'docs');
   const id = c.case.id;
   // договор ТЭО
@@ -107,7 +107,7 @@ test('PDF: текст с кириллицей (шрифты с ToUnicode, ASCII8
 
 test('ЭТрН: ЖД-контейнер до Питера, вывоз нанятой машиной, опасный груз — ЭТрН на вывоз, ДОПОГ, письмо клиенту', () => {
   const { decide, plan, docType } = require('../etrn-assist');
-  const c = { mode: 'rail', files: [], steps: {}, answers: { contract: 'teo', scheme: 'container_lastmile', transport: 'hired', hazard: 'yes', exception: 'none', possession: 'yes' },
+  const c = { mode: 'rail', files: [], steps: {}, answers: { we: 'forwarder', contract: 'teo', scheme: 'container_lastmile', transport: 'hired', hazard: 'yes', exception: 'none', possession: 'yes' },
     facts: { container_no: { value: 'TGHU1234567' }, arrival_point: { value: 'ст. Шушары' }, eta: { value: '23–25 ноября' }, un_number: { value: '1263' }, hazard_class: { value: '3, II' } } };
   const D = decide(c);
   assert.match(D.find(x => x.key === 'etrn').value, /^Да — на вывоз/);
@@ -121,4 +121,24 @@ test('ЭТрН: ЖД-контейнер до Питера, вывоз нанят
   assert.strictEqual(docType('dislocation.pdf', 'Дислокация контейнеров на 17.11'), 'disloc');
   assert.strictEqual(docType('smgs.pdf', 'Накладная СМГС'), 'smgs');
   assert.strictEqual(docType('sds.pdf', 'Safety Data Sheet'), 'msds');
+});
+
+test('ЭТрН: «кто мы» — заказчик экспедитора (как с ГТБ): мы создаём поручение, ЭЗЗ и ЭТрН не наши; роль в Контуре — Отправитель', () => {
+  const { decide, plan, view } = require('../etrn-assist');
+  const c = { id: 'x', number: 'ЭТ-1', title: 't', org: 'ООО «Азия Импорт»', files: [], steps: {}, history: [], chat: [], answers: { we: 'client' },
+    facts: { client_name: { value: 'ООО «Азия Импорт»', source: { file: 'наша компания' } }, forwarder_name: { value: 'ООО «ГТБ»' } } };
+  const v = view(c);
+  assert.strictEqual(v.who.role, 'Отправитель');
+  const epe = v.who.flows.find(f => f.doc === 'Поручение экспедитору'); assert.ok(epe.mine); assert.strictEqual(epe.to, 'ООО «ГТБ»');
+  assert.ok(!v.who.flows.find(f => f.doc === 'Заказ-заявка').mine);
+  assert.ok(v.steps.some(s => s.id === 'epesend')); assert.ok(!v.steps.some(s => s.id === 'vehicle'));
+  // экспедитор с приёмом груза во владение и нанятым ИП: ЭЗЗ и ЭТрН — наши, получатель — клиент
+  const c2 = { id: 'y', number: 'ЭТ-2', title: 't', org: 'ООО «Азия Импорт»', files: [], steps: {}, history: [], chat: [], answers: { we: 'forwarder', contract: 'teo', possession: 'yes', transport: 'hired', scheme: 'container_lastmile' },
+    facts: { client_name: { value: 'ООО «Клиент»' }, carrier_name: { value: 'ИП Деньгин' } } };
+  const w = view(c2).who;
+  assert.strictEqual(w.role, 'Отправитель');
+  assert.ok(w.flows.find(f => f.doc === 'Заказ-заявка').mine);
+  assert.strictEqual(w.flows.find(f => f.doc === 'Накладная (ЭТрН)').to, 'ООО «Клиент»');
+  // без ответа «кто мы» — первый шаг именно этот
+  assert.strictEqual(plan({ files: [], steps: {}, answers: {}, facts: {} }, [])[0].id, 'we');
 });

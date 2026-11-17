@@ -30,7 +30,7 @@
     var t=document.getElementById(id);if(!t)return;
     $$('.view-layer').forEach(function(v){v.classList.remove('open');v.setAttribute('aria-hidden','true')});
     t.classList.add('open');t.setAttribute('aria-hidden','false');document.body.classList.add('view-open');
-    if(id==='leadView')prefillLead();if(id==='cabinetView')loadCabinet();if(id==='workView')loadWork();if(id==='accountView')loadAccount();if(id==='kbView'&&window.IOMA_KB)window.IOMA_KB.render();if(id==='etrnView'&&window.IOMA_ETRN)window.IOMA_ETRN.render();
+    if(id==='leadView')prefillLead();if(id==='cabinetView')loadCabinet();if(id==='workView')loadWork();if(id==='accountView')loadAccount();if(id==='kbView'&&window.IOMA_KB)window.IOMA_KB.render();if(id==='etrnView'&&window.IOMA_ETRNA)window.IOMA_ETRNA.render();
     if(id==='loginView')setTimeout(function(){var f=$('#v3loginForm'),i=f&&$('input[name=login]',f);if(i&&!f.contains(document.activeElement)&&!i.value)i.focus()},120);
   }
   window.__v3open=openView;

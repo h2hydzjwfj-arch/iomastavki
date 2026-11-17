@@ -1016,3 +1016,34 @@ html:root body .ea .cx-btn.ghost:not(#_){border-radius:999px}
 .cx-2fa-row:first-of-type{border-top:0}.cx-2fa-row b{font-weight:500}
 .cx-2fa-f{display:flex;flex-direction:column;gap:12px}
 .ea-tpl{white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.55;background:#FBF3EF;border:1px solid #F0DCD2;border-radius:12px;padding:14px 16px;margin:0 0 10px}
+/* ЭТрН: выбор компании и роли, «Кто есть кто» */
+.ea-bar{display:flex;align-items:center;gap:12px;margin:0 0 10px;flex-wrap:wrap}
+.ea-bar>span{min-width:96px;color:#6b6b6b;font-size:13px}
+.ea-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ea-chipbtn:not(#_):not(#_){border:1px solid #E7D3C9;background:#fff;color:#111;-webkit-text-fill-color:currentColor;border-radius:999px;padding:8px 16px;font-family:inherit;font-size:14px;font-weight:400;line-height:1.2;cursor:pointer;box-shadow:none}
+.ea-chipbtn:not(#_):not(#_):hover{border-color:#C96442}
+.ea-chipbtn.on:not(#_):not(#_){background:#C96442;border-color:#C96442;color:#fff}
+.ea-chipbtn:focus-visible{outline:2px solid #C96442;outline-offset:2px}
+.ea-who{border:1px solid #EFE3DC;border-radius:16px;padding:18px 20px;margin:6px 0 16px;background:#fff}
+.ea-who.empty p{margin:0;color:#666}
+.ea-wh{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.ea-wh h3{margin:0;font-weight:500;font-size:18px}
+.ea-kontur{margin:0;font-size:13px;color:#444}
+.ea-kontur b{color:#C96442;font-weight:600}
+.ea-parties{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.ea-party{border:1px solid #EEE;border-radius:12px;padding:10px 12px;display:grid;gap:3px;min-width:0}
+.ea-party small{color:#777;font-size:12px}
+.ea-party b{font-weight:500;font-size:14px;overflow-wrap:anywhere}
+.ea-party.mine{border-color:#C96442;background:#FBF3EF}
+.ea-party.none b{color:#aaa;font-weight:400}
+.ea-flows{display:grid;border-top:1px solid #F1F1F1}
+.ea-flow{display:grid;grid-template-columns:180px minmax(0,1.2fr) minmax(0,1.4fr) 104px;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid #F1F1F1}
+.ea-flow b{font-weight:500;font-size:14px}
+.ea-flow.mine b{color:#C96442}
+.ea-path{font-size:14px;overflow-wrap:anywhere}
+.ea-path i{font-style:normal;color:#C96442;margin:0 8px}
+.ea-flow small{color:#666;font-size:12.5px;line-height:1.4}
+.ea-flow em{justify-self:end}
+.ea-cos{display:grid;gap:8px;margin-top:12px}
+.ea-co{display:grid;grid-template-columns:1fr 170px;gap:10px}
+@media (max-width:760px){.ea-flow{grid-template-columns:1fr;gap:4px}.ea-flow em{justify-self:start}.ea-bar>span{min-width:0;width:100%}.ea-co{grid-template-columns:1fr}}

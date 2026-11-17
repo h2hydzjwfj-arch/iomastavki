@@ -1,17 +1,35 @@
-/* IOMASTAVKA — «Помощник ЭТрН» в разделе «Работа»: перевозка → документы → анализ → один текущий шаг с объяснением
+/* IOMASTAVKA — «Помощник ЭТрН» в «Инструменты ВЭД → ЭТрН»: перевозка → документы → анализ → один текущий шаг с объяснением
    «почему сейчас, зачем, где найти». Ничего не отправляет и не подписывает — готовит и проверяет комплект. */
 (function () {
   'use strict';
   var K = window.CX; if (!K) return;
   var $ = K.$, $$ = K.$$, esc = K.esc, api = K.api, toast = K.toast;
   var MODES = [['auto', 'Авто'], ['rail', 'ЖД'], ['sea', 'Море'], ['air', 'Авиа'], ['multimodal', 'Мультимодальная'], ['', 'Пока не знаю']];
-  var CONTRACTS = [['', 'Определю по документам'], ['teo', 'Транспортной экспедиции (ТЭО)'], ['carriage', 'Перевозки — мы перевозчик'], ['agency', 'Агентский'], ['none', 'Своя перевозка']];
   var DOCT = { teo: 'Договор ТЭО', carriage: 'Договор перевозки', request: 'Заявка на перевозку', epe: 'Поручение экспедитору', invoice: 'Инвойс', packing: 'Упаковочный лист', cmr: 'CMR', upd: 'УПД / накладная', specification: 'Спецификация', power: 'Доверенность', driver: 'Водитель / ТС', act: 'Акт', other: 'Другой документ' };
   var ST = { todo: ['Не начат', ''], progress: ['В процессе', 'b'], review: ['Ожидает проверки', 'w'], done: ['Выполнен', 'g'], skipped: ['Пропущен', ''], fix: ['Требуется исправление', 'r'] };
-  var root = null, cur = null, filter = 'active', helpText = '';
-
-  function load() { root = $('#cxEtrn'); if (!root) return; if (cur) return open(cur.case.id); list(); }
-  K.on('etrnx', load);
+  var WE = [['forwarder', 'Экспедитор', 'клиент поручает груз нам'], ['client', 'Заказчик', 'мы поручаем груз экспедитору'], ['shipper', 'Отправитель', 'сами нанимаем перевозчика'], ['consignee', 'Получатель', 'груз везут нам'], ['carrier', 'Перевозчик', 'везём своей машиной']];
+  var root = null, cur = null, filter = 'active', helpText = '', COS = [];
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function myCo() { var n = lsGet('ioma.etrnOrg'); return COS.find(function (c) { return c.name === n; }) || COS[0] || { name: '', inn: '' }; }
+  function loadCos() { return api('/api/etrn/companies').then(function (r) { COS = r.items || []; }).catch(function () { COS = []; }); }
+  function load() { root = document.getElementById('etrnRoot'); if (!root) return; loadCos().then(function () { if (cur) return open(cur.case.id); list(); }); }
+  window.IOMA_ETRNA = { render: load };
+  function coChips(sel, attr) {
+    return '<div class="ea-chips" role="radiogroup" aria-label="Наша компания">' + COS.map(function (c) { var on = c.name === sel; return '<button type="button" role="radio" aria-checked="' + on + '" class="ea-chipbtn' + (on ? ' on' : '') + '" ' + attr + '="' + esc(c.name) + '">' + esc(c.name) + '</button>'; }).join('') + '<button type="button" class="cx-link" data-a="cos">Изменить список</button></div>';
+  }
+  function weChips(sel, attr) {
+    return '<div class="ea-chips" role="radiogroup" aria-label="Кто мы">' + WE.map(function (w) { var on = w[0] === sel; return '<button type="button" role="radio" aria-checked="' + on + '" class="ea-chipbtn' + (on ? ' on' : '') + '" ' + attr + '="' + w[0] + '" title="' + esc(w[2]) + '">' + w[1] + '</button>'; }).join('') + '</div>';
+  }
+  function editCos() {
+    var rows = (COS.length ? COS : [{ name: '', inn: '' }]).concat([{ name: '', inn: '' }]);
+    var m = K.modal('Мои компании', '<p class="cx-mut">От имени этих компаний вы оформляете документы. Выбираете одной кнопкой — вводить название каждый раз не нужно.</p><div class="ea-cos" data-cos>' + rows.map(function (c) { return '<div class="ea-co"><label class="cx-f"><span>Название</span><input data-cn value="' + esc(c.name) + '" placeholder="ООО «…»"></label><label class="cx-f"><span>ИНН</span><input data-ci value="' + esc(c.inn) + '" inputmode="numeric" maxlength="12"></label></div>'; }).join('') + '</div>',
+      '<button type="button" class="cx-btn ghost" data-cx="close">Отмена</button><button type="button" class="cx-btn primary" data-ok>Сохранить</button>');
+    $('[data-ok]', m.el).addEventListener('click', function () {
+      var items = $$('.ea-co', m.el).map(function (r) { return { name: $('[data-cn]', r).value.trim(), inn: $('[data-ci]', r).value.trim() }; }).filter(function (x) { return x.name; });
+      K.guard(this, function () { return api('/api/etrn/companies', { method: 'PUT', body: { items: items } }).then(function (r) { COS = r.items; m.close(); toast('Сохранено'); cur ? draw() : list(); }); });
+    });
+  }
 
   // ---------- список ----------
   function list() {
@@ -19,11 +37,12 @@
     api('/api/etrn/cases').then(function (r) {
       var items = r.items.filter(function (c) { return filter === 'done' ? c.status === 'done' : c.status !== 'done'; });
       root.innerHTML = '<div class="ea">'
-        + '<div class="ea-top"><div><h2>Помощник ЭТрН</h2><p class="cx-mut">Загрузите документы по перевозке — помощник прочитает их, определит схему и роли и проведёт по шагам, объясняя каждый.</p></div><button type="button" class="cx-btn primary" data-a="new">+ Новая перевозка</button></div>'
+        + '<div class="ea-top"><div><h2>ЭТрН</h2><p class="cx-mut">Кто есть кто, кто кому что отправляет и что делать дальше — по каждой перевозке.</p></div><button type="button" class="cx-btn primary" data-a="new">+ Новая перевозка</button></div>'
+        + '<div class="ea-bar"><span>Работаю от</span>' + coChips(myCo().name, 'data-myco') + '</div>'
         + '<div class="ea-seg" role="tablist"><button type="button" data-f="active" class="' + (filter === 'active' ? 'on' : '') + '">В работе</button><button type="button" data-f="done" class="' + (filter === 'done' ? 'on' : '') + '">Завершённые</button></div>'
         + (items.length ? '<div class="ea-list">' + items.map(function (c) {
           var p = c.progress || { done: 0, total: 1 };
-          return '<button type="button" class="ea-row" data-open="' + esc(c.id) + '"><span class="ea-n">' + esc(c.number) + '</span><span class="ea-t"><b>' + esc(c.title) + '</b><small>' + esc([c.from, c.to].filter(Boolean).join(' → ') || 'маршрут не указан') + '</small></span>'
+          return '<button type="button" class="ea-row" data-open="' + esc(c.id) + '"><span class="ea-n">' + esc(c.number) + '</span><span class="ea-t"><b>' + esc(c.title) + '</b><small>' + esc([c.org, (WE.find(function (w) { return w[0] === (c.answers || {}).we; }) || [0, ''])[1].toLowerCase(), [c.from, c.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ') || 'маршрут не указан') + '</small></span>'
             + '<span class="ea-p"><i><b style="width:' + Math.round(p.done / p.total * 100) + '%"></b></i><small>' + p.done + ' из ' + p.total + '</small></span><span class="ea-nx">' + (c.status === 'done' ? 'Завершено' : esc(c.next || 'Итоговая проверка')) + '</span><span class="ea-d">' + esc(K.d(c.updatedAt)) + '</span></button>';
         }).join('') + '</div>' : '<div class="ea-empty"><b>' + (filter === 'done' ? 'Завершённых оформлений пока нет' : 'Нет перевозок в работе') + '</b><span>Создайте перевозку и приложите договор, заявку, инвойс или упаковочный лист.</span></div>')
         + '</div>';
@@ -36,18 +55,26 @@
       + '<label class="cx-f ea-w"><span>Название или номер заявки</span><input name="title" placeholder="Например, заявка 1611-3, мешки Иу — Москва" required></label>'
       + '<label class="cx-f"><span>Откуда</span><input name="from" placeholder="Город, склад, СВХ"></label><label class="cx-f"><span>Куда</span><input name="to" placeholder="Город, склад получателя"></label>'
       + '<label class="cx-f"><span>Вид транспорта</span><select name="mode">' + MODES.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>'
-      + '<label class="cx-f"><span>Договор с клиентом</span><select name="contract">' + CONTRACTS.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>'
-      + '<label class="cx-f ea-w"><span>Наша организация</span><input name="org" placeholder="Как в договоре: ООО «…»"></label>'
+      + '<div class="cx-f ea-w"><span>Работаем от</span>' + coChips(myCo().name, 'data-nco') + '</div>'
+      + '<div class="cx-f ea-w"><span>Кто мы в этой перевозке</span>' + weChips('', 'data-nwe') + '</div>'
       + '<label class="ea-drop ea-w" data-drop><input type="file" multiple hidden data-files><b>Перетащите файлы сюда или нажмите, чтобы выбрать</b><span>PDF, Word, Excel, фото — договор, заявка, инвойс, упаковочный, CMR</span><em data-picked></em></label>'
       + '</form>', '<button type="button" class="cx-btn ghost" data-cx="close">Отмена</button><button type="button" class="cx-btn primary" data-ok>Создать и проанализировать</button>');
-    var f = $('[data-new]', m.el), inp = $('[data-files]', m.el), picked = [];
+    var f = $('[data-new]', m.el), inp = $('[data-files]', m.el), picked = [], sel = { co: myCo(), we: '' };
+    m.el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-a="cos"]')) return editCos();
+      var b = e.target.closest('[data-nco],[data-nwe]'); if (!b) return;
+      var attr = b.hasAttribute('data-nco') ? 'data-nco' : 'data-nwe';
+      $$('[' + attr + ']', m.el).forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+      if (attr === 'data-nco') sel.co = COS.find(function (c) { return c.name === b.getAttribute('data-nco'); }) || sel.co; else sel.we = b.getAttribute('data-nwe');
+    });
     var show = function () { $('[data-picked]', m.el).textContent = picked.length ? 'Выбрано: ' + picked.map(function (x) { return x.name; }).join(', ') : ''; };
     inp.addEventListener('change', function () { picked = picked.concat(Array.prototype.slice.call(inp.files)); show(); });
     K.dropzone($('[data-drop]', m.el), function (fl) { picked = picked.concat(Array.prototype.slice.call(fl)); show(); });
     setTimeout(function () { f.title.focus(); }, 50);
     $('[data-ok]', m.el).addEventListener('click', function () {
       if (!f.title.value.trim()) { f.title.focus(); return; }
-      var b = {}; ['title', 'from', 'to', 'mode', 'contract', 'org'].forEach(function (k) { b[k] = f[k].value; });
+      var b = {}; ['title', 'from', 'to', 'mode'].forEach(function (k) { b[k] = f[k].value; });
+      b.org = sel.co.name; b.orgInn = sel.co.inn; b.we = sel.we; lsSet('ioma.etrnOrg', sel.co.name);
       K.guard(this, function () {
         return api('/api/etrn/cases', { method: 'POST', body: b }).then(function (r) {
           m.close(); cur = r; draw(); if (picked.length) addFiles(picked);
@@ -96,6 +123,9 @@
       + '<div class="ea-top"><div><button type="button" class="cx-link" data-a="back">← Все перевозки</button><h2>' + esc(c.number) + ' · ' + esc(c.title) + '</h2><p class="cx-mut">' + esc([c.from, c.to].filter(Boolean).join(' → ') || 'Маршрут не указан') + (c.mode ? ' · ' + esc((MODES.find(function (m) { return m[0] === c.mode; }) || [0, ''])[1]) : '') + '</p></div>'
       + '<div class="ea-tb"><span class="ea-p"><i><b style="width:' + Math.round(p.done / p.total * 100) + '%"></b></i><small>' + p.done + ' из ' + p.total + '</small></span><button type="button" class="cx-btn ghost" data-a="final">Итог</button><a class="cx-btn ghost" href="/api/etrn/cases/' + esc(c.id) + '/export.docx">Word</a><a class="cx-btn ghost" href="/api/etrn/cases/' + esc(c.id) + '/export.xlsx">Excel</a>'
       + (c.status === 'done' ? '<button type="button" class="cx-btn ghost" data-a="reopen">Открыть снова</button>' : '<button type="button" class="cx-btn ghost" data-a="finish">Завершить</button>') + '</div></div>'
+      + '<div class="ea-bar"><span>Работаю от</span>' + coChips(c.org, 'data-cco') + '</div>'
+      + '<div class="ea-bar"><span>Кто мы</span>' + weChips((c.answers || {}).we || '', 'data-cwe') + '</div>'
+      + whoHtml(v.who)
       + '<div class="ea-grid"><div class="ea-main">'
       + (last ? '<div class="ea-bot"><span class="ea-av" aria-hidden="true">Э</span><p>' + esc(last.text) + '</p></div>' : '')
       + '<label class="ea-drop" data-drop2><input type="file" multiple hidden data-files2><b>Добавить документ</b><span>Перетащите или нажмите — помощник сам поймёт, к какому шагу он относится</span></label><p class="ea-busy" data-busy hidden></p>'
@@ -110,6 +140,12 @@
       + '<details class="ea-card ea-hist"><summary>История</summary>' + c.history.slice().reverse().map(function (h) { return '<p><small>' + esc(K.dt(h.at)) + ' · ' + esc(h.by || '') + '</small>' + esc(h.text) + '</p>'; }).join('') + '</details>'
       + '</aside></div></div>';
     var dz = $('[data-drop2]', root); if (dz) K.dropzone(dz, function (fl) { addFiles(Array.prototype.slice.call(fl)); });
+  }
+  function whoHtml(w) {
+    if (!w || !w.we) return '<section class="ea-who empty"><p>Выберите выше, кто вы в этой перевозке, — покажу, кто есть кто и кто кому что отправляет.</p></section>';
+    return '<section class="ea-who"><div class="ea-wh"><h3>Кто есть кто</h3>' + (w.role && w.role !== '—' ? '<p class="ea-kontur">В Контур.Логистике слева: роль <b>' + esc(w.role) + '</b>, компания <b>' + esc(w.company || '—') + '</b></p>' : '<p class="ea-kontur">В ЭТрН вы не участвуете — только подписываете поручение клиента</p>') + '</div>'
+      + '<div class="ea-parties">' + w.parties.map(function (p) { return '<div class="ea-party' + (p.mine ? ' mine' : '') + (p.empty ? ' none' : '') + '"><small>' + esc(p.role) + (p.mine ? ' · вы' : '') + '</small><b>' + esc(p.name) + '</b></div>'; }).join('') + '</div>'
+      + '<div class="ea-flows">' + w.flows.map(function (f) { return '<div class="ea-flow' + (f.mine ? ' mine' : '') + '"><b>' + esc(f.doc) + '</b><span class="ea-path">' + esc(f.from) + '<i aria-hidden="true">→</i>' + esc(f.to) + '</span><small>' + esc(f.how) + '</small><em class="ea-chip ' + (f.mine ? 'g' : '') + '">' + (f.mine ? 'делаете вы' : 'не вы') + '</em></div>'; }).join('') + '</div></section>';
   }
   function finalHtml(v) {
     var f = v.final, li = function (a, fn) { return a.length ? '<ul>' + a.map(fn).join('') + '</ul>' : '<p class="cx-mut">—</p>'; };
@@ -142,8 +178,15 @@
   document.addEventListener('click', function (e) {
     if (!root || !root.contains(e.target)) return;
     var cp = e.target.closest('[data-tplcopy]'); if (cp) { var pre = cp.parentNode.querySelector('.ea-tpl'); try { navigator.clipboard.writeText(pre.textContent).then(function () { toast('Письмо скопировано'); }); } catch (er) { toast('Выделите текст и скопируйте', 'err'); } return; }
+    var cb = e.target.closest('[data-myco],[data-cco],[data-cwe]');
+    if (cb) {
+      if (cb.hasAttribute('data-myco')) { lsSet('ioma.etrnOrg', cb.getAttribute('data-myco')); return list(); }
+      if (cb.hasAttribute('data-cco')) { var co = COS.find(function (x) { return x.name === cb.getAttribute('data-cco'); }); if (!co) return; lsSet('ioma.etrnOrg', co.name); return api('/api/etrn/cases/' + cur.case.id, { method: 'PATCH', body: { org: co.name, orgInn: co.inn } }).then(function (r) { cur = r; draw(); }); }
+      return api('/api/etrn/cases/' + cur.case.id + '/answers', { method: 'PUT', body: { we: cb.getAttribute('data-cwe') } }).then(function (r) { cur = r; draw(); }).catch(function (er) { toast(er.message, 'err'); });
+    }
     var t = e.target.closest('[data-a],[data-open],[data-f],[data-done],[data-help],[data-skip],[data-confirm],[data-edit],[data-reopen]'); if (!t) return;
     var a = t.dataset.a;
+    if (a === 'cos') return editCos();
     if (a === 'new') return create();
     if (a === 'back') { cur = null; return list(); }
     if (t.dataset.f) { filter = t.dataset.f; return list(); }

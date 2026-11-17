@@ -14,7 +14,7 @@ let GUIDE = ''; try { GUIDE = fs.readFileSync(require('path').join(__dirname, 'e
 // ---------- сведения, которые собираем ----------
 const FACTS = {
   client_name: 'Клиент (заказчик)', client_inn: 'ИНН клиента',
-  forwarder_name: 'Экспедитор (наша сторона)', forwarder_inn: 'ИНН экспедитора',
+  forwarder_name: 'Экспедитор', forwarder_inn: 'ИНН экспедитора',
   teo_contract: 'Договор с клиентом: номер и дата',
   shipper_name: 'Грузоотправитель', shipper_inn: 'ИНН грузоотправителя', loading_address: 'Адрес погрузки', loading_date: 'Дата погрузки',
   consignee_name: 'Грузополучатель', consignee_inn: 'ИНН грузополучателя', unloading_address: 'Адрес выгрузки', unloading_date: 'Дата выгрузки',
@@ -35,6 +35,7 @@ const DOC_TYPES = {
 };
 // вопросы, без ответа на которые роли и комплект не определить (не угадываем)
 const QUESTIONS = {
+  we: { q: 'Кто мы в этой перевозке?', opts: [['forwarder', 'Экспедитор — клиент поручает груз нам, мы нанимаем перевозчика'], ['client', 'Заказчик — мы поручаем груз экспедитору (например, ГТБ)'], ['shipper', 'Отправитель — сами нанимаем перевозчика, без экспедитора'], ['consignee', 'Получатель — груз везут нам'], ['carrier', 'Перевозчик — везём своей машиной']] },
   contract: { q: 'Какой договор у нас с клиентом?', opts: [['teo', 'Транспортной экспедиции (ТЭО)'], ['carriage', 'Перевозки — мы сами перевозчик'], ['agency', 'Агентский (организуем от имени клиента)'], ['none', 'Своя перевозка, без договора с клиентом']] },
   scheme: { q: 'Как устроена перевозка?', opts: [['domestic', 'Только по России'], ['intl_direct', 'Из-за границы прямо до склада получателя по CMR, без перегрузки'], ['intl_split', 'Международная часть до границы / СВХ / порта, дальше отдельная доставка по России'], ['container_lastmile', 'Контейнер по ЖД или морю до станции/порта в России, дальше наш вывоз автотранспортом']] },
   hazard: { q: 'Груз опасный (ДОПОГ)?', opts: [['yes', 'Да, опасный'], ['no', 'Нет']] },
@@ -121,6 +122,18 @@ const hasDoc = (c, t) => c.files.some(f => f.type === t);
 function contractOf(c) { return ans(c, 'contract') || (hasDoc(c, 'teo') || hasDoc(c, 'epe') ? 'teo' : ''); }
 function decide(c) {
   const D = [], add = (key, title, value, basis, confidence, review) => D.push({ key, title, value, basis, confidence, review: !!review });
+  const we = ans(c, 'we'), fwd = val(c, 'forwarder_name') || 'экспедитор';
+  if (we === 'client') {
+    add('epe', 'Поручение экспедитору (ЭПЭ)', 'Да — создаёте вы и отправляете ' + fwd, 'Поручение экспедитору составляет и подписывает клиент до начала услуги; экспедитор подписывает свою часть (руководство по ЭПД, разд. 2, 3.1)', 'высокая');
+    add('ezz', 'Заказ-заявка (ЭЗЗ)', 'Не ваша — её оформляет ' + fwd + ' со своим перевозчиком', 'ЭЗЗ составляет тот, кто заключает договор с перевозчиком', 'высокая');
+    add('etrn', 'Нужна ли ЭТрН', 'Да, но оформляет ' + fwd + ' или его перевозчик', 'Грузоотправитель в ЭТрН — сторона договора с перевозчиком. Вы участвуете, только если груз везут вам: тогда подписываете титул 3 как получатель', 'высокая');
+    add('eer', 'Экспедиторская расписка (ЭЭР)', 'Получаете от ' + fwd + ', если он принимает груз во владение', 'ЭЭР выдаёт экспедитор при фактическом приёме груза во владение (разд. 3.2)', 'средняя');
+    return D;
+  }
+  if (we === 'consignee') {
+    add('etrn', 'Нужна ли ЭТрН', 'Да — вы подписываете титул 3 при приёмке', 'Грузополучатель подписывает Т3, фиксируя фактическое состояние груза и замечания; без Т3 ЭТрН остаётся «в пути» (разд. 3.4)', 'высокая');
+    return D;
+  }
   const contract = contractOf(c), scheme = ans(c, 'scheme'), transport = ans(c, 'transport'), poss = ans(c, 'possession'), exc = ans(c, 'exception');
   const mode = c.mode;
   // ЭТрН
@@ -163,6 +176,22 @@ function plan(c, D) {
   const d = k => D.find(x => x.key === k) || {};
   const etrnYes = /^Да/.test(d('etrn').value || ''), contract = contractOf(c), S = [];
   const add = (id, o) => S.push(Object.assign({ id, critical: true, need: [], answers: [], docs: [], where: [] }, o));
+  const we = ans(c, 'we');
+  if (!we) { add('we', { title: 'Кто мы в этой перевозке', why: 'От этого зависит всё остальное: какие документы создаёте вы, какие присылают вам и какую роль выбрать в Контур.Логистике — Отправитель, Получатель или Перевозчик.', check: c => ans(c, 'we') ? '' : 'Выберите вверху, кто вы в этой перевозке', where: ['Договор: кто кому поручает груз', 'Кто платит перевозчику и с кем у него заявка'] }); add('final', { title: 'Итоговая проверка комплекта', why: 'Сверяем, какие документы нужны и что получено.' }); return S; }
+  if (we === 'client') {
+    add('docs', { title: 'Договор с экспедитором и данные груза', why: 'Поручение экспедитору делается по договору транспортной экспедиции. Номер и дата договора, груз и маршрут переносятся в поручение.', docs: ['Договор транспортной экспедиции с экспедитором', 'Бронирование, СМГС или коносамент', 'Паспорт безопасности (MSDS), если груз опасный'], where: ['Договор с экспедитором', 'Агент: бронирование и СМГС'], check: c => c.files.length ? '' : 'Нет ни одного файла' });
+    add('fwdparty', { title: 'Экспедитор и договор', why: 'Поручение уходит экспедитору в его систему ЭДО. Нужны точные название, ИНН и договор — по ИНН и КПП вы найдёте его ящик в Контуре.', need: ['forwarder_name', 'forwarder_inn', 'teo_contract'], docs: ['Договор транспортной экспедиции'], where: ['Шапка договора', 'Карточка контрагента в Диадоке: ID участника ЭДО'] });
+    add('cargo', { title: 'Сведения о грузе', why: 'Сведения из поручения переходят в ЭТрН экспедитора, исправить подписанное нельзя.', need: ['cargo_name', 'cargo_places', 'gross_kg'], docs: ['Бронирование', 'СМГС или коносамент'], where: ['СМГС: наименование, места, брутто'] });
+    add('route', { title: 'Откуда и куда', why: 'Адреса погрузки и выгрузки обязательны в поручении.', need: ['loading_address', 'unloading_address'], where: ['Станция или терминал', 'Склад получателя'] });
+    add('epesend', { title: 'Отправить поручение экспедитору', critical: false, why: 'В Контур.Логистике: слева роль «Отправитель», ваша компания → «Новый документ» → «Поручение экспедитору». Подписываете и отправляете экспедитору. Если он в СБИС, документ уйдёт через роуминг — после отправки попросите его подтвердить, что поручение видно.', where: ['Контур.Логистика → На подпись → Поручения экспедиторам', 'Статус «Ожидается подпись контрагента» — ждём экспедитора'] });
+    add('final', { title: 'Итоговая проверка комплекта', why: 'Сверяем, какие документы нужны и что получено.', critical: false });
+    return S;
+  }
+  if (we === 'consignee') {
+    add('receiver', { title: 'Подписать титул 3 при приёмке', why: 'Вы получатель: в Контур.Логистике выберите роль «Получатель». Когда машина приедет, сверьте груз и подпишите Т3, при расхождениях — с замечаниями. Пока Т3 не подписан, ЭТрН висит «в пути».', need: ['carrier_name', 'unloading_address'], where: ['Контур.Логистика → роль «Получатель» → Накладные', 'Подписать может сотрудник с МЧД'] });
+    add('final', { title: 'Итоговая проверка комплекта', why: 'Сверяем, какие документы нужны и что получено.', critical: false });
+    return S;
+  }
   const lm = ans(c, 'scheme') === 'container_lastmile', hz = ans(c, 'hazard') === 'yes';
   add('docs', { title: 'Загрузить документы по перевозке', why: 'Всё дальнейшее — роли, комплект документов, данные для ЭТрН — берётся из договоров и товарных документов. Чем больше загрузите сразу, тем меньше полей придётся заполнять руками.', docs: lm ? ['Договор с клиентом и его заявка', 'Подтверждение бронирования', 'ЖД-накладная СМГС или коносамент', 'Дислокация контейнера', 'Заявка с перевозчиком на вывоз'].concat(hz ? ['Паспорт безопасности (MSDS)'] : []) : ['Договор с клиентом (ТЭО или перевозки)', 'Заявка или договор с перевозчиком', 'Инвойс и упаковочный лист', 'CMR (если международная часть)', 'Данные водителя и ТС'], where: lm ? ['Почта и мессенджеры с клиентом', 'Агент: бронирование, СМГС, дислокация', 'Клиент или поставщик: MSDS'] : ['Почта и мессенджеры с клиентом', 'Папка сделки в CRM', 'Агент или поставщик'], check: c => c.files.length ? '' : 'Нет ни одного файла' });
   add('contract', { title: 'Определить договор с клиентом', why: 'Тип договора решает, нужны ли экспедиторские документы (ЭПЭ, ЭЭР) и кто будет грузоотправителем. Ошибка здесь тянет за собой неверные роли во всех титулах.', need: ['client_name', 'teo_contract'], answers: ['contract'], docs: ['Договор с клиентом'], where: ['Подписанный договор с клиентом', 'Карточка клиента в CRM'], check: c => contractOf(c) ? '' : 'Не определён тип договора' });
@@ -192,6 +221,45 @@ function missingFor(c, s) {
   if (s.check) { const w = s.check(c); if (w) m.push({ kind: 'check', label: w }); }
   return m;
 }
+const WE = { forwarder: 'экспедитор', client: 'заказчик', shipper: 'отправитель', consignee: 'получатель', carrier: 'перевозчик' };
+function whoIs(c, D) {
+  const we = ans(c, 'we'), us = c.org || 'Мы', dv = k => (D.find(x => x.key === k) || {}).value || '';
+  const nm = k => val(c, k) || '';
+  const parties = [];
+  const P = (role, name, mine) => parties.push({ role, name: name || 'не указан', mine: !!mine, empty: !name });
+  if (we === 'client') { P('Заказчик (клиент)', us, true); P('Экспедитор', nm('forwarder_name')); P('Перевозчик', nm('carrier_name') || 'нанимает экспедитор'); P('Получатель', nm('consignee_name')); }
+  else if (we === 'consignee') { P('Получатель', us, true); P('Отправитель', nm('shipper_name')); P('Перевозчик', nm('carrier_name')); }
+  else if (we) {
+    const goUs = we === 'shipper' || (we === 'forwarder' && ans(c, 'possession') === 'yes');
+    if (we === 'forwarder') P('Клиент', nm('client_name'));
+    P('Экспедитор', we === 'forwarder' ? us : '', we === 'forwarder');
+    P('Грузоотправитель · Т1', goUs ? us : (nm('shipper_name') || (/^Требуется/.test(dv('shipper')) ? '' : dv('shipper'))), goUs);
+    P('Перевозчик · Т2, Т4', we === 'carrier' ? us : nm('carrier_name'), we === 'carrier');
+    P('Получатель · Т3', nm('consignee_name') || (we === 'forwarder' ? nm('client_name') : ''));
+    if (we !== 'forwarder') parties.splice(0, 1);
+  }
+  const flows = [], F = (doc, from, to, mine, how) => flows.push({ doc, from, to, mine: !!mine, how });
+  const fwd = nm('forwarder_name') || 'экспедитор', car = nm('carrier_name') || 'перевозчик', cl = nm('client_name') || 'клиент', rcv = nm('consignee_name') || (we === 'forwarder' ? nm('client_name') : '') || 'получатель';
+  let role = '';
+  if (we === 'client') {
+    role = 'Отправитель';
+    F('Поручение экспедитору', us, fwd, true, 'Вы создаёте и подписываете → экспедитор подписывает свою часть');
+    F('Заказ-заявка', fwd, car, false, 'Делает экспедитор со своим перевозчиком');
+    F('Накладная (ЭТрН)', fwd + ' или перевозчик', rcv, false, 'Вы подписываете только титул 3, если груз везут вам');
+  } else if (we === 'forwarder') {
+    const goUs = ans(c, 'possession') === 'yes'; role = goUs ? 'Отправитель' : '—';
+    F('Поручение экспедитору', cl, us, false, 'Присылает клиент → вы подписываете свою часть');
+    if (goUs) F('Экспедиторская расписка', us, cl, true, 'Выдаёте при приёме груза во владение');
+    if (ans(c, 'transport') === 'hired') F('Заказ-заявка', goUs ? us : (nm('shipper_name') || cl), car, goUs, 'Вы заполняете маршрут и груз → перевозчик сам вносит водителя и машину и подписывает');
+    F('Накладная (ЭТрН)', goUs ? us : (nm('shipper_name') || cl), rcv, goUs, 'Т1 — отправитель, Т2 — перевозчик на погрузке, Т3 — получатель, Т4 — перевозчик');
+  } else if (we === 'shipper') {
+    role = 'Отправитель';
+    F('Заказ-заявка', us, car, true, 'Вы создаёте → перевозчик вносит водителя и машину');
+    F('Накладная (ЭТрН)', us, rcv, true, 'Вы подписываете Т1 до погрузки');
+  } else if (we === 'consignee') { role = 'Получатель'; F('Накладная (ЭТрН)', nm('shipper_name') || 'отправитель', us, true, 'Вы подписываете титул 3 при приёмке'); }
+  else if (we === 'carrier') { role = 'Перевозчик'; F('Заказ-заявка', nm('shipper_name') || 'заказчик', us, true, 'Получаете → вносите водителя и машину, подписываете'); F('Накладная (ЭТрН)', nm('shipper_name') || 'отправитель', rcv, true, 'Вы подписываете Т2 на погрузке и Т4 после выдачи'); }
+  return { we, weLabel: WE[we] || '', company: c.org || '', role, parties, flows };
+}
 function view(c) {
   const D = decide(c), S = plan(c, D);
   let currentFound = false, blocked = false;
@@ -206,7 +274,7 @@ function view(c) {
     return out;
   });
   const cur = steps.find(s => s.current) || null;
-  return { case: pub(c), decisions: D, steps, current: cur ? cur.id : null, intro: introFor(c, D, cur), final: finalReport(c, D, steps), progress: { done: steps.filter(s => ['done', 'skipped'].includes(s.status)).length, total: steps.length } };
+  return { case: pub(c), who: whoIs(c, D), decisions: D, steps, current: cur ? cur.id : null, intro: introFor(c, D, cur), final: finalReport(c, D, steps), progress: { done: steps.filter(s => ['done', 'skipped'].includes(s.status)).length, total: steps.length } };
 }
 // «Почему сейчас» — что уже есть и что мы из этого поняли
 function introFor(c, D, cur) {
@@ -234,7 +302,7 @@ function finalReport(c, D, steps) {
   const missing = []; for (const s of steps) for (const m of s.missing) if (m.kind === 'fact' && !missing.some(x => x.key === m.key)) missing.push(m);
   return { required: req, received, confirmed, missing, legal: D.filter(x => x.review).map(x => ({ title: x.title, basis: x.basis })), open: steps.filter(s => !['done', 'skipped'].includes(s.status)).map(s => s.title), conflicts: Object.entries(c.facts).filter(([, v]) => v.conflicts && v.conflicts.length).map(([k, v]) => ({ label: FACTS[k], value: v.value, others: v.conflicts })) };
 }
-const pub = c => ({ id: c.id, number: c.number, title: c.title, from: c.from, to: c.to, mode: c.mode, org: c.org, dealId: c.dealId || '', status: c.status, createdAt: c.createdAt, updatedAt: c.updatedAt, by: c.by,
+const pub = c => ({ id: c.id, number: c.number, title: c.title, from: c.from, to: c.to, mode: c.mode, org: c.org, orgInn: c.orgInn || '', dealId: c.dealId || '', status: c.status, createdAt: c.createdAt, updatedAt: c.updatedAt, by: c.by,
   files: c.files.map(f => ({ id: f.id, name: f.name, size: f.size, type: f.type, typeLabel: DOC_TYPES[f.type] || 'Документ', summary: f.summary || '', at: f.at, checked: !!f.checked, chars: f.chars || 0, via: f.via })),
   facts: Object.fromEntries(Object.entries(c.facts).map(([k, v]) => [k, Object.assign({ label: FACTS[k] }, v)])), answers: c.answers, history: c.history.slice(-80), chat: (c.chat || []).slice(-40) });
 
@@ -261,6 +329,24 @@ function setup(app, o) {
   const log = (c, by, text) => { c.history.push({ at: now(), by, text }); c.updatedAt = now(); };
   const say = (c, text) => { c.chat = c.chat || []; c.chat.push({ at: now(), from: 'bot', text }); };
   const MODES = ['auto', 'rail', 'sea', 'air', 'multimodal', ''];
+  // наша компания подставляется в ту роль, кем мы выступаем
+  const ROLEKEY = { forwarder: ['forwarder_name', 'forwarder_inn'], client: ['client_name', 'client_inn'], shipper: ['shipper_name', 'shipper_inn'], consignee: ['consignee_name', 'consignee_inn'], carrier: ['carrier_name', 'carrier_inn'] };
+  function usFacts(c) {
+    const we = c.answers.we; if (!c.org || !ROLEKEY[we]) return;
+    // убрать нашу компанию из чужих ролей, куда она попала раньше (например, при смене «кто мы»)
+    for (const [k, [n, i]] of Object.entries(ROLEKEY)) if (k !== we && c.facts[n] && c.facts[n].source && c.facts[n].source.file === 'наша компания') { delete c.facts[n]; if (c.facts[i] && c.facts[i].source && c.facts[i].source.file === 'наша компания') delete c.facts[i]; }
+    const [n, i] = ROLEKEY[we];
+    c.facts[n] = { value: c.org, source: { file: 'наша компания' }, status: 'confirmed' };
+    if (c.orgInn) c.facts[i] = { value: c.orgInn, source: { file: 'наша компания' }, status: 'confirmed' };
+  }
+  const DEF_CO = [{ name: 'ООО «Азия Импорт»', inn: '5047278025' }, { name: 'ООО «Оралия Трек»', inn: '' }];
+  const companies = () => { const s = store.load().settings || {}; return Array.isArray(s.etrnCompanies) && s.etrnCompanies.length ? s.etrnCompanies : DEF_CO; };
+  app.get('/api/etrn/companies', admin, (req, res) => res.json({ ok: true, items: companies() }));
+  app.put('/api/etrn/companies', admin, (req, res) => {
+    const items = (Array.isArray((req.body || {}).items) ? req.body.items : []).map(x => ({ name: norm(x && x.name).slice(0, 140), inn: String((x && x.inn) || '').replace(/\D/g, '').slice(0, 12) })).filter(x => x.name).slice(0, 10);
+    if (!items.length) return res.status(400).json({ ok: false, error: 'Нужна хотя бы одна компания' });
+    const d = store.load(); d.settings = d.settings || {}; d.settings.etrnCompanies = items; store.save(d); res.json({ ok: true, items });
+  });
 
   app.get('/api/etrn/cases', admin, (req, res) => {
     const l = db().etrnCases.filter(x => !x.deletedAt).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
@@ -272,7 +358,9 @@ function setup(app, o) {
       from: norm(b.from).slice(0, 140), to: norm(b.to).slice(0, 140), mode: MODES.includes(b.mode) ? b.mode : '', org: norm(b.org).slice(0, 140), dealId: norm(b.dealId).slice(0, 40),
       status: 'active', files: [], facts: {}, answers: {}, steps: {}, history: [], chat: [], createdAt: now(), updatedAt: now(), by: who(req) };
     if (b.contract && QUESTIONS.contract.opts.some(x => x[0] === b.contract)) c.answers.contract = b.contract;
-    if (c.org) c.facts.forwarder_name = { value: c.org, source: { file: 'введено вручную' }, status: 'confirmed' };
+    c.orgInn = norm(b.orgInn).slice(0, 12);
+    if (b.we && QUESTIONS.we.opts.some(x => x[0] === b.we)) c.answers.we = b.we;
+    usFacts(c);
     log(c, who(req), 'Создана перевозка');
     say(c, 'Начнём. Загрузите всё, что есть по этой перевозке: договор с клиентом, заявку или договор с перевозчиком, инвойс, упаковочный лист, CMR. Я прочитаю документы, достану сведения и скажу, что делать дальше.');
     d.etrnCases.push(c); store.save(d); res.json(Object.assign({ ok: true }, view(c)));
@@ -282,6 +370,8 @@ function setup(app, o) {
     const d = db(), c = find(d, req.params.id); if (!c) return res.status(404).json({ ok: false, error: 'Не найдено' });
     const b = req.body || {};
     for (const k of ['title', 'from', 'to', 'org']) if (b[k] != null) c[k] = norm(b[k]).slice(0, 140);
+    if (b.orgInn != null) c.orgInn = norm(b.orgInn).slice(0, 12);
+    if (b.org != null) { log(c, who(req), 'Работаем от компании: ' + c.org); usFacts(c); }
     if (b.mode != null && MODES.includes(b.mode)) c.mode = b.mode;
     if (b.status === 'done' || b.status === 'active') { c.status = b.status; log(c, who(req), b.status === 'done' ? 'Оформление завершено' : 'Оформление снова открыто'); }
     if (b.delete) { c.deletedAt = now(); }
@@ -365,6 +455,7 @@ function setup(app, o) {
     const d = db(), c = find(d, req.params.id); if (!c) return res.status(404).json({ ok: false, error: 'Не найдено' });
     const b = req.body || {};
     for (const [k, v] of Object.entries(b)) { const q = QUESTIONS[k]; if (!q || !q.opts.some(x => x[0] === v)) continue; const before = c.answers[k]; c.answers[k] = v; log(c, who(req), q.q + ' — ' + q.opts.find(x => x[0] === v)[1] + (before && before !== v ? ' (было: ' + (q.opts.find(x => x[0] === before) || [0, before])[1] + ')' : '')); }
+    if (b.we) { if (b.we === 'forwarder' && !c.answers.contract) c.answers.contract = 'teo'; usFacts(c); }
     c.updatedAt = now(); store.save(d); res.json(Object.assign({ ok: true }, view(c)));
   });
 
