@@ -156,6 +156,8 @@ function setup(app, opts) {
   app.get('/api/me', (req, res) => { const r = roleOf(req); res.json({ ok: true, role: r.role, name: r.name || '', storage: r.role === 'admin' ? store.kind : undefined }); });
 
   const crm = require('./crm').setup(app, { store, admin, upload, str, num, newId });
+  // Отдельный модуль оформления перевозки и ЭПД для администратора.
+  require('./etrn-workflow-api').setup(app, { store, admin, newId });
   // CRM, часть 2 (задачи, финансы, калькулятор ВЭД, аналитика, отгулы, компания, безопасность, почта, бот) и справочник ТН ВЭД.
   // mail и tg объявлены ниже — передаём обёртки, которые обращаются к ним в момент вызова.
   const crm2 = require('./crm2').setup(app, { store, admin, upload, str, num, newId, crm, journal, ai: opts.ai,
