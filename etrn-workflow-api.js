@@ -28,10 +28,14 @@ function cleanWorkflow(src = {}) {
       note: cleanText(v && v.note, 500)
     };
   }
+  const ownCompany = cleanEnum(src.ownCompany, new Set(Object.keys(OWN_COMPANIES)), '');
+  const agreementType = ownCompany === 'asia_import' ? 'forwarding' : cleanEnum(src.agreementType, new Set(['supply', 'forwarding']), src.scenario === 'our_contract' ? 'supply' : 'forwarding');
+  const scenario = ownCompany === 'asia_import' ? 'client_contract' : (agreementType === 'supply' ? 'our_contract' : 'client_contract');
   return {
-    version: 1,
-    scenario: cleanEnum(src.scenario, SCENARIOS, 'client_contract'),
-    ownCompany: cleanEnum(src.ownCompany, new Set(Object.keys(OWN_COMPANIES)), ''),
+    version: 2,
+    scenario,
+    agreementType,
+    ownCompany,
     parties: {
       client: cleanText(p.client), supplier: cleanText(p.supplier), carrier: cleanText(p.carrier),
       carrierContractParty: cleanText(p.carrierContractParty), customsBroker: cleanText(p.customsBroker),
