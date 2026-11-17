@@ -627,12 +627,48 @@ app.post('/api/login', loginLimiter, (req,res) => {
   if (!login || login === 'admin' || (adminEmail && login === adminEmail)) { if (portal.adminPasswordOk(password)) payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 }; }
   else { const u = portal.findClient(login, password); if (u) payload = { role: 'client', uid: u.id, name: u.name, sv: u.sv || 0 }; }
   if (!payload) { portal.log(req, 'login_fail', { contact: login.slice(0, 120) }); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
+  // Второй ключ администратора — кодовое слово (хранится только хэшем). Пароль без него не пускает.
+  if (payload.role === 'admin') {
+    const st = portal.store.load().settings || {};
+    if (st.adminCodeHash) {
+      if (secondKeyLocked()) return res.status(429).json({ ok: false, error: 'Вход администратора временно заблокирован после неверных попыток. Попробуйте через 30 минут.' });
+      const t = signSession({ role: 'pending2', remember: !!req.body?.remember }, Date.now(), 5 * 60 * 1000);
+      res.cookie('auth2', t, { httpOnly: true, secure: true, sameSite: 'strict', maxAge: 5 * 60 * 1000, path: '/api/login' });
+      return res.json({ ok: true, need: 'code', message: 'Введите кодовое слово администратора' });
+    }
+    alertAdmin(req, '🔐 Вход администратора на сайт');
+  }
   { const u = payload.role === 'client' ? portal.store.load().users.find(x => x.id === payload.uid) : null;
     portal.log(req, 'login', { role: payload.role, uid: payload.uid, name: payload.name, email: u ? u.email : '', phone: u ? u.phone : '', company: u ? u.company : '', result: req.body?.remember ? 'с «Запомнить меня»' : '' }); }
   // «Запомнить меня»: клиент — 30 дней, администратор — 7 дней; иначе 8 часов.
   const ttl = req.body?.remember ? (payload.role === 'admin' ? 7 : 30) * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
   res.cookie('auth', signSession(payload, Date.now(), ttl), { httpOnly:true, secure:true, sameSite:'lax', maxAge:ttl, path:'/' });
   res.json({ ok:true, role: payload.role, name: payload.name });
+});
+// ---- второй ключ: проверка, блокировка после 5 ошибок, уведомления в Telegram ----
+const secondKey = { fails: 0, until: 0 };
+function secondKeyLocked() { return secondKey.until > Date.now(); }
+function clientInfo(req) { const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim(); const ua = String(req.headers['user-agent'] || '').slice(0, 120); return (ip ? 'IP ' + ip : '') + (ua ? ' · ' + ua : ''); }
+function alertAdmin(req, text) { try { if (process.env.TELEGRAM_CHAT_ID) portal.tg.send(process.env.TELEGRAM_CHAT_ID, text + '\n' + clientInfo(req) + '\n' + new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }) + '\nЕсли это были не вы — откройте «Работа → Настройки → Безопасность» и нажмите «Выйти на всех устройствах», смените пароль и кодовое слово.').catch(() => {}); } catch {} }
+const codeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много попыток. Попробуйте позже.' } });
+app.post('/api/login/code', codeLimiter, (req, res) => {
+  if (secondKeyLocked()) return res.status(429).json({ ok: false, error: 'Вход администратора временно заблокирован после неверных попыток. Попробуйте через 30 минут.' });
+  const t = req.cookies && req.cookies.auth2, s = t ? verifySession(t) : null;
+  if (!s || s.role !== 'pending2') return res.status(401).json({ ok: false, error: 'Сначала введите логин и пароль' });
+  const st = portal.store.load().settings || {}, code = String(req.body?.code || '');
+  if (!st.adminCodeHash || !portal.verifyHash(code.trim().toLowerCase(), st.adminCodeHash)) {
+    secondKey.fails++; portal.log(req, 'login_fail', { contact: 'admin: кодовое слово' });
+    if (secondKey.fails >= 5) { secondKey.until = Date.now() + 30 * 60 * 1000; secondKey.fails = 0; res.clearCookie('auth2', { path: '/api/login' }); alertAdmin(req, '🚨 Кто-то знает пароль администратора, но 5 раз ошибся в кодовом слове. Вход заблокирован на 30 минут.'); return res.status(429).json({ ok: false, error: 'Вход администратора заблокирован на 30 минут.' }); }
+    if (secondKey.fails === 2) alertAdmin(req, '⚠️ Неверное кодовое слово при входе администратора');
+    return res.status(401).json({ ok: false, error: 'Неверное кодовое слово' });
+  }
+  secondKey.fails = 0; res.clearCookie('auth2', { path: '/api/login' });
+  const payload = { role: 'admin', name: 'Администратор', sv: st.adminSv || 0 };
+  const ttl = s.remember ? 7 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
+  res.cookie('auth', signSession(payload, Date.now(), ttl), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: ttl, path: '/' });
+  portal.log(req, 'login', { role: 'admin', name: 'Администратор', result: 'с кодовым словом' });
+  alertAdmin(req, '🔐 Вход администратора на сайт (пароль + кодовое слово)');
+  res.json({ ok: true, role: 'admin', name: payload.name });
 });
 const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много регистраций. Попробуйте позже.' } });
 app.post('/api/register', registerLimiter, async (req,res) => {
@@ -874,7 +910,7 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
     }
   } catch (e) { console.error('Ошибка подключения хранилища:', e.message); if (cloud) cloudError = String(e.message || e).replace(/eyJ[\w.-]+/g, '***'); }
   app.use(RES.errorHandler()); // последним: любая ошибка маршрута — вменяемый ответ, процесс живёт
-  app.listen(PORT, () => { console.log(`iomastavka listening on ${PORT}`); RES.startKeepAlive({ site: 'https://iomastavki.onrender.com' }); });
+  app.listen(PORT, () => { console.log(`iomastavka listening on ${PORT}`); try { const st = portal.store.load().settings || {}; console.log('Безопасность: пароль администратора — ' + (st.adminHash ? 'свой (изменён на сайте)' : process.env.ADMIN_PASSWORD_HASH ? 'свой (Render, хэш)' : 'ПО УМОЛЧАНИЮ ИЗ КОДА — смените') + (process.env.ADMIN_PASSWORD ? '; запасной ADMIN_PASSWORD задан' : '') + '; кодовое слово — ' + (st.adminCodeHash ? 'включено' : 'не задано')); } catch {} RES.startKeepAlive({ site: 'https://iomastavki.onrender.com' }); });
 })();
 // Перед остановкой сохраняем несохранённое.
 process.on('SIGTERM', async () => { try { await portal.store.flush(); } catch {} try { await portal.journal.flush(); } catch {} try { await portal.tnved.flush(); } catch {} process.exit(0); });

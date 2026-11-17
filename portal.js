@@ -524,6 +524,18 @@ function setup(app, opts) {
     res.json({ ok: true, url: `https://t.me/${await tg.username()}?start=${code}` });
   });
   // кабинет, созданный по ссылке из бота, сам подключается к чату
+  // Кодовое слово — второй ключ администратора. Задаётся только здесь (не в чате с ИИ): нужен текущий пароль, хранится хэшем.
+  app.post('/api/account/admin-code', need('admin'), (req, res) => {
+    const b = req.body || {};
+    if (!adminPasswordOk(String(b.password || ''), envAdminCheck)) return res.status(403).json({ ok: false, error: 'Текущий пароль неверный' });
+    const db = store.load(); db.settings = db.settings || {};
+    const code = String(b.code || '').trim().toLowerCase();
+    if (b.remove) { delete db.settings.adminCodeHash; store.save(db); return res.json({ ok: true, code: false }); }
+    if (code.length < 6) return res.status(400).json({ ok: false, error: 'Кодовое слово — не короче 6 символов' });
+    if (code === String(b.password || '').trim().toLowerCase()) return res.status(400).json({ ok: false, error: 'Кодовое слово не должно совпадать с паролем' });
+    db.settings.adminCodeHash = hashPassword(code); db.settings.adminSv = (db.settings.adminSv || 0) + 1; store.save(db);
+    res.json({ ok: true, code: true, relogin: true });
+  });
   app.post('/api/account/telegram/claim', need('client'), (req, res) => {
     const code = String((req.body || {}).code || '').toLowerCase(); if (!/^[a-f0-9]{24}$/.test(code)) return res.status(400).json({ ok: false, error: 'Неверная ссылка' });
     const c = tgBot.claim(code, req.who.uid); if (!c) return res.status(400).json({ ok: false, error: 'Ссылка устарела — нажмите «Создать аккаунт» в боте ещё раз' });
@@ -729,7 +741,7 @@ function setup(app, opts) {
     try { await notify(`Новый клиент зарегистрировался на сайте\n${name} · ${email}${company ? '\n' + company : ''}${phone ? '\n' + phone : ''}`); } catch {}
     return { user: u };
   }
-  return { roleOf, need, admin, findClient, registerClient, store, journal, log, crm, crm2, tnved, adminPasswordOk: pw => adminPasswordOk(pw, envAdminCheck), setEnvAdminCheck: f => { envAdminCheck = f; }, tg, mail };
+  return { verifyHash, roleOf, need, admin, findClient, registerClient, store, journal, log, crm, crm2, tnved, adminPasswordOk: pw => adminPasswordOk(pw, envAdminCheck), setEnvAdminCheck: f => { envAdminCheck = f; }, tg, mail };
 }
 
 

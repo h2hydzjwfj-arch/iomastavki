@@ -39,7 +39,13 @@
   /* ---------- вход ---------- */
   var lf=$('#v3loginForm');
   lf&&lf.addEventListener('submit',function(e){e.preventDefault();var err=$('#v3loginErr');err.textContent='';var b=$('button[type=submit]',lf);b.disabled=true;
-    api('/api/login',{method:'POST',body:{login:lf.login.value,password:lf.password.value,remember:lf.remember.checked}}).then(function(d){goIn(d.role)}).catch(function(x){err.textContent=x.message;b.disabled=false})});
+    var cf=$('#v3codeF',lf);
+    if(cf&&!cf.hidden){api('/api/login/code',{method:'POST',body:{code:cf.querySelector('input').value}}).then(function(d){goIn(d.role)}).catch(function(x){err.textContent=x.message;b.disabled=false});return}
+    api('/api/login',{method:'POST',body:{login:lf.login.value,password:lf.password.value,remember:lf.remember.checked}}).then(function(d){
+      if(d.need==='code'){ // второй ключ администратора
+        if(!cf){cf=document.createElement('label');cf.className='v3p-f';cf.id='v3codeF';cf.innerHTML='<span>Кодовое слово</span><input type="password" autocomplete="off" required>';b.parentNode.insertBefore(cf,b)}
+        cf.hidden=false;var ci=cf.querySelector('input');ci.value='';ci.focus();err.textContent='';b.disabled=false;return}
+      goIn(d.role)}).catch(function(x){err.textContent=x.message;b.disabled=false})});
 
   /* ---------- заявка ---------- */
   function prefillLead(){

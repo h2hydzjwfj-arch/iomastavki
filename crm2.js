@@ -519,7 +519,8 @@ function setup(app, ctx) {
     if (ctx.journal) { try { const months = (await ctx.journal.monthsList()).slice(0, 2); for (const m of months) logins = logins.concat((await ctx.journal.list(m)).filter(r => r.type === 'login' || r.type === 'login_fail')); } catch {} }
     const fails24 = logins.filter(r => r.type === 'login_fail' && Date.parse(r.at) > Date.now() - 864e5).length;
     const envCheck = require('./resilience').checkEnv(); // формат ключей: «задан, но похоже на ошибку» — без значений
-    res.json({ ok: true, envProblems: envCheck.problems, secrets: SECRETS.map(([key, label, kind]) => ({ key, label, kind, set: key === 'SUPABASE_URL' ? !!require('./cloud').supabaseUrl() : key === 'SUPABASE_SERVICE_KEY' ? !!require('./cloud').supabaseKey() : !!process.env[key], invalid: (envCheck.items.find(i => i.name === key) || {}).state === 'invalid' })),
+    const S0 = d.settings || {};
+    res.json({ ok: true, adminCode: !!S0.adminCodeHash, passwordSource: S0.adminHash ? 'site' : process.env.ADMIN_PASSWORD_HASH ? 'render' : 'default', backupPassword: !!process.env.ADMIN_PASSWORD, envProblems: envCheck.problems, secrets: SECRETS.map(([key, label, kind]) => ({ key, label, kind, set: key === 'SUPABASE_URL' ? !!require('./cloud').supabaseUrl() : key === 'SUPABASE_SERVICE_KEY' ? !!require('./cloud').supabaseKey() : !!process.env[key], invalid: (envCheck.items.find(i => i.name === key) || {}).state === 'invalid' })),
       logins: logins.slice(0, 80).map(r => ({ at: r.at, ok: r.type === 'login', role: r.role || '', name: r.name || '', login: r.contact || r.email || '', visitor: r.visitor || '', result: r.result || '' })),
       fails24, storage: store.kind, sessionVersion: d.settings.adminSv || 0, customPassword: !!d.settings.adminHash, lastLogoutAll: d.settings.adminSvAt || null });
   });
