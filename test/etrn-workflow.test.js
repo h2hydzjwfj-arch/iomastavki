@@ -58,3 +58,17 @@ test('sanitizes unknown enum values and document statuses', () => {
   assert.equal(item.documents.etrn.status, 'not_requested');
   assert.equal(item.documents['../bad'], undefined);
 });
+
+test('Asia Import can only use forwarding services, never a supply contract', () => {
+  const item = cleanWorkflow({ ownCompany: 'asia_import', agreementType: 'supply', scenario: 'our_contract' });
+  assert.equal(item.ownCompany, 'asia_import');
+  assert.equal(item.agreementType, 'forwarding');
+  assert.equal(item.scenario, 'client_contract');
+});
+
+test('Aralia Track supports both supply and forwarding agreements', () => {
+  const supply = cleanWorkflow({ ownCompany: 'araliu_track', agreementType: 'supply' });
+  const forwarding = cleanWorkflow({ ownCompany: 'araliu_track', agreementType: 'forwarding' });
+  assert.equal(supply.scenario, 'our_contract');
+  assert.equal(forwarding.scenario, 'client_contract');
+});
