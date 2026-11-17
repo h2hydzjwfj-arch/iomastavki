@@ -78,11 +78,11 @@
   // ---------- режим правки ----------
   function ui(tag, cls, html) { var e = document.createElement(tag); e.className = 'se-ui ' + cls; if (html) e.innerHTML = html; return e; }
   function link(label, fn, extra) { var b = document.createElement('button'); b.type = 'button'; b.className = 'se-a' + (extra ? ' ' + extra : ''); b.textContent = label; b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(); }); return b; }
-  function toast(t) { if (!bar) return; var s = $('.se-msg', bar); s.textContent = t; clearTimeout(s._t); s._t = setTimeout(function () { s.textContent = 'Нажмите на текст, чтобы изменить его или добавить рядом фото и видео'; }, 3200); }
+  function toast(t) { if (!bar) return; var s = $('.se-msg', bar); s.textContent = t; clearTimeout(s._t); s._t = setTimeout(function () { s.textContent = ''; }, 4000); }
 
   function start() {
     if (on || !isAdmin()) return; on = true; document.body.classList.add('se-on');
-    bar = ui('div', 'se-bar', '<span class="se-t">Правка сайта</span><span class="se-msg">Нажмите на текст, чтобы изменить его или добавить рядом фото и видео</span>');
+    bar = ui('div', 'se-bar', '<span class="se-t">Правка сайта</span><span class="se-msg"></span>');
     bar.appendChild(link('↶ Назад', function () { if (window.IOMA_DEV) window.IOMA_DEV.undo('edit'); }));
     bar.appendChild(link('История', function () { if (window.IOMA_DEV) window.IOMA_DEV.history('edit'); }));
     bar.appendChild(link('Готово', stop, 'se-strong'));
@@ -90,6 +90,7 @@
     file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*,video/mp4,video/webm,video/quicktime'; file.className = 'se-ui'; file.hidden = true; document.body.appendChild(file);
     document.querySelectorAll('.se-media').forEach(function (f) { var m = E.media.find(function (x) { return x.id === f.dataset.id; }); if (m && !f.querySelector('.se-mt')) f.appendChild(mediaTools(m)); });
     document.addEventListener('click', onClick, true);
+    toast('Нажмите на любой текст или блок, чтобы изменить или скрыть');
   }
   function stop() {
     finish(false); on = false; document.body.classList.remove('se-on');
@@ -100,27 +101,58 @@
   function onClick(e) {
     if (e.target.closest('.se-ui')) return;
     var media = e.target.closest('.se-media'); if (media) { e.preventDefault(); e.stopPropagation(); return; }
+    if (panel && panel.contains(e.target)) return;
     var el = leafFrom(e.target);
     e.preventDefault(); e.stopPropagation();
-    if (!el) { finish(false); toast('Здесь нет текста для правки — выберите заголовок, абзац или подпись'); return; }
+    if (!el) el = blockFrom(e.target); // нажали на карточку/блок — правим все его тексты сразу
+    if (!el) { finish(false); toast('Здесь нет текста — нажмите на заголовок, абзац или блок'); return; }
     if (el === cur) return;
     finish(false); edit(el);
   }
+  // блок вокруг нажатого места: тексты внутри него (до 12)
+  function blockFrom(t) {
+    for (var el = t; el && el !== document.body; el = el.parentElement) {
+      if (el.closest(ZONE_SKIP)) return null;
+      if (/^(SECTION|ARTICLE|HEADER|FOOTER|ASIDE|LI|DIV|FORM|NAV)$/.test(el.tagName) && leavesIn(el).length) return el;
+    }
+    return null;
+  }
+  function leavesIn(root) {
+    var out = [], all = root.querySelectorAll('*');
+    for (var i = 0; i < all.length && out.length < 12; i++) { var x = all[i]; if (isLeaf(x) && !out.some(function (o) { return o.contains(x); })) out.push(x); }
+    return out;
+  }
+  // правка — в нижней панели с полями: на телефоне надёжнее, чем печатать прямо в странице
   function edit(el) {
-    cur = el; if (el.dataset.seOrig == null) el.dataset.seOrig = el.innerText;
-    el.dataset.seBefore = el.innerText;
-    el.setAttribute('contenteditable', 'plaintext-only'); if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true');
-    el.classList.add('se-cur'); el.focus();
-    var k = keyOf(el);
-    panel = ui('div', 'se-panel');
-    panel.appendChild(link('Сохранить', function () { finish(true); }, 'se-strong'));
-    panel.appendChild(link('Отмена', function () { finish(false); }));
-    if (E.texts[k] != null) panel.appendChild(link('Вернуть исходный текст', function () { reset(el, k); }));
-    panel.appendChild(link('Фото или видео выше', function () { pick(el, 'before'); }));
-    panel.appendChild(link('Фото или видео ниже', function () { pick(el, 'after'); }));
-    panel.appendChild(link(E.hidden.indexOf(k) >= 0 ? 'Показать на сайте' : 'Скрыть на сайте', function () { hide(el, k); }));
+    cur = el;
+    var leaves = isLeaf(el) ? [el] : leavesIn(el), k = keyOf(el);
+    el.classList.add('se-cur');
+    panel = ui('div', 'se-panel se-sheet');
+    var head = document.createElement('div'); head.className = 'se-sh';
+    head.innerHTML = '<b>' + (leaves.length > 1 ? 'Тексты блока' : 'Текст') + '</b><small>Измените и нажмите «Сохранить» — посетители увидят сразу</small>';
+    panel.appendChild(head);
+    var box = document.createElement('div'); box.className = 'se-fields';
+    leaves.forEach(function (lf, n) {
+      if (lf.dataset.seOrig == null) lf.dataset.seOrig = lf.innerText;
+      var lab = document.createElement('label'); lab.className = 'se-fl';
+      var ta = document.createElement('textarea'); ta.value = lf.innerText; ta.rows = Math.min(6, Math.max(1, Math.ceil(lf.innerText.length / 38)));
+      ta._leaf = lf; ta._before = lf.innerText;
+      ta.addEventListener('input', function () { lf.innerText = ta.value; }); // сразу видно на странице
+      if (leaves.length > 1) { var sm = document.createElement('small'); sm.textContent = (lf.tagName === 'BUTTON' || lf.tagName === 'A' ? 'Кнопка/ссылка' : /^H\d$/.test(lf.tagName) ? 'Заголовок' : 'Текст') + ' ' + (n + 1); lab.appendChild(sm); }
+      lab.appendChild(ta); box.appendChild(lab);
+    });
+    panel.appendChild(box);
+    var row = document.createElement('div'); row.className = 'se-row';
+    row.appendChild(link('Сохранить', function () { finish(true); }, 'se-strong'));
+    row.appendChild(link('Отмена', function () { finish(false); }));
+    if (leaves.some(function (lf) { return E.texts[keyOf(lf)] != null; })) row.appendChild(link('Вернуть исходный текст', function () { leaves.forEach(function (lf) { var kk = keyOf(lf); if (E.texts[kk] != null) reset(lf, kk); }); }));
+    row.appendChild(link('Фото выше', function () { pick(el, 'before'); }));
+    row.appendChild(link('Фото ниже', function () { pick(el, 'after'); }));
+    row.appendChild(link(E.hidden.indexOf(k) >= 0 ? 'Показать блок' : 'Скрыть блок', function () { hide(el, k); }));
+    panel.appendChild(row);
     document.body.appendChild(panel); place();
-    el.addEventListener('keydown', keys);
+    var first = box.querySelector('textarea'); if (first) { first.focus(); try { first.setSelectionRange(first.value.length, first.value.length); } catch (x) {} }
+    panel.addEventListener('keydown', keys);
   }
   function keys(e) { if (e.key === 'Escape') { e.preventDefault(); finish(false); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); finish(true); } }
   // панель — внизу экрана над строкой режима; правимый текст прокручиваем выше, чтобы панель его не закрывала
@@ -132,14 +164,17 @@
     if (r.bottom > pr.top - 12 && !place._s) { place._s = 1; scrollBy({ top: r.bottom - pr.top + 40, behavior: 'smooth' }); setTimeout(function () { place._s = 0; }, 500); }
   }
   function finish(saveIt) {
-    if (!cur) return; var el = cur, k = keyOf(el), t = el.innerText.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-    el.removeAttribute('contenteditable'); el.classList.remove('se-cur'); el.removeEventListener('keydown', keys);
-    cur = null; panel && panel.remove(); panel = null;
-    if (!saveIt) { el.innerText = el.dataset.seBefore; return; }
-    if (t === el.dataset.seBefore) return;
-    if (!t) { el.innerText = el.dataset.seBefore; toast('Пустой текст не сохраняем — скройте блок, если он не нужен'); return; }
-    api('/api/site/edits/text', { key: k, text: t }).then(function () { E.texts[k] = t; el.innerText = t; toast('Сохранено — изменения уже на сайте'); })
-      .catch(function (e) { el.innerText = el.dataset.seBefore; toast('Не сохранилось: ' + e.message); });
+    if (!cur) return; var el = cur, tas = panel ? [].slice.call(panel.querySelectorAll('textarea')) : [];
+    el.classList.remove('se-cur'); cur = null; panel && panel.remove(); panel = null;
+    var jobs = [];
+    tas.forEach(function (ta) {
+      var lf = ta._leaf, t = ta.value.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      if (!saveIt || t === ta._before) { lf.innerText = ta._before; return; }
+      if (!t) { lf.innerText = ta._before; toast('Пустой текст не сохраняем — скройте блок, если он не нужен'); return; }
+      var kk = keyOf(lf);
+      jobs.push(api('/api/site/edits/text', { key: kk, text: t }).then(function () { E.texts[kk] = t; lf.innerText = t; }).catch(function (e) { lf.innerText = ta._before; throw e; }));
+    });
+    if (jobs.length) Promise.all(jobs).then(function () { toast('Сохранено — изменения уже на сайте'); }).catch(function (e) { toast('Не сохранилось: ' + e.message); });
   }
   function reset(el, k) {
     var orig = el.dataset.seOrig; finish(false);

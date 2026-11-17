@@ -1072,3 +1072,14 @@ html:root body .ea .cx-btn.ghost:not(#_){border-radius:999px}
 .ea-kr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-top:1px solid #F3F3F3;align-items:center}
 .ea-kr span{grid-column:1/-1;font-size:11.5px;color:#777}.ea-kr code{font:inherit;font-size:13px;color:#111;overflow-wrap:anywhere}
 .ea-kc:not(#_):not(#_){all:unset;cursor:pointer;font-size:12px;color:#C96442;-webkit-text-fill-color:currentColor;padding:2px 6px;border-radius:8px}.ea-kc:hover{background:#FBF3EF}
+/* заголовок «Мои средства» / «Изменить данные» (раньше класс cx-ph совпадал с плавающей подсказкой калькулятора и наезжал на карточки) */
+.wl-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px;margin-bottom:6px}
+.wl-head h2{margin:0 0 4px}.wl-head .cx-mut{margin:0;max-width:60ch}
+/* «+ Новый груз» и любые основные кнопки-раскрывашки: белый текст на кнопке (iOS красил текст summary в цвет ссылки) */
+html:root body .cx-newbox>summary.cx-btn.primary:not(#_):not(#_){color:#fff!important;-webkit-text-fill-color:#fff!important}
+html:root body .cx-newbox[open]>summary.cx-btn.primary:not(#_):not(#_){background:var(--v-field,#F2F2F3)!important;color:#111!important;-webkit-text-fill-color:#111!important}
+html:root body.night .cx-newbox[open]>summary.cx-btn.primary:not(#_):not(#_){color:#F1F1F2!important;-webkit-text-fill-color:#F1F1F2!important}
+/* калькулятор ВЭД: кнопки «+ Наш контракт / + Контракт клиента» на телефоне — с новой строки ровно слева */
+@media (max-width:760px){.cv-addb{margin-left:0;width:100%}}
+/* плавающий робот не закрывает последние кнопки страницы */
+@media (max-width:760px){.cx-main{padding-bottom:96px}}

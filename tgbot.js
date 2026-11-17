@@ -273,6 +273,7 @@ function make(o) {
       if (it !== 'teach' && o.disloc && /\b[A-Z]{3}[UJZ]\s?\d{6}\s?\d\b/.test(dlx) && /дислок|км\b|km\b|расстоян|осталось|станци|прибыл/i.test(dlx) && !(/ТРАНСПОРТНАЯ НАКЛАДНАЯ \(ФОРМА\)|поручение\s+экспедитору|Заявка на перевозку грузов/i.test(dlx) && !/дислок/i.test(dlx))) {
         const r = await o.disloc(dlx); if (r) return R('🚂 Дислокация\n\n' + (r.report || []).join('\n'));
       }
+      if (!file && require('./site-audit').isAudit(text)) return R(require('./site-audit').audit(store.load(), { name: w.name }).text);
       // учит без слова «Запомни»: «давай такой вид ответа», «снизу хочу видеть…», «отвечай так…»
       if (it !== 'teach' && !file && AS.isCue(text)) {
         const j = await run([{ role: 'system', content: AS.teachPrompt(w.name) }].concat(past.slice(-6), [{ role: 'user', content: text }]), 20000, { fast: true, maxTokens: 1500 });

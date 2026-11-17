@@ -224,10 +224,19 @@ function setup(app, ctx) {
     let file = null; try { file = fileText(req.file); } catch (e) { return bad(res, 'Не удалось прочитать файл: ' + e.message); }
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
     if (req.file && ctx.keepFile) try { ctx.keepFile({ name: Buffer.from(req.file.originalname || 'файл', 'latin1').toString('utf8'), size: req.file.size, from: 'site', text: file && file.text || '' }); } catch {}
+    // «Проанализируй сайт, какие ошибки?» — проверка по настоящим данным и настройкам
+    if (!file && require('./site-audit').isAudit(text)) { const d0 = db(); let rc = null; try { rc = ctx.ratesCount ? ctx.ratesCount() : null; } catch {} return res.json({ ok: true, items: [], answer: require('./site-audit').audit(d0, { name: (d0.settings || {}).adminName || 'Рома', ratesCount: rc }).text }); }
     // память помощников (общая с Telegram): учит только администратор и сотрудники — этот раздел только для них
     const it = KN.intent(text);
     if (it === 'list') return res.json({ ok: true, items: [], answer: K().listText(true) });
     if (it === 'forget') { const h = K().forget(text); return res.json({ ok: true, items: [], answer: h.length ? 'Забыл: ' + h.map(n => '«' + n.text.slice(0, 60) + '»').join(', ') : 'Не нашёл такой заметки — «Что ты помнишь?» покажет список.' }); }
+    // учит обычными словами: «отвечай так…», «хочу видеть снизу…» — как бот в Telegram
+    if (it !== 'teach' && !file && aiOn() && require('./assistant').isCue(text)) {
+      const AS = require('./assistant'), nm = (db().settings || {}).adminName || 'Рома';
+      let hist = []; try { hist = (typeof req.body.history === 'string' ? JSON.parse(req.body.history) : req.body.history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: String(m.text).slice(0, 2000) })); } catch {}
+      let rule = null; try { rule = AS.parseTeach(await ctx.ai.run([{ role: 'system', content: AS.teachPrompt(nm) }].concat(hist, [{ role: 'user', content: text }]), { maxTokens: 1500, timeoutMs: 20000, fast: true })); } catch {}
+      if (rule) { K().remember(rule, (req.who && req.who.name) || nm, 'site'); return res.json({ ok: true, items: [], answer: '✅ Запомнил, ' + nm + ': «' + rule.slice(0, 700) + '». Так и буду отвечать — здесь и в Telegram.' }); }
+    }
     if (it === 'teach') {
       let body = text;
       if (file) {
@@ -272,8 +281,8 @@ function setup(app, ctx) {
     else if (file && file.kind === 'pdf') content.push({ type: 'input_file', filename: file.name, file_data: 'data:application/pdf;base64,' + file.buf.toString('base64') });
     else if (file && file.kind === 'image') content.push({ type: 'input_image', image_url: 'data:' + (file.mime || 'image/jpeg') + ';base64,' + file.buf.toString('base64') });
     let hist = []; try { hist = (typeof history === 'string' ? JSON.parse(history) : history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: [{ type: m.role === 'user' ? 'input_text' : 'output_text', text: String(m.text).slice(0, 3000) }] })); } catch {}
-    const input = [{ role: 'system', content: [{ type: 'input_text', text: ASK_PROMPT + '\n\n' + K().context(text || (file && file.name) || '', { admin: true, brainChars: 9000 }) + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() }] }, ...hist, { role: 'user', content }];
-    return String(await ctx.ai.run(input, { maxTokens: 2500, timeoutMs: 90000 })).trim();
+    const input = [{ role: 'system', content: [{ type: 'input_text', text: require('./assistant').persona('admin', (db().settings || {}).adminName || 'Рома') + ASK_PROMPT + '\n\n' + K().context(text || (file && file.name) || '', { admin: true, brainChars: 9000 }) + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() }] }, ...hist, { role: 'user', content }];
+    return String(await ctx.ai.run(input, { maxTokens: 2500, timeoutMs: 90000, fast: false })).replace(/\*\*/g, '').trim();
   }
 
   function find(d, a) { const e = low(a.email), c = low(a.company); return d.crmAgents.find(x => (e && low(x.email) === e) || (c && c !== 'агент' && low(x.company) === c)); }

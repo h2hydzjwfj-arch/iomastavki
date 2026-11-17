@@ -440,7 +440,13 @@ function setup(app, ctx) {
   const ENTITY_F = ['name', 'name_short', 'contract_prefix', 'inn', 'kpp', 'ogrn', 'address', 'phone', 'email', 'director_position', 'director_name', 'vat_rate', 'bik', 'account', 'korr_account', 'bank_name', 'legal_basis_full', 'managing_company_name', 'managing_company_name_short', 'managing_ceo_name_nominative', 'managing_ceo_position_nominative'];
   const STAFF_F = ['name', 'position', 'email', 'phone', 'telegram', 'color'];
   const company = d => { d.settings.company = d.settings.company || {}; d.settings.staff = d.settings.staff || []; d.settings.entities = d.settings.entities || []; d.settings.templates = d.settings.templates || {}; return d.settings; };
-  app.get('/api/company', admin, (req, res) => { const d = db(); const s = company(d); res.json({ ok: true, company: s.company, staff: s.staff.map(m => ({ ...m, offNow: offOn(d, m.name) })), entities: s.entities, templates: s.templates }); });
+  // компании, от которых работает Рома: добавляем один раз, если юрлиц ещё нет (удалённые не возвращаем)
+  function seedEntities(d, s) {
+    if (s.entitiesSeeded || (s.entities || []).length) { if (!s.entitiesSeeded) { s.entitiesSeeded = true; store.save(d); } return; }
+    for (const [name, short, inn] of [['ООО «Азия Импорт»', 'Азия Импорт', '5047278025'], ['ООО «Аралия Трек»', 'Аралия Трек', '']]) s.entities.push(entBody({ name, name_short: short, inn, vat_rate: '22%' }, { id: newId(4), contractTypes: [], templates: {} }));
+    s.entitiesSeeded = true; store.save(d);
+  }
+  app.get('/api/company', admin, (req, res) => { const d = db(); const s = company(d); seedEntities(d, s); res.json({ ok: true, company: s.company, staff: s.staff.map(m => ({ ...m, offNow: offOn(d, m.name) })), entities: s.entities, templates: s.templates }); });
   app.put('/api/company', admin, (req, res) => { const d = db(); const s = company(d); const b = req.body || {}; for (const f of COMPANY_F) if (b[f] != null) s.company[f] = str(b[f], 200); store.save(d); res.json({ ok: true, company: s.company }); });
   app.post('/api/company/staff', admin, (req, res) => {
     const d = db(); const s = company(d); const b = req.body || {}; const name = str(b.name, 80); if (!name) return bad(res, 'Введите имя сотрудника');
