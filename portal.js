@@ -550,6 +550,7 @@ function setup(app, opts) {
     const secret = tgSecret();
     if (!secret || req.get('x-telegram-bot-api-secret-token') !== secret) return res.status(401).end();
     res.json({ ok: true }); // Telegram ждёт быстрый ответ
+    try { if (opts.guardTelegram && await opts.guardTelegram(req.body)) return; } catch (e) { console.error('guard tg', e.message); }
     // Отправка без исключений: заблокированный бот, сбой сети или 5xx Telegram не роняют процесс.
     const send = (chat, text, extra) => tg.send(chat, text, extra).catch(e => console.warn('telegram send:', String(e.message || e).slice(0, 200)));
     try {
@@ -766,7 +767,8 @@ function telegram() {
     ready: () => !!token,
     send: async (chat, text, extra) => { if (!token) throw new Error('no bot'); const r = await call('sendMessage', Object.assign({ chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true }, extra || {})); if (!r.ok) throw new Error(r.description || 'telegram'); },
     username: async () => { if (!name && token) { const r = await call('getMe'); name = r.result && r.result.username || ''; } return name; },
-    setWebhook: async (url, secret) => call('setWebhook', { url, secret_token: secret, allowed_updates: ['message'] }),
+    setWebhook: async (url, secret) => call('setWebhook', { url, secret_token: secret, allowed_updates: ['message', 'callback_query'] }),
+    api: (method, body) => call(method, body),
     // файл из чата (до 20 МБ — ограничение Telegram для ботов)
     download: async (fileId) => {
       const r = await call('getFile', { file_id: fileId }); if (!r.ok || !r.result || !r.result.file_path) throw new Error((r && r.description) || 'Файл не получен');

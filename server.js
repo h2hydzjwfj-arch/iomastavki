@@ -36,6 +36,8 @@ app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 // Общий лимит — только на API: статика (скрипты, стили, картинки) не считается, а работа в CRM делает много коротких запросов.
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 1500, standardHeaders: true, legacyHeaders: false }));
+let GUARD = null; // охрана входа и аварийная блокировка (guard.js), создаётся после portal
+app.use('/api', (req, res, next) => GUARD ? GUARD.middleware(req, res, next) : next());
 // Перебор пароля администратора: не более 8 попыток за 15 минут с одного IP.
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много попыток входа. Попробуйте позже.' } });
 // Эндпоинты, которые тратят деньги на OpenAI: ограничиваем частоту.
@@ -55,11 +57,13 @@ function bestRate({ from, to, mode, distance, container }) {
   return m[0] || null;
 }
 const AI_CHAIN = require('./ai-providers').make({ openai: async (input, o = {}) => { const out = await responsesRequest({ key: process.env.OPENAI_API_KEY, preferred: process.env.OPENAI_MODEL, input, max_output_tokens: o.maxTokens || 8000, timeoutMs: o.timeoutMs || 120000 }); if (out.error) throw Object.assign(new Error(out.error.error || 'AI error'), { status: out.error.status }); return responseText(out.d); } });
-const portal = require('./portal').setup(app, { verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
+const portal = require('./portal').setup(app, { guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
   agents: () => { try { const r = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agents.json'), 'utf8')); return Array.isArray(r) && r.length ? r : BUILTIN_AGENTS; } catch { return BUILTIN_AGENTS; } },
   // ИИ для разбора инвойсов и упаковочных листов (если задан OPENAI_API_KEY)
   // ИИ: цепочка нейросетей (OpenAI → Claude → Gemini → DeepSeek …) — если у одной кончился лимит, отвечает следующая
   ai: AI_CHAIN });
+GUARD = require('./guard').make({ portal, signSession, verifySession, site: (process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, '') });
+GUARD.install(app);
 app.use(['/api/agents', '/api/agents/import', '/api/rates/import', '/api/rates/import-text', '/api/rates/import-local',
   '/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/customs/check', '/api/news/article/audio'], portal.admin);
 require('./tools-api').setup(app, { rateLimit, admin: portal.admin }); // инструменты логиста — только для сотрудников (администратор)
@@ -624,52 +628,30 @@ app.post('/api/login', loginLimiter, (req,res) => {
   let payload = null;
   // Администратор входит по логину «admin» или по почте из ADMIN_EMAIL (как в прежней версии сайта).
   const adminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-  if (!login || login === 'admin' || (adminEmail && login === adminEmail)) { if (portal.adminPasswordOk(password)) payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 }; }
+  const asAdmin = !login || login === 'admin' || (adminEmail && login === adminEmail);
+  if (asAdmin) { if (portal.adminPasswordOk(password)) payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 }; }
   else { const u = portal.findClient(login, password); if (u) payload = { role: 'client', uid: u.id, name: u.name, sv: u.sv || 0 }; }
-  if (!payload) { portal.log(req, 'login_fail', { contact: login.slice(0, 120) }); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
-  // Второй ключ администратора — кодовое слово (хранится только хэшем). Пароль без него не пускает.
-  if (payload.role === 'admin') {
-    const st = portal.store.load().settings || {};
-    if (st.adminCodeHash) {
-      if (secondKeyLocked()) return res.status(429).json({ ok: false, error: 'Вход администратора временно заблокирован после неверных попыток. Попробуйте через 30 минут.' });
-      const t = signSession({ role: 'pending2', remember: !!req.body?.remember }, Date.now(), 5 * 60 * 1000);
-      res.cookie('auth2', t, { httpOnly: true, secure: true, sameSite: 'strict', maxAge: 5 * 60 * 1000, path: '/api/login' });
-      return res.json({ ok: true, need: 'code', message: 'Введите кодовое слово администратора' });
-    }
-    alertAdmin(req, '🔐 Вход администратора на сайт');
-  }
+  if (!payload) { portal.log(req, 'login_fail', { contact: login.slice(0, 120) }); if (asAdmin) GUARD.passwordFail(req); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
+  if (payload.role !== 'admin' && GUARD.locked()) return res.status(503).json({ ok: false, error: 'Сайт временно закрыт. Попробуйте позже.' });
+  // Администратор: кодовое слово спрашиваем только при подозрении (новое устройство, подбор пароля, блокировка).
+  let info = null;
+  if (payload.role === 'admin') { info = GUARD.passwordOk(req, res, req.body?.remember); if (!info) return; }
   { const u = payload.role === 'client' ? portal.store.load().users.find(x => x.id === payload.uid) : null;
     portal.log(req, 'login', { role: payload.role, uid: payload.uid, name: payload.name, email: u ? u.email : '', phone: u ? u.phone : '', company: u ? u.company : '', result: req.body?.remember ? 'с «Запомнить меня»' : '' }); }
   // «Запомнить меня»: клиент — 30 дней, администратор — 7 дней; иначе 8 часов.
   const ttl = req.body?.remember ? (payload.role === 'admin' ? 7 : 30) * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
   res.cookie('auth', signSession(payload, Date.now(), ttl), { httpOnly:true, secure:true, sameSite:'lax', maxAge:ttl, path:'/' });
+  if (info) GUARD.loggedIn(req, res, info);
   res.json({ ok:true, role: payload.role, name: payload.name });
 });
-// ---- второй ключ: проверка, блокировка после 5 ошибок, уведомления в Telegram ----
-const secondKey = { fails: 0, until: 0 };
-function secondKeyLocked() { return secondKey.until > Date.now(); }
-function clientInfo(req) { const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim(); const ua = String(req.headers['user-agent'] || '').slice(0, 120); return (ip ? 'IP ' + ip : '') + (ua ? ' · ' + ua : ''); }
-function alertAdmin(req, text) { try { if (process.env.TELEGRAM_CHAT_ID) portal.tg.send(process.env.TELEGRAM_CHAT_ID, text + '\n' + clientInfo(req) + '\n' + new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }) + '\nЕсли это были не вы — откройте «Работа → Настройки → Безопасность» и нажмите «Выйти на всех устройствах», смените пароль и кодовое слово.').catch(() => {}); } catch {} }
 const codeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много попыток. Попробуйте позже.' } });
-app.post('/api/login/code', codeLimiter, (req, res) => {
-  if (secondKeyLocked()) return res.status(429).json({ ok: false, error: 'Вход администратора временно заблокирован после неверных попыток. Попробуйте через 30 минут.' });
-  const t = req.cookies && req.cookies.auth2, s = t ? verifySession(t) : null;
-  if (!s || s.role !== 'pending2') return res.status(401).json({ ok: false, error: 'Сначала введите логин и пароль' });
-  const st = portal.store.load().settings || {}, code = String(req.body?.code || '');
-  if (!st.adminCodeHash || !portal.verifyHash(code.trim().toLowerCase(), st.adminCodeHash)) {
-    secondKey.fails++; portal.log(req, 'login_fail', { contact: 'admin: кодовое слово' });
-    if (secondKey.fails >= 5) { secondKey.until = Date.now() + 30 * 60 * 1000; secondKey.fails = 0; res.clearCookie('auth2', { path: '/api/login' }); alertAdmin(req, '🚨 Кто-то знает пароль администратора, но 5 раз ошибся в кодовом слове. Вход заблокирован на 30 минут.'); return res.status(429).json({ ok: false, error: 'Вход администратора заблокирован на 30 минут.' }); }
-    if (secondKey.fails === 2) alertAdmin(req, '⚠️ Неверное кодовое слово при входе администратора');
-    return res.status(401).json({ ok: false, error: 'Неверное кодовое слово' });
-  }
-  secondKey.fails = 0; res.clearCookie('auth2', { path: '/api/login' });
-  const payload = { role: 'admin', name: 'Администратор', sv: st.adminSv || 0 };
-  const ttl = s.remember ? 7 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
+app.post('/api/login/code', codeLimiter, (req, res) => GUARD.checkCode(req, res, remember => {
+  const payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 };
+  const ttl = remember ? 7 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
   res.cookie('auth', signSession(payload, Date.now(), ttl), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: ttl, path: '/' });
   portal.log(req, 'login', { role: 'admin', name: 'Администратор', result: 'с кодовым словом' });
-  alertAdmin(req, '🔐 Вход администратора на сайт (пароль + кодовое слово)');
-  res.json({ ok: true, role: 'admin', name: payload.name });
-});
+}));
+app.get('/api/security/guard', (req, res) => { if (portal.roleOf(req).role !== 'admin') return res.status(401).json({ ok: false }); res.json(Object.assign({ ok: true }, GUARD.status())); });
 const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много регистраций. Попробуйте позже.' } });
 app.post('/api/register', registerLimiter, async (req,res) => {
   const b = req.body || {};
