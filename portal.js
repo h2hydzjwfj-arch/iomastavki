@@ -400,7 +400,7 @@ function setup(app, opts) {
   const SITE0 = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
   REM = require('./reminders').setup(app, { store, admin, upload, tg, fileText: require('./robot').fileText });
   if (process.env.NODE_ENV !== 'test') { setTimeout(() => REM.tgTick().catch(() => {}), 90e3).unref(); setInterval(() => REM.tgTick().catch(() => {}), 15 * 60e3).unref(); }
-  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE: SITE0, publicShipment, tg, docText: require('./robot').fileText, keepFile, rates: opts.rates, disloc: t => opts.disloc ? opts.disloc(t) : null });
+  const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE: SITE0, publicShipment, tg, docText: require('./robot').fileText, keepFile, rates: opts.rates, ratesOn: opts.ratesOn, disloc: t => opts.disloc ? opts.disloc(t) : null });
 
   const mail = opts.mail || mailer();
   const SITE = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');

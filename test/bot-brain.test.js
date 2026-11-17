@@ -56,3 +56,19 @@ test('указание без «Запомни» сохраняется в па�
   assert.match(q[0].content, /Рома/);
   assert.match(q[0].content, /ВЫУЧЕНО ОТ АДМИНИСТРАТОРА[\s\S]*курсы ЦБ на сегодня/);
 });
+
+test('курс на прошлую дату: дата не путается с суммой', async () => {
+  const db = { settings: {}, users: [], shipments: [], deals: [] }; process.env.TELEGRAM_CHAT_ID = '100';
+  const asked = [];
+  const B = require('../tgbot').make({ store: { load: () => db, save: () => {} }, ai: { enabled: () => false }, tg: null,
+    rates: async () => ({ date: '17.11.2026', rates: { USD: 82, CNY: 12, EUR: 91 } }),
+    ratesOn: async d => { asked.push(d.toISOString().slice(0, 10)); return { date: '12.12.2020', rates: { USD: 73.5, CNY: 11.2456, EUR: 89.1 } }; } });
+  const say = text => B.handle({ chat: { id: 100 }, text });
+  let r = await say('какой курс был 12.12.2020 юаня к рублю');
+  assert.deepStrictEqual(asked, ['2020-12-12']);
+  assert.match(r.text, /^Рома, курс ЦБ РФ на 12\.12\.2020:/);
+  assert.match(r.text, /1 CNY = 11\.2456 ₽/);
+  assert.doesNotMatch(r.text, /12,20 CNY/);
+  r = await say('200 юаней в рубли по курсу на 12 декабря 2020');
+  assert.match(r.text, /200 CNY = 2 249,12 ₽/);
+});

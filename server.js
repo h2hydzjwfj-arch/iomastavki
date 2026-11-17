@@ -57,7 +57,7 @@ function bestRate({ from, to, mode, distance, container }) {
   return m[0] || null;
 }
 const AI_CHAIN = require('./ai-providers').make({ openai: async (input, o = {}) => { const out = await responsesRequest({ key: process.env.OPENAI_API_KEY, preferred: process.env.OPENAI_MODEL, input, max_output_tokens: o.maxTokens || 8000, timeoutMs: o.timeoutMs || 120000 }); if (out.error) throw Object.assign(new Error(out.error.error || 'AI error'), { status: out.error.status }); return responseText(out.d); } });
-const portal = require('./portal').setup(app, { disloc: x => OPS ? OPS.applyDisloc(x) : null, guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
+const portal = require('./portal').setup(app, { disloc: x => OPS ? OPS.applyDisloc(x) : null, guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), ratesOn: d => cbrRatesOn(d), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
   agents: () => { try { const r = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agents.json'), 'utf8')); return Array.isArray(r) && r.length ? r : BUILTIN_AGENTS; } catch { return BUILTIN_AGENTS; } },
   // ИИ для разбора инвойсов и упаковочных листов (если задан OPENAI_API_KEY)
   // ИИ: цепочка нейросетей (OpenAI → Claude → Gemini → DeepSeek …) — если у одной кончился лимит, отвечает следующая
@@ -344,6 +344,18 @@ async function cbrRatesToday() {
   if (!data) { try { const j = JSON.parse(await fetchText('https://www.cbr-xml-daily.ru/daily_json.js')); const rates = {}; for (const k of Object.keys(CBR_IDS)) { const x = j.Valute && j.Valute[k]; const ahead = String(j.Date).slice(0, 10) > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); if (x && (ahead ? x.Previous : x.Value)) rates[k] = +((ahead ? x.Previous : x.Value) / (x.Nominal || 1)).toFixed(4); } if (rates.USD) { const d = new Date(String(j.Date).slice(0, 10) > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10) ? j.PreviousDate : j.Date); data = { date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, rates }; } } catch {} }
   if (data) cbrToday = { at: Date.now(), data };
   return data || (cbrToday.data || { date: '', rates: {} });
+}
+// Курс ЦБ на любую прошедшую дату (для бота: «какой курс был 12.12.2020»). ЦБ отдаёт последний установленный на эту дату.
+const cbrPast = new Map();
+async function cbrRatesOn(day) {
+  const key = cbrDate(day); if (cbrPast.has(key)) return cbrPast.get(key);
+  try {
+    const xml = await fetchText('https://www.cbr.ru/scripts/XML_daily.asp?date_req=' + key), p = parseCbrDaily(xml);
+    if (!p.items.USD) return null;
+    const rates = {}; for (const k of Object.keys(p.items)) rates[k] = p.items[k].value;
+    const dm = xml.match(/Date="(\d{2})\.(\d{2})\.(\d{4})"/), data = { date: dm ? dm[1] + '.' + dm[2] + '.' + dm[3] : key.replace(/\//g, '.'), rates };
+    if (cbrPast.size > 500) cbrPast.clear(); cbrPast.set(key, data); return data;
+  } catch { return null; }
 }
 app.get('/api/currency', async (req,res) => {
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);

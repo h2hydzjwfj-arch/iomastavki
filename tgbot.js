@@ -30,7 +30,7 @@ const RX = {
 };
 
 function make(o) {
-  const { store, ai, crm2, SITE, publicShipment, tg, docText, rates } = o;
+  const { store, ai, crm2, SITE, publicShipment, tg, docText, rates, ratesOn } = o;
   const K = KN.make(store);
   // вид ответа по таможенным платежам — Рома задал образцом в чате; кладём в память один раз (при первом сообщении, когда база уже загружена)
   let seededOnce = false;
@@ -157,6 +157,34 @@ function make(o) {
     if (!from) return null; if (!to) to = from === 'RUB' ? null : 'RUB';
     return { amount, from, to };
   }
+  // дата в вопросе: «12.12.2020», «12/12/20», «12 декабря 2020», «вчера», «позавчера»
+  const MONTHS = ['январ', 'феврал', 'март', 'апрел', 'ма[йя]', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
+  function parseDate(text) {
+    const t = String(text || '').toLowerCase(), msk = new Date(Date.now() + 3 * 3600e3);
+    const mk = (d, m, y) => { if (y < 100) y += 2000; const x = new Date(Date.UTC(y, m - 1, d)); return x.getUTCDate() === d && x.getUTCMonth() === m - 1 && y >= 1992 ? x : null; };
+    let m = t.match(/(?<![\d.])(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?![\d.])/); if (m) return { day: mk(+m[1], +m[2], +m[3]), raw: m[0] };
+    m = t.match(new RegExp('(\\d{1,2})\\s+(' + MONTHS.join('|') + ')\\S*\\s+(\\d{4})')); if (m) return { day: mk(+m[1], MONTHS.findIndex(x => new RegExp('^' + x).test(m[2])) + 1, +m[3]), raw: m[0] };
+    if (/позавчера/.test(t)) return { day: new Date(Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() - 2)), raw: 'позавчера' };
+    if (/вчера/.test(t)) return { day: new Date(Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() - 1)), raw: 'вчера' };
+    return null;
+  }
+  const RATE_Q = /курс|сколько стоил|почём|почем|стоимость (доллар|юан|евро)/i;
+  async function rateOn(dt, amountQ, name, role) {
+    const head = name ? name + ', ' : '';
+    if (!dt.day) return head + 'не понял дату. Напиши так: 12.12.2020.';
+    if (dt.day.getTime() > Date.now() + 864e5) return head + 'на будущую дату курса ещё нет — ЦБ устанавливает его накануне.';
+    let r = null; try { r = ratesOn ? await Promise.race([ratesOn(dt.day), new Promise(ok => setTimeout(() => ok(null), 8000))]) : null; } catch {}
+    const R = r && r.rates || {}; if (!R.USD) return head + 'не получилось взять курс ЦБ на эту дату — попробуй через минуту.';
+    const rub = c => c === 'RUB' ? 1 : Number(R[c]) || 0;
+    const p2 = n => String(n).padStart(2, '0'), asked = p2(dt.day.getUTCDate()) + '.' + p2(dt.day.getUTCMonth() + 1) + '.' + dt.day.getUTCFullYear();
+    const note = r.date && r.date !== asked ? ' (действовал на ' + asked + ' — в тот день ЦБ новый курс не устанавливал)' : '';
+    let out = (name ? name + ', курс' : 'Курс') + ' ЦБ РФ на ' + r.date + note + ':\n\n' + ['CNY', 'USD', 'EUR'].filter(c => rub(c)).map(c => '1 ' + c + ' = ' + r4(rub(c)) + ' ₽').join('\n');
+    if (amountQ && rub(amountQ.from)) {
+      const targets = amountQ.to ? [amountQ.to] : ['RUB'];
+      out += '\n\n' + targets.map(c => whole(amountQ.amount, amountQ.from) + ' = ' + amt(amountQ.amount * rub(amountQ.from) / rub(c), c)).join('\n');
+    }
+    return out;
+  }
   // вид ответа задал администратор: «Рома, пересчитываю: 285 USD × 77.2264 ₽ = …  Итог: ~…  💱 Курс ЦБ РФ на …»
   const r4 = v => Number(v).toFixed(4);
   const amt = (v, c) => Number(v).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u00a0/g, ' ') + ' ' + (c === 'RUB' ? '₽' : c);
@@ -224,6 +252,10 @@ function make(o) {
       return R(a && a.length < 400 ? a : AS.smallFallback(text, nm));
     }
     if (!isTeach && !hasFile) {
+      const dt = parseDate(text);
+      if (dt && (RATE_Q.test(text) || parseFx(text.replace(dt.raw, ' ')))) return R(await rateOn(dt, parseFx(text.replace(dt.raw, ' ')), nm, role));
+      // «курс юаня», «какой сейчас курс доллара» — без суммы и даты: курсы ЦБ на сегодня
+      if (/^(\S+\s+){0,4}курс\S*(\s+\S+){0,4}\??$/i.test(text) && /(юан|cny|доллар|usd|евро|eur|цб|валют|сегодня|сейчас)/i.test(text) && !parseFx(text) && !(role === 'admin' && AS.isCue(text))) { const ms = new Date(Date.now() + 3 * 3600e3); return R(await rateOn({ day: new Date(Date.UTC(ms.getUTCFullYear(), ms.getUTCMonth(), ms.getUTCDate())), raw: '' }, null, nm, role)); }
       const fx = parseFx(text); if (fx && /(курс|в рубл|в руб|в юан|в доллар|в евро|перевед|сколько|=|→|->)/i.test(text) || (fx && text.length < 40)) return R(await fxAnswer(fx, nm, role));
       if (TNVED_RX.test(text) && !/^\s*\d{10}\s*$/.test(text)) return R(await tnvedAnswer(text, role));
     }
