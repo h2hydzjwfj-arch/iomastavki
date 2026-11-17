@@ -81,6 +81,7 @@
       + (s.found.length ? '<section><h4>Что уже найдено</h4><div class="ea-facts">' + s.found.map(function (f) { return factRow(f.key, Object.assign({ label: f.label }, c.facts[f.key])); }).join('') + '</div></section>' : '')
       + (facts.length ? '<section><h4>Чего не хватает</h4><div class="ea-miss">' + facts.map(function (m) { return '<label class="cx-f"><span>' + esc(m.label) + '</span><input data-fill="' + m.key + '" placeholder="Введите, если знаете"></label>'; }).join('') + '</div><p class="ea-hint">Или загрузите документ — помощник найдёт сам.</p></section>' : '')
       + (checks.length ? '<section class="ea-warn">' + checks.map(function (m) { return '<p>' + esc(m.label) + '</p>'; }).join('') + '</section>' : '')
+      + (s.template ? '<section><h4>Письмо клиенту</h4><pre class="ea-tpl">' + esc(s.template) + '</pre><button type="button" class="cx-btn ghost" data-tplcopy>Копировать</button></section>' : '')
       + (s.where.length ? '<section><h4>Где найти</h4><ul>' + s.where.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></section>' : '')
       + (s.docs.length ? '<section><h4>Что можно приложить</h4><p class="ea-docs">' + s.docs.map(esc).join(' · ') + '</p></section>' : '')
       + '<div class="ea-act"><button type="button" class="cx-btn primary" data-done>Выполнено</button><button type="button" class="cx-btn ghost" data-help>Нужна помощь</button>' + (!s.critical ? '<button type="button" class="cx-link" data-skip>Пропустить с причиной</button>' : '') + '</div>'
@@ -140,6 +141,7 @@
   }
   document.addEventListener('click', function (e) {
     if (!root || !root.contains(e.target)) return;
+    var cp = e.target.closest('[data-tplcopy]'); if (cp) { var pre = cp.parentNode.querySelector('.ea-tpl'); try { navigator.clipboard.writeText(pre.textContent).then(function () { toast('Письмо скопировано'); }); } catch (er) { toast('Выделите текст и скопируйте', 'err'); } return; }
     var t = e.target.closest('[data-a],[data-open],[data-f],[data-done],[data-help],[data-skip],[data-confirm],[data-edit],[data-reopen]'); if (!t) return;
     var a = t.dataset.a;
     if (a === 'new') return create();

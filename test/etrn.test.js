@@ -57,7 +57,7 @@ test('ЭТрН: перевозка → документы → сведения �
   assert.strictEqual(r.current, 'scheme');
   const blocked = await h.call('POST', '/api/etrn/cases/' + id + '/steps/scheme', { action: 'done' });
   assert.strictEqual(blocked.code, 409); assert.match(blocked.out.error, /не хватает/);
-  r = (await h.call('PUT', '/api/etrn/cases/' + id + '/answers', { scheme: 'intl_split', transport: 'hired', exception: 'none', possession: 'yes' })).out;
+  r = (await h.call('PUT', '/api/etrn/cases/' + id + '/answers', { scheme: 'intl_split', transport: 'hired', hazard: 'no', exception: 'none', possession: 'yes' })).out;
   const etrn = r.decisions.find(x => x.key === 'etrn');
   assert.match(etrn.value, /^Да — на внутреннее плечо/); assert.match(etrn.basis, /самостоятельная ЭТрН/);
   assert.match(r.decisions.find(x => x.key === 'cmr').value, /^Да/);
@@ -103,4 +103,22 @@ test('PDF: текст с кириллицей (шрифты с ToUnicode, ASCII8
     assert.match(t, /ДОГОВОР ТРАНСПОРТНОЙ ЭКСПЕДИЦИИ|УПАКОВОЧНЫЙ ЛИСТ/);
     assert.match(t, /11 000 кг/);
   }
+});
+
+test('ЭТрН: ЖД-контейнер до Питера, вывоз нанятой машиной, опасный груз — ЭТрН на вывоз, ДОПОГ, письмо клиенту', () => {
+  const { decide, plan, docType } = require('../etrn-assist');
+  const c = { mode: 'rail', files: [], steps: {}, answers: { contract: 'teo', scheme: 'container_lastmile', transport: 'hired', hazard: 'yes', exception: 'none', possession: 'yes' },
+    facts: { container_no: { value: 'TGHU1234567' }, arrival_point: { value: 'ст. Шушары' }, eta: { value: '23–25 ноября' }, un_number: { value: '1263' }, hazard_class: { value: '3, II' } } };
+  const D = decide(c);
+  assert.match(D.find(x => x.key === 'etrn').value, /^Да — на вывоз/);
+  assert.match(D.find(x => x.key === 'cmr').value, /^Нет/);
+  assert.ok(D.find(x => x.key === 'adr'));
+  assert.ok(D.find(x => x.key === 'ezz'));
+  const S = plan(c, D), arr = S.find(s => s.id === 'arrival');
+  assert.ok(arr && S.find(s => s.id === 'hazard'));
+  const t = arr.template(c); assert.match(t, /TGHU1234567/); assert.match(t, /Шушары/); assert.match(t, /ДОПОГ/); assert.match(t, /UN 1263/);
+  assert.ok(!S.find(s => s.id === 'docs').docs.some(d => /Инвойс/.test(d)));
+  assert.strictEqual(docType('dislocation.pdf', 'Дислокация контейнеров на 17.11'), 'disloc');
+  assert.strictEqual(docType('smgs.pdf', 'Накладная СМГС'), 'smgs');
+  assert.strictEqual(docType('sds.pdf', 'Safety Data Sheet'), 'msds');
 });

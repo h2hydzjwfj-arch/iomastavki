@@ -1015,3 +1015,4 @@ html:root body .ea .cx-btn.ghost:not(#_){border-radius:999px}
 .cx-2fa-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--m-line,#F0F0F0);font-size:14px}
 .cx-2fa-row:first-of-type{border-top:0}.cx-2fa-row b{font-weight:500}
 .cx-2fa-f{display:flex;flex-direction:column;gap:12px}
+.ea-tpl{white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.55;background:#FBF3EF;border:1px solid #F0DCD2;border-radius:12px;padding:14px 16px;margin:0 0 10px}
