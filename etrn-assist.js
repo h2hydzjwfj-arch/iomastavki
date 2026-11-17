@@ -32,7 +32,7 @@ const DOC_TYPES = {
   teo: 'Договор транспортной экспедиции', carriage: 'Договор перевозки', request: 'Заявка на перевозку', epe: 'Поручение экспедитору',
   invoice: 'Инвойс', packing: 'Упаковочный лист', cmr: 'CMR', upd: 'УПД / ТОРГ-12 / накладная', specification: 'Спецификация',
   power: 'Доверенность', driver: 'Документы водителя / ТС', act: 'Акт',
-  booking: 'Подтверждение бронирования', smgs: 'ЖД-накладная СМГС', bl: 'Коносамент', disloc: 'Дислокация контейнера', msds: 'Паспорт безопасности (MSDS)', other: 'Другой документ'
+  etrn: 'Транспортная накладная (ЭТрН)', booking: 'Подтверждение бронирования', smgs: 'ЖД-накладная СМГС', bl: 'Коносамент', disloc: 'Дислокация контейнера', msds: 'Паспорт безопасности (MSDS)', other: 'Другой документ'
 };
 // вопросы, без ответа на которые роли и комплект не определить (не угадываем)
 const QUESTIONS = {
@@ -49,9 +49,10 @@ const QUESTIONS = {
 const norm = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
 const numOf = s => { const m = String(s).replace(/ /g, ' ').match(/\d[\d\s]*(?:[.,]\d+)?/); return m ? Number(m[0].replace(/\s/g, '').replace(',', '.')) : null; };
 function docType(name, text) {
-  const t = (name + '\n' + text.slice(0, 4000)).toLowerCase();
+  const t = (name + '\n' + text.slice(0, 4000)).toLowerCase().replace(/[ \t\u00a0]+/g, ' ');
+  const kf = konturKind(text); if (kf) return kf;
   if (/транспортн\S* экспедиц|экспедиционн/.test(t) && /договор/.test(t)) return 'teo';
-  if (/поручени\S* экспедитор/.test(t)) return 'epe';
+  if (/поручени\S*\s+экспедитор/.test(t)) return 'epe';
   if (/договор\S*\s+(\S+\s+)?перевозк/.test(t)) return 'carriage';
   if (/заявк\S*.{0,40}перевозк|заказ[- ]заявк/.test(t)) return 'request';
   if (/паспорт\S* безопасност|safety data sheet|\bmsds\b|\bsds\b/.test(t)) return 'msds';
@@ -69,10 +70,92 @@ function docType(name, text) {
   if (/\bакт\b/.test(t)) return 'act';
   return 'other';
 }
+// ---------- печатные формы Контур.Логистики (Apache FOP): ЭТрН, поручение экспедитору, заявка ----------
+// Только разбор полей по подписям формы; ничего не храним сверх фактов перевозки.
+function konturKind(text) {
+  const h = String(text || '').slice(0, 6000).replace(/[ \t ]+/g, ' ');
+  if (/ТРАНСПОРТНАЯ НАКЛАДНАЯ \(ФОРМА\)|Транспортная накладная Заказ \(заявка\)/.test(h)) return 'etrn';
+  if (/Электронное поручение экспедитору/i.test(h)) return 'epe';
+  if (/Заявка на перевозку грузов автомобильным транспортом/i.test(h)) return 'request';
+  return null;
+}
+const KF_NOISE = /^(Передан через оператора|Документ подписан и передан|Страница \d+ из \d+$|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{20,}$|\d{2}\.\d{2}\.\d{4} \d{2}:\d{2} GMT|—$)/i;
+const kfLines = text => String(text).split('\n').map(l => l.replace(/[ \t ]+/g, ' ').trim()).filter(l => l && !KF_NOISE.test(l));
+const kfNum = s => { if (s == null) return null; let x = String(s).replace(/[\s ]/g, ''); if (/,/.test(x) && /\./.test(x)) x = x.replace(/,/g, ''); else x = x.replace(',', '.'); const n = parseFloat(x); return isFinite(n) ? n : null; };
+const ORG_RE = /((?:ООО|АО|ПАО|ЗАО|ОАО|Общество с ограниченной ответственностью|Акционерное общество|Публичное акционерное общество)\s*[«"“][^»"”]{1,90}[»"”]+|(?:ИП|Индивидуальный предприниматель)\s+[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+|\s+[А-ЯЁ]\.\s*[А-ЯЁ]\.?){0,2})[^]{0,40}?ИНН\s*:?\s*(\d{10,12})/g;
+const orgsIn = s => [...String(s).replace(/\s+/g, ' ').matchAll(ORG_RE)].map(m => ({ name: norm(m[1]).replace(/^Общество с ограниченной ответственностью\s*/, 'ООО ').replace(/^Акционерное общество\s*/, 'АО '), inn: m[2] }));
+const between = (L, from, to) => { const i = L.findIndex(l => from.test(l)); if (i < 0) return null; const out = []; for (let j = i + 1; j < L.length && !(to && to.test(L[j])); j++) out.push(L[j]); return { head: L[i], lines: out }; };
+const dropFias = s => norm(s).replace(/идентификатор\s+\S+:\s*[0-9a-f-]{20,},?\s*/gi, '');
+function kfCaptions(L) { // ЭТрН: значение стоит над подписью «(…)»
+  const out = []; let buf = [];
+  const depth = s => (s.match(/\(/g) || []).length - (s.match(/\)/g) || []).length;
+  // продолжение подписи: перенос по дефису, строчная буква или «…)» без своей открывающей скобки; «1) Т…» — уже значение
+  const contCap = (cap, nx) => !/^\d+\)/.test(nx) && (/-$/.test(cap) || /^[а-яё]/.test(nx) || (nx.indexOf(')') >= 0 && (nx.indexOf('(') < 0 || nx.indexOf(')') < nx.indexOf('('))));
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i];
+    if (l.startsWith('(')) { let cap = l, n = 0; while (depth(cap) > 0 && i + 1 < L.length && n++ < 6 && contCap(cap, L[i + 1])) { i++; cap = /-$/.test(cap) ? cap.slice(0, -1) + L[i] : cap + ' ' + L[i]; } out.push({ cap: cap.toLowerCase(), val: buf }); buf = []; }
+    else if (/^\d{1,2}[аa]?\.\s/.test(l)) buf = [];
+    else buf.push(l);
+  }
+  return out;
+}
+function konturForm(type, text, set) {
+  const L = kfLines(text), flat = L.join('\n');
+  const org = (role, list, i) => { const o = list[i]; if (o) { set(role + '_name', o.name); set(role + '_inn', o.inn); } };
+  const cont = [...new Set((flat.replace(/-\n/g, '').match(/\b[A-Z]{3}[UJZ]\s?\d{6}\s?\d\b/g) || []).map(x => x.replace(/\s/g, '')))];
+  if (cont.length) set('container_no', cont.join(', '));
+  if (type === 'etrn') {
+    for (const { cap, val } of kfCaptions(L)) {
+      const v = norm(val.join(' ')), last = val[val.length - 1] || '';
+      if (/идентифицировать грузоотправител/.test(cap)) org('shipper', orgsIn(v), 0);
+      else if (/идентифицировать заказчика услуг/.test(cap)) org('client', orgsIn(v), 0);
+      else if (/идентифицировать грузополучател/.test(cap)) org('consignee', orgsIn(v), 0);
+      else if (/идентифицировать перевозчик/.test(cap)) org('carrier', orgsIn(v), 0);
+      else if (/идентифицировать водител/.test(cap)) { const m = v.match(/^([А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+)?)/); if (m) set('driver_name', m[1]); const d = v.match(/:\s*(\d{2}\s?\d{2}\s?\d{6})\b/); if (d) set('driver_license', d[1]); }
+      else if (/адрес места доставки/.test(cap)) set('unloading_address', v);
+      else if (/^\(адрес места погрузки/.test(cap)) set('loading_address', v);
+      else if (/^\(адрес места выгрузки/.test(cap)) set('unloading_address', v);
+      else if (/подачи транспортного средства под погрузку/.test(cap)) set('loading_date', last);
+      else if (/подачи транспортного средства под выгрузку/.test(cap) || /^\(маршрут перевозки, дата и время/.test(cap)) set('unloading_date', last);
+      else if (/регистрационный номер транспортного средства/.test(cap)) { const p = val.map(x => x.replace(/^\d\)\s*/, '')).filter(Boolean); if (p[0]) set('vehicle_plate', p[0]); if (p[1]) set('trailer_plate', p[1]); }
+      else if (/^\(тип, марка, грузоподъемность/.test(cap)) { const m = v.match(/^1\)\s*([^,]+,\s*[^,]+)/); if (m) set('vehicle_model', m[1]); }
+      else if (/количество грузовых мест/.test(cap)) { const m = last.match(/^(\d+)/); if (m) set('cargo_places', +m[1]); }
+      else if (/масса нетто \(брутто\)/.test(cap)) { const m = last.match(/([\d.,\s]+)\/\s*([\d.,\s]+)/); if (m) { set('net_kg', kfNum(m[1])); set('gross_kg', kfNum(m[2])); } }
+      else if (/масса груза брутто в килограммах и метод/.test(cap)) { const m = v.match(/^([\d\s.,]+)/); if (m) set('gross_kg', kfNum(m[1])); }
+      else if (/договора на выполнение услуг по организации перевозки/.test(cap)) { const m = v.match(/№\s*(\S+)\s+от\s+(\d{2}\.\d{2}\.\d{4})/); if (m) set('teo_contract', '№ ' + m[1] + ' от ' + m[2]); }
+      else if (/^\(объявленная стоимость/.test(cap) && v) set('cargo_value', v);
+    }
+    // отметка «Грузоотправитель является экспедитором»
+    if (/является экспедитором\s*\n\s*V\b/.test(flat)) set.copy('shipper', 'forwarder');
+  }
+  if (type === 'epe') {
+    const m = flat.match(/Договор транспортной экспедиции[^\n№]{0,40}№\s*(\S+)\s+от\s+(\d{2}\.\d{2}\.\d{4})/); if (m) set('teo_contract', '№ ' + m[1] + ' от ' + m[2]);
+    const cf = between(L, /^Клиент\s.*Экспедитор/, /^Сведения о грузе/); if (cf) { const o = orgsIn(cf.lines.join(' ')); org('client', o, 0); org('forwarder', o, 1); }
+    const sc = between(L, /^Грузоотправитель\s.*Грузополучатель/, /^(Готовность груза|Адрес приема груза)/); if (sc) { const o = orgsIn(sc.head.replace(/^.*?Грузополучатель/, '') + ' ' + sc.lines.join(' ')); org('shipper', o, 0); org('consignee', o, 1); }
+    const la = between(L, /^Адрес приема груза/, /^Адрес пункта назначения/); if (la) set('loading_address', dropFias(la.lines.join(' ')));
+    const ua = between(L, /^Адрес пункта назначения/, /^(Уведомлени|Сведения о транспорте|Описание груза)/); if (ua) set('unloading_address', dropFias(ua.lines.join(' ')));
+    const ld = flat.match(/Готовность груза к отгрузке:\s*(\d{2}\.\d{2}\.\d{4})/); if (ld) set('loading_date', ld[1]);
+    const pl = flat.match(/Грузовых мест партии груза:\s*(\d+)/); if (pl) set('cargo_places', +pl[1]);
+    const w = flat.replace(/\n/g, ' ').match(/Вес нетто:\s*([\d\s]+(?:,\d+)?)\s*кг;\s*вес брутто:\s*([\d\s]+(?:,\d+)?)\s*кг/i); if (w) { set('net_kg', kfNum(w[1])); set('gross_kg', kfNum(w[2])); }
+    if (/отсутствует опасный груз/i.test(flat)) set('hazard', 'нет');
+  }
+  if (type === 'request' && konturKind(text) === 'request') {
+    const c = between(L, /^Договор об организации перевозки груза/, null); if (c && c.lines[0]) { const m = c.lines[0].match(/^(.+?)\s+от\s+(\d{2}\.\d{2}\.\d{4})/); if (m) set('carrier_contract', '№ ' + norm(m[1]) + ' от ' + m[2]); }
+    const sh = between(L, /^Грузоотправитель$/, /^Перевозчик$/); if (sh) org('shipper', orgsIn(sh.lines.join(' ')), 0);
+    const cr = between(L, /^Перевозчик$/, /^М\s?аршрут перевозки/); if (cr) org('carrier', orgsIn(cr.lines.join(' ')), 0);
+    const lo = between(L, /^\d+\s+Погрузка\s/, /^(Наименование организации-владельца|\d+\s+Выгрузка\s|Груз$)/); if (lo) set('loading_address', norm(lo.head.replace(/^\d+\s+Погрузка\s+/, '') + ' ' + lo.lines.join(' ')));
+    const un = between(L, /^\d+\s+Выгрузка\s/, /^(\d+|Груз)$/); if (un) set('unloading_address', norm(un.head.replace(/^\d+\s+Выгрузка\s+/, '') + ' ' + un.lines.join(' ')));
+    const pd = between(L, /^Подача транспортного средства/, /^Погрузка\/выгрузка/); if (pd) { const m = pd.lines.join(' ').match(/(\d{2}\.\d{2}\.\d{4})/); if (m) set('loading_date', m[1]); }
+    const g = flat.match(/Брутто:\s*(\d[\d\s]*(?:[.,]\d+)?)/); if (g) set('gross_kg', kfNum(g[1]));
+    const p = flat.replace(/\n/g, ' ').match(/количество грузовых мест:\s*(\d+)/i); if (p) set('cargo_places', +p[1]);
+  }
+}
 function rx(text, re) { const m = text.match(re); return m ? norm(m[m.length - 1]) : null; }
 function rulesExtract(type, text) {
   const f = {}, t = text.replace(/ /g, ' ');
   const set = (k, v) => { if (v != null && v !== '' && !f[k]) f[k] = { value: typeof v === 'number' ? v : norm(v).slice(0, 300) }; };
+  set.copy = (from, to) => { for (const x of ['_name', '_inn']) if (f[from + x] && !f[to + x]) f[to + x] = { value: f[from + x].value }; };
+  if (konturKind(text)) konturForm(type, text, set);
   const g = rx(t, /(?:масс\S*|вес)\s*брутто[^\d\n]{0,20}(\d[\d\s]*(?:[.,]\d+)?)/i) || rx(t, /gross\s*weight[^\d\n]{0,20}(\d[\d\s]*(?:[.,]\d+)?)/i); if (g) set('gross_kg', numOf(g));
   const n = rx(t, /нетто[^\d\n]{0,20}(\d[\d\s]*(?:[.,]\d+)?)/i) || rx(t, /net\s*weight[^\d\n]{0,20}(\d[\d\s]*(?:[.,]\d+)?)/i); if (n) set('net_kg', numOf(n));
   const v = rx(t, /(?:объ[её]м|volume|cbm)[^\d\n]{0,15}(\d+(?:[.,]\d+)?)\s*(?:м3|м³|cbm|m3)?/i); if (v) set('volume_m3', numOf(v));

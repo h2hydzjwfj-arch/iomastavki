@@ -47,7 +47,7 @@ function objects(buf) {
       const ds = start + si + body.slice(si).match(/stream\r?\n/)[0].length;
       let de = s.indexOf('endstream', ds); if (de < 0) de = end;
       let raw = buf.subarray(ds, de);
-      const lm = dict.match(/\/Length\s+(\d+)(?!\s+\d+\s+R)/); if (lm && +lm[1] <= raw.length) raw = raw.subarray(0, +lm[1]);
+      const lm = dict.match(/\/Length\s+(\d+)(?!\d)(?!\s+\d+\s+R)/); // «/Length 13 0 R» — косвенная длина, берём до endstream if (lm && +lm[1] <= raw.length) raw = raw.subarray(0, +lm[1]);
       stream = decodeStream(dict, raw);
     }
     if (!out.has(num)) out.set(num, { dict, stream });
@@ -128,7 +128,7 @@ function show(bytes, f) {
 }
 
 function content(s, names) {
-  let out = '', font = null, i = 0, stack = [], lastY = null;
+  let out = '', font = null, i = 0, stack = [], lastY = null, fs = 10, lastLen = 0;
   const nl = () => { if (out && !out.endsWith('\n')) out += '\n'; };
   while (i < s.length) {
     const c = s[i];
@@ -144,10 +144,14 @@ function content(s, names) {
     const tok = m[0]; i += tok.length;
     if (/^[-+.\d]/.test(tok)) { stack.push(+tok); continue; }
     switch (tok) {
-      case 'Tf': { const n = stack[stack.length - 2]; font = n && n.name ? names.get(n.name) || null : null; break; }
-      case 'Tj': case "'": case '"': { if (tok !== 'Tj') nl(); const t = stack[stack.length - 1]; if (t && t.b) out += show(t.b, font); break; }
-      case 'TJ': { const t = stack[stack.length - 1]; if (t && t.arr) for (const x of t.arr) { if (x && x.b) out += show(x.b, font); else if (typeof x === 'number' && x < -180) out += ' '; } break; }
-      case 'Td': case 'TD': { const ty = stack[stack.length - 1]; if (typeof ty === 'number' && Math.abs(ty) > 0.5) nl(); else if (out && !/\s$/.test(out)) out += ' '; break; }
+      case 'Tf': { const n = stack[stack.length - 2], z = stack[stack.length - 1]; font = n && n.name ? names.get(n.name) || null : null; if (typeof z === 'number' && z > 0) fs = z; break; }
+      case 'Tj': case "'": case '"': { if (tok !== 'Tj') nl(); const t = stack[stack.length - 1]; if (t && t.b) { const x = show(t.b, font); out += x; lastLen = x.length; } break; }
+      case 'TJ': { const t = stack[stack.length - 1]; lastLen = 0; if (t && t.arr) for (const x of t.arr) { if (x && x.b) { const y = show(x.b, font); out += y; lastLen += y.length; } else if (typeof x === 'number' && x < -180) out += ' '; } break; }
+      case 'Td': case 'TD': { const ty = stack[stack.length - 1], tx = stack[stack.length - 2];
+        if (typeof ty === 'number' && Math.abs(ty) > 0.5) nl();
+        // Apache FOP (Контур) ставит каждую букву отдельно: «7.4 0 Td <..> Tj» — это сдвиг на ширину буквы, не пробел
+        else if (out && !/\s$/.test(out) && !(typeof tx === 'number' && tx >= 0 && tx - lastLen * fs * 0.62 < fs * 0.25)) out += ' ';
+        break; }
       case 'Tm': { const y = stack[stack.length - 1]; if (typeof y === 'number') { if (lastY != null && Math.abs(y - lastY) > 0.5) nl(); else if (out && !/\s$/.test(out)) out += ' '; lastY = y; } break; }
       case 'T*': nl(); break;
       case 'ET': if (out && !/\s$/.test(out)) out += ' '; break;

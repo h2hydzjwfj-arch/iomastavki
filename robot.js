@@ -113,6 +113,8 @@ function dislocText(t, file) {
   const all = [t, rowsText, file && file.text].filter(Boolean).join('\n');
   if (!/\b[A-Z]{3}[UJZ]\s?\d{6}\s?\d\b/.test(all)) return '';
   if (!/дислок|км\b|km\b|расстоян|осталось|станци|прибыл/i.test(all)) return '';
+  // печатные формы Контура (ЭТрН, поручение, заявка) содержат номер контейнера, но это не дислокация
+  if (/ТРАНСПОРТНАЯ НАКЛАДНАЯ \(ФОРМА\)|поручение\s+экспедитору|Заявка на перевозку грузов/i.test(all) && !/дислок/i.test(all)) return '';
   return all.slice(0, 200000);
 }
 function rules(text, file, theme) {
