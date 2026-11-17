@@ -224,7 +224,7 @@ function setup(app, ctx) {
     const d = db(); const i = d.deals.findIndex(v => v.id === req.params.id); if (i < 0) return notFound(res);
     const x = d.deals[i];
     for (const f of x.files || []) { try { await store.delDoc('deal-' + x.id, f.id); } catch {} }
-    d.deals.splice(i, 1); d.tasks = d.tasks.filter(t => t.dealId !== x.id); d.calcDocs = (d.calcDocs || []).filter(v => v.dealId !== x.id);
+    d.deals.splice(i, 1); d.tasks = d.tasks.filter(t => t.dealId !== x.id); d.calcDocs = (d.calcDocs || []).filter(v => v.dealId !== x.id); if (d.etrnWorkflows) delete d.etrnWorkflows[x.id];
     store.save(d); res.json({ ok: true });
   });
 
