@@ -46,13 +46,14 @@
       cargo: { description:'', hsCode:'', weightKg:'', volumeM3:'', packages:'', dangerous:false, temperature:'', marks:'' },
       route: { mode:'multimodal', internationalMode:'road', origin:'', destination:'', internationalCarrier:'', russianRoad:true, russianFrom:'', russianTo:'', russianCarrier:'', internationalStatus:'planned', russianStatus:'planned' },
       custody: { ourCompanyTakesCargo:false, expeditorReceiptIssued:false, ourCompanyContractsCarrier:false },
+      epd: { operator:'', companyUKEP:false, employeeMCHD:false, driverAppReady:false },
       documents: {}, notes:'', updatedAt:''
     };
   }
   function mergeModel(src) {
     var m = emptyModel(); src = src || {};
     Object.keys(m).forEach(function (k) {
-      if (k === 'parties' || k === 'cargo' || k === 'route' || k === 'custody' || k === 'documents') m[k] = Object.assign({}, m[k], src[k] || {});
+      if (k === 'parties' || k === 'cargo' || k === 'route' || k === 'custody' || k === 'epd' || k === 'documents') m[k] = Object.assign({}, m[k], src[k] || {});
       else if (src[k] != null) m[k] = src[k];
     });
     return m;
@@ -126,6 +127,7 @@
       + field('Объём, м³', 'cargo.volumeM3', c.volumeM3, 'Кто предоставляет: поставщик из packing list или замеров.', {type:'number'})
       + field('Количество мест', 'cargo.packages', c.packages, 'Кто предоставляет: поставщик; сверить маркировку и упаковку.', {type:'number'})
       + field('Температурный режим', 'cargo.temperature', c.temperature, 'Если применимо: клиент / отправитель сообщает требования.')
+      + field('Опасный груз / специальные условия', 'cargo.dangerous', c.dangerous, 'Отметь, если есть опасный груз, ограничения или требуется SDS/MSDS.', {type:'checkbox'})
       + field('Маркировка и особые условия', 'cargo.marks', c.marks, 'Например, хрупкий груз, штабелирование, Честный знак, требования к креплению.', {type:'textarea'})
       + field('Маршрут / общий вид перевозки', 'route.mode', r.mode, 'Можно выбрать мультимодальную схему, если есть несколько плеч.', {type:'select',options:[['road','Авто'],['rail','ЖД'],['sea','Море'],['air','Авиа'],['multimodal','Мультимодальная']]})
       + field('Международный участок', 'route.internationalMode', r.internationalMode, 'Выбери транспорт международного плеча Китай → РФ.', {type:'select',options:[['road','Авто · CMR'],['rail','ЖД'],['sea','Море'],['air','Авиа'],['multimodal','Несколько видов транспорта']]})
@@ -152,6 +154,11 @@
       + field('Наша компания заключает договор с фактическим перевозчиком', 'custody.ourCompanyContractsCarrier', m.custody.ourCompanyContractsCarrier, 'Если договор / заказ-заявку подписывает другая сторона, отметку не ставь.', {type:'checkbox'})
       + '</div><h3 class="ew-subtitle">Предварительная карта ролей</h3><div class="ew-role-list">'
       + roleSummary().map(function (x) { return '<div class="ew-role"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></div>'; }).join('')
+      + '</div><h3 class="ew-subtitle">Готовность к ЭДО / ЭПД</h3><div class="ew-grid">'
+      + field('Оператор ИС ЭПД', 'epd.operator', m.epd.operator, 'Укажи фактически подключённого оператора. Контур.Диадок — пример из присланной инструкции, подключение не предполагается автоматически.', {type:'select',options:[['','Не выбран'],['kontur','Контур.Диадок'],['other','Другой оператор'],['none','Подключения пока нет']]})
+      + field('У организации есть действующая УКЭП', 'epd.companyUKEP', m.epd.companyUKEP, 'Проверь срок действия сертификата и полномочия владельца.', {type:'checkbox'})
+      + field('Сотруднику оформлена МЧД', 'epd.employeeMCHD', m.epd.employeeMCHD, 'Отметь, если сотрудник будет подписывать от имени организации и полномочия оформлены.', {type:'checkbox'})
+      + field('Водитель готов к работе в приложении оператора', 'epd.driverAppReady', m.epd.driverAppReady, 'Проверь приложение, вход и способ подтверждения приёма / сдачи груза.', {type:'checkbox'})
       + '</div><div class="ew-note"><b>Подписи и полномочия</b><p>Перед отправкой проверьте УКЭП организации, КЭП физлица и МЧД сотрудника, если он подписывает от имени организации. Водительский порядок подписания зависит от оператора и используемого приложения. Этот модуль не выпускает подписи и не отправляет документы в ГИС ЭПД.</p></div>';
   }
   function visibleDocs() {
@@ -179,7 +186,9 @@
       ['Указан клиент', !!m.parties.client],
       ['Указан фактический перевозчик', !!m.parties.carrier || !!m.route.russianCarrier || !!m.route.internationalCarrier],
       ['Заполнены данные о грузе', !!m.cargo.description],
-      ['Определён покупатель и импортёр', !!m.parties.buyer && !!m.parties.importer],
+      ['Определён покупатель и импортёр', !!(m.parties.buyer || (m.scenario==='our_contract' && m.ownCompany) || (m.scenario==='client_contract' && m.parties.client)) && !!(m.parties.importer || (m.scenario==='our_contract' && m.ownCompany) || (m.scenario==='client_contract' && m.parties.client))],
+      ['Выбран оператор ЭПД (если есть внутреннее автоплечо)', !m.route.russianRoad || !!m.epd.operator],
+      ['Проверена УКЭП организации (если оформляется ЭТрН)', !m.route.russianRoad || !!m.epd.companyUKEP],
       ['Проверены роли грузоотправителя и грузополучателя', !!m.parties.shipper && !!m.parties.consignee],
       ['Проверен статус документов', docs.length > 0 && done === docs.length],
       ['Уточнено российское автоплечо', !m.route.russianRoad || (!!m.route.russianFrom && !!m.route.russianTo && !!m.route.russianCarrier)]
@@ -212,12 +221,14 @@
     if (path === 'scenario') {
       state.model.scenario = val;
       if (val === 'our_contract') {
-        if (!state.model.parties.buyer) state.model.parties.buyer = ownName();
-        if (!state.model.parties.importer) state.model.parties.importer = ownName();
+        state.model.parties.buyer = ownName(); state.model.parties.importer = ownName();
       } else {
-        if (!state.model.parties.buyer) state.model.parties.buyer = state.model.parties.client;
-        if (!state.model.parties.importer) state.model.parties.importer = state.model.parties.client;
+        state.model.parties.buyer = state.model.parties.client; state.model.parties.importer = state.model.parties.client;
       }
+    } else if (path === 'parties.client' && state.model.scenario === 'client_contract') {
+      var oldClient = state.model.parties.client; setPath(state.model, path, val);
+      if (!state.model.parties.buyer || state.model.parties.buyer === oldClient) state.model.parties.buyer = val;
+      if (!state.model.parties.importer || state.model.parties.importer === oldClient) state.model.parties.importer = val;
     } else if (path === 'ownCompany') {
       state.model.ownCompany = val;
       if (state.model.scenario === 'our_contract') {
