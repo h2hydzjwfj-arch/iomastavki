@@ -221,6 +221,18 @@ const pub = c => ({ id: c.id, number: c.number, title: c.title, from: c.from, to
   files: c.files.map(f => ({ id: f.id, name: f.name, size: f.size, type: f.type, typeLabel: DOC_TYPES[f.type] || 'Документ', summary: f.summary || '', at: f.at, checked: !!f.checked, chars: f.chars || 0, via: f.via })),
   facts: Object.fromEntries(Object.entries(c.facts).map(([k, v]) => [k, Object.assign({ label: FACTS[k] }, v)])), answers: c.answers, history: c.history.slice(-80), chat: (c.chat || []).slice(-40) });
 
+// из руководства берём только подходящие разделы — чтобы бесплатные нейросети не упирались в лимит
+function guidePart(query, budget) {
+  budget = budget || 7000; if (!GUIDE) return '';
+  const parts = GUIDE.split(/\n(?=\d+(?:\.\d+)?\.\s|•\s)/).map(x => x.trim()).filter(Boolean);
+  const W = s => String(s).toLowerCase().replace(/ё/g, 'е').match(/[a-zа-я0-9]{4,}/g) || [];
+  const q = new Set(W(query).map(w => w.slice(0, 6)));
+  const scored = parts.map((p, i) => [W(p).reduce((n, w) => n + (q.has(w.slice(0, 6)) ? 1 : 0), 0) / Math.sqrt(p.length / 200 + 1), i, p]).sort((a, b) => b[0] - a[0]);
+  let used = 0; const pick = [];
+  for (const [, i, p] of scored) { if (used + p.length > budget) continue; pick.push([i, p]); used += p.length; }
+  return pick.sort((a, b) => a[0] - b[0]).map(x => x[1]).join('\n');
+}
+
 // ---------- сервер ----------
 function setup(app, o) {
   const { store, admin, upload, ai } = o;
@@ -371,7 +383,7 @@ function setup(app, o) {
       const ctx = { перевозка: { номер: c0.number, маршрут: (c0.from || '…') + ' → ' + (c0.to || '…'), вид: c0.mode }, документы: c0.files.map(f => (DOC_TYPES[f.type] || 'документ') + ': ' + f.name), сведения: Object.fromEntries(Object.entries(c0.facts).map(([k, x]) => [FACTS[k], x.value + ' (' + (x.status === 'auto' ? 'найдено автоматически' : 'подтверждено') + ', ' + ((x.source || {}).file || '') + ')'])), ответы: Object.fromEntries(Object.entries(c0.answers).map(([k, x]) => [QUESTIONS[k].q, (QUESTIONS[k].opts.find(o => o[0] === x) || [0, x])[1]])), решения: v.decisions.map(x => x.title + ': ' + x.value + ' — ' + x.basis + ' (уверенность ' + x.confidence + (x.review ? ', требуется проверка' : '') + ')'), текущий_шаг: step ? { название: step.title, зачем: step.why, не_хватает: step.missing.map(m => m.label), где_найти: step.where } : null };
       const sys = 'Ты — опытный специалист по транспортному документообороту (ЭПД, ЭТрН, ЭЗЗ, ЭПЭ, ЭЭР, CMR) и наставник логиста-новичка. Объясняй на примере ЭТОЙ перевозки, по-русски, просто и коротко, обычным текстом без markdown.\n'
         + 'Структура ответа, когда объясняешь шаг: «Почему сейчас» — что логист уже дал и что мы из этого поняли; «Зачем» — для чего это в оформлении; «Где найти» — 2–4 конкретных места; «Что сделать» — одно действие.\n'
-        + 'Опора: 140-ФЗ (ЭПД с 01.09.2026), Приказ Минтранса № 262 (8 бумажных исключений), инструкция «ЧЕК ЛИСТ ЭПД» и руководство Major Cargo Service. Не выдумывай нормы и даты. Роли не определяются оплатой или перепиской. Если данных не хватает — задай уточняющий вопрос, а не угадывай. Не утверждай, что документы отправлены или подписаны: этот инструмент ничего не отправляет. Ссылайся на раздел руководства, когда опираешься на него.\n\n=== РУКОВОДСТВО ПО ЭПД (от владельца) ===\n' + GUIDE.slice(0, 16000) + '\n\nДанные перевозки:\n' + JSON.stringify(ctx).slice(0, 12000);
+        + 'Опора: 140-ФЗ (ЭПД с 01.09.2026), Приказ Минтранса № 262 (8 бумажных исключений), инструкция «ЧЕК ЛИСТ ЭПД» и руководство Major Cargo Service. Не выдумывай нормы и даты. Роли не определяются оплатой или перепиской. Если данных не хватает — задай уточняющий вопрос, а не угадывай. Не утверждай, что документы отправлены или подписаны: этот инструмент ничего не отправляет. Ссылайся на раздел руководства, когда опираешься на него.\n\n=== РУКОВОДСТВО ПО ЭПД (от владельца) ===\n' + guidePart(q + ' ' + (step ? step.title + ' ' + step.why : '')) + '\n\nДанные перевозки:\n' + JSON.stringify(ctx).slice(0, 12000);
       const hist = (c0.chat || []).slice(-6).map(m => ({ role: m.from === 'bot' ? 'assistant' : 'user', content: m.text }));
       try { answer = String(await ai.run([{ role: 'system', content: sys }].concat(hist, [{ role: 'user', content: q }]), { maxTokens: 1300, timeoutMs: 45000 })).replace(/\*\*/g, '').replace(/^#+\s*/gm, '').trim(); } catch {}
     }
