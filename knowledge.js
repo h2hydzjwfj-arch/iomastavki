@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 let BRAIN = ''; try { BRAIN = fs.readFileSync(path.join(__dirname, 'ai-brain.md'), 'utf8'); } catch {}
+try { BRAIN += '\n\n' + fs.readFileSync(path.join(__dirname, 'kontur-etrn.md'), 'utf8'); } catch {} // ЭЗЗ, ЭПЭ, ЭР, ЭТрН в Контур.Логистике — только для админа и сотрудников
 // логика сайта по разделам — в ответ берём только нужные куски, чтобы не упираться в лимиты бесплатных нейросетей
 const SECTIONS = BRAIN.split(/\n(?=\S[^\n]{2,90}\n)/).map(s => s.trim()).filter(s => s.length > 40);
 
