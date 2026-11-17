@@ -47,7 +47,7 @@
     panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b><small data-ai>…</small></div><button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
       + '<div class="rb-log" aria-live="polite"></div>'
       + '<form class="rb-in"><div class="rb-file" hidden></div><textarea rows="2" placeholder="Спросите что угодно о сайте или пришлите файл: инвойс, КП, упаковочный"></textarea>'
-      + '<div class="rb-act"><label class="rb-att" title="Приложить файл: Excel, Word, текст' + '; PDF и фото — с ИИ">' + CLIP + '<input type="file" hidden accept=".xlsx,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp"></label><button type="button" class="rb-site">Правки сайта</button><button type="submit" class="rb-send" aria-label="Отправить">' + SEND + '</button></div></form>'
+      + '<div class="rb-act"><label class="rb-att" title="Приложить файл: Excel, Word, текст' + '; PDF и фото — с ИИ">' + CLIP + '<input type="file" hidden accept=".xlsx,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp"></label><button type="button" class="rb-site">Правки сайта</button><button type="button" class="rb-site rb-wl">Для Claude</button><button type="submit" class="rb-send" aria-label="Отправить">' + SEND + '</button></div></form>'
       + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div>';
     document.body.appendChild(panel);
     log = $('.rb-log', panel); ta = $('textarea', panel); fileIn = $('input[type=file]', panel);
@@ -57,6 +57,7 @@
     ta.addEventListener('input', grow);
     fileIn.addEventListener('change', function () { if (fileIn.files[0]) setFile(fileIn.files[0]); fileIn.value = ''; });
     $('.rb-site', panel).addEventListener('click', siteEdits);
+    $('.rb-wl', panel).addEventListener('click', wishes);
     ['dragenter', 'dragover'].forEach(function (ev) { panel.addEventListener(ev, function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); panel.classList.add('dropping'); } }); });
     ['dragleave', 'drop'].forEach(function (ev) { panel.addEventListener(ev, function (e) { if (ev === 'dragleave' && panel.contains(e.relatedTarget)) return; panel.classList.remove('dropping'); }); });
     panel.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) setFile(f); });
@@ -90,7 +91,7 @@
   function say(html, who) { var d = document.createElement('div'); d.className = 'rb-m ' + (who || 'bot'); d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function hello() {
     say('<p>Пришлите текст или файл — разложу по местам. Ничего не меняю без вашего «Применить».</p><div class="rb-ex">' + EX.map(function (x) { return '<button type="button" data-ex="' + esc(x) + '">' + esc(x.length > 58 ? x.slice(0, 56) + '…' : x) + '</button>'; }).join('') + '</div>'
-      + '<p class="rb-small">Отвечаю на вопросы, разбираю документы и КП, добавляю агентов и ставки. Учите меня: «Запомни: …» — это же будет знать бот в Telegram. «Что ты помнишь?» — список.</p>');
+      + '<p class="rb-small">Отвечаю на вопросы, разбираю документы и КП, добавляю агентов и ставки. Учите меня: «Запомни: …» — это же будет знать бот в Telegram. «Что ты помнишь?» — список.</p><p class="rb-small">Меняю сайт: тексты («Замени «…» на «…»») и вид («Сделай кнопку «Рассчитать» крупнее», «Скрой блок «…»»). Всё, что требует программирования, записываю в список «Для Claude».</p>');
   }
 
   function send() {
@@ -119,13 +120,16 @@
       : '<input id="' + id + '" data-k="' + k + '" value="' + esc(v == null ? '' : v) + '"' + (o.num ? ' inputmode="decimal"' : '') + '>';
     return '<label class="rb-f' + (o.wide ? ' w' : '') + '" for="' + id + '"><span>' + label + '</span>' + ctl + '</label>';
   }
-  var TITLE = { agent: 'Новый агент', agents: 'Список агентов', rates: 'КП агента → ставки', cargo: 'Груз → сделка в CRM', text: 'Текст на сайте', theme: 'Цвет сайта' };
+  var TITLE = { agent: 'Новый агент', agents: 'Список агентов', rates: 'КП агента → ставки', cargo: 'Груз → сделка в CRM', text: 'Текст на сайте', theme: 'Цвет сайта', style: 'Вид сайта', wish: 'Пожелание для Claude' };
+  var ICON2 = { style: '<path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"/>', wish: '<path d="M6 4h12v16l-6-4-6 4z"/>' };
   var ICON = { agent: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 20a8 8 0 0116 0"/>', agents: '<path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 19a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 6.5M18 13.5a6.5 6.5 0 013.5 5.5"/>', rates: '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>', cargo: '<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/>', text: '<path d="M4 6h16M4 12h10M4 18h7M17 14l3 3-3 3"/>', theme: '<path d="M12 3a9 9 0 100 18c1.1 0 1.6-.9 1.2-1.8-.5-1.1.2-2.2 1.4-2.2H17a4 4 0 004-4c0-5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.5" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>' };
   function card(it) {
     var d = it.data || {}, c = document.createElement('div'), h = '';
     c.className = 'rb-card'; c.dataset.kind = it.kind; c._it = it;
     var title = TITLE[it.kind] || it.kind; if (it.kind === 'agent' && it.exists) title = 'Агент уже есть — дополню контакты';
-    h += '<div class="rb-ch"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[it.kind] || '') + '</svg><b>' + title + '</b></div><div class="rb-fs">';
+    h += '<div class="rb-ch"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[it.kind] || ICON2[it.kind] || '') + '</svg><b>' + title + '</b></div><div class="rb-fs">';
+    if (it.kind === 'style') h += inp('target', 'Элемент — его текст на сайте', d.target, { wide: true }) + (d.selector ? inp('selector', 'Часть сайта', d.selector, { wide: true }) : '') + inp('css', 'Что поменять', d.css, { wide: true, area: 1 }) + (d.note ? '<p class="rb-small w">' + esc(d.note) + '</p>' : '') + '<p class="rb-found w" data-found></p>';
+    if (it.kind === 'wish') h += inp('text', 'Что доработать', d.text, { wide: true, area: 1 }) + '<p class="rb-small w">' + esc(d.why ? d.why + ' ' : '') + 'Сам это сделать не могу — запишу в список для Claude. Он заберёт весь список разом.</p>';
     if (it.kind === 'agent') h += inp('company', 'Компания', d.company, { wide: true }) + inp('contact', 'Контакт', d.contact) + inp('phone', 'Телефон', d.phone) + inp('email', 'Почта', d.email) + inp('wechat', 'WeChat', d.wechat) + inp('transport', 'Виды транспорта', d.transport, { wide: true }) + inp('notes', 'Заметка', d.notes, { wide: true });
     if (it.kind === 'cargo' && d.summary) h += '<div class="rb-sum w"><pre>' + esc(d.summary) + '</pre><button type="button" class="rb-copy" data-copy>Скопировать</button></div>';
     if (it.kind === 'cargo') h += inp('cargo', 'Груз', d.cargo, { wide: true }) + inp('from', 'Откуда', d.from) + inp('to', 'Куда', d.to) + inp('weight', 'Вес, кг', d.weight, { num: 1 }) + inp('volume', 'Объём, м³', d.volume, { num: 1 }) + inp('places', 'Мест', d.places, { num: 1 }) + inp('mode', 'Транспорт', d.mode || '', { opts: MODES }) + inp('dims', 'Габариты', d.dims, { wide: true }) + inp('note', 'Заметка', d.note, { wide: true });
@@ -140,6 +144,7 @@
     if (it.kind === 'agents') h += '<p class="rb-small w">В файле агентов: <b>' + (d.items || []).length + '</b>. Новые добавлю, у известных дополню пустые поля.</p><ul class="rb-list w">' + (d.items || []).slice(0, 8).map(function (a) { return '<li><b>' + esc(a.company) + '</b>' + esc([a.contact, a.email, a.transport].filter(Boolean).join(' · ')) + '</li>'; }).join('') + ((d.items || []).length > 8 ? '<li>…и ещё ' + ((d.items || []).length - 8) + '</li>' : '') + '</ul>';
     h += '</div><div class="rb-cb"><button type="button" class="rb-go" data-go>Применить</button><button type="button" class="rb-no" data-no>Убрать</button></div>';
     c.innerHTML = h;
+    if (it.kind === 'style') { var upd2 = function () { var tg = $('[data-k=target]', c), f = tg ? tg.value.trim() : '', n = f && window.IOMA_SITE ? window.IOMA_SITE.count(f) : 0, p = $('[data-found]', c); if (!f) { p.textContent = ''; return; } p.className = 'rb-found w ' + (n ? 'ok' : 'warn'); p.textContent = n ? 'Нашёл на этой странице: ' + n : 'На этой странице такого текста нет — возможно, он на другой странице'; }; upd2(); var tg2 = $('[data-k=target]', c); if (tg2) tg2.addEventListener('input', upd2); }
     if (it.kind === 'text') { var upd = function () { var f = $('[data-k=find]', c).value.trim(), n = f && window.IOMA_SITE ? window.IOMA_SITE.count(f) : 0, p = $('[data-found]', c); p.className = 'rb-found w ' + (n ? 'ok' : 'warn'); p.textContent = !f ? '' : n ? 'Нашёл на сайте: ' + n + ' ' + plural(n, 'место', 'места', 'мест') : 'Такого текста на сайте не вижу — проверьте написание (буквы, кавычки, ё).'; }; $('[data-k=find]', c).addEventListener('input', upd); upd(); }
     if (it.kind === 'theme' && !d.reset) { var col = $('[data-k=accent]', c), hx = $('[data-hex]', c), sw = function () { var a = col.value; $('[data-sw]', c).innerHTML = '<i style="background:' + a + '"></i><span>Кнопки, акценты, выделения</span>'; }; col.addEventListener('input', function () { hx.value = col.value.toUpperCase(); sw(); }); hx.addEventListener('input', function () { if (/^#[0-9a-f]{6}$/i.test(hx.value)) { col.value = hx.value; sw(); } }); sw(); }
     return c;
@@ -175,12 +180,31 @@
     var m = say('<p>Загружаю правки сайта…</p>');
     api('/api/robot').then(function (d) {
       var h = '<p><b>Правки сайта</b></p>';
-      if (!d.texts.length && !d.theme) h += '<p class="rb-small">Пока правок нет.</p>';
+      if (!d.texts.length && !d.theme && !(d.styles || []).length) h += '<p class="rb-small">Пока правок нет.</p>';
+      h += (d.styles || []).slice().reverse().map(function (t) { return '<div class="rb-edit"><span><b>' + esc(t.note || t.target || t.selector) + '</b><small>' + esc(t.css) + '</small></span><button type="button" data-unstyle="' + esc(t.id) + '">Вернуть</button></div>'; }).join('');
       h += d.texts.slice().reverse().map(function (t) { return '<div class="rb-edit" data-id="' + esc(t.id) + '"><span><s>' + esc(t.find) + '</s><b>' + esc(t.replace) + '</b></span><button type="button" data-undo="' + esc(t.id) + '">Вернуть</button></div>'; }).join('');
       if (d.theme) h += '<div class="rb-edit"><span><i class="rb-swc" style="background:' + esc(d.theme.accent) + '"></i><b>Акцент ' + esc(d.theme.accent) + '</b></span><button type="button" data-untheme>Вернуть цвета</button></div>';
       m.innerHTML = h;
       $$('[data-undo]', m).forEach(function (b) { b.onclick = function () { api('/api/robot/texts/' + encodeURIComponent(b.dataset.undo), { method: 'DELETE' }).then(function () { b.closest('.rb-edit').remove(); say('<p>Текст вернул как был. Обновите страницу, чтобы увидеть исходный текст везде.</p>'); if (window.IOMA_SITE) window.IOMA_SITE.reload(); }).catch(function (e) { say('<p class="rb-err">' + esc(e.message) + '</p>'); }); }; });
+      $$('[data-unstyle]', m).forEach(function (b) { b.onclick = function () { api('/api/robot/styles/' + encodeURIComponent(b.dataset.unstyle), { method: 'DELETE' }).then(function () { b.closest('.rb-edit').remove(); say('<p>Вид вернул как был.</p>'); if (window.IOMA_SITE) window.IOMA_SITE.reload(); }).catch(function (e) { say('<p class="rb-err">' + esc(e.message) + '</p>'); }); }; });
       var ut = $('[data-untheme]', m); if (ut) ut.onclick = function () { api('/api/robot/apply', { method: 'POST', body: { kind: 'theme', data: { reset: true } } }).then(function (r) { ut.closest('.rb-edit').remove(); say('<p>' + esc(r.message) + '</p>'); if (window.IOMA_SITE) window.IOMA_SITE.reload(); }).catch(function (e) { say('<p class="rb-err">' + esc(e.message) + '</p>'); }); };
+    }).catch(function (e) { m.innerHTML = '<p class="rb-err">' + esc(e.message) + '</p>'; });
+  }
+
+  // пожелания по доработке — список для Claude
+  function wishes() {
+    var m = say('<p>Загружаю список…</p>');
+    api('/api/robot/wishes').then(function (d) {
+      var open = d.items.filter(function (w) { return w.status !== 'done'; }), done = d.items.filter(function (w) { return w.status === 'done'; });
+      var row = function (w) { return '<div class="rb-edit' + (w.status === 'done' ? ' done' : '') + '" data-w="' + esc(w.id) + '"><span><b>' + esc(w.text) + '</b><small>' + esc(new Date(w.at).toLocaleDateString('ru-RU')) + (w.by ? ' · ' + esc(w.by) : '') + '</small></span><button type="button" data-wst="' + (w.status === 'done' ? 'new' : 'done') + '">' + (w.status === 'done' ? 'Вернуть' : 'Сделано') + '</button><button type="button" data-wdel aria-label="Удалить">×</button></div>'; };
+      m.innerHTML = '<p><b>Для Claude</b> — ' + (open.length ? 'в очереди ' + open.length : 'очередь пуста') + '</p>'
+        + (open.length ? open.map(row).join('') + '<div class="rb-ex"><button type="button" data-wcopy>Скопировать список для Claude</button></div><p class="rb-small">Откройте Claude и вставьте: он увидит весь список и сделает разом. Claude может и сам прочитать список с сайта — просто напишите ему «забери пожелания с сайта».</p>' : '<p class="rb-small">Напишите «Пожелание: …» или просто опишите, что доработать, — если это нельзя сделать текстом или видом, я запишу сюда.</p>')
+        + (done.length ? '<details class="rb-small"><summary>Сделано: ' + done.length + '</summary>' + done.map(row).join('') + '</details>' : '');
+      var cp = $('[data-wcopy]', m); if (cp) cp.onclick = function () { var t = 'Пожелания по сайту IOMASTAVKA:\n' + open.map(function (w, i) { return (i + 1) + ') ' + w.text; }).join('\n'); try { navigator.clipboard.writeText(t); cp.textContent = 'Скопировано'; } catch (e) { say('<pre>' + esc(t) + '</pre>'); } };
+      $$('[data-w]', m).forEach(function (r) {
+        $('[data-wst]', r).onclick = function () { api('/api/robot/wishes/' + encodeURIComponent(r.dataset.w), { method: 'POST', body: { status: this.dataset.wst } }).then(function () { m.remove(); wishes(); }); };
+        $('[data-wdel]', r).onclick = function () { api('/api/robot/wishes/' + encodeURIComponent(r.dataset.w), { method: 'DELETE' }).then(function () { r.remove(); }); };
+      });
     }).catch(function (e) { m.innerHTML = '<p class="rb-err">' + esc(e.message) + '</p>'; });
   }
 

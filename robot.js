@@ -109,6 +109,7 @@ const UNIT_BASIS = { 'кг': 'weight', 'м³': 'volume', 'контейнер': '
 // разбор по правилам — без ИИ
 function rules(text, file, theme) {
   const t = String(text || ''), items = [];
+  const wm = t.match(/^\s*(?:пожелани[ея]|доработк[аи]|задача для claude|для claude|claude)\s*[:—-]\s*([\s\S]{3,})/i); if (wm) return [{ kind: 'wish', data: { text: wm[1].trim().slice(0, 3000), why: '' } }];
   const te = textEdit(t); if (te) return [{ kind: 'text', data: te }];
   const th = themeEdit(t, theme); if (th) return [{ kind: 'theme', data: th }];
   const list = file && file.rows && agentsFromRows(file.rows); if (list) return [{ kind: 'agents', data: { items: list.slice(0, 500) } }];
@@ -131,7 +132,10 @@ const AI_PROMPT = `Ты — робот-помощник администрато
 {"kind":"cargo","data":{"cargo":"что за груз, коротко по-русски (мешки, сумки, станки…)","from":"","to":"","weight":кг брутто,"net":кг нетто,"volume":м³,"places":число мест,"packing":"упаковка: мешки, коробки, паллеты…","dims":"Д×Ш×В см одного места или по типам мест через «; »","invoice":сумма инвойса,"currency":"USD|CNY|EUR|RUB","incoterms":"EXW|FOB|…","hs":"коды ТН ВЭД через запятую","seller":"поставщик","mode":"air|auto|rail|sea|","note":""}} — груз: из сообщения или из документа (инвойс, упаковочный лист, спецификация, CMR, коносамент). Из документа вытащи всё, что там есть: вес, объём, места, габариты, упаковку, сумму. Объём не указан, но есть габариты и места — посчитай;
 {"kind":"answer","data":{}} — это вопрос или просьба объяснить, посоветовать, проверить расчёт, рассказать, как что-то устроено на сайте (ответ подготовят отдельно);
 {"kind":"text","data":{"find":"точный текст на сайте","replace":"новый текст","en":"перевод нового текста на английский","zh":"перевод на китайский"}} — правка текста сайта;
-{"kind":"theme","data":{"accent":"#RRGGBB"}} или {"kind":"theme","data":{"reset":true}} — цвет сайта (акцент).
+{"kind":"theme","data":{"accent":"#RRGGBB"}} или {"kind":"theme","data":{"reset":true}} — цвет сайта (акцент);
+{"kind":"style","data":{"target":"видимый текст элемента на сайте, который меняем (например текст кнопки или заголовка); пусто, если указан selector","selector":"только если меняется целая часть сайта: header, footer, h1, h2, button, body — иначе пусто","css":"свойства CSS через точку с запятой: color, background, font-size, font-weight, padding, margin, border-radius, text-align, opacity, display:none (чтобы скрыть)","note":"что меняется — коротко по-русски"}} — внешний вид: размер, цвет, отступы, скрыть элемент;
+{"kind":"wish","data":{"text":"пожелание по доработке сайта — ясно и полностью, своими словами","why":"почему это нельзя сделать заменой текста или стиля"}} — всё, что требует программирования: новая функция, раздел, расчёт, логика, интеграция, исправление ошибки в работе сайта. Это попадёт в список для разработчика (Claude).
+Правки сайта: текст — kind text, внешний вид — kind style, всё остальное — kind wish. Код сайта ты не меняешь и не обещаешь поменять.
 Города пиши по-русски в именительном падеже. Не выдумывай: чего нет — пусто или null. Если ничего не подходит — {"items":[]}.`;
 async function aiParse(ai, text, file) {
   const content = [{ type: 'input_text', text: AI_PROMPT + '\n\nСообщение администратора:\n' + (text || '(без текста)') }];
@@ -168,6 +172,26 @@ function cargoSummary(c) {
   return L.join('\n');
 }
 
+// внешний вид от робота: только безопасные свойства CSS, без ссылок и скриптов
+const CSS_PROPS = ['color', 'background', 'background-color', 'font-size', 'font-weight', 'font-style', 'text-align', 'text-transform', 'text-decoration', 'letter-spacing', 'line-height', 'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'border', 'border-color', 'border-width', 'border-style', 'border-radius', 'display', 'width', 'max-width', 'min-width', 'height', 'min-height', 'max-height', 'opacity', 'gap', 'box-shadow', 'justify-content', 'align-items', 'flex-direction', 'flex-wrap', 'order', 'white-space'];
+function cleanStyle(a) {
+  const target = String(a.target || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  let selector = String(a.selector || '').trim().slice(0, 120);
+  if (selector && !/^[a-z0-9\s.#\-_>:,()\[\]="']+$/i.test(selector)) return { error: 'Селектор можно указать только простой: header, footer, h1, .класс' };
+  if (!target && !selector) return { error: 'Укажите, какой элемент менять: его текст на сайте' };
+  if (target) selector = '';
+  const out = [];
+  for (const part of String(a.css || '').split(';')) {
+    const m = part.match(/^\s*([a-z-]+)\s*:\s*(.+?)\s*$/i); if (!m) continue;
+    const prop = m[1].toLowerCase(), val = m[2].replace(/\s*!important\s*$/i, '');
+    if (!CSS_PROPS.includes(prop)) continue;
+    if (!/^[#\w\s.,%()+\-\/'"]{1,120}$/.test(val) || /url\s*\(|expression|javascript|@|\\/i.test(val)) continue;
+    out.push(prop + ':' + val);
+  }
+  if (!out.length) return { error: 'Не понял, что поменять во внешнем виде. Примеры: «font-size:20px», «color:#C96442», «display:none»' };
+  return { target, selector, css: out.join(';'), note: String(a.note || '').trim().slice(0, 160) };
+}
+
 function setup(app, ctx) {
   const { store, admin, upload, str, newId } = ctx;
   const now = () => new Date().toISOString();
@@ -175,14 +199,14 @@ function setup(app, ctx) {
   const n = v => { const x = Number(String(v == null ? '' : v).replace(/[\s ]/g, '').replace(',', '.')); return Number.isFinite(x) && x >= 0 ? x : null; };
   const low = s => String(s || '').trim().toLowerCase();
   const db = () => { const d = store.load(); d.settings = d.settings || {}; d.crmAgents = d.crmAgents || []; return d; };
-  const custom = d => ({ texts: Array.isArray(d.settings.siteTexts) ? d.settings.siteTexts : [], theme: d.settings.siteTheme || null });
+  const custom = d => ({ texts: Array.isArray(d.settings.siteTexts) ? d.settings.siteTexts : [], theme: d.settings.siteTheme || null, styles: Array.isArray(d.settings.siteStyles) ? d.settings.siteStyles : [] });
   const aiOn = () => !!(ctx.ai && ctx.ai.enabled());
   let _k = null; const K = () => _k || (_k = KN.make(store));
 
   // на сайте — для всех: правки текстов и цвет
-  app.get('/api/site/custom', (req, res) => { const c = custom(db()); res.set('Cache-Control', 'no-store'); res.json({ ok: true, texts: c.texts.map(t => ({ find: t.find, replace: t.replace, en: t.en || '', zh: t.zh || '' })), theme: c.theme ? { accent: c.theme.accent } : null }); });
+  app.get('/api/site/custom', (req, res) => { const c = custom(db()); res.set('Cache-Control', 'no-store'); res.json({ ok: true, texts: c.texts.map(t => ({ find: t.find, replace: t.replace, en: t.en || '', zh: t.zh || '' })), theme: c.theme ? { accent: c.theme.accent } : null, styles: c.styles.map(x => ({ id: x.id, target: x.target, selector: x.selector, css: x.css })) }); });
 
-  app.get('/api/robot', admin, (req, res) => { const c = custom(db()); res.json({ ok: true, ai: aiOn(), texts: c.texts, theme: c.theme }); });
+  app.get('/api/robot', admin, (req, res) => { const d = db(), c = custom(d); res.json({ ok: true, ai: aiOn(), texts: c.texts, theme: c.theme, styles: c.styles, wishes: (d.settings.devWishes || []).filter(w => w.status !== 'done').length }); });
 
   app.post('/api/robot/parse', admin, upload ? upload.single('file') : (q, r, nx) => nx(), async (req, res) => {
     const text = String((req.body || {}).text || '').slice(0, 20000).trim();
@@ -298,10 +322,27 @@ function setup(app, ctx) {
       d.settings.siteTheme = { accent: h, at: now(), by }; store.save(d);
       return res.json({ ok: true, message: 'Акцентный цвет сайта: ' + h, open: 'site' });
     }
+    if (kind === 'style') {
+      const st = cleanStyle(a); if (st.error) return bad(res, st.error);
+      const list = (Array.isArray(d.settings.siteStyles) ? d.settings.siteStyles : []).filter(x => !(x.target === st.target && x.selector === st.selector));
+      list.push(Object.assign({ id: newId(4), at: now(), by }, st)); d.settings.siteStyles = list.slice(-200); store.save(d);
+      return res.json({ ok: true, message: 'Вид сайта изменён' + (st.note ? ': ' + st.note : '') + '. Вернуть — «Правки сайта».', open: 'site' });
+    }
+    if (kind === 'wish') {
+      const t = str(a.text, 3000); if (!t) return bad(res, 'Опишите пожелание');
+      const list = Array.isArray(d.settings.devWishes) ? d.settings.devWishes : [];
+      list.push({ id: newId(4), text: t, why: str(a.why, 500), at: now(), by, status: 'new' }); d.settings.devWishes = list.slice(-300); store.save(d);
+      return res.json({ ok: true, message: 'Записал в список для Claude (' + list.filter(w => w.status !== 'done').length + ' в очереди). Посмотреть — кнопка «Для Claude».' });
+    }
     bad(res, 'Неизвестное действие');
   });
+  app.delete('/api/robot/styles/:id', admin, (req, res) => { const d = db(), l = Array.isArray(d.settings.siteStyles) ? d.settings.siteStyles : [], i = l.findIndex(t => t.id === req.params.id); if (i < 0) return bad(res, 'Правка не найдена', 404); l.splice(i, 1); d.settings.siteStyles = l; store.save(d); res.json({ ok: true }); });
+  // пожелания по доработке: копятся для Claude, админ отмечает сделанные
+  app.get('/api/robot/wishes', admin, (req, res) => { const l = db().settings.devWishes || []; res.json({ ok: true, items: l.slice().reverse() }); });
+  app.post('/api/robot/wishes/:id', admin, (req, res) => { const d = db(), w = (d.settings.devWishes || []).find(x => x.id === req.params.id); if (!w) return bad(res, 'Не найдено', 404); const st = String((req.body || {}).status || ''); if (!['new', 'done'].includes(st)) return bad(res, 'Статус: new или done'); w.status = st; w.doneAt = st === 'done' ? now() : undefined; store.save(d); res.json({ ok: true }); });
+  app.delete('/api/robot/wishes/:id', admin, (req, res) => { const d = db(), l = d.settings.devWishes || [], i = l.findIndex(x => x.id === req.params.id); if (i < 0) return bad(res, 'Не найдено', 404); l.splice(i, 1); store.save(d); res.json({ ok: true }); });
   app.delete('/api/robot/texts/:id', admin, (req, res) => { const d = db(), l = custom(d).texts, i = l.findIndex(t => t.id === req.params.id); if (i < 0) return bad(res, 'Правка не найдена', 404); l.splice(i, 1); d.settings.siteTexts = l; store.save(d); res.json({ ok: true }); });
   return { rules, aiParse };
 }
 
-module.exports = { fileText, cargoSummary, setup, rules, cities, route, cargoOf, textEdit, themeEdit, hex, shade, agentsFromRows };
+module.exports = { cleanStyle, fileText, cargoSummary, setup, rules, cities, route, cargoOf, textEdit, themeEdit, hex, shade, agentsFromRows };

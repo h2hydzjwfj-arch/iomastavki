@@ -91,3 +91,13 @@ test('робот: список агентов из CSV, файл без текс
   ({ call } = setup({ enabled: () => true, run: async () => { throw new Error('timeout'); } }));
   r = await call('POST', '/api/robot/parse', { text: 'Замени «А» на «Б»' }); assert.equal(r.body.ai, 'failed'); assert.equal(r.body.items[0].kind, 'text');
 });
+
+test('робот: вид сайта — только безопасный CSS; пожелания копятся для Claude', () => {
+  const { cleanStyle, rules } = require('../robot');
+  const ok = cleanStyle({ target: 'Рассчитать', css: 'font-size: 20px; color:#C96442; background:url(http://x); position:fixed; display:none' });
+  assert.strictEqual(ok.css, 'font-size:20px;color:#C96442;display:none');
+  assert.ok(cleanStyle({ selector: 'header{}', css: 'color:red' }).error);
+  assert.ok(cleanStyle({ target: 'Кнопка', css: 'behavior:url(x)' }).error);
+  const w = rules('Пожелание: сделать страницу с отслеживанием контейнера по номеру');
+  assert.strictEqual(w[0].kind, 'wish'); assert.match(w[0].data.text, /отслеживанием/);
+});
