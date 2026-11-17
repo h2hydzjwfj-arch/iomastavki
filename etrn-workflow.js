@@ -87,14 +87,14 @@
   function setPath(obj, path, value) { var a = path.split('.'), last = a.pop(), p = obj; a.forEach(function (k) { p[k] = p[k] || {}; p = p[k]; }); p[last] = value; }
   function roleSummary() {
     var m = state.model, p = m.parties, ours = ownName(), client = p.client || 'Компания клиента';
-    var buyer = m.scenario === 'our_contract' ? ours : client;
-    var importer = m.scenario === 'our_contract' ? ours : client;
+    var buyer = p.buyer || (m.scenario === 'our_contract' ? ours : client);
+    var importer = p.importer || (m.scenario === 'our_contract' ? ours : client);
     var lines = [
       ['Покупатель товара', buyer, m.scenario === 'our_contract' ? 'Ваша компания закупает товар у поставщика.' : 'Клиент сам заключает контракт и выкупает товар.'],
       ['Импортёр / декларант сделки', importer, m.scenario === 'our_contract' ? 'Уточнить по контракту, декларации и фактическому оформлению.' : 'Таможенное оформление проводится на компанию клиента, как ты описал.'],
       ['Организатор доставки', m.scenario === 'our_contract' ? ours : ours, 'Роль вашей компании по доставке определяется договором и фактическими обязательствами.'],
       ['Сторона, нанимающая перевозчика', p.carrierContractParty || (m.custody.ourCompanyContractsCarrier ? ours : 'Уточнить'), 'Это сторона договора перевозки или заказ-заявки с фактическим перевозчиком.'],
-      ['Фактический перевозчик', p.carrier || 'Не указан', 'Компания, которая непосредственно выполняет конкретное плечо перевозки.'],
+      ['Фактический перевозчик', p.carrier || m.route.russianCarrier || m.route.internationalCarrier || 'Не указан', 'Компания, которая непосредственно выполняет конкретное плечо перевозки.'],
       ['Грузоотправитель', p.shipper || 'Определить по договору и фактической передаче груза', 'Не назначается автоматически по признаку продавца, плательщика или экспедитора.'],
       ['Грузополучатель', p.consignee || 'Указать получателя по транспортным документам', 'Может отличаться от покупателя или плательщика.']
     ];
