@@ -156,7 +156,7 @@ function auth(req, res, next) {
 // Страница всегда свежая, скрипты и стили кэшируются на час (в index.html они подключаются с ?v=...).
 app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(ROOT, 'index.html'), { cacheControl: false }); });
 // Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
-const PAGE_PATHS = ['/raschet', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit'];
+const PAGE_PATHS = ['/raschet', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/oformlenie'];
 app.get('/assistent', (req, res) => res.redirect(301, '/')); // ИИ-ассистент убран: вместо него — робот-помощник администратора
 app.get(PAGE_PATHS, (req,res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(ROOT, 'index.html'), { cacheControl: false }); });
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
