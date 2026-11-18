@@ -284,7 +284,7 @@ test('Nodemailer 10: CommonJS transport и отправка письма сов�
   assert.ok(info.message);
 });
 
-test('Telegram-бот по ролям, без кнопок: гость → аккаунт → кабинет; клиент видит свои грузы и не может учить; админ учит, память общая с сайтом', async () => {
+test('Telegram-бот по ролям, с меню кнопками: гость → аккаунт → кабинет; клиент видит свои грузы и не может учить; админ учит, память общая с сайтом', async () => {
   process.env.TELEGRAM_WEBHOOK_SECRET = 'whsec'; process.env.TELEGRAM_CHAT_ID = '900';
   try {
     const seenPrompts = [];
@@ -294,7 +294,7 @@ test('Telegram-бот по ролям, без кнопок: гость → ак�
     const last = chat => { const l = tgSent.filter(([c]) => c === chat); return l[l.length - 1] || []; };
     const wait = () => new Promise(r => setTimeout(r, 30));
     await hook(77, '/start'); await wait();
-    assert.match(last(77)[1], /создать аккаунт/); assert.strictEqual(last(77)[2].reply_markup.remove_keyboard, true);
+    assert.match(last(77)[1], /Что сделать/); assert.ok(last(77)[2].reply_markup.inline_keyboard.flat().some(b => b.callback_data === 'm:signup'));
     await hook(77, 'Мои грузы'); await wait(); assert.match(last(77)[1], /создайте аккаунт/);
     await hook(77, 'хочу создать аккаунт'); await wait();
     const code = last(77)[1].match(/\?tg=([a-f0-9]{24})/)[1];
