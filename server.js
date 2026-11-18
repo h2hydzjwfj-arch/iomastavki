@@ -579,7 +579,10 @@ const newsCache={at:0,items:[]};
 const newsItemsCached = async () => (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews();
 // Новости на своих страницах: свой текст + первоисточник (издание, ссылка, дата). Публикует сам раз в 6 часов.
 // перевод всего, что не покрыто словарями (интерфейс и ответы робота) — нейросеть + кэш в базе
-const I18N = require('./i18n-ai').setup(app, { store: portal.store, ai: AI_CHAIN }); require('./hooks').i18n = I18N;
+const I18N = require('./i18n-ai').setup(app, { store: portal.store, ai: AI_CHAIN, siteText: () => {
+  if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  return { html: publicIndex(INDEX_HTML), js: require('./i18n-ai').PUBLIC_JS.map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { return ''; } }) };
+} }); require('./hooks').i18n = I18N;
 const NEWS = require('./news-pub').setup(app, { store: portal.store, ai: AI_CHAIN, admin: portal.admin, site: () => SITE_URL, page: require('./seo').page, newsItems: newsItemsCached, fetchSource: u => fetchArticleSource(u) });
 seoPages = require('./seo').setup(app, { site: () => SITE_URL, newsItems: newsItemsCached, posts: () => NEWS.posts() });
 // Самопроверка: ИИ, курсы, новости, загрузка документов, Telegram, почта, страницы — каждый день в Telegram и по команде «проверь сайт»

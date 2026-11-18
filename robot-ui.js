@@ -257,6 +257,13 @@
     if (!on && panel && !panel.hidden) toggle();
   }
   function init() { sync(); new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  // клик вне окна робота — окно прячется, переписка остаётся
+  document.addEventListener('pointerdown', function (e) {
+    if (!panel || panel.hidden || !btn) return; var t = e.target;
+    if (!t || !t.isConnected || panel.contains(t) || btn.contains(t) || (t.closest && t.closest('.io-toast,.rb-keep'))) return;
+    toggle();
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panel && !panel.hidden) toggle(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.IOMA_ROBOT = { open: function () { if (!btn) return; if (!panel || panel.hidden) toggle(); }, rules: null,
     // главная: «Рассчитать по инвойсу» — открыть робота с файлом и сразу отправить

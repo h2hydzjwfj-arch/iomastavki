@@ -160,7 +160,7 @@ html body *:not(svg):not(svg *):not(#_):not(#_),html body *::before,html body *:
 html body :is(button,input:not([type=radio]):not([type=checkbox]),select,textarea,.cx-btn,.calculate,.chip,.rb-q,.v3p-status,.tag,a.v3p-zip):not(.rb-btn):not(#_):not(#_):not(#_){border-radius:2px!important}
 html body :is(.rb-btn,.hx-av,.status-dot,.trk-dot,.rb-dot,.rb-typing i,.cx-badge,.live-pill i,input[type=radio],[class*="avatar"],.acct-av,.ac-av,.v3-acc-av,.ss-av):not(#_):not(#_):not(#_){border-radius:50%!important}
 /* движение: никаких прыжков и пульсаций — только быстрая смена цвета и прозрачности */
-html body *:not(.rb-typing i):not(.io-bg):not(#_),html body *::before,html body *::after{animation:none!important}
+html body *:not(.rb-typing i):not(.io-bg):not(.cx-ph-t):not(#_),html body *::before,html body *::after{animation:none!important}
 html body *:not(#_){transition-property:color,background-color,border-color,opacity,box-shadow!important;transition-duration:.12s!important;transition-timing-function:linear!important}
 @media (prefers-reduced-motion:reduce){html body *:not(#_){transition:none!important}}
 /* тени — только у всплывающих окон */
@@ -360,3 +360,259 @@ html body:is(.manual-dark,.night:not(.manual-light)) .view-layer:not(#_):not(#_)
 html body:is(.manual-dark,.night:not(.manual-light)) :is(.hx,#homeView):not(#_):not(#_):not(#_):not(#_){background:transparent!important}
 html body .hx-steps:not(#_):not(#_){background:#fff}html body:is(.manual-dark,.night:not(.manual-light)) .hx-steps:not(#_):not(#_){background:var(--m-bg,#2A2A2D)}
 html body .tl-view .tl-card:not(#_):not(#_){padding:24px!important}html body .tl-view .tl-note:not(#_){font-size:12.5px;margin-top:8px}
+
+/* ===== поля и кнопки — с видимым контуром (светлая и тёмная темы) ===== */
+html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),select,textarea):not(.rb-panel *):not(#_):not(#_){border:1px solid #C3CAD3!important;box-shadow:none!important}
+html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):not(.rb-panel *):not(#_):not(#_):hover{border-color:#8E97A3!important}
+html body :is(input,select,textarea):not(.rb-panel *):not(#_):not(#_):focus{border-color:var(--io-acc,#2055DA)!important;outline:1px solid var(--io-acc,#2055DA)!important;outline-offset:0}
+html body :is(.hs input,.hs select):not(#_):not(#_):not(#_){border:0!important;outline:0!important} /* строка быстрого расчёта: поля внутри одной рамки */
+html body:is(.manual-dark,.night:not(.manual-light)) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea):not(.rb-panel *):not(#_):not(#_){border-color:#5A606B!important;background-color:#24282F!important;color:#F1F1F2!important}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(input,select,textarea):not(.rb-panel *):not(#_):not(#_):hover{border-color:#7C8390!important}
+/* вторичные кнопки (контурные) — рамка видна всегда */
+html body :is(.cx-btn:not(.primary),.tl-ghost,.v3p-ghost,.btn-ghost,.ghost,.hx-btn:not(.hx-btn-o),[data-open-view="leadView"].tl-go,.sv-acts button:not(:first-child),.sv-acts a:not(:first-child)):not(#_):not(#_):not(#_){border:1px solid #8E97A3!important;background:transparent!important;color:var(--io-ink,#111)!important;-webkit-text-fill-color:currentColor!important}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.cx-btn:not(.primary),.tl-ghost,.v3p-ghost,.btn-ghost,.ghost,.hx-btn:not(.hx-btn-o),[data-open-view="leadView"].tl-go,.sv-acts button:not(:first-child),.sv-acts a:not(:first-child)):not(#_):not(#_):not(#_){border-color:#7C8390!important;color:#F1F1F2!important}
+/* иконки в тёмной теме — светлые сразу, без мигания */
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.sv-i,.cs-frame,[class*="-ico"],[class*="icon"],.tl-ic,.kb-ic) svg:not(#_){stroke:currentColor!important;color:#C9CDD4!important}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.sv-i,.cs-frame,[class*="-ico"],[class*="icon"],.tl-ic,.kb-ic) svg :is(path,line,rect,circle,polyline,polygon,ellipse)[fill]:not([fill="none"]):not(#_){fill:currentColor!important}
+/* шапка — сплошная: содержимое страницы под ней не просвечивает */
+html body .topbar:not(#_):not(#_):not(#_){background:rgba(255,255,255,.97)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .topbar:not(#_):not(#_):not(#_){background:rgba(22,27,35,.97)!important}
+/* отслеживание для гостя — спокойная страница по центру */
+.tl-lock{max-width:560px;margin:clamp(24px,10vh,96px) auto 0;text-align:center;display:flex;flex-direction:column;align-items:center}
+.tl-lock-ic{width:56px;height:56px;color:var(--io-acc,#2055DA);margin-bottom:16px}
+html body .tl-lock .pg-h:not(#_):not(#_){text-align:center;margin-bottom:24px!important}
+html body .tl-lock .pg-h p:not(#_):not(#_){margin:8px auto 0!important;font-size:16px;line-height:1.55;max-width:52ch}
+.tl-lock-acts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+html body .tl-lock-acts .tl-go:not(#_):not(#_){width:auto!important;min-width:220px;margin:0!important}
+/* подсказка по этапу */
+.hx-l{position:relative}
+html body .hx-steps li[data-tip]:not(#_){cursor:help;transition:background-color .15s linear!important}
+html body .hx-steps li[data-tip].on:not(#_):not(#_){background:rgba(32,85,218,.06)!important}
+.hx-tip{position:absolute;z-index:30;width:min(440px,100%);margin-top:8px;padding:16px 18px;background:#fff;border:1px solid #C3CAD3;box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 28px rgba(16,32,64,.14)!important;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s linear .18s!important}
+.hx-tip.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease!important}
+.hx-tip.swap{opacity:0}
+.hx-tip b{display:block;font-size:15px;font-weight:600;margin-bottom:6px;color:#111}
+.hx-tip p{margin:0;font-size:14px;line-height:1.55;color:#3A3F47}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-tip{background:#23272F;border-color:#4A505B}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-tip b{color:#F1F1F2}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-tip p{color:#C9CDD4}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-steps li[data-tip].on:not(#_):not(#_){background:rgba(90,140,255,.12)!important}
+/* светлая тема — в тон тёмной: глубже голубой перелив, белые карточки с чёткой рамкой */
+html{background:#EAF1FA!important}
+html body .io-bg:not(#_):not(#_){background:
+  radial-gradient(42% 46% at 14% 18%, rgba(56,128,255,.30), transparent 70%),
+  radial-gradient(36% 42% at 86% 14%, rgba(24,190,182,.26), transparent 70%),
+  radial-gradient(50% 52% at 72% 86%, rgba(32,85,218,.24), transparent 72%),
+  radial-gradient(42% 46% at 20% 88%, rgba(70,200,230,.24), transparent 70%)}
+html body:is(.manual-dark,.night:not(.manual-light)) .io-bg:not(#_):not(#_):not(#_){background:
+  radial-gradient(38% 42% at 18% 22%, rgba(40,110,255,.20), transparent 70%),
+  radial-gradient(34% 40% at 82% 18%, rgba(20,170,170,.16), transparent 70%),
+  radial-gradient(46% 48% at 70% 82%, rgba(32,85,218,.18), transparent 72%),
+  radial-gradient(40% 44% at 22% 86%, rgba(40,160,200,.14), transparent 70%)}
+html body:not(.manual-dark):not(.night:not(.manual-light)) :is(.hx-panel,.hs,.hx-steps):not(#_):not(#_):not(#_){border-color:#C3CAD3!important;box-shadow:0 1px 2px rgba(16,32,64,.05),0 8px 24px rgba(16,32,64,.06)!important}
+html body .view-layer:not(#_):not(#_):not(#_){background:rgba(234,241,250,.82)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .view-layer:not(#_):not(#_):not(#_){background:rgba(21,26,34,.88)!important}
+
+/* подсказки в полях калькулятора: одна плавно гаснет, другая плавно проявляется — на одном месте, без наложения */
+html body .cx-ph-t:not(#_):not(#_){position:absolute;inset:0;white-space:nowrap}
+html body .cx-ph-t.in:not(#_):not(#_){animation:ioPhIn .45s ease .25s both!important}
+html body .cx-ph-t.out:not(#_):not(#_){animation:ioPhOut .25s ease both!important}
+@keyframes ioPhIn{from{filter:opacity(0)}to{filter:opacity(1)}}
+@keyframes ioPhOut{from{filter:opacity(1)}to{filter:opacity(0)}}
+@media (prefers-reduced-motion:reduce){html body .cx-ph-t:not(#_):not(#_):not(#_){animation:none!important}}
+
+/* ===== калькулятор — на один экран ===== */
+@media (min-width:901px){
+ html body #calculatorView .v3-calc:not(#_):not(#_){padding-top:0!important}
+ html body #calculatorView .v3-head:not(#_):not(#_){display:flex;align-items:baseline;gap:16px;margin:0 0 12px!important;min-height:0}
+ html body #calculatorView .v3-head h1:not(#_):not(#_){font-size:clamp(26px,2.6vw,34px)!important;margin:0!important;line-height:1.1!important}
+ html body #calculatorView .v3-head p:not(#_):not(#_){display:none!important}
+ html body #calculatorView .v3c-cur:not(#_):not(#_){top:auto!important}
+ html body #calculatorView .v3-calc-grid:not(#_):not(#_){gap:16px!important;align-items:stretch}
+ html body #calculatorView :is(.v3c-params,.cx-route):not(#_):not(#_){padding:18px 20px!important;min-height:0!important;height:auto!important}
+ html body #calculatorView .v3c-params>.v3c-title:not(#_):not(#_){display:none!important}
+ html body #calculatorView .cxr-head:not(#_):not(#_){display:none!important}
+ html body #calculatorView :is(.v3c-params .route,.v3c-two):not(#_):not(#_){gap:10px!important;margin:0 0 10px!important}
+ html body #calculatorView .v3c-params .field:not(#_):not(#_){min-height:0!important;height:auto!important;padding:8px 12px!important}
+ html body #calculatorView .v3c-params .field label:not(#_):not(#_){font-size:12px!important;margin:0 0 2px!important;line-height:1.3}
+ html body #calculatorView .v3c-params .field input:not(#_):not(#_):not(#_){height:26px!important;font-size:16px!important;padding:0!important}
+ html body #calculatorView .ca-dims:not(#_):not(#_){padding:10px 12px!important;margin:0 0 10px!important}
+ html body #calculatorView .ca-dims-h:not(#_):not(#_){margin:0 0 6px!important}
+ html body #calculatorView .dimensions:not(#_):not(#_){display:grid!important;grid-template-columns:auto 1fr;gap:10px;align-items:end}
+ html body #calculatorView .dimensions-head:not(#_):not(#_){margin:0!important}
+ html body #calculatorView .dimensions .grid.three:not(#_):not(#_){gap:8px!important}
+ html body #calculatorView .dimensions .field:not(#_):not(#_):not(#_){padding:4px 8px!important}
+ html body #calculatorView .ca-strip:not(#_):not(#_){display:flex!important;gap:16px;margin-top:6px!important;padding:0!important;border:0!important;background:transparent!important}
+ html body #calculatorView .ca-strip>div:not(#_):not(#_){display:flex!important;gap:6px;align-items:baseline;height:auto!important;padding:0!important;border:0!important;background:transparent!important}
+ html body #calculatorView .ca-strip>div span:not(#_):not(#_){font-size:11.5px!important;text-transform:none!important;letter-spacing:0!important;color:var(--io-mut,#6E6E73)}
+ html body #calculatorView .ca-strip>div b:not(#_):not(#_){font-size:13px!important}
+ html body #calculatorView .v3c-chips:not(#_):not(#_){margin:0 0 10px!important;gap:8px!important}
+ html body #calculatorView .v3c-chips .chip:not(#_):not(#_){height:36px!important;padding:0 16px!important}
+ html body #calculatorView .v3c-dg:not(#_):not(#_){padding:8px 12px!important;margin:0 0 10px!important;min-height:0!important}
+ html body #calculatorView #calculate:not(#_):not(#_){height:44px!important;margin:0!important}
+ html body #calculatorView .cxr-body:not(#_):not(#_){min-height:0!important;height:auto!important}
+ html body #calculatorView .cxr-map:not(#_):not(#_){height:clamp(200px,calc(100vh - 420px),360px)!important}
+ html body #calculatorView .cxr-steps:not(#_):not(#_){margin-top:10px!important}
+ html body #calculatorView .v3c-morecard:not(#_):not(#_){margin-top:12px!important;padding:12px 20px!important;min-height:0!important}
+ html body #calculatorView .pg-back:not(#_):not(#_){margin:0 0 4px!important}
+}
+@media (min-width:901px){
+ html body #calculatorView .v3-head:not(#_):not(#_):not(#_){position:relative}
+ html body #calculatorView .v3c-cur:not(#_):not(#_):not(#_){position:static!important;margin-left:auto!important;transform:none!important}
+ html body #calculatorView .v3c-cur>*:not(#_):not(#_){padding:6px 10px!important}
+ html body #calculatorView .suggestions:empty:not(#_){display:none!important}
+ html body #calculatorView .v3c-params .field:not(#_):not(#_):not(#_){border:1px solid #C3CAD3!important}
+ html body #calculatorView .v3c-params .field:focus-within:not(#_):not(#_){border-color:var(--io-acc,#2055DA)!important;outline:1px solid var(--io-acc,#2055DA)}
+ html body #calculatorView .v3c-params .field input:not(#_):not(#_):not(#_):not(#_){border:0!important;outline:0!important;background:transparent!important;width:100%}
+ html body #calculatorView .ca-strip:not(#_):not(#_):not(#_){display:flex!important;grid-template-columns:none!important;flex-wrap:wrap}
+ html body #calculatorView .ca-strip>div>*:not(#_):not(#_):not(#_){display:inline!important;margin:0!important}
+ html body #calculatorView .v3c-dg:not(#_):not(#_):not(#_){margin-top:0!important}
+}
+html body:is(.manual-dark,.night:not(.manual-light)) #calculatorView .v3c-params .field:not(#_):not(#_):not(#_){border-color:#5A606B!important}
+@media (min-width:901px){
+ html body #calculatorView#calculatorView .v3-calc:not(#_):not(#_):not(#_){position:relative!important}
+ html body #calculatorView#calculatorView .v3c-cur:not(#_):not(#_):not(#_){position:absolute!important;top:30px!important;right:0!important;left:auto!important;margin:0!important;padding:0!important;display:flex!important;align-items:center;gap:8px;width:auto!important}
+ html body #calculatorView#calculatorView .ca-strip>div:not(#_):not(#_):not(#_){flex-direction:row!important;height:auto!important}
+ html body #calculatorView#calculatorView .ca-strip:not(#_):not(#_):not(#_){height:auto!important}
+ html body #calculatorView#calculatorView #calculate:not(#_):not(#_):not(#_){height:44px!important;min-height:0!important;padding:0 16px!important;line-height:44px!important}
+}
+@media (min-width:901px){ html body #calculatorView#calculatorView .v3c-params>*:not(#_):not(#_):not(#_){flex:0 0 auto!important} html body #calculatorView#calculatorView .v3c-params:not(#_):not(#_):not(#_){justify-content:flex-start!important} }
+@media (min-width:901px){
+ html body #calculatorView#calculatorView .v3c-params:not(#_):not(#_):not(#_){display:grid!important;grid-template-columns:1fr auto;column-gap:10px;align-content:start}
+ html body #calculatorView#calculatorView .v3c-params>*:not(.v3c-chips):not(.v3c-dg):not(#_):not(#_){grid-column:1/-1}
+ html body #calculatorView#calculatorView .v3c-params>.v3c-chips:not(#_):not(#_){grid-column:1}
+ html body #calculatorView#calculatorView .v3c-params>.v3c-dg:not(#_):not(#_){grid-column:2;margin:0 0 10px!important;padding:0 12px!important;height:36px!important;align-self:start;gap:8px}
+ html body #calculatorView#calculatorView .v3c-dg small:not(#_):not(#_){display:none!important}
+ html body #calculatorView#calculatorView .ca-advice:empty:not(#_){display:none!important}
+ html body #calculatorView#calculatorView .ca-dims-h small:not(#_):not(#_){display:none!important}
+ html body #calculatorView#calculatorView .ca-dims-h:not(#_):not(#_){margin:0 0 4px!important}
+ html body #calculatorView#calculatorView .ca-dims-h b:not(#_):not(#_){font-size:13px!important}
+ html body #calculatorView#calculatorView .dimensions .field label:not(#_):not(#_){font-size:11px!important;margin:0!important}
+ html body #calculatorView#calculatorView .dimensions .field input:not(#_):not(#_):not(#_){height:22px!important}
+ html body #calculatorView#calculatorView .unit-switch button:not(#_):not(#_){height:32px!important;min-height:0!important;padding:0 10px!important}
+ html body #calculatorView#calculatorView .cxr-map:not(#_):not(#_):not(#_){height:clamp(180px,calc(100vh - 380px),420px)!important}
+ html body #calculatorView#calculatorView .v3c-morecard:not(#_):not(#_):not(#_){padding:10px 20px!important}
+}
+@media (min-width:901px){
+ html body #calculatorView#calculatorView .v3c-params>.v3c-chips:not(#_):not(#_):not(#_){grid-column:1/-1}
+ html body #calculatorView#calculatorView .v3c-params>.v3c-dg:not(#_):not(#_):not(#_){grid-column:2;grid-row:auto;height:44px!important;margin:0!important}
+ html body #calculatorView#calculatorView .v3c-params>.calculate:not(#_):not(#_):not(#_){grid-column:1}
+ html body #calculatorView#calculatorView .v3c-params>.v3c-dg:not(#_):not(#_):not(#_){order:9}
+ html body #calculatorView#calculatorView .v3c-params>.calculate:not(#_):not(#_):not(#_){order:8}
+}
+@media (min-width:901px) and (max-height:780px){
+ html body #calculatorView#calculatorView .cxr-steps:not(#_):not(#_){display:none!important}
+ html body #calculatorView#calculatorView .cxr-map:not(#_):not(#_):not(#_):not(#_){height:clamp(160px,calc(100vh - 420px),420px)!important}
+ html body #calculatorView#calculatorView .ca-dims:not(#_):not(#_){padding-top:6px!important;padding-bottom:6px!important}
+}
+@media (min-width:901px){
+ html body #calculatorView#calculatorView .v3c-cur:not(#_):not(#_):not(#_):not(#_){top:-4px!important}
+}
+@media (min-width:901px) and (max-height:780px){
+ html body #calculatorView#calculatorView .v3c-params:not(#_):not(#_):not(#_):not(#_){row-gap:10px!important;gap:10px!important;padding-top:14px!important;padding-bottom:14px!important}
+ html body #calculatorView#calculatorView .v3c-params>*:not(#_):not(#_):not(#_){margin-bottom:0!important;margin-top:0!important}
+}
+@media (min-width:901px) and (max-height:780px){
+ html body #calculatorView#calculatorView .v3c-morecard:not(#_):not(#_):not(#_):not(#_){padding:8px 20px!important}
+}
+@media (min-width:901px) and (max-height:780px){
+ html body #calculatorView#calculatorView .cxr-map:not(#_):not(#_):not(#_):not(#_):not(#_){height:clamp(160px,calc(100vh - 330px),420px)!important}
+}
+/* выпадающие: после выбора — закрыты, пока курсор не уйдёт */
+html body .ui-shut:not(#_) :is(.hover-menu,.sg-menu,.lx-menu):not(#_):not(#_){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+/* курсы ЦБ: кликабельная полоса и календарь */
+html body #calculatorView .cc-trig:not(#_){cursor:pointer}
+html body #calculatorView .cc-trig:hover #currencyDate:not(#_){text-decoration:underline;text-underline-offset:3px}
+html body #currencyDate.cc-wait:not(#_){opacity:.45}
+html body .cc-pop:not(#_){position:fixed;z-index:3000;width:280px;padding:12px;background:#fff;border:1px solid #D6DCE4;box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 20px rgba(0,0,0,.12);color:#1B1B1F;font-size:13px}
+html body .cc-pop .cc-h:not(#_){display:flex;align-items:center;gap:2px;margin-bottom:8px}
+html body .cc-pop .cc-h b:not(#_){flex:1;text-align:center;font-weight:600}
+html body .cc-pop button:not(#_):not(#_){border:1px solid transparent;background:transparent;color:inherit;height:32px;min-width:32px;padding:0;cursor:pointer;font:inherit}
+html body .cc-pop button:hover:not(:disabled):not(#_):not(#_){background:rgba(0,0,0,.06)}
+html body .cc-pop button:disabled:not(#_):not(#_){opacity:.3;cursor:default}
+html body .cc-pop .cc-g:not(#_){display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+html body .cc-pop .cc-g i:not(#_){font-style:normal;text-align:center;font-size:11px;opacity:.6;padding:2px 0}
+html body .cc-pop .cc-g button.t:not(#_):not(#_){border-color:#C8643B}
+html body .cc-pop .cc-g button.s:not(#_):not(#_){background:#C8643B;color:#fff}
+html body .cc-pop .cc-f:not(#_){display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #E4E8EE}
+html body .cc-pop .cc-f button:not(#_):not(#_){border:1px solid #C9D1DB;padding:0 12px}
+html body .cc-pop .cc-f small:not(#_){font-size:11px;opacity:.6;text-align:right}
+html body:is(.manual-dark,.night:not(.manual-light)) .cc-pop:not(#_):not(#_){background:#2B2B2E;border-color:#47474C;color:#F1F1F2}
+html body:is(.manual-dark,.night:not(.manual-light)) .cc-pop button:hover:not(:disabled):not(#_):not(#_):not(#_){background:rgba(255,255,255,.08)}
+html body:is(.manual-dark,.night:not(.manual-light)) .cc-pop .cc-f:not(#_):not(#_){border-color:#47474C}
+html body:is(.manual-dark,.night:not(.manual-light)) .cc-pop .cc-f button:not(#_):not(#_):not(#_){border-color:#5A5A60}
+/* калькулятор после «Рассчитать»: правая карточка подстраивается под левую, карта сжимается — без прокрутки */
+@media (min-width:901px){
+ html body #calculatorView#calculatorView #cxRoute:not(#_):not(#_):not(#_){height:0!important;min-height:100%!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
+ html body #calculatorView#calculatorView #cxRoute .cxr-body:not(#_):not(#_):not(#_):not(#_){display:flex!important;flex-direction:column!important;flex:1 1 0!important;min-height:0!important;height:auto!important}
+ html body #calculatorView#calculatorView #cxRoute .cxr-map:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){flex:1 1 0!important;min-height:110px!important;height:auto!important}
+ html body #calculatorView#calculatorView #cxRoute .cxr-map svg:not(#_):not(#_){width:100%!important;height:100%!important}
+ html body #calculatorView#calculatorView #cxRoute :is(.cxr-legs,.cxr-note,.cxr-bar,.cxa,.cxr-od,.cxr-sub):not(#_):not(#_){flex:0 0 auto}
+ html body #calculatorView#calculatorView #cxRoute .cxr-legs li:not(#_):not(#_){font-size:12px!important;line-height:1.35!important;padding-top:6px!important;padding-bottom:6px!important}
+ html body #calculatorView#calculatorView #cxRoute .cxa-best:not(#_):not(#_){padding:8px 12px!important}
+ html body #calculatorView#calculatorView .ca-warn:not(#_):not(#_):not(#_){font-size:12px!important;line-height:1.35!important;margin:6px 0 0!important}
+ html body #calculatorView#calculatorView .ca-advice:not(#_):not(#_):not(#_){font-size:12px!important;line-height:1.35!important;padding:6px 10px!important}
+}
+/* результат расчёта: варианты доставки — справа под итогом, всё на одном экране */
+@media (min-width:901px){
+ html body #calculatorView .v3-calc-grid.cx-res:not(#_):not(#_):not(#_){grid-template-areas:"params hero" "params opts" "route route" "more more" "cur cur"!important;grid-template-rows:auto 1fr;align-items:stretch}
+ html body #calculatorView .v3-calc-grid.cx-res .v3c-hero:not(#_):not(#_):not(#_){min-height:0!important;height:auto!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3c-heroin:not(#_):not(#_):not(#_){min-height:0!important;height:auto!important;padding-top:16px!important;padding-bottom:16px!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3c-opts:not(#_):not(#_):not(#_){padding:12px 16px!important;min-height:0!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3o-head:not(#_):not(#_){margin:0 0 8px!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3o-head .v3c-title:not(#_):not(#_){font-size:15px!important;line-height:1.3!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3o-grid:not(#_):not(#_){gap:8px!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3o:not(#_):not(#_):not(#_){padding:8px 10px!important;min-height:0!important;height:auto!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3o :is(.v3o-ic,.v3o-tags,.v3o-r):not(#_):not(#_){display:none!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3o-note:not(#_):not(#_){margin:6px 0 0!important;font-size:11px!important}
+ html body #calculatorView .v3-calc-grid.cx-res .ca-advice:not(#_):not(#_):not(#_){display:none!important}
+}
+@media (min-width:901px){
+ html body #calculatorView .cx-res .v3c-hero:not(#_):not(#_):not(#_){padding:16px 20px!important}
+ html body #calculatorView .cx-res .v3c-heroin:not(#_):not(#_):not(#_):not(#_){padding:0!important;align-items:center!important}
+ html body #calculatorView .cx-res .result-price-window:not(#_):not(#_):not(#_){gap:6px!important;row-gap:6px!important;display:grid!important;grid-template-columns:1fr 1fr;column-gap:8px!important;padding:0!important;border:0!important;background:transparent!important;min-height:0!important}
+ html body #calculatorView .cx-res .result-price-window>*:not(#_):not(#_):not(#_){grid-column:1/-1;margin:0!important}
+ html body #calculatorView .cx-res .result-price-window>:is(.v3p-cta,.v3p-savebtn):not(#_):not(#_):not(#_){grid-column:auto;height:40px!important;min-height:0!important;font-size:13px!important;padding:0 10px!important}
+ html body #calculatorView .cx-res .result-kicker:not(#_):not(#_){height:auto!important;font-size:11px!important;padding:0!important}
+ html body #calculatorView .cx-res .result-price:not(#_):not(#_){font-size:44px!important;line-height:1.05!important;height:auto!important}
+ html body #calculatorView .cx-res .terminal-warning:not(#_):not(#_){padding:6px 10px!important;font-size:12px!important;line-height:1.35!important}
+ html body #calculatorView .cx-res .v3c-ring:not(#_):not(#_){width:92px!important;height:92px!important;flex:0 0 92px!important}
+ html body #calculatorView .cx-res .v3c-ring svg:not(#_):not(#_){width:92px!important;height:92px!important}
+ html body #calculatorView .cx-res .v3c-ring b:not(#_):not(#_){font-size:26px!important;line-height:1!important}
+}
+@media (min-width:901px){
+ html body #calculatorView .cx-res .v3c-heroin:not(#_):not(#_):not(#_):not(#_):not(#_){display:flex!important;gap:16px!important}
+ html body #calculatorView .cx-res .v3c-main:not(#_):not(#_):not(#_){flex:1 1 auto!important;min-width:0!important;padding:0!important}
+ html body #calculatorView .cx-res .v3c-ring:not(#_):not(#_):not(#_){position:relative!important;margin:0!important}
+ html body #calculatorView .cx-res :is(.v3c-main,#result,.result-price-window):not(#_):not(#_):not(#_):not(#_){width:auto!important;max-width:100%!important;min-width:0!important}
+}
+@media (min-width:901px) and (max-height:820px){
+ html body #calculatorView .v3-calc-grid.cx-res #cxRoute:not(#_):not(#_):not(#_):not(#_){display:none!important}
+}
+@media (min-width:901px) and (max-height:820px){
+ html body #calculatorView .v3-calc-grid.cx-res .v3o-note:not(#_):not(#_):not(#_){display:none!important}
+ html body #calculatorView .v3-calc-grid.cx-res .v3c-morecard:not(.open):not(#_):not(#_):not(#_){display:none!important}
+}
+@media (min-width:901px){
+ html body #calculatorView#calculatorView .v3c-params:not(#_):not(#_):not(#_):not(#_):not(#_){row-gap:12px!important;gap:12px!important}
+ html body #calculatorView#calculatorView .ca-dims:not(#_):not(#_):not(#_){display:grid!important;grid-template-columns:1fr auto;column-gap:12px;align-items:center}
+ html body #calculatorView#calculatorView .ca-dims>*:not(#_):not(#_):not(#_){grid-column:1/-1}
+ html body #calculatorView#calculatorView .ca-dims>.ca-dims-h:not(#_):not(#_):not(#_){grid-column:1}
+ html body #calculatorView#calculatorView .ca-dims>.ca-dims-h+div:not(.dimensions):not(#_):not(#_):not(#_){grid-column:2;margin:0 0 4px!important;font-size:12px}
+ html body #calculatorView#calculatorView .ca-dims:has(.ca-warn:not(:empty)) .auto-calc-strip:not(#_):not(#_){display:none!important}
+ html body #calculatorView#calculatorView .ca-advice:not(#_):not(#_):not(#_):not(#_){margin:0!important;padding:0!important;background:transparent!important;border:0!important}
+ html body #calculatorView#calculatorView .ca-advice .ca-tip:not(#_):not(#_):not(#_){margin:0!important;padding:6px 10px!important;font-size:12px!important;line-height:1.35!important}
+}
+@media (min-width:901px) and (max-height:820px){
+ html body #calculatorView#calculatorView .v3c-params:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){row-gap:10px!important;gap:10px!important}
+ html body #calculatorView#calculatorView .v3c-params:has(.ca-warn:not(:empty)) .ca-advice:not(#_):not(#_):not(#_):not(#_){display:none!important}
+}
+@media (min-width:901px){
+ html body #calculatorView#calculatorView .ca-dims>.ca-dims-h:not(#_):not(#_):not(#_):not(#_){white-space:nowrap;margin:0 0 4px!important;height:auto!important;min-height:0!important}
+ html body #calculatorView#calculatorView .ca-dims>.ca-dims-h *:not(#_):not(#_){white-space:nowrap}
+ html body #calculatorView#calculatorView .ca-dims>.ca-dims-h+div:not(.dimensions) :is(label,span):not(#_):not(#_){font-size:12px!important;white-space:nowrap}
+}
+@media (min-width:901px) and (max-height:820px){
+ html body #calculatorView#calculatorView .v3c-params:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){padding-top:10px!important;padding-bottom:10px!important}
+ html body #calculatorView#calculatorView .ca-dims:not(#_):not(#_):not(#_):not(#_){padding-top:4px!important;padding-bottom:4px!important}
+}

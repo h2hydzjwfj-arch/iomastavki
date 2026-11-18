@@ -29,7 +29,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await navTo(p, 'calculator');
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
-      await p.waitForTimeout(1200); await p.click('.v3c-params .v3c-title'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
+      await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
       await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 }); await shot(p, '02_guest_calc');
     });
     await step('Гость: при закрытии несохранённого расчёта сайт спрашивает «сохранить или выйти»', async () => {
@@ -62,7 +62,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     await step('Гость: «Объём» и «Влезет ли» открыты, отслеживание — с пояснением про личный кабинет, служебные — приглашение войти', async () => {
       await p.goto(B + '/vlezet'); await p.waitForSelector('#fitView.open .tl-go:not(.tl-login)');
-      await p.goto(B + '/obem'); await p.waitForSelector('#volumeView.open .tl-big');
+      await p.goto(B + '/obem'); await p.waitForSelector('#volumeView.open .tl-item'); await p.fill('#volumeView .tl-item [data-k="l"]', '60'); await p.fill('#volumeView .tl-item [data-k="w"]', '40'); await p.fill('#volumeView .tl-item [data-k="h"]', '40'); await p.waitForSelector('#volumeView .tl-big');
       await p.goto(B + '/otsledit'); await p.waitForSelector('#trackView.open .tl-login'); if (!/личном кабинете/.test(await p.textContent('#trackView'))) throw new Error('нет пояснения про личный кабинет');
       await p.goto(B + '/propis'); await p.waitForSelector('#propisView.open .tl-login'); await p.goto(B + '/');
       if (await p.isVisible('.sg-menu [data-open-view="propisView"]')) throw new Error('гость видит служебный инструмент в меню');
@@ -195,7 +195,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await shot(p, '03d_fit');
       await p.goto(B + '/propis'); await p.waitForSelector('#propisView .tl-res-row'); await p.fill('#propisView [data-p="sum"]', '1000'); await p.selectOption('#propisView [data-p="c"]', 'gen');
       await p.waitForFunction(() => /одной тысячи рублей/i.test(document.querySelector('#propisView .tl-out').textContent));
-      await p.goto(B + '/obem'); await p.waitForSelector('#volumeView .tl-big');
+      await p.goto(B + '/obem'); await p.waitForSelector('#volumeView .tl-item'); await p.fill('#volumeView .tl-item [data-k="l"]', '60'); await p.fill('#volumeView .tl-item [data-k="w"]', '40'); await p.fill('#volumeView .tl-item [data-k="h"]', '40'); await p.waitForSelector('#volumeView .tl-big');
       const sc = await p.evaluate(() => document.scrollingElement.scrollHeight - innerHeight); if (sc > 4) throw new Error('страница «Объём груза» прокручивается на ' + sc + ' px');
       await p.goto(B + '/');
       for (const id of ['trackView', 'terminalView', 'phoneView']) { await p.evaluate(() => window.__iomaCloseViews()); await p.click('.sg-btn >> text=Инструменты ВЭД').catch(() => {}); await p.evaluate(v => document.querySelector('.sg-menu [data-open-view="' + v + '"], .v3-nav [data-open-view="' + v + '"]').click(), id); await p.waitForSelector('#' + id + '.open .tl-go'); }
@@ -230,7 +230,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Клиент: расчёт сохраняется как КП автоматически', async () => {
       await C.p.evaluate(() => window.__iomaOpenView('calculator')); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '300');
       await C.p.fill('#length', '600'); await C.p.fill('#width', '400'); await C.p.fill('#height', '400');
-      await C.p.waitForTimeout(1200); await C.p.click('.v3c-params .v3c-title'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved', { timeout: 8000 }); await shot(C.p, '10_client_calc_saved');
+      await C.p.waitForTimeout(1200); await C.p.keyboard.press('Escape'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved', { timeout: 8000 }); await shot(C.p, '10_client_calc_saved');
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await shot(C.p, '11_client_quotes');
     });
     await step('Клиент: смена пароля в аккаунте', async () => {

@@ -245,3 +245,26 @@
   var pagesLang = document.documentElement.lang; new MutationObserver(function () { if (document.documentElement.lang === pagesLang) return; pagesLang = document.documentElement.lang; var c = document.getElementById('casesView'); if (c && c.classList.contains('open')) renderCases(); var s = document.getElementById('servicesView'); if (s && s.classList.contains('open')) renderServices(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   window.IOMA_HOME = { pick: pick, renderCases: renderCases };
 })();
+
+/* Этапы на главной: при наведении (или нажатии на телефоне) — подробное описание этапа, плавно */
+(function () {
+  var box = document.querySelector('.hx-steps'); if (!box) return;
+  var tip = document.createElement('div'); tip.className = 'hx-tip'; tip.setAttribute('role', 'tooltip'); tip.innerHTML = '<b></b><p></p>';
+  box.parentNode.insertBefore(tip, box.nextSibling);
+  var cur = null, hideT = 0;
+  function T(s) { return (window.IOMA_T ? window.IOMA_T(s) : s); }
+  function show(li) {
+    clearTimeout(hideT); if (cur === li && tip.classList.contains('on')) return;
+    cur = li; [].forEach.call(box.children, function (x) { x.classList.toggle('on', x === li); });
+    var go = function () { tip.querySelector('b').textContent = T(li.dataset.tipT); tip.querySelector('p').textContent = T(li.dataset.tip); var r = li.getBoundingClientRect(), pr = box.getBoundingClientRect(); tip.style.left = Math.max(0, Math.min(r.left - pr.left, pr.width - tip.offsetWidth)) + 'px'; tip.classList.add('on'); };
+    if (tip.classList.contains('on')) { tip.classList.add('swap'); setTimeout(function () { go(); tip.classList.remove('swap'); }, 120); } else go();
+  }
+  function hide() { hideT = setTimeout(function () { tip.classList.remove('on'); cur = null; [].forEach.call(box.children, function (x) { x.classList.remove('on'); }); }, 160); }
+  [].forEach.call(box.querySelectorAll('li[data-tip]'), function (li) {
+    li.addEventListener('mouseenter', function () { show(li); }); li.addEventListener('focus', function () { show(li); });
+    li.addEventListener('mouseleave', hide); li.addEventListener('blur', hide);
+    li.addEventListener('click', function () { if (cur === li && tip.classList.contains('on')) hide(); else show(li); });
+  });
+  tip.addEventListener('mouseenter', function () { clearTimeout(hideT); }); tip.addEventListener('mouseleave', hide);
+  document.addEventListener('click', function (e) { if (!e.target.closest('.hx-steps, .hx-tip')) hide(); });
+})();

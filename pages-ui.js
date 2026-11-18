@@ -83,7 +83,7 @@
   function lum(c) { return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255; }
   function isDark() { var t = document.querySelector('.topbar'); var c = t && rgb(getComputedStyle(t).backgroundColor); if (c && c.a > 0.5) return lum(c) < 0.35; c = rgb(getComputedStyle(document.body).backgroundColor); return !!(c && c.a > 0.5 && lum(c) < 0.35); }
   var marked = [];
-  function undo() { marked.forEach(function (el) { el.style.removeProperty('background-color'); el.style.removeProperty('background-image'); el.style.removeProperty('color'); el.style.removeProperty('-webkit-text-fill-color'); el.style.removeProperty('border-color'); el.removeAttribute('data-dk'); }); marked = []; }
+  function undo() { marked.forEach(function (el) { el.style.removeProperty('background-color'); el.style.removeProperty('background-image'); el.style.removeProperty('color'); el.style.removeProperty('-webkit-text-fill-color'); el.style.removeProperty('border-color'); el.style.removeProperty('stroke'); el.removeAttribute('data-dk'); }); marked = []; }
   var SKIP = 'img,svg,svg *,video,canvas,iframe,.hx-pick3 button,.hx-steps,.hx-steps li,.rb-btn,.hx-steps b,.cx-badge,[class*="avatar"],.hx-av,.status-dot,.trk-dot';
   function darken() {
     if (!isDark()) { if (marked.length) undo(); return; }
@@ -106,7 +106,15 @@
       }
     });
   }
-  var t = 0; function soon() { clearTimeout(t); t = setTimeout(function () { all(); darken(); }, 160); }
+  // иконки: тёмная обводка в тёмной теме → светлая
+  function icons() {
+    if (!isDark()) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.view-layer.open svg, #homeView svg, .topbar svg'), function (sv) {
+      if (sv.closest('.hx-steps,.rb-btn') || sv.hasAttribute('data-dk')) return;
+      var c = rgb(getComputedStyle(sv).stroke); if (c && c.a > 0.5 && lum(c) < 0.3) { sv.style.setProperty('stroke', 'currentColor', 'important'); sv.style.setProperty('color', 'var(--m-ink, #F1F1F2)', 'important'); sv.setAttribute('data-dk', ''); marked.push(sv); }
+    });
+  }
+  var t = 0; function soon() { clearTimeout(t); t = setTimeout(function () { all(); darken(); icons(); }, 160); }
   function start() {
     if (!document.querySelector('.io-bg')) { var bg = document.createElement('div'); bg.className = 'io-bg'; bg.setAttribute('aria-hidden', 'true'); document.body.insertBefore(bg, document.body.firstChild); } // мягкий фон-перелив
     all(); darken();
@@ -115,4 +123,96 @@
     document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#themeToggleButton, [data-theme], .theme-toggle')) { undo(); setTimeout(darken, 250); } }, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+/* Выпадающие списки: после выбора закрываются (даже под курсором), клик вне — закрывает всё.
+   Курсы ЦБ в калькуляторе: клик по дате — календарь в стиле сайта, курсы на выбранный день. */
+(function () {
+  'use strict';
+  var DD = '.hover-select, .sg, .lx, [data-sg], [data-lx]';
+  var MENU = '.hover-menu, .sg-menu, .lx-menu';
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t.closest) return;
+    var item = t.closest('.hover-item, .sg-menu button, .sg-menu a, .lx-menu button, .lx-menu .lang');
+    if (item) {
+      var box = item.closest(DD); if (!box) return;
+      box.classList.add('ui-shut'); box.classList.remove('open');
+      Array.prototype.forEach.call(box.querySelectorAll(MENU), function (m) { m.classList.remove('open'); });
+      if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur();
+      var off = function () { box.classList.remove('ui-shut'); box.removeEventListener('pointerleave', off); };
+      box.addEventListener('pointerleave', off);
+      return;
+    }
+    var opener = t.closest('.fake-select, .sg-btn, .lx-btn'); if (opener) { var b = opener.closest(DD); if (b) b.classList.remove('ui-shut'); }
+  }, true);
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target; if (!t.closest) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.hover-menu.open, .sg.open, .lx.open, .acct-menu.open, .acct.open, .cc-pop'), function (m) {
+      var host = m.classList.contains('cc-pop') ? m : (m.closest(DD) || m);
+      if (host.contains(t) || (m.classList.contains('cc-pop') && t.closest('#currencyDate, .cc-trig'))) return;
+      if (m.classList.contains('cc-pop')) { m.remove(); return; }
+      m.classList.remove('open');
+    });
+  }, true);
+
+  // ---- календарь курсов ЦБ ----
+  var pop = null, vy, vm, chosen = '';
+  function pad(n) { return ('0' + n).slice(-2); }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function L() { try { return localStorage.getItem('iomastavka_lang') || 'ru'; } catch (e) { return 'ru'; } }
+  function loc() { return { ru: 'ru-RU', en: 'en-GB', zh: 'zh-CN', tr: 'tr-TR', de: 'de-DE', fr: 'fr-FR' }[L()] || 'ru-RU'; }
+  function cap(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+  function close() { if (pop) { pop.remove(); pop = null; } }
+  function paint(d) {
+    var f = function (v) { return (+v).toLocaleString('ru-RU', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); };
+    [['CNY', 'cnyRate'], ['USD', 'usdRate'], ['EUR', 'eurRate']].forEach(function (x) { var it = d.items && d.items[x[0]], b = document.getElementById(x[1]); if (it && b) b.textContent = f(it.value); });
+    var dt = document.getElementById('currencyDate'); if (dt) dt.textContent = d.date || '';
+  }
+  function load(date) {
+    var dt = document.getElementById('currencyDate'); if (dt) dt.classList.add('cc-wait');
+    fetch('/api/currency' + (date ? '?date=' + date : ''), { cache: 'no-store' }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Нет данных'); return d; }); })
+      .then(function (d) { chosen = date || ''; paint(d); })
+      .catch(function (e) { if (window.IOMA_TOAST) window.IOMA_TOAST(e.message || 'Нет курса на эту дату'); })
+      .then(function () { if (dt) dt.classList.remove('cc-wait'); });
+  }
+  function draw() {
+    var now = new Date(), tY = now.getFullYear(), tM = now.getMonth(), tD = now.getDate();
+    var sel = chosen ? new Date(chosen + 'T00:00:00') : now;
+    var first = new Date(vy, vm, 1), shift = (first.getDay() + 6) % 7, dim = new Date(vy, vm + 1, 0).getDate(), wd = [], h = '';
+    for (var i = 0; i < 7; i++) wd.push(cap(new Date(2024, 0, 1 + i).toLocaleDateString(loc(), { weekday: 'short' }).replace('.', '')).slice(0, 2));
+    var futM = vy > tY || (vy === tY && vm >= tM);
+    h += '<div class="cc-h"><button type="button" data-n="-12" aria-label="Год назад">«</button><button type="button" data-n="-1" aria-label="Месяц назад">‹</button><b>' + cap(first.toLocaleDateString(loc(), { month: 'long', year: 'numeric' }).replace(' г.', '')) + '</b><button type="button" data-n="1" aria-label="Месяц вперёд"' + (futM ? ' disabled' : '') + '>›</button><button type="button" data-n="12" aria-label="Год вперёд"' + (vy >= tY ? ' disabled' : '') + '>»</button></div><div class="cc-g">';
+    h += wd.map(function (w) { return '<i>' + w + '</i>'; }).join('');
+    for (var k = 0; k < shift; k++) h += '<span></span>';
+    for (var d = 1; d <= dim; d++) {
+      var fut = vy > tY || (vy === tY && (vm > tM || (vm === tM && d > tD)));
+      var isT = vy === tY && vm === tM && d === tD, isS = sel.getFullYear() === vy && sel.getMonth() === vm && sel.getDate() === d;
+      h += '<button type="button" data-d="' + d + '" class="' + (isT ? 't ' : '') + (isS ? 's' : '') + '"' + (fut ? ' disabled' : '') + '>' + d + '</button>';
+    }
+    h += '</div><div class="cc-f"><button type="button" data-today>' + ({ ru: 'Сегодня', en: 'Today', zh: '今天', tr: 'Bugün', de: 'Heute', fr: "Aujourd'hui" }[L()] || 'Сегодня') + '</button><small>' + ({ ru: 'Курсы ЦБ РФ на выбранную дату', en: 'Bank of Russia rates on the chosen date' }[L()] || 'Курсы ЦБ РФ на выбранную дату') + '</small></div>';
+    pop.innerHTML = h;
+  }
+  function open(anchor) {
+    close();
+    var base = chosen ? new Date(chosen + 'T00:00:00') : new Date(); vy = base.getFullYear(); vm = base.getMonth();
+    pop = document.createElement('div'); pop.className = 'cc-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Курсы ЦБ на дату');
+    document.body.appendChild(pop); draw();
+    var r = anchor.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.top = Math.round(r.bottom + 8) + 'px'; pop.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left))) + 'px';
+    pop.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || b.disabled) return; e.stopPropagation();
+      if (b.hasAttribute('data-n')) { var n = +b.getAttribute('data-n'); vm += n; while (vm < 0) { vm += 12; vy--; } while (vm > 11) { vm -= 12; vy++; } var now = new Date(); if (vy > now.getFullYear() || (vy === now.getFullYear() && vm > now.getMonth())) { vy = now.getFullYear(); vm = now.getMonth(); } draw(); return; }
+      if (b.hasAttribute('data-today')) { close(); load(''); return; }
+      if (b.hasAttribute('data-d')) { var day = iso(new Date(vy, vm, +b.getAttribute('data-d'))); close(); load(day === iso(new Date()) ? '' : day); }
+    });
+  }
+  function bind() {
+    var bar = document.getElementById('currencyBar'); if (!bar || bar.__cc) return; bar.__cc = 1;
+    bar.classList.add('cc-trig'); bar.setAttribute('role', 'button'); bar.setAttribute('tabindex', '0'); bar.title = 'Курсы ЦБ на другую дату';
+    var go = function (e) { e.preventDefault(); e.stopPropagation(); if (pop) close(); else open(bar); };
+    bar.addEventListener('click', go);
+    bar.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') go(e); });
+  }
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; close(); Array.prototype.forEach.call(document.querySelectorAll('.suggestions.open, .hover-menu.open, .sg.open, .lx.open'), function (m) { m.classList.remove('open'); }); });
+  window.addEventListener('resize', close);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();

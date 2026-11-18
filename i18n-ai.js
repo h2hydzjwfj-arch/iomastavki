@@ -52,8 +52,46 @@ function make(store, ai) {
   return { translate, reply, NAMES };
 }
 
-function setup(app, { store, ai }) {
+// Строки сайта для заранее готового словаря: только из публичной разметки и клиентских скриптов (без CRM и служебного),
+// чтобы в общий словарь не попадали ответы робота и данные клиентов.
+const PUBLIC_JS = ['app.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'route-advice.js', 'theme-v3.js', 'pages.js', 'track.js', 'ved.js', 'portal-ui.js', 'ui.js', 'home.js', 'calc-ux.js', 'robot-ui.js', 'pages-ui.js', 'account-menu.js', 'tools.js', 'duties.js'];
+const CY = /[А-Яа-яЁё]/;
+function clean(x) { return String(x).replace(/\\n/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&laquo;/g, '«').replace(/&raquo;/g, '»').replace(/&mdash;/g, '—').replace(/\s+/g, ' ').trim(); }
+function siteStrings(html, jsTexts) {
+  const out = new Set(), add = x => { const t = clean(x); if (t && CY.test(t) && t.length <= 400 && !/[{}`$;=]|\b(function|return|var)\b/.test(t)) out.add(t); };
+  const h = String(html || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  for (const m of h.matchAll(/>([^<>]+)</g)) add(m[1]);
+  for (const m of h.matchAll(/\s(?:placeholder|title|aria-label|data-tip|data-tip-t)="([^"]+)"/g)) add(m[1]);
+  for (const js of jsTexts || []) for (const m of String(js).matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g)) {
+    const lit = (m[1] != null ? m[1] : m[2]) || ''; if (!CY.test(lit)) continue;
+    for (const part of lit.replace(/\\'/g, "'").split(/<[^>]*>/)) add(part);
+  }
+  return [...out];
+}
+
+function setup(app, { store, ai, siteText }) {
   const T = make(store, ai), hits = new Map();
+  let SITE = null, warming = false;
+  const site = () => { if (!SITE) { try { const t = siteText ? siteText() : {}; SITE = siteStrings(t.html, t.js); } catch { SITE = []; } } return SITE; };
+  // весь сайт одним запросом: готовые переводы из базы
+  app.get('/api/i18n/dict', (req, res) => {
+    const lang = String(req.query.lang || ''); if (!T.NAMES[lang]) return res.status(400).json({ ok: false, error: 'Язык не поддерживается' });
+    const d = store.load(), c = ((d.settings || {}).i18nCache || {})[lang] || {}, map = {};
+    for (const k of site()) if (c[k]) map[k] = c[k];
+    res.set('Cache-Control', 'public, max-age=300'); res.json({ ok: true, lang, total: site().length, map });
+  });
+  // фоновой прогрев: переводим весь сайт заранее, порциями, и храним в базе
+  async function warm() {
+    if (warming || !ai || !ai.enabled()) return; warming = true;
+    try {
+      for (const lang of Object.keys(T.NAMES)) {
+        const d = store.load(), c = ((d.settings || {}).i18nCache || {})[lang] || {}, need = site().filter(k => !c[k]);
+        for (let i = 0; i < need.length; i += 60) { await T.translate(lang, need.slice(i, i + 60), { max: 60, timeoutMs: 60000 }); await new Promise(r => setTimeout(r, 1500)); }
+      }
+    } catch {} finally { warming = false; }
+  }
+  if (!process.env.IOMA_NO_SEED) { setTimeout(warm, 90 * 1000).unref?.(); setInterval(warm, 12 * 3600 * 1000).unref?.(); }
+  T.warm = warm; T.site = site;
   app.post('/api/i18n', async (req, res) => {
     const lang = String((req.body || {}).lang || ''), items = Array.isArray((req.body || {}).items) ? req.body.items.slice(0, 60).map(x => String(x).slice(0, 1500)) : [];
     if (!T.NAMES[lang]) return res.status(400).json({ ok: false, error: 'Язык не поддерживается' });
@@ -64,4 +102,4 @@ function setup(app, { store, ai }) {
   });
   return T;
 }
-module.exports = { make, setup, NAMES };
+module.exports = { make, setup, NAMES, siteStrings, PUBLIC_JS };

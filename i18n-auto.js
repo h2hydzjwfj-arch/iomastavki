@@ -18,14 +18,25 @@
   var SKIP = 'script,style,noscript,textarea,code,pre,svg,[contenteditable="true"],[data-no-tr],.rb-m.me,.io-toast';
   function skip(el) { return !el || (el.closest && el.closest(SKIP)); }
 
+  // готовый словарь всего сайта (переведён заранее и хранится в базе) — одним запросом при выборе языка
+  var dict = {};
+  function loadDict(l, done) {
+    if (dict[l]) return done();
+    dict[l] = 'wait';
+    fetch('/api/i18n/dict?lang=' + l).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.map) { var c = cache(l); Object.keys(d.map).forEach(function (k) { c[k] = d.map[k]; }); store(l); } })
+      .catch(function () {}).then(function () { dict[l] = 1; done(); });
+  }
   function scan() {
     var l = lang();
     if (!LANGS[l]) { restore(); return; }
+    if (dict[l] !== 1) { if (!dict[l]) loadDict(l, scan); return; }
     var c = cache(l), want = 0;
     var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
     while ((n = w.nextNode())) {
       var v = n.nodeValue; if (!v || !CY.test(v) || skip(n.parentElement)) continue;
       var src = origText.has(n) ? origText.get(n) : v, key = src.trim(); if (!key || key.length > 1500) continue;
+      var k2 = key.replace(/\s+/g, ' '); if (!c[key] && c[k2]) c[key] = c[k2];
       if (c[key]) { if (!origText.has(n)) origText.set(n, src); touched.add(n); var nv = src.replace(key, c[key]); if (n.nodeValue !== nv) n.nodeValue = nv; }
       else { pending[key] = 1; want++; }
     }
