@@ -128,3 +128,14 @@ html:root body .hx-drop:not(#_){max-width:520px}
  html:root body .hx-pick3:not(#_):not(#_){grid-template-columns:repeat(3,1fr);width:100%}
  html:root body .hx-pick3 button:not(#_):not(#_){padding:0 6px!important;font-size:12.5px!important;min-height:38px}
 }
+/* кабинет: смета до копейки + архив документов */
+.v3p-est{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.v3p-est th{font-weight:500;color:var(--io-mut,#6E6E73);text-align:right;padding:0 0 8px;border-bottom:1px solid var(--io-line,#E7E7E9);font-size:12.5px}
+.v3p-est th:first-child,.v3p-est td:first-child{text-align:left;padding-right:10px}
+.v3p-est td{padding:8px 0;text-align:right;border-bottom:1px solid var(--io-line,#E7E7E9);vertical-align:top;white-space:nowrap}
+.v3p-est td:first-child{white-space:normal;color:var(--io-ink,#111)}
+.v3p-est td+td{padding-left:12px}
+.v3p-est tfoot td{border-bottom:0;padding-top:10px;font-weight:600;color:var(--io-ink,#111)}
+html body a.v3p-zip:not(#_):not(#_){display:inline-flex;align-items:center;height:36px;padding:0 14px;margin:0 0 10px;font-size:13.5px;text-decoration:none}
+@media (min-width:900px){html body .v3p-ship .v3p-cols:not(#_):not(#_){display:grid!important;grid-template-columns:minmax(0,.9fr) minmax(0,1.7fr) minmax(0,1fr)!important;gap:14px!important}}
+html body a.v3p-zip:not(#_):not(#_){max-width:100%;white-space:nowrap}

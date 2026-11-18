@@ -385,6 +385,19 @@ function setup(app, opts) {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.send(buf);
   });
+  // все документы по грузу одним архивом
+  app.get('/api/shipments/:id/docs.zip', async (req, res) => {
+    const who = roleOf(req); const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
+    if (!s || !(who.role === 'admin' || (who.role === 'client' && s.clientId === who.uid))) return res.status(404).json({ ok: false, error: 'Не найдено' });
+    const files = [];
+    for (const d of (s.docs || []).slice(0, 60)) { if (!/^[a-f0-9]{16}$/.test(d.id)) continue; let buf = null; try { buf = await store.getDoc(s.id, d.id); } catch {} if (buf) files.push({ name: d.name, data: buf }); }
+    if (!files.length) return res.status(404).json({ ok: false, error: 'Документов пока нет' });
+    const fname = ('Документы ' + (s.number || s.id)).replace(/[\\/:*?"<>|]/g, '_') + '.zip';
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(fname));
+    res.setHeader('Content-Type', 'application/zip');
+    res.send(require('./zipw').zip(files));
+  });
   app.delete('/api/shipments/:id/docs/:docId', admin, async (req, res) => {
     const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
     const i = s ? (s.docs || []).findIndex(x => x.id === req.params.docId) : -1;

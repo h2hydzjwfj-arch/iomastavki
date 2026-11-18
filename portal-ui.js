@@ -86,11 +86,13 @@
 
   /* ---------- кабинет клиента ---------- */
   function steps(s){var i=STK.indexOf(s);if(s==='done')i=STK.length;return '<ol class="v3p-steps">'+STK.map(function(k,j){return '<li class="'+(j<i?'done':j===i?'cur':'')+'"><i></i><span>'+ST[k]+'</span></li>'}).join('')+'</ol>'}
+  function kop(n){return Number(n).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})}
   function costs(list){if(!list||!list.length)return '<p class="v3p-muted">Расходы появятся после расчёта</p>';
-    var tot={};list.forEach(function(c){tot[c.currency]=(tot[c.currency]||0)+Number(c.amount||0)});
-    var rub=0,all=true;Object.keys(tot).forEach(function(k){var r=k==='RUB'?1:(CBR.rates||{})[k];if(r)rub+=tot[k]*r;else all=false});
-    return '<ul class="v3p-rows">'+list.map(function(c){return '<li><span>'+esc(c.label)+'</span><b>'+fmt(c.amount)+' '+esc(c.currency)+'</b></li>'}).join('')+'</ul><div class="v3p-total">Итого: '+Object.keys(tot).map(function(k){return '<b>'+fmt(tot[k])+' '+esc(k)+'</b>'}).join(' + ')+'</div>'
-      +(all&&rub&&Object.keys(tot).some(function(k){return k!=='RUB'})?'<p class="ops-rub">≈ '+fmt(Math.round(rub))+' ₽ по курсу ЦБ'+(CBR.date?' на '+esc(CBR.date):'')+'<small>'+Object.keys(tot).filter(function(k){return k!=='RUB'&&(CBR.rates||{})[k]}).map(function(k){return '1 '+esc(k)+' = '+String(CBR.rates[k]).replace('.',',')+' ₽'}).join(' · ')+'. Итог в рублях — по курсу ЦБ на день оплаты.</small></p>':'')}
+    var R=CBR.rates||{},rate=function(k){return k==='RUB'?1:(R[k]||null)};
+    var tot={},rub=0,all=true;list.forEach(function(c){tot[c.currency]=(tot[c.currency]||0)+Number(c.amount||0);var r=rate(c.currency);if(r)rub+=Math.round(Number(c.amount||0)*r*100)/100;else all=false});
+    var fx=Object.keys(tot).some(function(k){return k!=='RUB'});
+    return '<table class="v3p-est"><thead><tr><th>Статья</th><th>Сумма</th>'+(fx?'<th>В рублях</th>':'')+'</tr></thead><tbody>'+list.map(function(c){var r=rate(c.currency);return '<tr><td>'+esc(c.label)+'</td><td>'+kop(c.amount)+' '+esc(c.currency)+'</td>'+(fx?'<td>'+(r?kop(Math.round(Number(c.amount||0)*r*100)/100)+' ₽':'—')+'</td>':'')+'</tr>'}).join('')+'</tbody><tfoot><tr><td>Итого</td><td>'+Object.keys(tot).map(function(k){return kop(tot[k])+' '+esc(k)}).join('<br>')+'</td>'+(fx?'<td>'+(all?kop(Math.round(rub*100)/100)+' ₽':'—')+'</td>':'')+'</tr></tfoot></table>'
+      +(fx&&all?'<p class="ops-rub"><small>Курс ЦБ РФ'+(CBR.date?' на '+esc(CBR.date):'')+': '+Object.keys(tot).filter(function(k){return k!=='RUB'&&R[k]}).map(function(k){return '1 '+esc(k)+' = '+String(R[k]).replace('.',',')+' ₽'}).join(', ')+'. К оплате — по курсу ЦБ на день оплаты.</small></p>':'')}
   var CBR={};
   function dm(v){return v?new Date(v+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'}):''}
   function opsBlock(s){var h=[],st=s.storage;
@@ -101,7 +103,7 @@
       else h.push('<div class="ops-i'+(st.left<=1?' warn':'')+'"><span>Бесплатное хранение</span><b>по '+esc(dm(st.freeUntil))+'</b><small>'+(st.left===0?'сегодня последний день':'осталось '+st.left+' '+(st.left===1?'день':st.left<5?'дня':'дней'))+(st.rate?' · дальше '+fmt(st.rate)+' ₽/сутки':'')+'</small></div>')}
     return h.length?'<div class="ops-strip">'+h.join('')+'</div>':''}
   function docs(s,admin){if(!s.docs||!s.docs.length)return '<p class="v3p-muted">Документов пока нет</p>';
-    return '<ul class="v3p-docs">'+s.docs.map(function(d){return '<li><a href="/api/shipments/'+encodeURIComponent(s.id)+'/docs/'+encodeURIComponent(d.id)+'" download>📄 '+esc(d.name)+'</a><small>'+date(d.uploadedAt)+'</small>'+(admin?'<button type="button" class="v3p-x" data-deldoc="'+esc(d.id)+'" data-ship="'+esc(s.id)+'" aria-label="Удалить документ">×</button>':'')+'</li>'}).join('')+'</ul>'}
+    return (s.docs.length>1?'<a class="cx-btn v3p-zip" href="/api/shipments/'+encodeURIComponent(s.id)+'/docs.zip" download>Скачать все, ZIP</a>':'')+'<ul class="v3p-docs">'+s.docs.map(function(d){return '<li><a href="/api/shipments/'+encodeURIComponent(s.id)+'/docs/'+encodeURIComponent(d.id)+'" download>'+esc(d.name)+'</a><small>'+date(d.uploadedAt)+'</small>'+(admin?'<button type="button" class="v3p-x" data-deldoc="'+esc(d.id)+'" data-ship="'+esc(s.id)+'" aria-label="Удалить документ">×</button>':'')+'</li>'}).join('')+'</ul>'}
   function cargo(s){return '<ul class="v3p-rows">'+[['Груз',esc(s.cargo||'—')],['Вес',s.weight!=null?fmt(s.weight)+' кг':'—'],['Объём',s.volume!=null?fmt(s.volume)+' м³':'—'],['Мест',s.places!=null?fmt(s.places):'—'],['Габариты',esc(s.dims||'—')]].map(function(r){return '<li><span>'+r[0]+'</span><b>'+r[1]+'</b></li>'}).join('')+'</ul>'}
   var TR=function(){return window.IOMA_TRACK};
   function trackForm(s){var T=TR(),l=T?T.list(s):[],cur=s.stage||'';
