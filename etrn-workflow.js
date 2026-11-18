@@ -10,7 +10,7 @@
   };
   var steps = [
     ['parties', 'Стороны сделки'], ['cargo', 'Груз и маршрут'], ['roles', 'Роли и ответственность'],
-    ['documents', 'Документы'], ['videos', 'Видеоинструкции'], ['finish', 'Проверка перед рейсом']
+    ['documents', 'Документы'], ['kontur', 'Контур: ЭТрН, заявка, ПЭ'], ['videos', 'Видеоинструкции'], ['finish', 'Проверка перед рейсом']
   ];
   var videos = [
     ['Как начать работать в ЭДО и ЭПД', 'https://disk.yandex.ru/i/xmrNwgWnJ4kdfg'],
@@ -47,13 +47,13 @@
       route: { mode:'multimodal', internationalMode:'road', origin:'', destination:'', internationalCarrier:'', russianRoad:true, russianFrom:'', russianTo:'', russianCarrier:'', internationalStatus:'planned', russianStatus:'planned' },
       custody: { ourCompanyTakesCargo:false, expeditorReceiptIssued:false, ourCompanyContractsCarrier:false },
       epd: { operator:'', companyUKEP:false, employeeMCHD:false, driverAppReady:false },
-      documents: {}, notes:'', updatedAt:''
+      kontur: {}, documents: {}, notes:'', updatedAt:''
     };
   }
   function mergeModel(src) {
     var m = emptyModel(); src = src || {};
     Object.keys(m).forEach(function (k) {
-      if (k === 'parties' || k === 'cargo' || k === 'route' || k === 'custody' || k === 'epd' || k === 'documents') m[k] = Object.assign({}, m[k], src[k] || {});
+      if (k === 'parties' || k === 'cargo' || k === 'route' || k === 'custody' || k === 'epd' || k === 'documents' || k === 'kontur') m[k] = Object.assign({}, m[k], src[k] || {});
       else if (src[k] != null) m[k] = src[k];
     });
     return m;
@@ -104,7 +104,7 @@
   function renderParties() {
     var m = state.model, p = m.parties;
     return '<div class="ew-intro">Сначала выбери, кто покупает товар и на кого оформляется импорт. От этого зависит договорная цепочка и набор документов.</div>'
-      + '<div class="ew-choice"><label><input type="radio" name="ewScenario" data-field="scenario" value="our_contract"' + (m.scenario === 'our_contract' ? ' checked' : '') + (m.ownCompany === 'asia_import' ? ' disabled' : '') + '><span><b>Договор поставки · только Аралия Трек</b><small>Товар выкупает ООО «Аралия Трек», импорт оформляется на неё, затем товар продаётся российскому клиенту.</small></span></label>
+      + '<div class="ew-choice"><label><input type="radio" name="ewScenario" data-field="scenario" value="our_contract"' + (m.scenario === 'our_contract' ? ' checked' : '') + (m.ownCompany === 'asia_import' ? ' disabled' : '') + '><span><b>Договор поставки · только Аралия Трек</b><small>Товар выкупает ООО «Аралия Трек», импорт оформляется на неё, затем товар продаётся российскому клиенту.</small></span></label>'
       + '<label><input type="radio" name="ewScenario" data-field="scenario" value="client_contract"' + (m.scenario === 'client_contract' ? ' checked' : '') + '><span><b>Договор транспортной экспедиции (ТЭО)</b><small>Товар выкупает клиент. ООО «Аралия Трек» или ООО «Азия Импорт» организует доставку и при необходимости помогает с таможенным оформлением.</small></span></label></div>'
       + '<div class="ew-grid">'
       + field('Наша компания', 'ownCompany', m.ownCompany, 'Постоянный справочник. Реквизиты добавим после проверки карточек компаний.', {type:'select',options:[['','Выбрать компанию'],['asia_import','ООО «Азия Импорт» · УСН'],['araliu_track','ООО «Аралия Трек» · ОСНО']]})
@@ -205,9 +205,11 @@
     if (k === 'cargo') return renderCargo();
     if (k === 'roles') return renderRoles();
     if (k === 'documents') return renderDocuments();
+    if (k === 'kontur') return window.EtrnKontur ? window.EtrnKontur.render(state.model) : '';
     if (k === 'videos') return renderVideos();
     return renderFinish();
   }
+  window.EtrnKontur && (window.EtrnKontur._model = function () { return state.model; });
   function draw() {
     var root = $('#etrnWorkflowRoot'); if (!root) return;
     root.innerHTML = '<div class="ew-shell"><header class="ew-head"><div><span class="ew-eyebrow">IOMASTAVKA · РАБОЧИЙ МОДУЛЬ</span><h2>Оформление перевозки</h2><p>От договорной схемы до проверки документов и готовности к рейсу</p></div><div class="ew-head-actions"><button type="button" data-ew="refresh" class="ew-btn ew-ghost">Обновить сделки</button><button type="button" id="ewSave" data-ew="save" class="ew-btn ew-primary"' + (!state.dirty || !state.dealId ? ' disabled' : '') + '>Сохранить</button></div></header>'

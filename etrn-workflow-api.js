@@ -70,6 +70,7 @@ function cleanWorkflow(src = {}) {
       employeeMCHD: !!(src.epd && src.epd.employeeMCHD),
       driverAppReady: !!(src.epd && src.epd.driverAppReady)
     },
+    kontur: (function (k) { k = k || {}; const o = {}; ['waybillNo','orderNo','shipperInn','consigneeInn','carrierInn','pack','readdressPhone','driverName','driverPhone','dlSeries','dlNo','plate','truck'].forEach(function (f) { o[f] = cleanText(k[f], 200); }); return o; })(src.kontur),
     documents: docOut,
     notes: cleanText(src.notes, 5000),
     updatedAt: new Date().toISOString()

@@ -84,3 +84,10 @@
 .ew-empty p{max-width:450px;margin:0 auto;font-size:12px;line-height:1.5}
 @media(max-width:850px){#etrnWorkflowView .pg-shell{width:calc(100vw - 18px);height:calc(100vh - 78px)}.ew-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.ew-steps{flex-direction:row;overflow-x:auto}.ew-steps button{white-space:nowrap}.ew-steps button span{display:none}.ew-check-grid{grid-template-columns:1fr}.ew-head{flex-direction:column}.ew-dealbar{align-items:stretch}.ew-save-state{padding:0}}
 @media(max-width:560px){.ew-grid,.ew-choice,.ew-role-list,.ew-videos,.ew-final-list{grid-template-columns:1fr}.ew-doc{grid-template-columns:1fr}.ew-doc label{max-width:100%}.ew-content{padding:12px}.ew-head h2{font-size:23px}.ew-head-actions{width:100%}.ew-head-actions .ew-btn{flex:1}.ew-newdeal{min-width:100%}}
+.ek-block{margin:0 0 10px;border:1px solid var(--ioma-line,rgba(90,110,130,.18));border-radius:12px;background:var(--ioma-card,#fff)}
+.ek-block summary{cursor:pointer;padding:12px 14px;font-weight:600;font-size:13px;list-style:none}
+.ek-block summary::after{content:'＋';float:right;color:#d97732}.ek-block[open] summary::after{content:'−'}
+.ek-block>div{padding:0 14px 14px}
+.ek-list{margin:0;padding-left:18px;font-size:12px;line-height:1.55}.ek-list li{margin:4px 0}
+.ek-warn{border-left:3px solid #d97732}
+.ek-block .ew-btn{margin-top:12px;border:0;border-radius:999px;background:#d97732;color:#fff;padding:9px 18px;font-size:12px;cursor:pointer}
