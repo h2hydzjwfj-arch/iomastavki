@@ -286,3 +286,30 @@ html body .hx-h1[data-hx-h]:not(#_):not(#_):not(#_):not(#_){max-width:none;displ
  html body .hx-pick3:not(#_):not(#_):not(#_){margin-bottom:0!important}
  html body .hx-panel .hx-drop small{font-size:13px}
 }
+
+/* ===== разделы — страницы, а не окна ===== */
+.topbar .brand{pointer-events:auto!important;cursor:pointer}
+html body .view-layer .view-close:not(#_):not(#_),html body .view-layer>.close-button:not(#_):not(#_),html body .view-layer>div>.close-button:not(#_):not(#_),html body .view-layer>div>div>.close-button:not(#_):not(#_){display:none!important}
+html body .view-layer:not(#_):not(#_){transform:none!important;transition:opacity .18s linear,visibility 0s linear .18s!important;zoom:1!important}
+html body .view-layer.open:not(#_):not(#_){transition:opacity .18s linear!important}
+/* внутренняя «карточка-окно» становится обычной страницей: без рамки, тени и отдельного фона */
+html body .view-layer>:is(.v3p-wide,.tl-shell,.cx-wide,.agent-import-shell,.svc-shell,.cases-shell,div:not(.pg-back)):not(#_):not(#_){border:0!important;box-shadow:none!important;background:transparent!important;border-radius:0!important}
+.pg-back{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 6px;margin:4px 0 8px;font:500 15px/1 'Onest',system-ui,sans-serif;color:var(--io-ink,#111);cursor:pointer;border:1px solid transparent;position:relative;z-index:5}
+.pg-back svg{width:20px;height:20px}
+.pg-back:hover{border-color:var(--io-line,#E5E5E5);background:rgba(0,0,0,.03)}
+.pg-back:focus-visible{outline:2px solid var(--io-acc,#C96442);outline-offset:2px}
+html body.manual-dark .pg-back,html body.night:not(.manual-light) .pg-back{color:var(--m-ink,#F1F1F2)}
+/* тёмная тема для блоков нового оформления */
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.hx,.hx-panel,.hs,.hx-steps li,.hx-panel .hx-track input,.rb-panel,.v3p-est):not(#_):not(#_):not(#_){background-color:var(--m-bg,#2A2A2D)!important;color:var(--m-ink,#F1F1F2)!important;border-color:var(--m-line,#47474C)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.hx-panel,.hs,.rb-panel):not(#_):not(#_):not(#_){background-color:var(--m-surf,#333336)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-panel .hx-drop:not(#_):not(#_):not(#_){background:var(--m-soft,#38383C)!important;border-color:#5A5A60!important}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.hx-h1,.hx-ph,.hx-steps span,.hx-drop b,.hx-who b,.rb-m,.rb-ht b,.v3p-est td):not(#_):not(#_){color:var(--m-ink,#F1F1F2)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.hx-say p,.hx-steps small,.hx-drop small,.hx-who small,.rb-pg):not(#_):not(#_){color:var(--m-mut,#B3B3B8)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-steps b:not(#_){border-color:var(--m-ink,#F1F1F2);color:var(--m-ink,#F1F1F2)}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.rb-m.me,.rb-fchip):not(#_):not(#_):not(#_){background:var(--m-soft,#38383C)!important;border-color:var(--m-line,#47474C)!important;color:var(--m-ink,#F1F1F2)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-steps:not(#_),html body:is(.manual-dark,.night:not(.manual-light)) .hx-steps li:not(#_):not(#_):not(#_){border-color:var(--m-line,#47474C)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-steps li::after{background:var(--m-bg,#2A2A2D)!important;border-color:var(--m-line,#47474C)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-pick3:not(#_):not(#_):not(#_){border-bottom-color:var(--m-line,#47474C)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-pick3 button:not(#_):not(#_):not(#_){background:transparent!important;border-color:transparent!important;color:var(--m-mut,#B3B3B8)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-pick3 button:not(#_):not(#_):not(#_):is(.on,[aria-selected=true]){border-bottom-color:var(--io-acc,#C96442)!important;color:var(--m-ink,#F1F1F2)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .hx-panel .hx-ph:not(:first-child):not(#_):not(#_),html body:is(.manual-dark,.night:not(.manual-light)) .hx-panel .hx-call:not(#_):not(#_){border-top-color:var(--m-line,#47474C)!important}

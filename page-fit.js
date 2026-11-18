@@ -11,6 +11,7 @@
   function reset(v) { if (v && v.style.zoom) { v.style.zoom = ''; v.removeAttribute('data-fit'); } }
 
   function fit() {
+    if (true) { reset(openView()); return; } // разделы — страницы: без уменьшения масштаба (одинаковый размер текста везде)
     var v = openView(); if (cur && cur !== v) reset(cur); cur = v; if (!v) return;
     reset(v);
     if (window.innerWidth <= 900 || SKIP[v.id] || v.hasAttribute('data-scroll')) return;

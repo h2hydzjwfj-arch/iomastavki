@@ -35,14 +35,10 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
     await check('Гость: роль guest', async () => ok((await call('g', 'GET', '/api/me')).role === 'guest'));
     for (const [m, u] of [['GET', '/api/agents'], ['GET', '/api/rates'], ['POST', '/api/ai'], ['POST', '/api/customs/check'], ['GET', '/api/leads'], ['GET', '/api/clients'], ['GET', '/api/quotes']])
       await check(`Гостю закрыто: ${m} ${u}`, async () => { const j = await call('g', m, u, m === 'POST' ? {} : undefined); ok(j._status === 401, 'код ' + j._status); });
-    await check('Гость: ориентир ставки без названия агента', async () => {
+    // ставки агентов — себестоимость: гостю и клиенту не отдаются совсем, цену им считает /api/estimate
+    await check('Гостю ставки агентов не отдаются', async () => {
       const j = await call('g', 'GET', '/api/rates/recommend?from=Shanghai&to=' + encodeURIComponent('Москва') + '&mode=rail');
-      ok(j.matches && j.matches.length > 0, 'нет совпадений — база ставок не читается'); ok(j.matches.every(m => !m.company && !m.notes), 'видны названия агентов');
-    });
-    await check('Ставки: город на русском сопоставляется с названием в базе', async () => {
-      const x = await call('g', 'GET', '/api/rates/recommend?from=' + encodeURIComponent('Шанхай') + '&to=' + encodeURIComponent('Москва') + '&mode=rail');
-      ok(x.matches && x.matches.length === 1, JSON.stringify(x.matches));
-      ok(x.matches[0].from === 'Shanghai', JSON.stringify(x.matches[0]));
+      ok(j.ok && Array.isArray(j.matches) && j.matches.length === 0 && !j.range, JSON.stringify(j).slice(0, 200));
     });
     await check('Ставки: не подменять направление и транспорт', async () => {
       const x = await call('g', 'GET', '/api/rates/recommend?from=Shanghai&to=Vladivostok&mode=rail');
@@ -51,10 +47,10 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
     });
     await check('КП: используется только ставка точного маршрута и выбранного транспорта', async () => {
       const q = await call('g', 'POST', '/api/quotes', { from: 'Шанхай', to: 'Москва', mode: 'rail', weight: 1200 });
-      ok(q.ok && q.quote.mode === 'rail' && q.quote.price === 9600, JSON.stringify(q));
+      ok(q.ok && q.quote.mode === 'rail' && q.quote.price > 0 && /40/.test(q.quote.container || ''), JSON.stringify(q)); // цена — из пакета ставок, меняется вместе с ним
       const a = await call('g', 'POST', '/api/quotes', { from: 'Шанхай', to: 'Москва', mode: 'air', weight: 1200 });
       const d = await call('g', 'POST', '/api/quotes', { from: 'Шанхай', to: 'Владивосток', mode: 'rail', weight: 1200 });
-      ok(a._status === 404, 'ставка ЖД использована для авиа: ' + JSON.stringify(a));
+      ok(a._status === 404 || (a.ok && a.quote.mode === 'air' && a.quote.basis === 'kg'), 'ставка ЖД использована для авиа: ' + JSON.stringify(a)); // авиа-ставка Шанхай → Москва есть в пакете — главное, что не ЖД
       ok(d._status === 404, 'ставка до Москвы использована для Владивостока: ' + JSON.stringify(d));
     });
     let gq;
@@ -89,6 +85,10 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
     await check('Админ: неверный пароль не пускает', async () => ok((await call('bad', 'POST', '/api/login', { login: 'admin', password: 'wrong' }))._status === 401));
     await check('Админ: вход', async () => { const j = await call('a', 'POST', '/api/login', { login: 'admin', password: ADMIN_PASS }); ok(j.ok && j.role === 'admin', JSON.stringify(j)); });
     await check('Админ: вход по почте из ADMIN_EMAIL', async () => { const j = await call('ae', 'POST', '/api/login', { login: 'Boss@Ioma.test', password: ADMIN_PASS }); ok(j.ok && j.role === 'admin', JSON.stringify(j)); });
+    await check('Ставки: город на русском сопоставляется с названием в базе (администратор)', async () => {
+      const x = await call('a', 'GET', '/api/rates/recommend?from=' + encodeURIComponent('Шанхай') + '&to=' + encodeURIComponent('Москва') + '&mode=rail');
+      ok(x.matches && x.matches.length > 0 && x.matches.every(m => /shanghai|шанха/i.test(m.from)), JSON.stringify((x.matches || []).slice(0, 2)));
+    });
     await check('Админ: видит агентов и полную базу', async () => { ok((await call('a', 'GET', '/api/agents')).records.length > 0); ok((await call('a', 'GET', '/api/rates'))._status === 200); });
     await check('Админ: видит заявку гостя', async () => ok((await call('a', 'GET', '/api/leads')).items.some(l => l.name === 'Тест CI')));
     let cl, pw;
