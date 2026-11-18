@@ -91,3 +91,40 @@ html body #workView select:not(#_){text-transform:none!important}
 /* «Мой процент» — обычное поле */
 html body .wl-pct .fx-amt:not(#_){background:none!important;padding:0!important}
 html body .wl-pct input:not(#_){background:var(--io-soft)!important;border:1px solid transparent!important;border-radius:10px!important;padding:8px 10px!important}
+
+/* ===== Главная: направления, путь груза, расчёт по инвойсу, трекинг ===== */
+html body .hx-h1[data-hx-h]:not(#_){font-weight:700;letter-spacing:-.02em;line-height:1.05;max-width:16ch}
+html body .hx-pick3:not(#_){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+html body .hx-pick3::-webkit-scrollbar{display:none}
+html body .hx-pick3 button:not(#_){white-space:nowrap}
+.hx-route{position:relative;margin:18px 0 6px;padding:0 4px}
+.hx-route ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.hx-route ol::before{content:"";position:absolute;left:6px;right:6px;top:6px;height:2px;background:var(--io-line,#E7E7E9)}
+.hx-route li{position:relative;display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:var(--io-mut,#6E6E73);line-height:1.25;padding-right:8px}
+.hx-route li i{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--io-ink,#111);position:relative;z-index:1}
+.hx-route li:last-child i{background:var(--io-acc,#C96442);border-color:var(--io-acc,#C96442)}
+.hx-dot{position:absolute;top:3px;left:4px;width:10px;height:10px;border-radius:50%;background:var(--io-acc,#C96442);box-shadow:0 0 0 4px rgba(201,100,66,.18);animation:hxdot 6s cubic-bezier(.6,0,.4,1) infinite}
+@keyframes hxdot{0%{left:4px}30%{left:calc(25% + 2px)}55%{left:calc(50% + 2px)}85%,100%{left:calc(75% + 2px)}}
+@media (prefers-reduced-motion:reduce){.hx-dot{animation:none;left:calc(75% + 2px)}}
+.hx-drop{display:flex;flex-direction:column;gap:4px;margin:18px 0 10px;padding:16px 18px;border:1.5px dashed #D9D9DD;border-radius:14px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.hx-drop b{font-size:16px;color:var(--io-ink,#111)}
+.hx-drop small{font-size:13px;color:var(--io-mut,#6E6E73);line-height:1.35}
+.hx-drop:hover,.hx-drop.over{border-color:var(--io-acc,#C96442);background:#FDF8F6}
+.hx-drop:focus-within{outline:2px solid var(--io-ink,#111);outline-offset:2px}
+.hx-track{display:flex;gap:8px;margin:0 0 14px}
+.hx-track input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;border:1px solid transparent;background:var(--io-soft,#F4F4F5);font:inherit;font-size:15px;color:var(--io-ink,#111)}
+.hx-track input:focus{outline:none;border-color:var(--io-acc,#C96442);background:#fff}
+html body .hx-track .hx-btn:not(#_):not(#_){height:44px;padding:0 18px;white-space:nowrap}
+/* hero v2: one-row direction tabs, no badge glyph, aligned track row */
+html:root body .hx-badge:not(#_):not(#_){display:none!important}
+html:root body .hx-pick3:not(#_):not(#_){display:grid!important;grid-template-columns:repeat(3,auto);justify-content:start;gap:6px!important;flex-wrap:nowrap!important;padding:0!important;background:transparent!important;border:0!important;margin:20px 0 4px}
+html:root body .hx-pick3 button:not(#_):not(#_){min-height:40px;padding:0 16px!important;border-radius:999px!important;border:1px solid var(--io-line,#E7E7E9)!important;background:#fff!important;color:var(--io-mut,#6E6E73)!important;font-size:14px!important;font-weight:500!important;box-shadow:none!important;outline:0}
+html:root body .hx-pick3 button:not(#_):not(#_):is(.on,[aria-selected=true]){border-color:var(--io-acc,#C96442)!important;color:var(--io-ink,#111)!important;background:#fff!important}
+html:root body .hx-pick3 .hx-ind{display:none!important}
+html:root body .hx-track:not(#_){display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch;max-width:520px}
+html:root body .hx-track .hx-btn:not(#_):not(#_):not(#_){height:44px!important;min-height:44px;padding:0 20px!important;margin:0!important;display:inline-flex;align-items:center;justify-content:center;font-size:15px!important}
+html:root body .hx-drop:not(#_){max-width:520px}
+@media (max-width:520px){
+ html:root body .hx-pick3:not(#_):not(#_){grid-template-columns:repeat(3,1fr);width:100%}
+ html:root body .hx-pick3 button:not(#_):not(#_){padding:0 6px!important;font-size:12.5px!important;min-height:38px}
+}

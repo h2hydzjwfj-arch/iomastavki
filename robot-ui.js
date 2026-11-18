@@ -241,5 +241,7 @@
   }
   function init() { sync(); new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.IOMA_ROBOT = { open: function () { if (!btn) return; if (!panel || panel.hidden) toggle(); }, rules: null };
+  window.IOMA_ROBOT = { open: function () { if (!btn) return; if (!panel || panel.hidden) toggle(); }, rules: null,
+    // главная: «Рассчитать по инвойсу» — открыть робота с файлом и сразу отправить
+    attach: function (f, text) { if (!btn) build(); if (!panel || panel.hidden) toggle(); setFile(f); if (text && !ta.value) ta.value = text; send(); } };
 })();

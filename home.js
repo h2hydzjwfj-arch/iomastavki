@@ -57,19 +57,37 @@
     if (!hx) return; if (user) { autoOn = false; clearInterval(autoT); hx.classList.add('hx-manual'); }
     $$('[data-hx]', hx).forEach(function (b) { var on = b.dataset.hx === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     $$('[data-hxc]', hx).forEach(function (c) { c.classList.toggle('on', c.dataset.hxc === mode); });
+    var cc = $('[data-hxc="' + mode + '"]', hx), h = $('[data-hx-h]', hx), bd = $('[data-hx-badge]', hx);
+    if (cc && h && cc.dataset.h) h.textContent = T(cc.dataset.h); if (cc && bd && cc.dataset.b) bd.textContent = T(cc.dataset.b);
     moveInd(); hx.dataset.mode = mode;
     var bar = $('.hx-bar', hx); if (bar && autoOn) { bar.classList.remove('run'); void bar.offsetWidth; bar.classList.add('run'); }
   }
   function moveInd() { var b = $('[data-hx].on', hx), i = $('.hx-ind', hx); if (b && i) { i.style.width = b.offsetWidth + 'px'; i.style.transform = 'translateX(' + b.offsetLeft + 'px)'; } }
   if (hx) {
     hx.addEventListener('click', function (e) { var b = e.target.closest('[data-hx]'); if (b) pick(b.dataset.hx, true); });
-    pick('full');
-    if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) autoT = setInterval(function () { if (!autoOn || document.hidden || document.body.classList.contains('view-open')) return; pick(hx.dataset.mode === 'full' ? 'cargo' : 'full'); }, CYCLE);
+    var MODES = $$('[data-hx]', hx).map(function (b) { return b.dataset.hx; });
+    pick(MODES[0] || 'cn');
+    if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) autoT = setInterval(function () { if (!autoOn || document.hidden || document.body.classList.contains('view-open')) return; pick(MODES[(MODES.indexOf(hx.dataset.mode) + 1) % MODES.length]); }, CYCLE);
     else { autoOn = false; hx.classList.add('hx-manual'); }
     window.addEventListener('resize', moveInd);
     new MutationObserver(function () { setTimeout(moveInd, 60); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     requestAnimationFrame(function () { hx.classList.add('in'); });
   }
+
+  /* ---------------- «Рассчитать по инвойсу за 1 минуту» и быстрый трекинг ---------------- */
+  var drop = $('[data-hx-drop]');
+  if (drop) {
+    var give = function (files) { if (!files || !files.length) return; if (window.IOMA_ROBOT && window.IOMA_ROBOT.attach) window.IOMA_ROBOT.attach(files[0], 'Посчитайте доставку по инвойсу'); };
+    $('input', drop).addEventListener('change', function () { give(this.files); this.value = ''; });
+    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { e.preventDefault(); give(e.dataTransfer && e.dataTransfer.files); });
+  }
+  var trk = $('[data-hx-track]');
+  if (trk) trk.addEventListener('submit', function (e) {
+    e.preventDefault(); var no = $('input', trk).value.trim(); if (window.__iomaOpenView) window.__iomaOpenView('trackView');
+    if (no) setTimeout(function () { var i = document.querySelector('#trackView [data-k="no"]'); if (i) { i.value = no; i.dispatchEvent(new Event('input', { bubbles: true })); var f = i.closest('form'); var go = (f || document).querySelector('#trackView .tl-go'); if (go) go.click(); } }, 250);
+  });
 
   /* ---------------- звонок Роману ---------------- */
   var call = $('[data-call]');
