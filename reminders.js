@@ -47,7 +47,7 @@ function make(ctx) {
     if (!Array.isArray(s.adminReminders)) s.adminReminders = [];
     const seeded = s.remindersSeeded || [];
     let changed = false;
-    for (const x of SEED) if (!seeded.includes(x.id)) { s.adminReminders.push(Object.assign({ status: 'active', nextAt: now(), createdAt: new Date().toISOString() }, x)); seeded.push(x.id); changed = true; }
+    for (const x of (process.env.IOMA_NO_SEED ? [] : SEED)) if (!seeded.includes(x.id)) { s.adminReminders.push(Object.assign({ status: 'active', nextAt: now(), createdAt: new Date().toISOString() }, x)); seeded.push(x.id); changed = true; }
     if (changed) { s.remindersSeeded = seeded; store.save(d); }
     return s.adminReminders;
   }

@@ -95,7 +95,7 @@
   }
   var trk = $('[data-hx-track]');
   if (trk) trk.addEventListener('submit', function (e) {
-    e.preventDefault(); var no = $('input', trk).value.trim(); if (window.__iomaOpenView) window.__iomaOpenView('trackView');
+    e.preventDefault(); var no = $('input', trk).value.trim(); if (!(window.__iomaOpenView && window.__iomaOpenView('trackView')) && window.__v3open) window.__v3open('trackView');
     if (no) setTimeout(function () { var i = document.querySelector('#trackView [data-k="no"]'); if (i) { i.value = no; i.dispatchEvent(new Event('input', { bubbles: true })); var f = i.closest('form'); var go = (f || document).querySelector('#trackView .tl-go'); if (go) go.click(); } }, 250);
   });
 

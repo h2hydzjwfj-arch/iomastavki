@@ -324,7 +324,7 @@
   document.addEventListener('input',function(e){var f=e.target.closest&&e.target.closest('#v3profForm,#v3regForm');if(f)f.dataset.dirty='1'},true);
   var ask=$('#v3ask'),pending=null,bypass=false;
   function leaving(t){if(!t||!t.closest)return false;if(t.closest('#v3ask'))return false;
-    if(t.closest('[data-close-view],.view-close,[data-nav],#logoutButton'))return true;
+    if(t.closest('[data-close-view],.view-close,.pg-back,[data-nav],#logoutButton'))return true;
     var o=t.closest('[data-open-view]');if(o){var cur=openId();var map={calculator:'calculatorView',news:'newsView',assistant:'assistantView',forwarders:'forwardersView',customsView:'customsView'};var n=o.getAttribute('data-open-view');return (map[n]||n)!==cur}
     return false}
   function showAsk(info,go){pending={info:info,go:go};$('#v3askP').textContent=info.p;$('[data-ask=save]',ask).textContent=info.saveText||'Сохранить';ask.hidden=false;setTimeout(function(){$('[data-ask=save]',ask).focus()},30)}

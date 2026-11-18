@@ -313,3 +313,14 @@ html body:is(.manual-dark,.night:not(.manual-light)) .hx-pick3:not(#_):not(#_):n
 html body:is(.manual-dark,.night:not(.manual-light)) .hx-pick3 button:not(#_):not(#_):not(#_){background:transparent!important;border-color:transparent!important;color:var(--m-mut,#B3B3B8)!important}
 html body:is(.manual-dark,.night:not(.manual-light)) .hx-pick3 button:not(#_):not(#_):not(#_):is(.on,[aria-selected=true]){border-bottom-color:var(--io-acc,#C96442)!important;color:var(--m-ink,#F1F1F2)!important}
 html body:is(.manual-dark,.night:not(.manual-light)) .hx-panel .hx-ph:not(:first-child):not(#_):not(#_),html body:is(.manual-dark,.night:not(.manual-light)) .hx-panel .hx-call:not(#_):not(#_){border-top-color:var(--m-line,#47474C)!important}
+/* страницы инструментов: компактная шапка — «Назад», заголовок и описание без лишней высоты, чтобы страница помещалась в экран */
+html body .tl-view .pg-back:not(#_){margin:0 0 4px}
+html body .tl-view :is(.tl-eyebrow,.tl-kicker,.pg-eyebrow,.tl-head>small,.tl-head .eyebrow):not(#_):not(#_){display:none!important}
+html body .tl-view :is(h1,.tl-h1):not(#_):not(#_){font-size:clamp(28px,3vw,38px)!important;margin:0 0 6px!important;line-height:1.1!important}
+html body .tl-view .pg-shell:not(#_):not(#_){padding-top:12px!important}
+html body .view-layer .pg-h .pg-ey:not(#_):not(#_){display:none!important}
+html body .view-layer .pg-h :is(h1,h2):not(#_):not(#_){font-size:clamp(28px,3vw,38px)!important;line-height:1.1!important;margin:0 0 6px!important}
+html body .view-layer .pg-h p:not(#_):not(#_){margin:0 0 4px!important;max-width:80ch}
+html body .view-layer .pg-h:not(#_):not(#_){margin-bottom:16px!important}
+html body .tl-view .pg-shell:not(#_):not(#_):not(#_){padding-top:4px!important;padding-bottom:12px!important}
+html body .tl-view:not(#_):not(#_){padding-bottom:0!important}

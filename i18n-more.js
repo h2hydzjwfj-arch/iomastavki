@@ -4763,3 +4763,33 @@ window.IOMA_DICT_MORE = {
   "colis"
 ]
 };
+// новые надписи меню, главной и страниц (ноябрь 2026): [English, 中文, Türkçe, Deutsch, Français]
+Object.assign(window.IOMA_DICT_MORE, {
+  'Калькулятор ставок': ['Rate calculator', '运价计算器', 'Navlun hesaplayıcı', 'Frachtrechner', 'Calculateur de tarifs'],
+  'Личный кабинет': ['My account', '个人账户', 'Hesabım', 'Kundenbereich', 'Espace client'],
+  'Таможенные платежи': ['Customs payments', '海关税费', 'Gümrük ödemeleri', 'Zollabgaben', 'Droits de douane'],
+  'Код ТН ВЭД, пошлина, НДС, сбор — итог в валюте инвойса': ['HS code, duty, VAT, fee — total in invoice currency', 'HS编码、关税、增值税、手续费 — 按发票币种合计', 'GTİP kodu, gümrük vergisi, KDV, harç — fatura para biriminde toplam', 'Zolltarifnummer, Zoll, MwSt., Gebühr — Summe in Rechnungswährung', 'Code SH, droits, TVA, frais — total dans la devise de la facture'],
+  'Что и как мы уже привезли': ['What we have already delivered', '我们已运送的货物', 'Şimdiye kadar taşıdıklarımız', 'Was wir bereits geliefert haben', 'Ce que nous avons déjà livré'],
+  'Маршрут, груз и контакты — за минуту': ['Route, cargo and contacts — in a minute', '路线、货物和联系方式 — 一分钟完成', 'Rota, yük ve iletişim — bir dakikada', 'Route, Fracht und Kontakte — in einer Minute', 'Itinéraire, fret et contacts — en une minute'],
+  'Китай → Россия': ['China → Russia', '中国 → 俄罗斯', 'Çin → Rusya', 'China → Russland', 'Chine → Russie'],
+  'Европа → Россия': ['Europe → Russia', '欧洲 → 俄罗斯', 'Avrupa → Rusya', 'Europa → Russland', 'Europe → Russie'],
+  'Выкуп и оплата': ['Purchase and payment', '采购与付款', 'Satın alma ve ödeme', 'Einkauf und Zahlung', 'Achat et paiement'],
+  'Выкуп и оплата товара': ['Purchase and payment for goods', '货物采购与付款', 'Mal satın alma ve ödeme', 'Einkauf und Bezahlung der Ware', 'Achat et paiement des marchandises'],
+  'Из Китая — в Россию. Под ключ.': ['From China to Russia. Turnkey.', '从中国到俄罗斯。一站式。', 'Çin’den Rusya’ya. Anahtar teslim.', 'Von China nach Russland. Schlüsselfertig.', 'De la Chine à la Russie. Clé en main.'],
+  'Из Европы — в Россию. Через ЕАЭС.': ['From Europe to Russia. Via the EAEU.', '从欧洲到俄罗斯。经欧亚经济联盟。', 'Avrupa’dan Rusya’ya. AEB üzerinden.', 'Von Europa nach Russland. Über die EAWU.', 'De l’Europe à la Russie. Via l’UEEA.'],
+  'Купим, оплатим, привезём.': ['We buy, pay and deliver.', '我们采购、付款、运送。', 'Satın alır, öder, getiririz.', 'Wir kaufen, bezahlen und liefern.', 'Nous achetons, payons et livrons.'],
+  'Авиа, авто, ЖД и море через Владивосток. Считаем маршрут с учётом обстановки на границе, растамаживаем, привозим на ваш склад.': ['Air, truck, rail and sea via Vladivostok. We plan the route around the situation at the border, clear customs and deliver to your warehouse.', '空运、汽运、铁路及经符拉迪沃斯托克的海运。根据边境情况规划路线，办理清关，送到您的仓库。', 'Hava, kara, demiryolu ve Vladivostok üzerinden deniz. Rotayı sınırdaki duruma göre planlar, gümrükten geçirir, deponuza teslim ederiz.', 'Luft, Lkw, Bahn und See über Wladiwostok. Wir planen die Route nach der Lage an der Grenze, verzollen und liefern an Ihr Lager.', 'Aérien, routier, ferroviaire et maritime via Vladivostok. Nous planifions l’itinéraire selon la situation à la frontière, dédouanons et livrons à votre entrepôt.'],
+  'Сложная логистика из ЕС: через страны ЕАЭС и Турцию, с проверкой санкционных позиций до отгрузки и полным пакетом документов.': ['Complex logistics from the EU: via EAEU countries and Turkey, with sanctions screening before shipment and a full set of documents.', '来自欧盟的复杂物流：经欧亚经济联盟国家和土耳其，发货前核查制裁清单，并提供全套单据。', 'AB’den karmaşık lojistik: AEB ülkeleri ve Türkiye üzerinden, sevkiyattan önce yaptırım kontrolü ve eksiksiz belgelerle.', 'Komplexe Logistik aus der EU: über EAWU-Staaten und die Türkei, mit Sanktionsprüfung vor dem Versand und vollständigen Dokumenten.', 'Logistique complexe depuis l’UE : via les pays de l’UEEA et la Turquie, avec contrôle des sanctions avant l’expédition et dossier complet.'],
+  'Оплачиваем поставщику по нашему контракту, выкупаем товар, привозим и растаможиваем. Вы покупаете у российской компании — с УПД и НДС.': ['We pay the supplier under our contract, buy the goods, deliver and clear customs. You buy from a Russian company — with invoices and VAT.', '我们按自己的合同向供应商付款、采购货物、运输并清关。您从俄罗斯公司购买 — 含单据和增值税。', 'Tedarikçiye kendi sözleşmemizle öder, malı satın alır, getirir ve gümrükten geçiririz. Siz bir Rus şirketinden alırsınız — fatura ve KDV ile.', 'Wir bezahlen den Lieferanten über unseren Vertrag, kaufen die Ware, liefern und verzollen. Sie kaufen bei einem russischen Unternehmen — mit Rechnung und MwSt.', 'Nous payons le fournisseur via notre contrat, achetons la marchandise, la livrons et la dédouanons. Vous achetez auprès d’une société russe — avec factures et TVA.'],
+  'Поставщик': ['Supplier', '供应商', 'Tedarikçi', 'Lieferant', 'Fournisseur'],
+  'Склад консолидации': ['Consolidation warehouse', '集货仓', 'Konsolidasyon deposu', 'Konsolidierungslager', 'Entrepôt de groupage'],
+  'Граница и таможня': ['Border and customs', '边境与海关', 'Sınır ve gümrük', 'Grenze und Zoll', 'Frontière et douane'],
+  'Ваш склад': ['Your warehouse', '您的仓库', 'Deponuz', 'Ihr Lager', 'Votre entrepôt'],
+  'ЕАЭС / РФ': ['EAEU / Russia', '欧亚经济联盟 / 俄罗斯', 'AEB / Rusya', 'EAWU / Russland', 'UEEA / Russie'],
+  'Расчёт по инвойсу': ['Quote from invoice', '按发票报价', 'Faturaya göre hesap', 'Angebot nach Rechnung', 'Devis sur facture'],
+  'Загрузите инвойс или упаковочный лист': ['Upload an invoice or packing list', '上传发票或装箱单', 'Fatura veya çeki listesi yükleyin', 'Rechnung oder Packliste hochladen', 'Téléchargez une facture ou une liste de colisage'],
+  'PDF, Excel или фото. Маршрут, срок и стоимость — примерно за минуту.': ['PDF, Excel or photo. Route, transit time and cost — in about a minute.', 'PDF、Excel或照片。约一分钟得到路线、时效和费用。', 'PDF, Excel veya fotoğraf. Rota, süre ve maliyet — yaklaşık bir dakikada.', 'PDF, Excel oder Foto. Route, Laufzeit und Kosten — in etwa einer Minute.', 'PDF, Excel ou photo. Itinéraire, délai et coût — en une minute environ.'],
+  '@Номер контейнера или накладной': ['Container or waybill number', '集装箱号或运单号', 'Konteyner veya konşimento numarası', 'Container- oder Frachtbriefnummer', 'Numéro de conteneur ou de lettre de transport'],
+  'Отследить': ['Track', '追踪', 'Takip et', 'Verfolgen', 'Suivre'],
+  'Назад': ['Back', '返回', 'Geri', 'Zurück', 'Retour'],
+});

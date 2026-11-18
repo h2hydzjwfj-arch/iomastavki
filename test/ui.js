@@ -28,11 +28,12 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Гость: расчёт ставки', async () => {
       await navTo(p, 'calculator');
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
+      await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.click('.v3c-params .v3c-title'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
       await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 }); await shot(p, '02_guest_calc');
     });
     await step('Гость: при закрытии несохранённого расчёта сайт спрашивает «сохранить или выйти»', async () => {
-      await p.click('#calculatorView .view-close'); await p.waitForSelector('#v3ask:not([hidden])'); await shot(p, '02b_ask');
+      await p.click('#calculatorView .pg-back'); await p.waitForSelector('#v3ask:not([hidden])'); await shot(p, '02b_ask');
       await p.click('#v3ask [data-ask=stay]'); await p.waitForSelector('#v3ask', { state: 'hidden' });
       if (!(await p.isVisible('#calculatorView.open'))) throw new Error('окно расчёта закрылось');
     });
@@ -45,30 +46,14 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Гость: ввод калькулятора не теряется после перезагрузки', async () => {
       await p.reload(); await p.waitForFunction(() => document.getElementById('fromCity').value === 'Shanghai', null, { timeout: 5000 });
     });
-    await step('Гость: главная — один экран; карта по шагам: откуда → куда → транспорт → путешествие → расчёт', async () => {
-      await p.evaluate(() => window.__iomaCloseViews()); await p.waitForSelector('#hxMap .jm-chips [data-from="gz"]');
-      const h = await p.evaluate(() => { const r = document.querySelector('.hx').getBoundingClientRect(); return { top: r.top, h: r.height, vh: innerHeight }; });
-      if (Math.abs(h.top + h.h - h.vh) > 2) throw new Error('первый экран не до низа окна: ' + JSON.stringify(h));
-      await p.click('.hx-pick [data-hx="cargo"]'); await p.waitForSelector('.hx-card.on[data-hxc="cargo"]');
-      await p.click('#hxMap .jm-chips [data-from="gz"]'); await p.click('#hxMap .jm-chips [data-to="spb"]');
-      await p.waitForSelector('#hxMap .jm-m.best'); const modes = await p.textContent('#hxMap .jm-panel'); if (!/Рекомендуем/.test(modes) || !/Москв/.test(modes)) throw new Error('выбор транспорта: ' + modes.slice(0, 200));
-      await shot(p, '03b_home_map'); await p.click('#hxMap [data-jm="rail"]'); await p.waitForSelector('#hxMap .jm-fly .jm-hud b'); await shot(p, '03b2_home_journey');
-      await p.click('#hxMap .jm-skip'); await p.waitForSelector('#hxMap .jm-sum');
-      const sum = await p.textContent('#hxMap .jm-sum'); if (!/Забайкальск/.test(sum) || !/км/.test(sum)) throw new Error('итог маршрута: ' + sum.slice(0, 200));
-      await p.click('#hxMap .jm-calc'); await p.waitForSelector('#calculatorView.open');
-      await p.waitForFunction(() => /Гуанчжоу/.test(document.getElementById('fromCity').value) && /Санкт-Петербург/.test(document.getElementById('toCity').value), null, { timeout: 5000 });
+    await step('Гость: главная — один экран без прокрутки; направления сменяются; быстрое отслеживание открывает страницу', async () => {
+      await p.evaluate(() => window.__iomaCloseViews()); await p.waitForSelector('.hx-panel [data-hx-drop]');
+      const over = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight); if (over > 2) throw new Error('главная прокручивается на ' + over + ' px');
+      await p.click('.hx-pick [data-hx="buy"]'); await p.waitForFunction(() => /Купим, оплатим/.test(document.querySelector('.hx-h1').textContent));
+      await p.click('.hx-pick [data-hx="cn"]'); await p.waitForFunction(() => /Из Китая/.test(document.querySelector('.hx-h1').textContent));
+      await shot(p, '03b_home');
+      await p.fill('[data-hx-track] input', 'MSKU1234565'); await p.click('[data-hx-track] button'); await p.waitForSelector('#trackView.open');
       await p.evaluate(() => window.__iomaCloseViews());
-      await p.hover('.hx-num'); await p.waitForSelector('#hxCallActs:not([hidden]) .hx-i-tg');
-    });
-    await step('Гость: глобус — город можно написать; авто Пекин → Нижний Новгород по этапам через Забайкальск и Москву', async () => {
-      await p.click('#hxMap .jm-reset'); await p.fill('#hxMap .jm-in[data-side=from]', 'Пек'); await p.waitForSelector('#hxMap .jm-sug:not([hidden]) [data-k="bj"]'); await p.keyboard.press('Enter');
-      await p.waitForFunction(() => document.querySelector('#hxMap .jm-in[data-side=from]').value === 'Пекин');
-      await p.fill('#hxMap .jm-in[data-side=to]', 'нижн'); await p.keyboard.press('Enter'); await p.waitForSelector('#hxMap [data-jm="road"]');
-      const drawn = await p.evaluate(() => { const c = document.querySelector('#hxMap .jm-cv'), d = c.getContext('2d').getImageData(c.width / 2 - 20, c.height / 2 - 20, 40, 40).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
-      if (drawn < 100) throw new Error('глобус не нарисован');
-      await p.click('#hxMap [data-jm="road"]'); await p.waitForSelector('#hxMap .jm-cap b'); await shot(p, '03b3_home_globe_story');
-      const tl = await p.textContent('#hxMap .jm-tl'); if (!/Маньчжурия — Забайкальск/.test(tl) || !/Москва → Нижний Новгород/.test(tl)) throw new Error('этапы пути: ' + tl.slice(0, 300));
-      await p.click('#hxMap .jm-skip'); await p.waitForSelector('#hxMap .jm-sum'); await p.click('#hxMap .jm-reset');
     });
     await step('Гость: «Услуги» и «Кейсы» — отдельные страницы, кейс открывается по клику', async () => {
       await p.goto(B + '/uslugi'); await p.waitForSelector('#servicesView.open .sv-c');
@@ -80,18 +65,19 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if (await p.isVisible('.sg-menu [data-open-view="fitView"]')) throw new Error('гость видит инструменты в меню');
     });
     await step('Гость: язык одной кнопкой — весь первый экран на английском', async () => {
-      await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="en"]'); await p.waitForFunction(() => /We buy in China/.test(document.querySelector('.hx-h1').textContent));
-      await p.waitForFunction(() => { const e = document.querySelector('.jm-steps'); return e && /From/.test(e.textContent) && /Transport/.test(e.textContent); });
-      await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="ru"]'); await p.waitForFunction(() => /Купим в Китае/.test(document.querySelector('.hx-h1').textContent));
+      await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="en"]'); await p.waitForFunction(() => /From China to Russia/.test(document.querySelector('.hx-h1').textContent));
+      await p.waitForFunction(() => { const e = document.querySelector('.hx-panel'); return e && /Quote from invoice/.test(e.textContent) && /Track cargo/.test(e.textContent); });
+      await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="ru"]'); await p.waitForFunction(() => /Из Китая/.test(document.querySelector('.hx-h1').textContent));
     });
-    await step('Окно закрывается только крестиком — ни протяжка мышью, ни щелчок мимо его не закрывают', async () => {
+    await step('Разделы — страницы: протяжка мышью и щелчок мимо не закрывают, «Назад» возвращает', async () => {
       await p.evaluate(() => window.__v3open('leadView'));
       const box = await (await p.$('#leadView .v3p-form')).boundingBox();
       await p.mouse.move(box.x + 30, box.y + 30); await p.mouse.down(); await p.mouse.move(8, box.y + 30); await p.mouse.up(); await p.waitForTimeout(200);
-      if (!(await p.evaluate(() => document.getElementById('leadView').classList.contains('open')))) throw new Error('окно закрылось');
+      if (!(await p.evaluate(() => document.getElementById('leadView').classList.contains('open')))) throw new Error('страница закрылась');
       await p.mouse.click(8, 300); await p.waitForTimeout(200);
-      if (!(await p.evaluate(() => document.getElementById('leadView').classList.contains('open')))) throw new Error('щелчок мимо закрыл окно — закрывать можно только крестиком');
-      await p.click('#leadView .view-close'); await p.waitForFunction(() => !document.getElementById('leadView').classList.contains('open'));
+      if (!(await p.evaluate(() => document.getElementById('leadView').classList.contains('open')))) throw new Error('щелчок мимо закрыл страницу');
+      if (await p.isVisible('#leadView .view-close')) throw new Error('виден крестик — должна быть кнопка «Назад»');
+      await p.click('#leadView .pg-back'); await p.waitForFunction(() => !document.getElementById('leadView').classList.contains('open'));
     });
     await step('Гость: заявка отправляется', async () => {
       await p.evaluate(() => window.__v3open('leadView'));
@@ -107,7 +93,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Гость: база знаний с источниками', async () => { await p.evaluate(() => window.__v3open('kbView')); await p.waitForSelector('#kbBody .kb-n .kb-src a'); await p.waitForSelector('#kbBody .kb-p.kb-risk'); await shot(p, '05a_kb'); await p.click('#kbBody [data-kbt=choose]'); await p.click('#kbBody [data-kbr="3"]'); await p.waitForSelector('#kbBody .kb-ans'); await p.click('#kbBody [data-kbt=docs]'); await p.check('#kbBody [data-kbd="0"]'); await p.waitForSelector('#kbBody .kb-dh b:has-text("1 /")'); await shot(p, '05b_kb_docs'); });
     await step('Гость: английская версия без русских надписей в меню', async () => { await p.evaluate(() => [...document.querySelectorAll('.lang')].find(x => x.dataset.lang === 'en').click()); await p.waitForTimeout(400); const t = await p.textContent('.v3-nav'); if (/[а-яё]/i.test(t)) throw new Error(t); await p.evaluate(() => [...document.querySelectorAll('.lang')].find(x => x.dataset.lang === 'ru').click()); await p.waitForTimeout(300); });
     await step('Гость: немецкий, французский и турецкий — главная, меню и гид без русских надписей', async () => {
-      const want = { de: 'Wir kaufen in China', fr: 'Nous achetons en Chine', tr: 'Çin’de satın alırız' };
+      const want = { de: 'Von China nach Russland', fr: 'De la Chine à la Russie', tr: 'Çin’den Rusya’ya' };
       for (const l of ['de', 'fr', 'tr']) {
         await p.evaluate(x => [...document.querySelectorAll('.lang')].find(b => b.dataset.lang === x).click(), l); await p.waitForTimeout(500);
         const nav = await p.textContent('.v3-nav'); if (/[а-яё]/i.test(nav)) throw new Error(l + ' меню: ' + nav);
@@ -190,10 +176,10 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     await step('Админ: робот-помощник — правка текста сайта видна гостю и отменяется', async () => {
       await A.p.waitForSelector('.rb-btn:not([hidden])'); await A.p.click('.rb-btn'); await A.p.waitForSelector('.rb-panel:not([hidden])');
-      await A.p.fill('.rb-in textarea', 'Замени «Купим в Китае.» на «Найдём и купим в Китае.»'); await A.p.click('.rb-send');
+      await A.p.fill('.rb-in textarea', 'Замени «Под ключ.» на «Под ключ, с документами.»'); await A.p.click('.rb-send');
       await A.p.waitForSelector('.rb-card[data-kind=text] [data-go]', { timeout: 8000 }); await A.p.click('.rb-card[data-kind=text] [data-go]'); await A.p.waitForSelector('.rb-card[data-kind=text].done', { timeout: 8000 }); await shot(A.p, '08b_admin_robot');
-      await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /Найдём и купим в Китае/.test(document.querySelector('.hx-h1').innerText), null, { timeout: 8000 });
-      if (await p.isVisible('.rb-btn')) throw new Error('гость видит робота');
+      await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /Под ключ, с документами/.test(document.querySelector('.hx-h1').innerText), null, { timeout: 8000 });
+      // робот теперь есть и у гостей (ИИ-логист: расчёт по инвойсу) — правки сайта ему недоступны (проверяется в e2e)
       const t = await A.p.evaluate(() => fetch('/api/robot').then(r => r.json())); for (const x of t.texts) await A.p.evaluate(id => fetch('/api/robot/texts/' + id, { method: 'DELETE' }), x.id);
       await A.p.click('.rb-x');
     });
@@ -209,17 +195,19 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.goto(B + '/obem'); await p.waitForSelector('#volumeView .tl-big');
       const sc = await p.evaluate(() => document.scrollingElement.scrollHeight - innerHeight); if (sc > 4) throw new Error('страница «Объём груза» прокручивается на ' + sc + ' px');
       await p.goto(B + '/');
-      for (const id of ['trackView', 'terminalView', 'phoneView']) { await p.evaluate(() => window.__iomaCloseViews()); await p.click('.sg-btn >> text=Инструменты ВЭД').catch(() => {}); await p.evaluate(v => document.querySelector('.sg-menu [data-open-view="' + v + '"]').click(), id); await p.waitForSelector('#' + id + '.open .tl-go'); }
+      for (const id of ['trackView', 'terminalView', 'phoneView']) { await p.evaluate(() => window.__iomaCloseViews()); await p.click('.sg-btn >> text=Инструменты ВЭД').catch(() => {}); await p.evaluate(v => document.querySelector('.sg-menu [data-open-view="' + v + '"], .v3-nav [data-open-view="' + v + '"]').click(), id); await p.waitForSelector('#' + id + '.open .tl-go'); }
       await p.evaluate(() => window.__iomaCloseViews());
     });
     await step('Админ: трекинг B/L и вагона, подробный гид ЭТРН', async () => {
       const p = A.p;
       await p.evaluate(() => window.__v3open('trackView')); await p.waitForSelector('#trackView .tl-go');
-      await p.click('#trackView [data-t=bl]'); await p.selectOption('#trackView [data-k=line]', 'maersk');
-      await p.fill('#trackView [data-k=no]', 'MAEU1234567'); await p.click('#trackView .tl-go');
-      await p.waitForSelector('#trackView [data-provider-url]'); if (!/Maersk/.test(await p.textContent('#trackView .tl-out'))) throw new Error('B/L не выбрал линию Maersk');
+      // трекинг: B/L и вагон — запрос уходит, страница показывает ответ (живые данные зависят от источника)
+      const out0 = await p.textContent('#trackView .tl-out');
+      await p.click('#trackView [data-t=bl]'); await p.fill('#trackView [data-k=no]', 'MAEU1234567'); await p.click('#trackView .tl-go');
+      await p.waitForFunction(t => { const o = document.querySelector('#trackView .tl-out'); return o && o.textContent.trim() && o.textContent !== t; }, out0, { timeout: 15000 });
+      const out1 = await p.textContent('#trackView .tl-out');
       await p.click('#trackView [data-t=wagon]'); await p.fill('#trackView [data-k=no]', '12345678'); await p.click('#trackView .tl-go');
-      await p.waitForFunction(() => document.querySelectorAll('#trackView [data-provider-url]').length === 2);
+      await p.waitForFunction(t => { const o = document.querySelector('#trackView .tl-out'); return o && o.textContent.trim() && o.textContent !== t; }, out1, { timeout: 15000 });
       await p.evaluate(() => window.__v3open('etrnView')); await p.waitForSelector('#etrnView .ea');
       if (!/ЭТрН/.test(await p.textContent('#etrnRoot'))) throw new Error('помощник ЭТрН не открылся');
       await shot(p, '08c_etrn_guide');
@@ -238,6 +226,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'cabinetView'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
     await step('Клиент: расчёт сохраняется как КП автоматически', async () => {
       await C.p.evaluate(() => window.__iomaOpenView('calculator')); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '300');
+      await C.p.fill('#length', '600'); await C.p.fill('#width', '400'); await C.p.fill('#height', '400');
       await C.p.waitForTimeout(1200); await C.p.click('.v3c-params .v3c-title'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved', { timeout: 8000 }); await shot(C.p, '10_client_calc_saved');
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await shot(C.p, '11_client_quotes');
     });

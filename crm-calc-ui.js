@@ -268,7 +268,7 @@
       transit: d.kp_transit || '', valid: d.kp_valid || '',
       total: k.total, currency: k.currency, sign: CUR_SIGN[k.currency] || k.currency, word: CUR_WORD[k.currency] || k.currency,
       rub: k.currency === 'RUB' ? null : Math.round(k.total * k.rate / 100) * 100, rateDate: k.rateDate, bank: k.payment === 'bank',
-      customsAside: !k.customs.inTotal && k.customs.paymentsRub ? k.customs : null, inc: inc, rows: kpRows(k),
+      customsAside: !k.customs.inTotal && k.customs.paymentsRub ? k.customs : null, inc: inc, rows: k.mode === 'our' ? [] : kpRows(k), // под наш контракт — только итог и что входит (правило владельца); под контракт клиента — смета по статьям
     };
   };
   // Из чего складывается цена — для клиента. Наценки, маржа, налоги и округление спрятаны внутри доставки (или оформления), отдельно их не видно
