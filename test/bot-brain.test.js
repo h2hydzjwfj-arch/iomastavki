@@ -106,3 +106,21 @@ test('«как менялся юань с этого момента по сег�
   assert.match(r.text, /доллар с 12\.01\.2026[\s\S]*Изменение: \+3,2733 ₽/);
   assert.deepStrictEqual(asked, ['CNY', 'USD']);
 });
+
+test('меню кнопками: администратору — всё, клиенту — своё, гостю — расчёт и аккаунт; кнопки отвечают', async () => {
+  const db = { settings: {}, users: [{ id: 'u1', name: 'Иван ААА', tgChatId: 200, active: true }], shipments: [{ number: '9999', clientId: 'u1', status: 'transit', from: 'Иу', to: 'Москва' }], deals: [{ number: '1', title: 'ААА', stage: 'Новая заявка', createdAt: '2026-11-18' }], clientKps: [{ uid: 'u1', number: 'IO-AAA', route: 'Иу — Москва', total: 9999, currency: 'USD' }] };
+  process.env.TELEGRAM_CHAT_ID = '100';
+  const B = require('../tgbot').make({ store: { load: () => db, save: () => {} }, ai: { enabled: () => false }, tg: { api: async () => ({}) }, SITE: 'https://example.test', rates: async () => ({ date: '18.11.2026', rates: { USD: 99.99, CNY: 9.99, EUR: 99.99 } }) });
+  const keys = r => r.extra.reply_markup.inline_keyboard.flat().map(b => b.callback_data || b.url);
+  const adm = await B.handle({ chat: { id: 100 }, text: '/start' }); assert.ok(keys(adm).includes('m:sum') && keys(adm).includes('m:leads') && keys(adm).includes('lockdown'));
+  const cli = B.menu(200); assert.ok(keys(cli).includes('m:cargo') && !keys(cli).includes('m:sum'));
+  const gst = B.menu(300); assert.ok(keys(gst).includes('m:signup') && !keys(gst).includes('m:cargo'));
+  const cb = (chat, data) => B.callback({ id: 'x', data, message: { chat: { id: chat } }, from: { id: chat } }, () => {});
+  assert.match((await cb(100, 'm:leads')).text, /Новые заявки[\s\S]*ААА/);
+  assert.match((await cb(100, 'm:fx')).text, /1 CNY — 9,99 ₽/);
+  assert.match((await cb(200, 'm:cargo')).text, /9999/);
+  assert.match((await cb(200, 'm:kp')).text, /IO-AAA/);
+  assert.doesNotMatch((await cb(200, 'm:sum')).text, /Сводка/); // клиенту сводка администратора недоступна
+  assert.match((await cb(300, 'm:signup')).text, /Создать аккаунт/);
+  assert.match((await B.handle({ chat: { id: 200 }, text: 'меню' })).text, /Что сделать/);
+});

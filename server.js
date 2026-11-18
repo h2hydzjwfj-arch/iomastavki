@@ -977,6 +977,8 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
       portal.tg.setWebhook(site + '/api/telegram/webhook', require('./portal').tgSecret())
         .then(r => console.log('Telegram webhook:', r && r.ok ? 'ok' : (r && r.description)))
         .catch(e => console.error('Telegram webhook:', e.message));
+      // команда «Меню» в Telegram — все функции кнопками
+      portal.tg.api('setMyCommands', { commands: [{ command: 'menu', description: 'Меню — все функции кнопками' }, { command: 'start', description: 'Начать' }] }).catch(() => {});
     }
   } catch (e) { console.error('Ошибка подключения хранилища:', e.message); if (cloud) cloudError = String(e.message || e).replace(/eyJ[\w.-]+/g, '***'); }
   app.use(RES.errorHandler()); // последним: любая ошибка маршрута — вменяемый ответ, процесс живёт

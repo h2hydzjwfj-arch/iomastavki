@@ -620,6 +620,18 @@ function setup(app, opts) {
     try { if (opts.guardTelegram && await opts.guardTelegram(req.body)) return; } catch (e) { console.error('guard tg', e.message); }
     // Отправка без исключений: заблокированный бот, сбой сети или 5xx Telegram не роняют процесс.
     const send = (chat, text, extra) => tg.send(chat, text, extra).catch(e => console.warn('telegram send:', String(e.message || e).slice(0, 200)));
+    const notifyAll = t => { for (const c of [process.env.TELEGRAM_CHAT_ID].concat(((store.load().settings || {}).tgAdmins || []).map(a => a.chat)).filter(Boolean)) send(c, t); };
+    // кнопки меню бота (callback «m:…»)
+    try {
+      const q = req.body && req.body.callback_query;
+      if (q && /^m:/.test(String(q.data || '')) && q.message && q.message.chat) {
+        tg.api('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
+        const pseudo = { chat: q.message.chat, from: q.from, text: '' };
+        if (tgBot.who(q.message.chat.id).role !== 'admin' && crm2 && crm2.telegramAccess && !crm2.telegramAccess(pseudo)) return;
+        const r = await tgBot.callback(q, notifyAll); if (r) await send(q.message.chat.id, r.text, r.extra);
+        return;
+      }
+    } catch (e) { console.error('telegram menu', e.message); return; }
     try {
       const m = req.body && req.body.message; if (!m || !m.chat || (typeof m.text !== 'string' && !m.document && !(m.photo && m.photo.length))) return;
       const chat = m.chat.id, text = String(m.text || m.caption || '').trim();

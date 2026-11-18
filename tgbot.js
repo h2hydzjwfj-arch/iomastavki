@@ -1,5 +1,5 @@
 'use strict';
-// Telegram-бот IOMASTAVKA — без кнопок, понимает обычные сообщения и отвечает по ролям.
+// Telegram-бот IOMASTAVKA — меню кнопками (/start, «меню») и обычные сообщения; ответы по ролям.
 //  • Администратор и сотрудники (TELEGRAM_CHAT_ID или подключили себя в «Аккаунте»): вся логика сайта, рабочие данные,
 //    и только они учат помощника: «Запомни: …», «Учти…», «Возьми на заметку…», файл с такой подписью. Память общая с ботом на сайте.
 //  • Клиент (кабинет привязан к Telegram): свои грузы и статусы, вопросы по доставке; учить бота не может.
@@ -269,7 +269,8 @@ function make(o) {
     const R = t => ({ text: t, extra: NOKB });
     const hasFile = !!(m.document || (m.photo && m.photo.length));
 
-    if (/^\/(start|menu|help)$/i.test(text)) {
+    if (/^\/(start|menu|help)$/i.test(text) || /^(меню|menu|кнопки|что ты умеешь\??)$/i.test(text)) return menu(chat);
+    if (false) {
       if (role === 'admin') return R(`Здравствуйте, ${w.name}! Я ваш помощник: знаю логику сайта и работы, вижу сделки и грузы.\n\nПишите обычным текстом: «сводка», «сделки», «задачи» или любой вопрос.\nУчить меня: «Запомни: …» (можно с файлом). «Что ты помнишь?» — список. «Забудь 3» — убрать.\nВсё, что выучу здесь, знает и помощник на сайте — и наоборот.`);
       if (role === 'client') return R(`Здравствуйте, ${w.name}! Напишите «мои грузы» — покажу статусы. Любой вопрос по доставке — просто напишите.`);
       return R('Здравствуйте! Это IOMASTAVKA — доставка грузов из Китая и Азии в Россию.\n\nСпросите что угодно о доставке. Чтобы видеть свои грузы, КП и документы, напишите «создать аккаунт».');
@@ -363,7 +364,95 @@ function make(o) {
     return R(crm2 && crm2.botFallback ? crm2.botFallback() : 'Менеджер ответит вам в ближайшее время. Телефон: ' + PHONE);
   }
 
-  return { handle, who, claim, signupLink, kb: () => NOKB, knowledge: K };
+  // ---------- меню кнопками: все функции сайта; администратору — полный набор, клиенту и гостю — свои ----------
+  const B = (text, data) => ({ text, callback_data: 'm:' + data });
+  const U = (text, url) => ({ text, url });
+  const BACK = [[B('« Меню', 'menu')]];
+  function menuRows(role) {
+    if (role === 'admin') return [
+      [B('📊 Сводка', 'sum'), B('📥 Новые заявки', 'leads')],
+      [B('💼 Сделки', 'deals'), B('✅ Задачи', 'tasks')],
+      [B('🚚 Грузы в пути', 'ships'), B('👥 Клиенты', 'clients')],
+      [B('🧮 Рассчитать ставку', 'calc'), B('🔎 Код ТН ВЭД', 'tn')],
+      [B('💱 Курсы ЦБ', 'fx'), B('📰 Новости', 'news')],
+      [B('🩺 Проверить сайт', 'check'), B('🧠 Что ты помнишь', 'mem')],
+      [B('🎨 Цвет сайта', 'color'), U('🌐 Открыть «Работу»', SITE + '/rabota')],
+      [{ text: '🔒 Заблокировать сайт', callback_data: 'lockdown' }]];
+    if (role === 'client') return [
+      [B('📦 Мои грузы', 'cargo'), B('📄 Мои КП', 'kp')],
+      [B('🧮 Новый расчёт', 'calc'), B('💱 Курсы ЦБ', 'fx')],
+      [B('📞 Связаться с менеджером', 'mgr')],
+      [U('🌐 Личный кабинет', SITE + '/kabinet')]];
+    return [
+      [B('🧮 Рассчитать доставку', 'calc'), B('💱 Курсы ЦБ', 'fx')],
+      [B('👤 Создать аккаунт', 'signup'), B('📞 Менеджер', 'mgr')],
+      [U('🌐 Сайт IOMASTAVKA', SITE)]];
+  }
+  function menu(chat) {
+    const w = who(chat);
+    const hello = w.role === 'admin' ? `Здравствуйте, ${w.name}! Все функции сайта — кнопками ниже. Можно и просто писать текстом: «сводка», «где груз 12», вопрос, файл.`
+      : w.role === 'client' ? `Здравствуйте, ${String(w.name || '').split(/\s+/)[0]}! Что сделать?` : 'Здравствуйте! Это IOMASTAVKA — доставка грузов из Китая и Азии в Россию. Что сделать?';
+    return { text: hello, extra: { reply_markup: { inline_keyboard: menuRows(w.role) } } };
+  }
+  const fmtR = v => (+v).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  async function fxToday() {
+    let r = null; try { r = rates ? await rates() : null; } catch {}
+    if (!r || !r.rates) return 'Курсы ЦБ сейчас недоступны — попробуйте чуть позже.';
+    return '💱 Курсы ЦБ РФ' + (r.date ? ' на ' + r.date : '') + '\n\n' + ['CNY', 'USD', 'EUR'].filter(k => r.rates[k]).map(k => `1 ${k} — ${fmtR(r.rates[k])} ₽`).join('\n') + '\n\nКурс на любую дату: напишите, например, «курс юаня 12.03.2025».';
+  }
+  async function callback(q, notifyAdmin) {
+    const chat = q.message && q.message.chat && q.message.chat.id; if (chat == null) return null;
+    const w = who(chat), role = w.role, k = String(q.data || '').slice(2), d = db();
+    const R = (text, rows) => ({ text, extra: { reply_markup: { inline_keyboard: (rows || []).concat(BACK) } } });
+    if (k === 'menu') return menu(chat);
+    // общие
+    if (k === 'fx') return R(await fxToday());
+    if (k === 'calc') return R('🧮 Пришлите сюда инвойс или упаковочный лист (PDF, Excel, фото) — посчитаю доставку.\nИли напишите одной строкой: что везём, откуда, куда, вес и объём. Например: «рюкзаки, Иу → Москва, 500 кг, 3 м³».', [[U('Открыть калькулятор на сайте', SITE + '/raschet')]]);
+    if (k === 'mgr') {
+      const nm = [q.from && q.from.first_name, q.from && q.from.last_name].filter(Boolean).join(' ') || w.name || 'Гость';
+      if (notifyAdmin && role !== 'admin') notifyAdmin(`📞 Просит связаться (кнопка в боте): ${nm}${q.from && q.from.username ? ' (@' + q.from.username + ')' : ''}${role === 'client' ? ' — клиент' : ' — гость'}`);
+      return R('Передал менеджеру — он напишет вам здесь. Позвонить: ' + PHONE);
+    }
+    if (role === 'guest') {
+      if (k === 'signup') return R('👤 Создать аккаунт — по ссылке, займёт минуту. После регистрации кабинет сам подключится к этому чату:\n' + signupLink(chat));
+      return menu(chat);
+    }
+    if (role === 'client') {
+      if (k === 'cargo') return R(myCargo(w.u));
+      if (k === 'kp') {
+        const l = (d.clientKps || []).filter(x => x.uid === w.u.id).slice(0, 8);
+        return R(l.length ? '📄 Ваши КП\n\n' + l.map(x => `${x.number || '—'} · ${x.route || x.title || ''}${x.total ? ' · ' + (+x.total).toLocaleString('ru-RU') + ' ' + (x.currency || '') : ''}${x.valid ? ' · до ' + x.valid : ''}`).join('\n') : '📄 Пока нет КП. Нажмите «Новый расчёт» или пришлите инвойс.', [[U('Открыть «Мои КП»', SITE + '/kabinet')]]);
+      }
+      return menu(chat);
+    }
+    // администратор
+    if (k === 'sum') return R(summary());
+    if (k === 'deals') return R(dealsList());
+    if (k === 'tasks') return R(tasksToday());
+    if (k === 'leads') {
+      const l = d.deals.filter(x => active(x) && /нов|входящ/i.test(String(x.stage || ''))).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10);
+      return R(l.length ? '📥 Новые заявки\n\n' + l.map(x => `№ ${x.number || '—'} · ${x.title || x.cargo || 'заявка'}${x.from || x.to ? '\n' + (x.from || '…') + ' → ' + (x.to || '…') : ''}${x.contact ? ' · ' + x.contact : ''}`).join('\n\n') : '📥 Новых заявок нет.');
+    }
+    if (k === 'ships') {
+      const l = d.shipments.filter(s => s.status !== 'done').slice(-15).reverse();
+      return R(l.length ? '🚚 Грузы в пути\n\n' + l.map(s => `№ ${s.number || '—'} · ${(d.users.find(u => u.id === s.clientId) || {}).name || 'клиент'}\n${s.from || '…'} → ${s.to || '…'} · ${STATUS_RU[s.status] || s.status || '—'}${s.nowCity ? ' · сейчас: ' + s.nowCity : ''}`).join('\n\n') : '🚚 Сейчас грузов в пути нет.');
+    }
+    if (k === 'clients') {
+      const l = d.users.filter(u => u.active !== false).slice(-12).reverse();
+      return R(l.length ? '👥 Клиенты (последние)\n\n' + l.map(u => `${u.name || '—'}${u.company ? ' · ' + u.company : ''}${u.tgChatId ? ' · Telegram ✓' : ''}`).join('\n') + '\n\nВсего: ' + d.users.length : '👥 Клиентов пока нет.');
+    }
+    if (k === 'tn') return R('🔎 Напишите код из 10 цифр — проверю пошлину, НДС и требования. Например: /tnved 4202929100\nИли опишите товар словами — подберу код.');
+    if (k === 'news') {
+      const l = ((d.settings || {}).newsPosts || []).slice(0, 6);
+      return R(l.length ? '📰 Последние новости\n\n' + l.map(x => '• ' + (x.title || '') + (x.slug ? '\n' + SITE + '/novosti/' + x.slug : '')).join('\n\n') : '📰 Свежих новостей пока нет.');
+    }
+    if (k === 'check') { const SC = require('./hooks').selfcheck; let t = ''; if (SC) try { t = await SC.report(w.name); } catch {} return R(t || 'Проверка сейчас недоступна.'); }
+    if (k === 'mem') return R(K.listText(true));
+    if (k === 'color') return R('🎨 Напишите, например: «сделай сайт синим #2B5BD7» или «верни оранжевый» — цвет поменяется на всём сайте сразу.');
+    return menu(chat);
+  }
+
+  return { handle, who, claim, signupLink, kb: () => NOKB, knowledge: K, menu, callback };
 }
 
 module.exports = { make, STATUS_RU };
