@@ -32,7 +32,7 @@ const tgServer = http.createServer((req, res) => {
   const browser = await chromium.launch();
   const errors = [];
   async function ctx(name, opts = {}) {
-    const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, recordVideo: { dir: path.join(OUT, 'video', name), size: { width: 1280, height: 800 } }, ...opts });
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, bypassCSP: true, recordVideo: { dir: path.join(OUT, 'video', name), size: { width: 1280, height: 800 } }, ...opts });
     const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /role-/.test(document.body.className)); await p.waitForTimeout(800);
     return { c, p };
@@ -153,7 +153,7 @@ const tgServer = http.createServer((req, res) => {
     // ---------- «Что пришло в Telegram» ----------
     const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     const chatHtml = (title, sub, list) => `<!doctype html><meta charset="utf-8"><style>body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial;background:#8BB4A3 linear-gradient(160deg,#9cc4b0,#6f9f8b)}header{background:#fff;padding:14px 22px;display:flex;gap:12px;align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.15)}header i{width:42px;height:42px;border-radius:50%;background:#2E7D5B;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:700}header b{display:block;font-size:16px}header small{color:#777}main{padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:760px}.m{background:#fff;border-radius:14px 14px 14px 4px;padding:10px 14px 18px;white-space:pre-wrap;font-size:14.5px;line-height:1.4;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.12);max-width:600px}.m time{position:absolute;right:10px;bottom:4px;font-size:11px;color:#999}h3{margin:6px 0;color:#fff;font-size:13px;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.3)}</style><header><i>io</i><div><b>${title}</b><small>${sub}</small></div></header><main><h3>Тестовый Telegram (автопроверка) — ровно эти сообщения отправил сайт</h3>${list.map(m => `<div class="m">${esc(m.text)}<time>${m.at.toTimeString().slice(0, 5)}</time></div>`).join('')}</main>`;
-    const P = await (await browser.newContext({ viewport: { width: 820, height: 900 } })).newPage();
+    const P = await (await browser.newContext({ viewport: { width: 820, height: 900 }, bypassCSP: true })).newPage();
     for (const [chat, file, title, sub] of [[ADMIN_CHAT, 'telegram_vam', 'iomastavka_bot', 'сообщения вам (администратору)'], [CLIENT_CHAT, 'telegram_klientu', 'iomastavka_bot', 'сообщения клиенту Анне Петровой']]) {
       await P.setContent(chatHtml(title, sub, msgs.filter(m => m.chat === chat))); await P.screenshot({ path: path.join(OUT, file + '.png'), fullPage: true });
     }

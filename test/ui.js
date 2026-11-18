@@ -12,7 +12,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
   const browser = await chromium.launch();
   const errors = [];
   async function ctx(opts = {}) {
-    const c = await browser.newContext({ viewport: { width: 1350, height: 860 }, ...opts });
+    const c = await browser.newContext({ viewport: { width: 1350, height: 860 }, bypassCSP: true, ...opts }) // CSP проверяется отдельно (security-a); здесь — функции, а проверки Playwright по строке требуют eval;
     const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /role-/.test(document.body.className));
     global.__pages = [p]; return { c, p };
