@@ -67,7 +67,7 @@ function estimate(q, t, baseRate) {
   if (V >= 15 || W >= 7000) {
     const n = Math.max(1, Math.ceil(Math.max(V / t.fcl_rail.capM3, W / t.fcl_rail.capKg)));
     let price = t.fcl_rail.price, source = 'tariff', days = t.fcl_rail.days.slice();
-    const b = baseRate && baseRate(q.from, q.to, 'rail');
+    const b = baseRate && baseRate(q.from, q.to, 'rail', '40'); // только 40-футовые: тариф и вместимость считаются под 40'
     if (b && Number.isFinite(Number(b.rate)) && String(b.currency || 'USD').toUpperCase() === 'USD') {
       const chinese = /中国|china|chinese|\.cn$/i.test(`${b.company || ''} ${b.source || ''} ${b.notes || ''}`);
       price = Number(b.rate) * (chinese ? 1.05 : 1); source = 'base';
@@ -85,7 +85,11 @@ function estimate(q, t, baseRate) {
   }
   if (V >= 25 || W >= 8000) {
     const n = Math.max(1, Math.ceil(Math.max(V / t.ftl_auto.capM3, W / t.ftl_auto.capKg)));
-    add('ftl_auto', t.ftl_auto.price * n, { units: n, note: n > 1 ? `${n} машины` : 'Машина целиком' });
+    // фура целиком: ставка агентов из базы (CRM, КП), если есть; иначе — ориентир из тарифов
+    const fb = baseRate && baseRate(q.from, q.to, 'auto', 'FTL');
+    const fbOk = fb && Number(fb.rate) > 0 && String(fb.currency || 'USD').toUpperCase() === 'USD';
+    if (fbOk) out.push({ kind: 'ftl_auto', mode: 'auto', price: r10((Number(fb.rate) + fobToExw(fb) + inlandCn(fb)) * n * dgK), currency: 'USD', days: t.ftl_auto.days.slice(), source: 'base', units: n, note: (n > 1 ? `${n} машины` : 'Машина целиком') + ' · по КП агента' + viaNote(fb) });
+    else add('ftl_auto', t.ftl_auto.price * n, { units: n, note: n > 1 ? `${n} машины` : 'Машина целиком' });
   }
   // Магадан, Камчатка, Чукотка: дорог и ЖД с материка нет — только море из Владивостока (или авиа), дальше авто по городу
   if (SEA_ONLY.test(String(q.to || '').toLowerCase())) {

@@ -48,7 +48,7 @@
     panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b></div><button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
       + '<div class="rb-log" aria-live="polite"></div>'
       // внизу одна строка: скрепка · поле · круглая кнопка ↑
-      + '<form class="rb-in"><div class="rb-file" hidden></div><div class="rb-row"><label class="rb-att" title="Приложить инвойс, упаковочный лист, фото или скриншот" aria-label="Приложить файл">' + CLIP + '<input type="file" hidden accept=".xlsx,.xls,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp"></label>'
+      + '<form class="rb-in"><div class="rb-file" hidden></div><div class="rb-row"><label class="rb-att" title="Приложить инвойс, упаковочный лист, фото или скриншот" aria-label="Приложить файл">' + CLIP + '<input type="file" hidden accept=".xlsx,.xls,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp,.json"></label>'
       + '<textarea rows="1" placeholder="Сообщение или файл"></textarea><button type="submit" class="rb-send" aria-label="Отправить">' + UP + '</button></div></form>'
       + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div>';
     document.body.appendChild(panel);
@@ -114,17 +114,18 @@
     var wait = progress(sent.file, isAdmin() && !sent.file);
     // клиент и гость — всегда ИИ-логист; администратор — когда прислал инвойс/упаковочный, просит расчёт или выбирает схему
     var DOCS = /invoice|packing|инвойс|упаковоч|\bpl\b|\bci\b|спецификац|proforma|проформ/i, CALC = /посчит|рассчит|расч[её]т|смет|сколько (будет )?стоит|под ключ|схем/i;
-    var toLogist = !isAdmin() || logistOn || (sent.file && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
+    var isJson = sent.file && /\.json$/i.test(sent.file.name); // выгрузка ставок из CRM — в базу ставок, не в расчёт
+    var toLogist = !isAdmin() || (logistOn && !isJson) || (sent.file && !isJson && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
     if (toLogist) { logist(sent, wait); return; }
     api('/api/robot/parse', { method: 'POST', form: fd }).then(function (d) {
-      if (!d.items.length && !d.answer && sent.file) { logist(sent, wait); return; } // файл не про правки сайта — значит, груз: считаем
+      if (!d.items.length && !d.answer && sent.file && !isJson) { logist(sent, wait); return; } // файл не про правки сайта — значит, груз: считаем
       wait.remove();
       if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); say(fmt(d.answer)); }
       if (!d.items.length) { if (!d.answer) say('<p>' + esc(d.note || 'Не понял, что сделать.') + '</p>'); return; }
       var m = say('<p>Вот что я понял — поправьте, если нужно, и нажмите «Применить»:</p>');
       d.items.forEach(function (it) { m.appendChild(card(it)); });
       log.scrollTop = log.scrollHeight;
-    }).catch(function (e) { if (sent.file) { logist(sent, wait); return; } wait.remove(); say('<p class="rb-err">' + esc(e.message) + '</p>'); });
+    }).catch(function (e) { if (sent.file && !isJson) { logist(sent, wait); return; } wait.remove(); say('<p class="rb-err">' + esc(e.message) + '</p>'); });
   }
   var logistOn = false;
   function logist(sent, wait) {

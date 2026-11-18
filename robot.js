@@ -221,6 +221,22 @@ function setup(app, ctx) {
 
   app.post('/api/robot/parse', admin, upload ? upload.single('file') : (q, r, nx) => nx(), async (req, res) => {
     const text = String((req.body || {}).text || '').slice(0, 20000).trim();
+    // выгрузка ставок из CRM (скрипт «ставки-фрахта-ДАТА.json») → сразу в базу ставок
+    if (req.file && /\.json$/i.test(Buffer.from(req.file.originalname || '', 'latin1').toString('utf8'))) {
+      let j = null; try { j = JSON.parse(req.file.buffer.toString('utf8').replace(/^\uFEFF/, '')); } catch {}
+      const WR = require('./wa-rates');
+      if (j && WR.looksLikeExport(j)) {
+        if (!ctx.mergeRates) return bad(res, 'База ставок недоступна', 503);
+        const { records, stats } = WR.convert(j);
+        if (!records.length) return res.json({ ok: true, items: [], answer: 'В файле нет ставок с ценой — проверьте, что выгрузка сделана со страницы «Ставки фракта».' });
+        const out = ctx.mergeRates(records, 'crm-export');
+        const by = {}; records.forEach(r => { by[r.mode] = (by[r.mode] || 0) + 1; });
+        const RU = { sea: 'море', rail: 'ЖД', rail_port: 'ЖД-доплата от порта', auto: 'авто', air: 'авиа', multimodal: 'мультимодальные' };
+        return res.json({ ok: true, items: [], answer: 'Загрузил ставки из CRM в базу: ' + records.length + ' записей (из ' + stats.rows + ' строк выгрузки), ' + stats.routes + ' маршрутов, ' + stats.destinations + ' городов назначения.\n'
+          + Object.entries(by).map(([k, v]) => '• ' + (RU[k] || k) + ' — ' + v).join('\n')
+          + '\n\nПо каждому маршруту и контейнеру взял лучшую ставку, все остальные цены и число агентов — в примечании. Калькулятор и КП уже считают по ним. Всего ставок в базе: ' + ((out && out.db && out.db.records && out.db.records.length) || '—') + '.' });
+      }
+    }
     let file = null; try { file = fileText(req.file); } catch (e) { return bad(res, 'Не удалось прочитать файл: ' + e.message); }
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
     if (req.file && ctx.keepFile) try { ctx.keepFile({ name: Buffer.from(req.file.originalname || 'файл', 'latin1').toString('utf8'), size: req.file.size, from: 'site', text: file && file.text || '' }); } catch {}
