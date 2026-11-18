@@ -100,7 +100,18 @@
     var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6)));
     hist.push({ role: 'user', text: text || (file ? 'Файл: ' + file.name : '') });
     ta.value = ''; grow(); var fb = $('.rb-file', panel); fb.hidden = true; fb.innerHTML = ''; file = null;
-    var wait = say('<span class="rb-typing"><i></i><i></i><i></i></span> Разбираю…');
+    var wait = say('<span class="rb-typing"><i></i><i></i><i></i></span> ' + (isAdmin() ? 'Разбираю…' : 'Думаю…'));
+    // клиент и гость — ИИ-логист: инвойс → маршрут → схема → смета → КП
+    if (!isAdmin()) {
+      var cid = ''; try { cid = sessionStorage.getItem('iomaCalc') || ''; } catch (x) {}
+      fd.append('calcId', cid);
+      api('/api/logist', { method: 'POST', form: fd }).then(function (d) {
+        wait.remove();
+        if (d.calcId) { try { sessionStorage.setItem('iomaCalc', d.calcId); } catch (x) {} }
+        if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); var m = say(fmt(d.answer)); if (d.buttons && d.buttons.length) m.appendChild(quick(d.buttons)); }
+      }).catch(function (e) { wait.remove(); say('<p class="rb-err">' + esc(e.message) + '</p>'); });
+      return;
+    }
     api('/api/robot/parse', { method: 'POST', form: fd }).then(function (d) {
       wait.remove();
 
@@ -157,7 +168,20 @@
     if (it.kind === 'rates') d.rates = $$('.rb-rate', c).map(function (row) { var r = JSON.parse(JSON.stringify((it.data.rates || [])[row.dataset.i] || {})); $$('[data-r]', row).forEach(function (e) { r[e.dataset.r] = e.value.trim(); }); r.use = $('[data-use]', row).checked; return r; });
     return d;
   }
+  // кнопки быстрого ответа («Схема 1/2/3») и ссылки («Получить КП в Telegram»)
+  function quick(btns) {
+    var w = document.createElement('div'); w.className = 'rb-quick';
+    btns.forEach(function (b) {
+      var el;
+      if (b.href) { el = document.createElement('a'); el.href = b.href; if (/^https?:/.test(b.href)) { el.target = '_blank'; el.rel = 'noopener'; } }
+      if (b.href === '#cabinet') el.addEventListener('click', function (ev) { ev.preventDefault(); if (window.__v3open) window.__v3open('cabinetView'); if (panel) { panel.hidden = true; btn.classList.remove('on'); } });
+      else { el = document.createElement('button'); el.type = 'button'; el.dataset.send = b.send || b.label; }
+      el.className = 'rb-q' + (b.href ? ' rb-q-link' : ''); el.textContent = b.label; w.appendChild(el);
+    });
+    return w;
+  }
   function onLog(e) {
+    var qs = e.target.closest('[data-send]'); if (qs) { var box = qs.closest('.rb-quick'); if (box) box.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); qs.classList.add('on'); ta.value = qs.dataset.send; send(); return; }
     var cp = e.target.closest('[data-copy]'); if (cp) { var pre = cp.parentNode.querySelector('pre'); try { navigator.clipboard.writeText(pre.textContent); cp.textContent = 'Скопировано'; setTimeout(function () { cp.textContent = 'Скопировать'; }, 1500); } catch (er) {} return; }
     var ex = e.target.closest('[data-ex]'); if (ex) { ta.value = ex.dataset.ex; grow(); ta.focus(); return; }
     var c = e.target.closest('.rb-card'); if (!c) return;
@@ -210,7 +234,7 @@
   }
 
   function sync() {
-    var on = isAdmin();
+    var on = true; // робот виден всем: администратору — управление сайтом, клиенту и гостю — ИИ-логист
     if (on && !btn) build();
     if (btn) btn.hidden = !on;
     if (!on && panel) { panel.hidden = true; if (btn) btn.classList.remove('on'); }

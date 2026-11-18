@@ -399,6 +399,13 @@ function setup(app, opts) {
   const tg = opts.tg || telegram();
   const SITE0 = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
   REM = require('./reminders').setup(app, { store, admin, upload, tg, fileText: require('./robot').fileText });
+  // ИИ-логист для клиентов и гостей: инвойс → маршрут → схема → смета → КП (кабинет, Telegram) + заявка администратору
+  let botUser = process.env.TELEGRAM_BOT_USERNAME || '';
+  const botName = async () => { if (botUser) return botUser.replace(/^@/, ''); try { const r = tg.ready() ? await tg.api('getMe', {}) : null; botUser = (r && r.result && r.result.username) || ''; } catch {} return botUser; };
+  const LOGIST = require('./logist').setup(app, { store, upload, roleOf, tg, botName, deliverKp, ai: opts.ai, rates: opts.rates || (async () => null),
+    fileText: require('./robot').fileText, estimate: (b, usd) => runEstimate(b, usd),
+    dutyOf: async code => { const info = await TNV.fetchTnved(code, tnvedDeps.get); return info && info.duty && info.duty.text; },
+    context: t => require('./knowledge').make(store).context(t, { admin: false }) });
   if (process.env.NODE_ENV !== 'test') { setTimeout(() => REM.tgTick().catch(() => {}), 90e3).unref(); setInterval(() => REM.tgTick().catch(() => {}), 15 * 60e3).unref(); }
   const tgBot = require('./tgbot').make({ store, ai: opts.ai, crm2, SITE: SITE0, publicShipment, tg, docText: require('./robot').fileText, keepFile, rates: opts.rates, ratesOn: opts.ratesOn, ratesSeries: opts.ratesSeries, disloc: t => opts.disloc ? opts.disloc(t) : null });
 
@@ -575,6 +582,8 @@ function setup(app, opts) {
       const m = req.body && req.body.message; if (!m || !m.chat || (typeof m.text !== 'string' && !m.document && !(m.photo && m.photo.length))) return;
       const chat = m.chat.id, text = String(m.text || m.caption || '').trim();
       const db = store.load();
+      const calcStart = text.match(/^\/start\s+calc_([a-z0-9]{6,24})$/i); // КП, рассчитанное роботом на сайте для гостя
+      if (calcStart) { await LOGIST.tgStart(m, calcStart[1].toLowerCase()); return; }
       const start = text.match(/^\/start\s+([a-f0-9]{24})$/i);
       if (start) {
         // сотрудник или администратор подключает себя: полный доступ в боте

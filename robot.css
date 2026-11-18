@@ -160,3 +160,8 @@ html:root body .rb-in .rb-row textarea:not(#_):focus{background:#fff;border-colo
 .rb-row .rb-send:not(#_):hover{background:#B5583A}
 .rb-log:empty{min-height:120px}
 html:root body .rb-in .rb-row textarea:not(#_):focus,html:root body .rb-in .rb-row textarea:not(#_):focus-visible{outline:none!important;border-color:#C96442!important;box-shadow:0 0 0 3px rgba(201,100,66,.14)!important}
+.rb-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rb-q{all:unset;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid #E7E7E9;background:#fff;color:#111;font-size:14px;line-height:1.2}
+.rb-q:hover{border-color:#C96442}.rb-q.on{border-color:#C96442;background:#FBF3EF}.rb-q:disabled{opacity:.55;cursor:default}
+.rb-q.rb-q-link{background:#C96442;border-color:#C96442;color:#fff;font-weight:600}
+.rb-q:focus-visible{outline:2px solid #111;outline-offset:2px}
