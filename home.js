@@ -66,9 +66,10 @@
   }
   function sizeH() {
     var h = hx && $('[data-hx-h]', hx); if (!h) return;
-    var m = h.cloneNode(false); m.removeAttribute('data-hx-h'); m.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;min-height:0;width:' + h.clientWidth + 'px'; h.parentNode.appendChild(m);
+    var m = h.cloneNode(false); m.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;min-height:0;width:' + h.clientWidth + 'px'; h.parentNode.appendChild(m);
     var mx = 0; $$('[data-hxc]', hx).forEach(function (c) { if (c.dataset.h) { m.textContent = T(c.dataset.h); mx = Math.max(mx, m.offsetHeight); } });
     m.remove(); if (mx) h.style.minHeight = mx + 'px';
+    var call = $('.hx-call', hx), pnl = $('.hx-panel', hx); if (call && pnl && call.parentNode !== pnl) pnl.appendChild(call); // телефон — в правую панель, чтобы всё помещалось на один экран
   }
   if (hx) { var rsT; window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(sizeH, 150); }); setTimeout(sizeH, 0); if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeH); }
   function moveInd() { var b = $('[data-hx].on', hx), i = $('.hx-ind', hx); if (b && i) { i.style.width = b.offsetWidth + 'px'; i.style.transform = 'translateX(' + b.offsetLeft + 'px)'; } }
