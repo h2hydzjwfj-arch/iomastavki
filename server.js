@@ -1002,6 +1002,8 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
     if (cloud) {
       await cloud.ensureBucket();
       await cloud.syncFiles(DATA_DIR, ['rates.json', 'agents.json']);
+      // справочник агентов живёт в базе (Supabase), а не в репозитории: если в базе его ещё нет — переносим один раз
+      try { const af = path.join(DATA_DIR, 'agents.json'); if (!fs.existsSync(af)) { let seed = []; try { seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'agents.json'), 'utf8')); } catch {} if (!Array.isArray(seed) || !seed.length) seed = BUILTIN_AGENTS; if (seed.length) { fs.writeFileSync(af, JSON.stringify(seed, null, 2)); await cloud.put('state/agents.json', fs.readFileSync(af), 'application/json'); console.log('Агенты: справочник перенесён в базу —', seed.length); } } } catch (e) { console.error('Агенты: перенос в базу', e.message); }
       console.log('Хранилище: Supabase (' + cloud.bucket + ')');
       // Бесплатный Supabase ставит проект на паузу после недели тишины — раз в 12 часов обращаемся к нему.
       setInterval(() => { cloud.get('state/portal.json').catch(() => {}); }, 12 * 60 * 60 * 1000).unref();
