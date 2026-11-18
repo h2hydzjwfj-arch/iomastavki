@@ -36,7 +36,10 @@ function make(store, ai) {
       let j = null; try { j = JSON.parse(m[0]); } catch { continue; }
       const got = {};
       for (const s of part) { const t = j[s]; if (typeof t === 'string' && t.trim() && !/[А-Яа-яЁё]{3,}/.test(t)) got[s] = t.trim(); }
-      Object.assign(out, got); if (Object.keys(got).length) save(lang, got);
+      Object.assign(out, got);
+      // в общий кэш базы — только то, что разрешено (строки сайта); переписка робота и прочее чужое не сохраняется
+      const keep = {}; for (const k of Object.keys(got)) if (!opt.keep || opt.keep(k)) keep[k] = got[k];
+      if (Object.keys(keep).length) save(lang, keep);
     }
     return out;
   }
@@ -45,7 +48,7 @@ function make(store, ai) {
     if (!NAMES[lang] || !r) return r;
     const lines = String(r.answer || '').split('\n'), keys = lines.filter(l => /[А-Яа-яЁё]/.test(l));
     const btns = (r.buttons || []).map(b => b.label).filter(Boolean);
-    const map = await translate(lang, keys.concat(btns), { max: 200, timeoutMs: 60000 });
+    const map = await translate(lang, keys.concat(btns), { max: 200, timeoutMs: 60000, keep: () => false });
     const tr = s => { const k = String(s).trim(); return map[k] ? String(s).replace(k, map[k]) : s; };
     return Object.assign({}, r, { answer: lines.map(tr).join('\n'), buttons: (r.buttons || []).map(b => Object.assign({}, b, { label: tr(b.label) })) });
   }
@@ -69,7 +72,7 @@ function siteStrings(html, jsTexts) {
   return [...out];
 }
 
-function setup(app, { store, ai, siteText }) {
+function setup(app, { store, ai, siteText, signedIn }) {
   const T = make(store, ai), hits = new Map();
   let SITE = null, warming = false;
   const site = () => { if (!SITE) { try { const t = siteText ? siteText() : {}; SITE = siteStrings(t.html, t.js); } catch { SITE = []; } } return SITE; };
@@ -98,7 +101,9 @@ function setup(app, { store, ai, siteText }) {
     const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim(), now = Date.now(), h = (hits.get(ip) || []).filter(t => now - t < 600000);
     if (h.length > 120) return res.status(429).json({ ok: false, error: 'Слишком много запросов перевода' });
     h.push(now); hits.set(ip, h);
-    try { res.json({ ok: true, map: await T.translate(lang, items) }); } catch (e) { res.status(502).json({ ok: false, error: 'Перевод сейчас недоступен' }); }
+    // гость не может наполнять базу своими строками: сохраняем только строки сайта (вошедшим — и их кабинет)
+    const siteSet = new Set(site()), me = signedIn ? signedIn(req) : false;
+    try { res.json({ ok: true, map: await T.translate(lang, items, { keep: k => me || siteSet.has(k) || siteSet.has(k.replace(/\s+/g, ' ')) }) }); } catch (e) { res.status(502).json({ ok: false, error: 'Перевод сейчас недоступен' }); }
   });
   return T;
 }

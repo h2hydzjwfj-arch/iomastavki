@@ -62,10 +62,41 @@
     if (!box || box.querySelector('.ops-bk') || !K()) return;
     var el = document.createElement('section'); el.className = 'k cx-2fa ops-bk';
     el.innerHTML = '<h3>Резервная копия</h3><p class="cx-mut">Каждый день около 3:00 по Москве сайт присылает в ваш Telegram файл со всеми данными: сделки, клиенты, грузы, агенты, ставки, настройки (и на почту, если она подключена). Храните эти файлы — из них можно восстановить сайт.</p>'
-      + '<div class="cx-2fa-row"><a class="cx-btn" href="/api/ops/backup.json.gz" download>Скачать копию сейчас</a><button type="button" class="cx-btn ghost" data-bknow>Отправить в Telegram сейчас</button></div>';
+      + '<div class="cx-2fa-row"><button type="button" class="cx-btn" data-bkdl>Скачать копию сейчас</button><button type="button" class="cx-btn ghost" data-bknow>Отправить в Telegram сейчас</button></div>';
     box.appendChild(el);
+    // полная копия базы — после повторного ввода пароля администратора (защита от выгрузки чужими руками)
+    el.querySelector('[data-bkdl]').onclick = function () {
+      var md = K().modal('Скачать полную копию', '<form class="cx-f" data-bkf><p class="cx-mut">В копии все данные сайта. Подтвердите пароль администратора.</p><label>Пароль<input type="password" name="pw" autocomplete="current-password" required></label><p class="cx-mut" data-bkm></p></form>',
+        '<button type="button" class="cx-btn ghost" data-cx="close">Отмена</button><button type="button" class="cx-btn primary" data-bkgo>Скачать</button>');
+      var go = function () {
+        var pw = md.el.querySelector('[name=pw]').value, m = md.el.querySelector('[data-bkm]');
+        K().api('/api/ops/backup/pass', { method: 'POST', body: { password: pw } }).then(function (r) { md.close(); var a = document.createElement('a'); a.href = '/api/ops/backup.json.gz?t=' + encodeURIComponent(r.t); a.download = ''; document.body.appendChild(a); a.click(); a.remove(); })
+          .catch(function (x) { m.textContent = x.message || 'Не вышло'; });
+      };
+      md.el.querySelector('[data-bkgo]').onclick = go;
+      md.el.querySelector('[data-bkf]').addEventListener('submit', function (e) { e.preventDefault(); go(); });
+    };
     el.querySelector('[data-bknow]').onclick = function () { var b = this; K().guard(b, function () { return K().api('/api/ops/backup', { method: 'POST' }).then(function (r) { var s = r.result || {}; K().toast(s.sent && s.sent.length ? 'Отправлено: ' + s.sent.join(', ') : 'Не отправилось — проверьте, что Telegram администратора подключён', s.sent && s.sent.length ? '' : 'err'); }); }); };
   }
 
-  window.IOMA_OPS = { ships: ships, tariffs: tariffs, backup: backup };
+  // ---------- Безопасность: «сторож» — перебор, массовый сбор, служебные файлы ----------
+  var KIND = { block: 'Ограничен адрес', unblock: 'Блокировка снята', probe: 'Искали служебные файлы', suspect: 'Похоже на перебор', rate: 'Слишком часто', export: 'Выгрузка', 'backup-deny': 'Неверный пароль при скачивании копии' };
+  function sentinel(box) {
+    if (!box || box.querySelector('.ops-sent') || !K()) return;
+    var el = document.createElement('section'); el.className = 'k cx-2fa ops-sent'; box.appendChild(el);
+    function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function draw() {
+      K().api('/api/security/sentinel').then(function (r) {
+        var bl = r.blocked || [], ev = (r.events || []).slice(0, 25);
+        el.innerHTML = '<h3>Сторож</h3><p class="cx-mut">Замечает перебор номеров, массовый сбор данных и поиск служебных файлов; такие адреса временно ограничиваются, вам приходит сообщение в Telegram. Выгрузки записываются сюда же.</p>'
+          + (bl.length ? '<table class="cx-t"><thead><tr><th>Адрес</th><th>Причина</th><th>До</th><th></th></tr></thead><tbody>' + bl.map(function (b) { return '<tr><td>' + esc(b.ip) + '</td><td>' + esc(b.why) + '</td><td>' + new Date(b.until).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + '</td><td><button type="button" class="cx-btn ghost" data-unb="' + esc(b.ip) + '">Снять</button></td></tr>'; }).join('') + '</tbody></table>' : '<p>Сейчас никто не ограничен.</p>')
+          + (ev.length ? '<details><summary>Последние события (' + ev.length + ')</summary><table class="cx-t"><tbody>' + ev.map(function (e) { return '<tr><td>' + new Date(e.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</td><td>' + esc(KIND[e.kind] || e.kind) + '</td><td>' + esc(e.ip || e.who || '') + '</td><td>' + esc(e.why || e.path || '') + (e.kb ? ' · ' + e.kb + ' КБ' : '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '');
+        Array.prototype.forEach.call(el.querySelectorAll('[data-unb]'), function (b) { b.onclick = function () { K().api('/api/security/unblock', { method: 'POST', body: { ip: b.getAttribute('data-unb') } }).then(draw).catch(function (x) { K().toast(x.message); }); }; });
+      }).catch(function () { el.innerHTML = '<h3>Сторож</h3><p class="cx-mut">Не удалось загрузить события.</p>'; });
+    }
+    draw();
+  }
+  var _bk = backup; backup = function (box) { _bk(box); sentinel(box); };
+
+  window.IOMA_OPS = { ships: ships, tariffs: tariffs, backup: backup, sentinel: sentinel };
 })();

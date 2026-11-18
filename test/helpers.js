@@ -6,7 +6,7 @@ const { hashPassword } = require('../portal');
 const ADMIN_PASS = 'ci-admin-pass-123';
 async function startServer(port, extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ioma-e2e-'));
-  const env = { ...process.env, PORT: String(port), DATA_DIR: dir, SESSION_SECRET: 'ci-secret-' + Date.now(), ADMIN_PASSWORD_HASH: hashPassword(ADMIN_PASS), SITE_URL: `http://localhost:${port}`, ADMIN_EMAIL: 'boss@ioma.test', API_RATE_MAX: '20000', IOMA_FIXED_RATES: '{"USD":80,"EUR":92,"CNY":11}', IOMA_NO_SEED: '1' };
+  const env = { ...process.env, PORT: String(port), DATA_DIR: dir, SESSION_SECRET: 'ci-secret-' + Date.now(), ADMIN_PASSWORD_HASH: hashPassword(ADMIN_PASS), SITE_URL: `http://localhost:${port}`, ADMIN_EMAIL: 'boss@ioma.test', API_RATE_MAX: '20000', SENTINEL_LIMITS: '{"failMax":100000,"perIpMin":100000,"perSessMin":100000,"perRouteMin":100000,"heavyMin":100000,"probeMax":100000}', IOMA_FIXED_RATES: '{"USD":80,"EUR":92,"CNY":11}', IOMA_NO_SEED: '1' };
   delete env.SUPABASE_URL; delete env.TELEGRAM_BOT_TOKEN; delete env.SMTP_URL; delete env.TELEGRAM_CHAT_ID;
   Object.assign(env, extraEnv);
   const proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });

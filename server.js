@@ -34,10 +34,13 @@ app.use((req, res, next) => {
 if (compression) app.use(compression());
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+let SENT = null; // «сторож»: перебор, массовый сбор, служебные файлы (sentinel.js), создаётся после portal
+app.use((req, res, next) => SENT ? SENT.all(req, res, next) : next());
 // Общий лимит — только на API: статика (скрипты, стили, картинки) не считается, а работа в CRM делает много коротких запросов.
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: +process.env.API_RATE_MAX || 1500, standardHeaders: true, legacyHeaders: false }));
 let GUARD = null; // охрана входа и аварийная блокировка (guard.js), создаётся после portal
 app.use('/api', (req, res, next) => GUARD ? GUARD.middleware(req, res, next) : next());
+app.use('/api', (req, res, next) => SENT ? SENT.api(req, res, next) : next());
 // Перебор пароля администратора: не более 8 попыток за 15 минут с одного IP.
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много попыток входа. Попробуйте позже.' } });
 // Эндпоинты, которые тратят деньги на OpenAI: ограничиваем частоту.
@@ -45,6 +48,8 @@ const aiLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 60, standardHeaders
 const importLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 15, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много импортов. Попробуйте позже.' } });
 app.use(['/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/news/article', '/api/customs/check'], aiLimiter);
 app.use(['/api/rates/import', '/api/rates/import-text', '/api/agents/import'], importLimiter);
+// подсказки городов и геокодер ходят во внешние сервисы — свой лимит, чтобы их не выкачивали
+app.use(['/api/geocode', '/api/cities'], rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много запросов. Подождите минуту.' } }));
 // Роли: гость / клиент / администратор (portal.js). Всё, что стоит денег или раскрывает
 // контакты и ставки агентов, — только администратору.
 const cloud = require('./cloud').createCloud();
@@ -64,6 +69,21 @@ const portal = require('./portal').setup(app, { disloc: x => OPS ? OPS.applyDisl
   ai: AI_CHAIN });
 GUARD = require('./guard').make({ portal, signSession, verifySession, site: (process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, '') });
 GUARD.install(app);
+SENT = require('./sentinel').make({
+  store: portal.store, isAdmin: req => isAdminReq(req),
+  sessionKey: req => { const c = req.cookies && req.cookies.auth; return c ? crypto.createHash('sha256').update(String(c)).digest('hex').slice(0, 16) : ''; },
+  notify: t => { const c = process.env.TELEGRAM_CHAT_ID; if (c && portal.tg && portal.tg.ready && portal.tg.ready()) portal.tg.send(c, t).catch(() => {}); },
+  limits: process.env.SENTINEL_LIMITS ? JSON.parse(process.env.SENTINEL_LIMITS) : {}
+});
+// «Работа» → «Безопасность»: кто ограничен, что замечено; снять блокировку
+app.get('/api/security/sentinel', portal.admin, (req, res) => { const d = portal.store.load(); res.json({ ok: true, blocked: SENT.list(), events: ((d.settings || {}).secEvents || []).slice(0, 150) }); });
+app.post('/api/security/unblock', portal.admin, (req, res) => { const ip = String((req.body || {}).ip || '').trim(); if (!/^[0-9a-f.:]{3,45}$/i.test(ip)) return res.status(400).json({ ok: false, error: 'Неверный адрес' }); res.json({ ok: true, unblocked: SENT.unblock(ip) }); });
+// полный бэкап базы: повторный ввод пароля → одноразовый пропуск на 2 минуты
+app.post('/api/ops/backup/pass', portal.admin, (req, res) => {
+  if (!portal.adminPasswordOk(String((req.body || {}).password || ''), verifyPassword)) { SENT.event('backup-deny', { ip: SENT.ipOf(req) }); return res.status(403).json({ ok: false, error: 'Пароль неверный' }); }
+  res.json({ ok: true, t: SENT.backupPass() });
+});
+app.get('/api/ops/backup.json.gz', portal.admin, (req, res, next) => SENT.backupGate(req, res, next));
 let OPS = null; // дислокация, простой, сравнение ставок, резервные копии (ops.js)
 OPS = require('./ops').setup(app, { store: portal.store, admin: portal.admin, tg: portal.tg, mail: portal.mail, tellUser: portal.tellUser, rateDb: () => ensureRateDb(), rateMatch: (r, f, to, m) => rateRouteMatches(r, f, to, m), SITE: (process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, '') });
 if (process.env.NODE_ENV !== 'test') OPS.start();
@@ -595,7 +615,7 @@ const newsCache={at:0,items:[]};
 const newsItemsCached = async () => (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews();
 // Новости на своих страницах: свой текст + первоисточник (издание, ссылка, дата). Публикует сам раз в 6 часов.
 // перевод всего, что не покрыто словарями (интерфейс и ответы робота) — нейросеть + кэш в базе
-const I18N = require('./i18n-ai').setup(app, { store: portal.store, ai: AI_CHAIN, siteText: () => {
+const I18N = require('./i18n-ai').setup(app, { store: portal.store, ai: AI_CHAIN, signedIn: req => portal.roleOf(req).role !== 'guest', siteText: () => {
   if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   return { html: publicIndex(INDEX_HTML), js: require('./i18n-ai').PUBLIC_JS.map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { return ''; } }) };
 } }); require('./hooks').i18n = I18N;
