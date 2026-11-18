@@ -318,3 +318,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+/* Кнопка «выбрать файл» без встроенного onclick (строгая политика безопасности запрещает встроенные обработчики) */
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-click-for]'); if (!b) return; var f = document.getElementById(b.getAttribute('data-click-for')); if (f) f.click(); });

@@ -24,11 +24,15 @@ const RATES_FILE = process.env.RATES_FILE || path.join(DATA_DIR, 'rates.json');
 const MAX_RATE_RECORDS = 5000;
 
 // За прокси Render без этого все посетители выглядят как один IP, и лимит запросов общий на весь сайт.
-app.set('trust proxy', 1);
+// За Cloudflare (CLOUDFLARE=1 в Render) — два прокси: Cloudflare и Render; иначе — один (Render).
+app.set('trust proxy', process.env.CLOUDFLARE === '1' ? 2 : 1);
 app.use(helmet({ contentSecurityPolicy: false }));
-// CSP пока в режиме «только отчёт»: ничего не ломает, нарушения видны в консоли браузера.
+// Политика безопасности контента (CSP) — в силе: скрипты только свои (и cdnjs), встроенный — по разовому nonce;
+// встроенные обработчики (onclick=…) запрещены. Нарушения видны в консоли браузера.
+const CSP_BASE = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
 app.use((req, res, next) => {
-  res.setHeader('Content-Security-Policy-Report-Only', "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'");
+  req.cspNonce = crypto.randomBytes(16).toString('base64');
+  res.setHeader(process.env.CSP_REPORT_ONLY === '1' ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', `${CSP_BASE}; script-src 'self' 'nonce-${req.cspNonce}' https://cdnjs.cloudflare.com; script-src-attr 'none'`);
   next();
 });
 if (compression) app.use(compression());
@@ -293,7 +297,7 @@ function renderIndex(p, req) {
   const noindex = /^\/(vhod|kabinet|rabota|akkaunt)$/.test(p);
   // акцентный цвет сайта — сразу в разметке, чтобы при загрузке не мелькал прежний оранжевый
   let acc = ''; try { const th = ((portal.store.load().settings || {}).siteTheme) || null; if (th && /^#[0-9a-f]{6}$/i.test(th.accent || '')) acc = th.accent; } catch {}
-  const pre = `<script>window.__IOMA_ACCENT=${JSON.stringify(acc)};(function(){var a=window.__IOMA_ACCENT,s='';try{s=localStorage.getItem('ioma_skin')||''}catch(e){}if((a&&a.toUpperCase()!=='#C96442')||(s&&s!=='classic')){var h=document.documentElement;h.classList.add('io-pre');setTimeout(function(){h.classList.remove('io-pre')},2500)}})()</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
+  const pre = `<script nonce="${(req && req.cspNonce) || ''}">window.__IOMA_ACCENT=${JSON.stringify(acc)};(function(){var a=window.__IOMA_ACCENT,s='';try{s=localStorage.getItem('ioma_skin')||''}catch(e){}if((a&&a.toUpperCase()!=='#C96442')||(s&&s!=='classic')){var h=document.documentElement;h.classList.add('io-pre');setTimeout(function(){h.classList.remove('io-pre')},2500)}})()</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
   return BASE.replace('<link rel="preload"', pre + '<link rel="preload"').replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
