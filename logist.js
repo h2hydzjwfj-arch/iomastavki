@@ -274,9 +274,9 @@ function make(ctx) {
     }
     // документы или данные о грузе → разбор
     if (files.length || (text && (LOGISTIC.test(text) || (c && c.facts && missing(c.facts).length)))) {
-      if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: 'Сейчас не могу разобрать документ автоматически. Оставьте телефон — менеджер посчитает вручную.' });
+      if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: who.role === 'admin' ? 'Не могу прочитать документ: ни один ИИ-ключ сейчас не отвечает. Проверьте ключи в Render (раздел Environment).' : 'Сейчас не могу разобрать документ автоматически. Оставьте телефон — менеджер посчитает вручную.' });
       let facts;
-      try { facts = await extract(files, text, hist); } catch (e) { return reply({ answer: 'Не получилось прочитать документ (' + String(e.message || e).slice(0, 100) + '). Пришлите инвойс в PDF, Excel или чётким фото.' }); }
+      try { facts = await extract(files, text, hist); } catch (e) { return reply({ answer: 'Не получилось прочитать документ' + (who.role === 'admin' ? ' (' + String(e.message || e).slice(0, 160) + ')' : '') + '. Пришлите инвойс в PDF, Excel или чётким фото.' }); }
       if (!c) c = { id: newId(), at: new Date().toISOString(), uid: who.uid || null, role: who.role, facts: {} };
       c.facts = merge(c.facts, facts);
       const fdoc = files.find(x => x.buf || x.raw); if (fdoc && !c.file && (fdoc.size || 0) <= 3 * 1024 * 1024 && fdoc.raw) c.file = { name: fdoc.name, b64: fdoc.raw.toString('base64') };

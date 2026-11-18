@@ -51,8 +51,7 @@
     if (!S.theme || !/^#[0-9a-f]{6}$/i.test(S.theme.accent || '')) { if (st) st.remove(); try { localStorage.removeItem('iomaAccent'); } catch (e) {} recolor(BRAND); return; }
     try { localStorage.setItem('iomaAccent', S.theme.accent); } catch (e) {}
     var a = S.theme.accent, l = shade(a, .2), d = shade(a, -.2), dd = shade(a, -.34);
-    var css = ':root,html:root body{--ui-o1:' + l + ';--ui-o2:' + a + ';--ui-o3:' + d + ';--c-clay:' + a + ';--c-clayd:' + d + ';--c-claydd:' + dd + ';--c-clayl:' + shade(a, .38) + ';--v-acc:' + d + ';--v-accd:' + dd + ';--v-amber:' + d + ';--v-amberd:' + dd + '}'
-      + 'html:root body .calculate,html:root body #calculate,html:root body .hx-btn-o,html:root body .rmap-go{background:linear-gradient(120deg,' + l + ',' + a + ' 55%,' + d + ')!important}';
+    var css = ':root,html:root body{--io-acc:' + a + ';--io-acc-d:' + d + ';--ui-o1:' + l + ';--ui-o2:' + a + ';--ui-o3:' + d + ';--c-clay:' + a + ';--c-clayd:' + d + ';--c-claydd:' + dd + ';--c-clayl:' + shade(a, .38) + ';--v-acc:' + d + ';--v-accd:' + dd + ';--v-amber:' + d + ';--v-amberd:' + dd + '}';
     if (!st) { st = document.createElement('style'); st.id = id; document.head.appendChild(st); }
     st.textContent = css;
     recolor(a);

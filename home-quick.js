@@ -55,8 +55,7 @@
     }, 350);
   }
   function init() {
-    var hx = document.querySelector('.hx'), host = hx && hx.querySelector('.hx-r'), inner = hx && hx.querySelector('.hx-in'); if (!host || !inner || inner.querySelector('.hs')) return;
-    host.innerHTML = route();
+    var hx = document.querySelector('.hx'), inner = hx && hx.querySelector('.hx-in'); if (!inner || inner.querySelector('.hs')) return; // карта на главной убрана — справа панель «инвойс + отслеживание»
     var row = document.createElement('div'); row.className = 'hs-row'; row.innerHTML = bar(); inner.appendChild(row);
     hx.classList.add('hx2');
     var f = row.querySelector('.hs'), res = row.querySelector('.hs-res'), last = null;

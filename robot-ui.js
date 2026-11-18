@@ -97,30 +97,36 @@
     if (isAdmin() && !file && /^(правки сайта|покажи правки|история правок|отменить правку|мои правки)[.!?]?$/i.test(text)) { ta.value = ''; grow(); say(esc(text), 'me'); siteEdits(); return; }
     if (isAdmin() && !file && /^(для claude|список для claude|очередь для claude|пожелания)[.!?]?$/i.test(text)) { ta.value = ''; grow(); say(esc(text), 'me'); wishes(); return; }
     say(esc(text || '').replace(/\n/g, '<br>') + (file ? '<span class="rb-fchip">' + CLIP + esc(file.name) + '</span>' : ''), 'me');
+    var sent = { text: text, file: file };
     var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6)));
     hist.push({ role: 'user', text: text || (file ? 'Файл: ' + file.name : '') });
     ta.value = ''; grow(); var fb = $('.rb-file', panel); fb.hidden = true; fb.innerHTML = ''; file = null;
     var wait = say('<span class="rb-typing"><i></i><i></i><i></i></span> ' + (isAdmin() ? 'Разбираю…' : 'Думаю…'));
-    // клиент и гость — ИИ-логист: инвойс → маршрут → схема → смета → КП
-    if (!isAdmin()) {
-      var cid = ''; try { cid = sessionStorage.getItem('iomaCalc') || ''; } catch (x) {}
-      fd.append('calcId', cid);
-      api('/api/logist', { method: 'POST', form: fd }).then(function (d) {
-        wait.remove();
-        if (d.calcId) { try { sessionStorage.setItem('iomaCalc', d.calcId); } catch (x) {} }
-        if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); var m = say(fmt(d.answer)); if (d.buttons && d.buttons.length) m.appendChild(quick(d.buttons)); }
-      }).catch(function (e) { wait.remove(); say('<p class="rb-err">' + esc(e.message) + '</p>'); });
-      return;
-    }
+    // клиент и гость — всегда ИИ-логист; администратор — когда прислал инвойс/упаковочный, просит расчёт или выбирает схему
+    var DOCS = /invoice|packing|инвойс|упаковоч|\bpl\b|\bci\b|спецификац|proforma|проформ/i, CALC = /посчит|рассчит|расч[её]т|смет|сколько (будет )?стоит|под ключ|схем/i;
+    var toLogist = !isAdmin() || logistOn || (sent.file && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
+    if (toLogist) { logist(sent, wait); return; }
     api('/api/robot/parse', { method: 'POST', form: fd }).then(function (d) {
+      if (!d.items.length && !d.answer && sent.file) { logist(sent, wait); return; } // файл не про правки сайта — значит, груз: считаем
       wait.remove();
-
       if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); say(fmt(d.answer)); }
       if (!d.items.length) { if (!d.answer) say('<p>' + esc(d.note || 'Не понял, что сделать.') + '</p>'); return; }
       var m = say('<p>Вот что я понял — поправьте, если нужно, и нажмите «Применить»:</p>');
       d.items.forEach(function (it) { m.appendChild(card(it)); });
       log.scrollTop = log.scrollHeight;
-    }).catch(function (e) { wait.remove(); say('<p class="rb-err">' + esc(e.message) + '</p>'); });
+    }).catch(function (e) { if (sent.file) { logist(sent, wait); return; } wait.remove(); say('<p class="rb-err">' + esc(e.message) + '</p>'); });
+  }
+  var logistOn = false;
+  function logist(sent, wait) {
+    var fd = new FormData(); fd.append('text', sent.text); if (sent.file) fd.append('file', sent.file); fd.append('history', JSON.stringify(hist.slice(-6)));
+    var cid = ''; try { cid = sessionStorage.getItem('iomaCalc') || ''; } catch (x) {}
+    fd.append('calcId', cid);
+    api('/api/logist', { method: 'POST', form: fd }).then(function (d) {
+      wait.remove();
+      if (d.calcId) { try { sessionStorage.setItem('iomaCalc', d.calcId); } catch (x) {} }
+      logistOn = !!(d.buttons && d.buttons.some(function (b) { return !b.href; })) || /уточните:/.test(d.answer || '');
+      if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); var m = say(fmt(d.answer)); if (d.buttons && d.buttons.length) m.appendChild(quick(d.buttons)); }
+    }).catch(function (e) { wait.remove(); logistOn = false; say('<p class="rb-err">' + esc(e.message) + '</p>'); });
   }
 
   /* ---------- карточки «что понял» ---------- */

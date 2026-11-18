@@ -151,3 +151,79 @@ html body .v3p-cols>section:not(#_){min-width:0;container-type:inline-size}
 }
 .v3p-docs a{overflow-wrap:anywhere}
 html body a.v3p-zip:not(#_):not(#_){max-width:100%;white-space:nowrap}
+
+/* =========================================================================
+   STRICT — строгий деловой вид: прямые углы, без анимаций и декоративных теней,
+   один цвет действия (--io-acc), ровная сетка. Подключается последним.
+   ========================================================================= */
+html body *:not(svg):not(svg *):not(#_):not(#_),html body *::before,html body *::after{border-radius:0!important}
+html body :is(button,input:not([type=radio]):not([type=checkbox]),select,textarea,.cx-btn,.calculate,.chip,.rb-q,.v3p-status,.tag,a.v3p-zip):not(.rb-btn):not(#_):not(#_):not(#_){border-radius:2px!important}
+html body :is(.rb-btn,.hx-av,.status-dot,.trk-dot,.rb-dot,.rb-typing i,.cx-badge,.live-pill i,input[type=radio],[class*="avatar"],.acct-av,.ac-av,.v3-acc-av,.ss-av):not(#_):not(#_):not(#_){border-radius:50%!important}
+/* движение: никаких прыжков и пульсаций — только быстрая смена цвета и прозрачности */
+html body *:not(.rb-typing i):not(#_),html body *::before,html body *::after{animation:none!important}
+html body *:not(#_){transition-property:color,background-color,border-color,opacity,box-shadow!important;transition-duration:.12s!important;transition-timing-function:linear!important}
+@media (prefers-reduced-motion:reduce){html body *:not(#_){transition:none!important}}
+/* тени — только у всплывающих окон */
+html body *:not(#_):not(#_){box-shadow:none!important}
+html body :is(.rb-panel,.sg-menu,.cx-ov>div,.cx-modal,.acct-menu,.ui-pop,[role=menu],[role=dialog]):not(#_):not(#_):not(#_){box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 20px rgba(0,0,0,.12)!important}
+html body .rb-btn:not(#_):not(#_):not(#_){box-shadow:0 1px 2px rgba(0,0,0,.1),0 4px 12px rgba(0,0,0,.12)!important}
+/* единые кнопки: заливка = цвет действия, контур = серая рамка; чёрных и красных кнопок нет */
+html body :is(.cx-btn.primary,.calculate,#calculate,.hx-btn-o,.tl-go,.rb-go,.rm-main,.directory-upload,.v3p-btn,.ops-go,.rmap-go,.rb-send,button[type=submit].primary,.v3p-f+button[type=submit],form.v3p-form button[type=submit]):not(#_):not(#_):not(#_){background:var(--io-acc)!important;background-image:none!important;border:1px solid var(--io-acc)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html body :is(.cx-btn.primary,.calculate,#calculate,.hx-btn-o,.tl-go,.rb-go,.rm-main,.v3p-btn,.ops-go,.rmap-go,.rb-send):not(#_):not(#_):not(#_):hover{background:var(--io-acc-d)!important;border-color:var(--io-acc-d)!important}
+html body .rb-send svg *{stroke:#fff!important}
+/* подложки без розовых оттенков */
+html body :is(.rb-m.me,.rb-fchip,.trk-bot,.v3p-status):not(#_):not(#_){background:#F3F3F3!important;border-color:#E5E5E5!important;color:var(--io-ink)!important}
+html body .rb-m.me:not(#_):not(#_){border:1px solid #E5E5E5!important}
+html body .trk-bh i:not(#_):not(#_){display:none!important}
+
+/* ---------- главный экран ---------- */
+html body .hx:not(#_){background:#fff!important;padding-top:56px}
+html body .hx-in:not(#_):not(#_){display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:64px;align-items:start;max-width:1200px;margin:0 auto;padding:0 32px}
+html body .hx-h1[data-hx-h]:not(#_):not(#_){font-size:clamp(34px,4.6vw,56px)!important;font-weight:600!important;letter-spacing:-.02em!important;line-height:1.08!important;max-width:18ch;margin:0 0 24px!important}
+html body .hx-pick3:not(#_):not(#_){display:flex!important;gap:0!important;border-bottom:1px solid var(--io-line)!important;margin:0 0 20px!important;width:100%;overflow-x:auto}
+html body .hx-pick3 button:not(#_):not(#_):not(#_){border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:transparent!important;min-height:44px;padding:0 16px!important;margin-bottom:-1px;color:var(--io-mut)!important;font-size:15px!important}
+html body .hx-pick3 button:not(#_):not(#_):not(#_):first-child{padding-left:0!important}
+html body .hx-pick3 button:not(#_):not(#_):not(#_):is(.on,[aria-selected=true]){border-bottom-color:var(--io-acc)!important;color:var(--io-ink)!important;font-weight:600!important}
+html body .hx-say:not(#_) p{font-size:17px;line-height:1.55;color:#333;max-width:60ch;margin:0 0 28px}
+html body .hx-card:not(.on){display:none!important}
+.hx-steps{list-style:none;margin:0 0 32px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--io-line,#E5E5E5)}
+.hx-steps li{display:flex;gap:10px;align-items:flex-start;padding:14px 12px;border-left:1px solid var(--io-line,#E5E5E5);position:relative}
+.hx-steps li:first-child{border-left:0}
+.hx-steps li:not(:last-child)::after{content:"";position:absolute;right:-5px;top:50%;width:8px;height:8px;margin-top:-4px;background:#fff;border-top:1px solid var(--io-line,#E5E5E5);border-right:1px solid var(--io-line,#E5E5E5);transform:rotate(45deg);z-index:1}
+.hx-steps b{flex:0 0 22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px solid var(--io-ink,#111);color:var(--io-ink,#111)}
+.hx-steps li:last-child b{background:var(--io-acc,#C96442);border-color:var(--io-acc,#C96442);color:#fff}
+.hx-steps span{font-size:13.5px;line-height:1.3;color:var(--io-ink,#111);font-weight:500}
+.hx-steps small{display:block;font-size:12px;color:var(--io-mut,#6E6E73);font-weight:400;margin-top:2px}
+html body .hx-r:not(#_):not(#_){display:block!important;position:static!important;min-height:0!important}
+.hx-panel{border:1px solid var(--io-line,#E5E5E5);padding:24px;background:#fff}
+.hx-ph{font-size:15px!important;font-weight:600!important;margin:0 0 12px!important;letter-spacing:0!important;color:var(--io-ink,#111)}
+.hx-panel .hx-ph+*{margin-top:0}
+.hx-panel .hx-ph:not(:first-child){margin-top:24px!important;padding-top:24px!important;border-top:1px solid var(--io-line,#E5E5E5)}
+html body .hx-panel .hx-drop:not(#_):not(#_){margin:0!important;max-width:none;border:1px dashed #BDBDBD!important;padding:20px!important;background:#FAFAFA!important}
+html body .hx-panel .hx-drop b{font-size:15px;font-weight:500}
+html body .hx-panel .hx-track:not(#_):not(#_){max-width:none;margin:0!important;grid-template-columns:1fr auto}
+html body .hx-panel .hx-track input{background:#fff!important;border:1px solid #BDBDBD!important;height:44px}
+html body .hx-panel .hx-track input:focus{border-color:var(--io-acc)!important;outline:1px solid var(--io-acc)}
+html body .hx-panel .hx-track .hx-btn:not(#_):not(#_):not(#_){background:var(--io-acc)!important;border-color:var(--io-acc)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html body .hx-call:not(#_):not(#_){margin-top:4px}
+@media (max-width:900px){
+ html body .hx-in:not(#_):not(#_){grid-template-columns:1fr;gap:32px;padding:0 16px}
+ html body .hx:not(#_){padding-top:28px}
+ .hx-steps{grid-template-columns:1fr 1fr}
+ .hx-steps li:nth-child(3){border-left:0}
+ .hx-steps li:nth-child(n+3){border-top:1px solid var(--io-line,#E5E5E5)}
+ .hx-steps li:nth-child(2)::after{display:none}
+ .hx-panel{padding:16px}
+}
+html body .hx-in>.hs-row:not(#_):not(#_){grid-column:1/-1;margin-top:8px}
+html body .hs:not(#_):not(#_){border:1px solid var(--io-line,#E5E5E5)!important;background:#fff!important}
+html body .hs .hs-go:not(#_):not(#_):not(#_){background:var(--io-acc)!important;border-color:var(--io-acc)!important;color:#fff!important}
+@media (max-width:520px){
+ html body .hx-pick3:not(#_):not(#_){display:grid!important;grid-template-columns:repeat(3,1fr);overflow:visible}
+ html body .hx-pick3 button:not(#_):not(#_):not(#_),html body .hx-pick3 button:not(#_):not(#_):not(#_):first-child{padding:0 4px!important;font-size:13px!important;white-space:normal!important;line-height:1.2;min-height:48px;text-align:center}
+}
+html body .rb-ava:not(#_):not(#_){background:transparent!important;border:0!important;width:28px;height:28px}
+html body .rb-ava svg:not(#_){width:24px;height:24px;stroke:var(--io-ink,#111)!important}
+html body .rb-ava :is(.rb-eye,.rb-ant-c){fill:var(--io-ink,#111)!important}
+html body .rb-h:not(#_):not(#_){padding:12px 16px!important;border-bottom:1px solid var(--io-line,#E5E5E5)}
+html body .rb-ht b{font-weight:600;font-size:15px}
