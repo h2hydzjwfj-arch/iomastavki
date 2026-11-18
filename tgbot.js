@@ -309,7 +309,7 @@ function make(o) {
         const r = await o.disloc(dlx); if (r) return R('🚂 Дислокация\n\n' + (r.report || []).join('\n'));
       }
       if (!file && /^(а )?(кто я|я кто|ты знаешь,? кто я|как меня зовут)[\s?!.]*$/i.test(text)) return R('Ты ' + w.name + ' — владелец и администратор IOMASTAVKA. Учить меня и менять сайт можешь только ты (и сотрудники, которым ты разрешишь).');
-      if (!file && require('./site-audit').isAudit(text)) return R(require('./site-audit').audit(store.load(), { name: w.name }).text);
+      if (!file && require('./site-audit').isAudit(text)) { const SC = require('./hooks').selfcheck; let live = ''; if (SC) try { live = await SC.report(w.name); } catch {} return R((live ? live + '\n\nНастройки и данные:\n' : '') + require('./site-audit').audit(store.load(), { name: w.name }).text); }
       // «сделай сайт #2055DA вместо оранжевого», «верни оранжевый» — меняет основной цвет всего сайта сразу
       if (!file && /(сделай|поменяй|смени|замени|верни|перекрась|преобразуй|измени|поставь|давай)/i.test(text)) {
         const RB = require('./robot'), th = RB.themeEdit(text, (store.load().settings || {}).siteTheme);

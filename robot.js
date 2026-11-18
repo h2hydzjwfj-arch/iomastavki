@@ -225,7 +225,7 @@ function setup(app, ctx) {
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
     if (req.file && ctx.keepFile) try { ctx.keepFile({ name: Buffer.from(req.file.originalname || 'файл', 'latin1').toString('utf8'), size: req.file.size, from: 'site', text: file && file.text || '' }); } catch {}
     // «Проанализируй сайт, какие ошибки?» — проверка по настоящим данным и настройкам
-    if (!file && require('./site-audit').isAudit(text)) { const d0 = db(); let rc = null; try { rc = ctx.ratesCount ? ctx.ratesCount() : null; } catch {} return res.json({ ok: true, items: [], answer: require('./site-audit').audit(d0, { name: (d0.settings || {}).adminName || 'Рома', ratesCount: rc }).text }); }
+    if (!file && require('./site-audit').isAudit(text)) { const d0 = db(); let rc = null; try { rc = ctx.ratesCount ? ctx.ratesCount() : null; } catch {} const nm = (d0.settings || {}).adminName || 'Рома', SC = require('./hooks').selfcheck; let live = ''; if (SC) try { live = await SC.report(nm); } catch {} return res.json({ ok: true, items: [], answer: (live ? live + '\n\nНастройки и данные:\n' : '') + require('./site-audit').audit(d0, { name: nm, ratesCount: rc }).text }); }
     // память помощников (общая с Telegram): учит только администратор и сотрудники — этот раздел только для них
     const it = KN.intent(text);
     if (it === 'list') return res.json({ ok: true, items: [], answer: K().listText(true) });

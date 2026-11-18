@@ -569,7 +569,15 @@ async function fetchNews(){
 }
 const newsCache={at:0,items:[]};
 
-seoPages = require('./seo').setup(app, { site: () => SITE_URL, newsItems: async () => (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews() });
+const newsItemsCached = async () => (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews();
+// Новости на своих страницах: свой текст + первоисточник (издание, ссылка, дата). Публикует сам раз в 6 часов.
+const NEWS = require('./news-pub').setup(app, { store: portal.store, ai: AI_CHAIN, admin: portal.admin, site: () => SITE_URL, page: require('./seo').page, newsItems: newsItemsCached, fetchSource: u => fetchArticleSource(u) });
+seoPages = require('./seo').setup(app, { site: () => SITE_URL, newsItems: newsItemsCached, posts: () => NEWS.posts() });
+// Самопроверка: ИИ, курсы, новости, загрузка документов, Telegram, почта, страницы — каждый день в Telegram и по команде «проверь сайт»
+const SELF = require('./selfcheck').make({ ai: AI_CHAIN, rates: () => cbrRatesToday(), newsItems: newsItemsCached, posts: () => NEWS.posts(), store: portal.store, tg: portal.tg, port: PORT });
+require('./hooks').selfcheck = SELF;
+app.get('/api/selfcheck', auth, async (req, res) => { try { res.json({ ok: true, items: await SELF.run() }); } catch (e) { res.status(500).json({ ok: false, error: String(e.message || e) }); } });
+if (process.env.NODE_ENV !== 'test') setInterval(() => SELF.daily().catch(() => {}), 30 * 60e3).unref();
 app.get('/api/news', async (req,res) => {
   try {
     const items = (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews();

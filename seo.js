@@ -106,19 +106,22 @@ const ARTICLES = [
 ];
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const CSS = `:root{--bg:#F7F5EF;--ink:#1B2B26;--mut:#62706A;--acc:#2E7D5B;--accd:#1F5A43;--amb:#E8A33D;--card:#fff;--bd:rgba(27,43,38,.09)}
-@media(prefers-color-scheme:dark){:root{--bg:#121A17;--ink:#E8F0EC;--mut:#93A59D;--card:#1A2622;--bd:rgba(255,255,255,.08);--acc:#8FD3B0}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+const CSS = `@font-face{font-family:Onest;src:url(/fonts/Onest.ttf) format("truetype");font-weight:100 900;font-display:swap}
+:root{--ink:#111;--mut:#5F6368;--acc:#C96442;--line:#E3E3E3}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:17px/1.65 Onest,system-ui,-apple-system,Segoe UI,sans-serif}
 a{color:var(--acc)}header,main,footer{max-width:820px;margin:0 auto;padding:0 20px}
-header{display:flex;justify-content:space-between;align-items:center;padding-top:22px;padding-bottom:22px}
-.logo{font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--ink);text-decoration:none}
-.cta{display:inline-block;background:var(--amb);color:#1B2B26;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:14px}
-h1{font-size:clamp(30px,5vw,44px);line-height:1.12;letter-spacing:-.03em;margin:10px 0 14px}h2{font-size:24px;letter-spacing:-.02em;margin:30px 0 8px}
-.lead{color:var(--mut);font-size:19px}.card{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:20px 22px;margin:12px 0;display:block;text-decoration:none;color:inherit}
-.card b{display:block;font-size:19px;line-height:1.3;color:var(--ink)}.card span{color:var(--mut);font-size:15px}
-ul{padding-left:20px}li{margin:6px 0}.src{font-size:14px;color:var(--mut);margin-top:30px}
-.box{background:var(--accd);color:#fff;border-radius:24px;padding:24px;margin:34px 0}.box p{margin:0 0 14px}
-footer{color:var(--mut);font-size:14px;padding-top:30px;padding-bottom:40px}.meta{color:var(--mut);font-size:14px}`;
+header{display:flex;justify-content:space-between;align-items:center;padding-top:18px;padding-bottom:18px;border-bottom:1px solid var(--line);max-width:none}
+.logo{font-weight:600;font-size:20px;color:var(--ink);text-decoration:none}
+.cta{display:inline-block;background:var(--acc);color:#fff;font-weight:600;text-decoration:none;padding:10px 18px;border-radius:2px;font-size:15px}
+main{padding-top:28px}
+h1{font-size:clamp(28px,4.5vw,40px);line-height:1.15;font-weight:600;letter-spacing:-.01em;margin:8px 0 14px}h2{font-size:22px;font-weight:600;margin:30px 0 8px}
+.lead{color:#333;font-size:19px}.card{border:1px solid var(--line);padding:18px 20px;margin:-1px 0 0;display:block;text-decoration:none;color:inherit}
+a.card:hover{border-color:var(--ink);position:relative}
+.card b{display:block;font-size:18px;font-weight:600;line-height:1.35;color:var(--ink);margin-bottom:4px}.card span{color:var(--mut);font-size:15px}
+ul{padding-left:20px}li{margin:6px 0}.src{font-size:14px;color:var(--mut);margin-top:32px;padding:16px 18px;border:1px solid var(--line);background:#FAFAFA;overflow-wrap:anywhere}.src b{color:var(--ink)}
+.box{border:1px solid var(--ink);padding:22px;margin:36px 0}.box p{margin:0 0 14px}.box a{color:var(--acc)}
+footer{color:var(--mut);font-size:14px;padding-top:30px;padding-bottom:40px;border-top:1px solid var(--line);margin-top:40px}.meta{color:var(--mut);font-size:14px}
+h3.sec{font-size:15px;font-weight:600;margin:28px 0 10px;color:var(--mut)}`;
 
 function page({ site, path, title, desc, body, jsonld }) {
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -135,7 +138,7 @@ function renderBlock([t, v]) {
   return `<p>${esc(v)}</p>`;
 }
 
-function setup(app, { site, newsItems }) {
+function setup(app, { site, newsItems, posts }) {
   const SITE = () => site().replace(/\/+$/, '');
   app.get('/stati', (req, res) => {
     const body = `<h1>Статьи о доставке из Китая</h1><p class="lead">Маршруты, сроки, погранпереходы и документы для импорта из Китая в Россию.</p>${ARTICLES.map(a => `<a class="card" href="/stati/${a.slug}"><b>${esc(a.title)}</b><span>${esc(a.desc)}</span></a>`).join('')}`;
@@ -150,9 +153,14 @@ function setup(app, { site, newsItems }) {
   app.get('/novosti', async (req, res) => {
     let items = []; try { items = await newsItems(); } catch {}
     const clean = t => String(t || '').replace(/\s+[-–—]\s+[^-–—]{2,60}$/, '');
-    const body = `<h1>Новости ВЭД: Китай, логистика, таможня</h1><p class="lead">Главное для импортёров за последние недели: таможня, правила, ставки и погранпереходы.</p>${items.slice(0, 30).map(n => `<article class="card"><b>${esc(clean(n.title))}</b>${n.description ? `<span>${esc(String(n.description).replace(/<[^>]+>/g, ' ').slice(0, 260))}</span><br>` : ''}<span class="meta">${esc(n.source || '')} · ${n.date ? new Date(n.date).toLocaleDateString('ru-RU') : ''} · <a href="${esc(n.link || '#')}" rel="noopener nofollow" target="_blank">источник</a></span></article>`).join('') || '<p>Новости обновляются.</p>'}`;
+    const own = posts ? posts() : [], ownLinks = new Set(own.map(p => p.link));
+    const feed = items.filter(n => !ownLinks.has(n.link)).slice(0, 20);
+    const body = `<h1>Новости ВЭД: Китай, логистика, таможня</h1><p class="lead">Главное для импортёров: таможня, правила, ставки и погранпереходы. У каждой новости — ссылка на первоисточник и дата публикации.</p>`
+      + own.slice(0, 40).map(p => `<a class="card" href="/novosti/${esc(p.slug)}"><b>${esc(p.title)}</b>${p.lead ? `<span>${esc(p.lead)}</span><br>` : ''}<span class="meta">${esc(p.outlet || '')}${p.pubDate ? ' · ' + new Date(p.pubDate).toLocaleDateString('ru-RU') : ''}</span></a>`).join('')
+      + (feed.length ? `<h3 class="sec">Ещё в лентах изданий</h3>` + feed.map(n => `<article class="card"><b>${esc(clean(n.title))}</b><span class="meta">${esc(n.source || '')} · ${n.date ? new Date(n.date).toLocaleDateString('ru-RU') : ''} · <a href="${esc(n.link || '#')}" rel="noopener nofollow" target="_blank">читать в источнике</a></span></article>`).join('') : '')
+      + (own.length || feed.length ? '' : '<p>Новости обновляются.</p>');
     res.set('Cache-Control', 'public, max-age=1800').type('html').send(page({ site: SITE(), path: '/novosti', title: 'Новости ВЭД: Китай, логистика, таможня', desc: 'Свежие новости для импортёров из Китая: таможня ЕАЭС, правила, ставки и погранпереходы.', body }));
   });
-  return { urls: () => ['/stati', '/novosti', ...ARTICLES.map(a => '/stati/' + a.slug)] };
+  return { urls: () => ['/stati', '/novosti', ...ARTICLES.map(a => '/stati/' + a.slug), ...(posts ? posts().slice(0, 300).map(p => '/novosti/' + p.slug) : [])] };
 }
-module.exports = { setup, ARTICLES };
+module.exports = { setup, ARTICLES, page };
