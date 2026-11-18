@@ -229,25 +229,42 @@ const PAGE_SEO = {
   '/otsledit': ['Отследить груз | iomastavka', 'Статус вашего груза из Китая.']
 };
 let INDEX_HTML = null;
-function renderIndex(p) {
+// Разметка служебных разделов (CRM «Работа», экспедиторы и их ставки, пункты меню администратора)
+// отдаётся только с сессией администратора — гости и клиенты не получают её даже в исходном коде страницы.
+const ADMIN_SECTIONS = ['workView', 'forwardersView'];
+function cutSection(html, id) {
+  const start = html.indexOf(`<section id="${id}"`); if (start < 0) return html;
+  const re = /<\/?section\b/g; re.lastIndex = start; let depth = 0, m;
+  while ((m = re.exec(html))) { depth += m[0][1] === '/' ? -1 : 1; if (!depth) { const end = html.indexOf('>', m.index) + 1; return html.slice(0, start) + html.slice(end); } }
+  return html;
+}
+let PUBLIC_HTML = null;
+function publicIndex(html) {
+  let out = html; for (const id of ADMIN_SECTIONS) out = cutSection(out, id);
+  return out.replace(/<button\b[^>]*\bdata-roles="admin"[^>]*>[\s\S]*?<\/button>/g, '').replace(/<button id="agentImportButton"[^>]*>[\s\S]*?<\/button>/, '');
+}
+function isAdminReq(req) { const s = req && verifySession(req.cookies && req.cookies.auth); return !!(s && s.role === 'admin'); }
+function renderIndex(p, req) {
   if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  if (!PUBLIC_HTML) PUBLIC_HTML = publicIndex(INDEX_HTML);
+  const BASE = isAdminReq(req) ? INDEX_HTML : PUBLIC_HTML;
   const site = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
   const [title, desc] = PAGE_SEO[p] || PAGE_SEO['/'];
   const e = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const ver = [process.env.YANDEX_VERIFICATION && `<meta name="yandex-verification" content="${e(process.env.YANDEX_VERIFICATION)}">`, process.env.GOOGLE_SITE_VERIFICATION && `<meta name="google-site-verification" content="${e(process.env.GOOGLE_SITE_VERIFICATION)}">`].filter(Boolean).join('');
   const noindex = /^\/(vhod|kabinet|rabota|akkaunt)$/.test(p);
-  return INDEX_HTML.replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
+  return BASE.replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
     .replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="${noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'}">`)
     .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${e(title)}">`)
     .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(site + p)}">`);
 }
-app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.type('html').send(renderIndex('/')); });
+app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex('/', req)); });
 // Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
 const PAGE_PATHS = ['/raschet', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn'];
 app.get('/assistent', (req, res) => res.redirect(301, '/')); // ИИ-ассистент убран: вместо него — робот-помощник администратора
-app.get(PAGE_PATHS, (req,res) => { res.set('Cache-Control', 'no-cache'); res.type('html').send(renderIndex(req.path)); });
+app.get(PAGE_PATHS, (req,res) => { res.set('Cache-Control', 'no-cache'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
 app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
 app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
