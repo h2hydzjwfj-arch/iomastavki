@@ -170,7 +170,7 @@ function make(ctx) {
   }
   function missing(f) {
     const m = [];
-    if (!f.from) m.push('город отправления'); if (!f.to) m.push('город доставки в России');
+    if (!f.from) m.push('город отправления'); if (!f.to || /^(росси[яи]|рф|russia|россию)$/i.test(String(f.to).trim())) m.push('город доставки в России');
     if (!(+f.gross > 0)) m.push('вес брутто, кг');
     if (!(+f.invoiceTotal > 0)) m.push('стоимость товара по инвойсу');
     return m;
@@ -265,7 +265,7 @@ function make(ctx) {
     if (f.invoiceTotal) L.push('Стоимость товара по инвойсу: ' + money(f.invoiceTotal, q.currency));
     L.push('Оплата: ' + (q.scheme === 'turnkey' ? 'через наш контракт — поставщику платим мы' : 'напрямую поставщику, по вашему контракту'));
     L.push('', 'Могу предложить следующую ставку:');
-    L.push('Маршрут: ' + (kind ? KIND_RU[kind] + ', ' : '') + (f.from || '') + (kind && !isAir(kind) && !q.route.direct ? (/sea/.test(kind) ? ' — Владивосток' : ' — Забайкальск') + (q.dom ? ' — Москва' : '') : '') + ' — ' + (f.to || '') + (km ? ' (≈ ' + fmtNum(km) + ' км)' : ''));
+    L.push('Маршрут: ' + (kind ? KIND_RU[kind] + (q.pick.units > 1 ? ' (' + q.pick.note.split(' · ')[0] + ')' : '') + ', ' : '') + (f.from || '') + (kind && !isAir(kind) && !q.route.direct ? (/sea/.test(kind) ? ' — Владивосток' : ' — Забайкальск') + (q.dom ? ' — Москва' : '') : '') + ' — ' + (f.to || '') + (km ? ' (≈ ' + fmtNum(km) + ' км)' : ''));
     const tr = transit(q); if (tr) L.push('Транзитное время — ' + tr);
     for (const n of q.route.notes.slice(0, 2)) L.push('• ' + n);
     L.push('');
@@ -328,12 +328,15 @@ function make(ctx) {
     if (!c.email || !ctx.sendMail) return false;
     try { const pdf = pdfOf(c, q); return !!(await ctx.sendMail(c.email, 'Коммерческое предложение IOMASTAVKA ' + kpData(c, q).number, lt.text + '\n\nIOMASTAVKA', [{ filename: pdf.name, content: pdf.buffer }])); } catch { return false; }
   }
+  // администратору в Telegram: само КП (PDF + полный текст), затем короткая шапка заявки и документ клиента
   async function lead(c, q, via) {
     if (!ctx.tg || !ctx.tg.ready || !ctx.tg.ready() || !process.env.TELEGRAM_CHAT_ID) return;
-    const f = c.facts, chat = process.env.TELEGRAM_CHAT_ID;
-    const t = '🧾 Заявка от робота-логиста (' + via + ')\n' + (c.name ? 'Клиент: ' + c.name + '\n' : '') + (c.contact ? 'Контакт: ' + c.contact + '\n' : '')
-      + summary(f) + '\nСхема: ' + (q ? SCHEMES[q.scheme].title + '\nИтого: ' + money(q.total, q.currency) + (q.rub ? ' (≈ ' + money(q.rub, 'RUB') + ')' : '') : 'не выбрана');
-    try { await ctx.tg.send(chat, t.slice(0, 3900)); } catch {}
+    const chat = process.env.TELEGRAM_CHAT_ID;
+    const head = 'КП подготовлено роботом (' + via + ')' + (c.name ? '\nКлиент: ' + c.name : '') + (c.contact ? '\nКонтакт: ' + c.contact : '') + (c.email ? '\nПочта: ' + c.email : '') + (q ? '\nСхема: ' + SCHEMES[q.scheme].title : '');
+    if (q) {
+      try { const pdf = pdfOf(c, q); if (ctx.tg.sendDocument) await ctx.tg.sendDocument(chat, pdf.buffer, pdf.name, head.slice(0, 1000)); else await ctx.tg.send(chat, head); } catch { try { await ctx.tg.send(chat, head); } catch {} }
+      const text = letter(c, q).text; for (let i = 0; i < text.length; i += 3900) { try { await ctx.tg.send(chat, text.slice(i, i + 3900)); } catch {} }
+    } else { try { await ctx.tg.send(chat, (head + '\n' + summary(c.facts)).slice(0, 3900)); } catch {} }
     if (c.file && c.file.b64 && ctx.tg.sendDocument) { try { await ctx.tg.sendDocument(chat, Buffer.from(c.file.b64, 'base64'), c.file.name, 'Документ клиента'); } catch {} }
   }
 
@@ -373,7 +376,9 @@ function make(ctx) {
       return reply({ answer: lt.text + tail, buttons: btns });
     }
     // документы или данные о грузе → разбор
-    if (files.length || (text && (LOGISTIC.test(text) || (c && c.facts && missing(c.facts).length)))) {
+    const CARGO_DATA = /\d[\d\s.,]*\s*(кг|kg|т\b|тонн|м³|м3|cbm|шт|pcs|мест|паллет|¥|юан|\$|usd|cny|€|eur|руб)|посчита|рассчита|смет|инвойс|упаковоч/i;
+    const plainQuestion = !files.length && /\?\s*$|^(сколько (идёт|идет|едет|дней|времени)|как |что |почему|какие|какой|какая|можно ли|есть ли|где )/i.test(text || '') && !CARGO_DATA.test(text || '');
+    if (!plainQuestion && (files.length || (text && ((LOGISTIC.test(text) && CARGO_DATA.test(text)) || (c && c.facts && missing(c.facts).length))))) {
       if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: who.role === 'admin' ? 'Не могу прочитать документ: ни один ИИ-ключ сейчас не отвечает. Проверьте ключи в Render (раздел Environment).' : 'Сейчас не могу разобрать документ автоматически. Оставьте телефон — менеджер посчитает вручную.' });
       let facts;
       try { facts = await extract(files, text, hist); } catch (e) { return reply({ answer: 'Не получилось прочитать документ' + (who.role === 'admin' ? ' (' + String(e.message || e).slice(0, 160) + ')' : '') + '. Пришлите инвойс в PDF, Excel или чётким фото.' }); }
@@ -394,7 +399,7 @@ function make(ctx) {
       + 'Учитывай реальную обстановку на маршрутах: прямые судозаходы в порты Чёрного моря ограничены; из приграничного Китая на Урал и в Сибирь — прямое авто; лёгкий груз — авиа. '
       + (ctx.context ? '\n\n' + ctx.context(text) : '');
     let a = '';
-    try { a = String(await ctx.ai.run([{ role: 'system', content: sys }].concat((history || []).slice(-6).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.text || m.content || '') }))).concat([{ role: 'user', content: text }]), { maxTokens: 900, timeoutMs: 45000 })).replace(/\*\*/g, '').trim(); } catch {}
+    try { a = String(await ctx.ai.run([{ role: 'system', content: sys }].concat((history || []).slice(-6).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.text || m.content || '') }))).concat([{ role: 'user', content: text }]), { maxTokens: 900, timeoutMs: 30000, fast: true })).replace(/\*\*/g, '').trim(); } catch {}
     return reply({ answer: a || 'Пришлите инвойс (и упаковочный лист, если есть) — посчитаю доставку и пришлю КП.' });
   }
 

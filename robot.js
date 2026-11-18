@@ -224,6 +224,8 @@ function setup(app, ctx) {
     let file = null; try { file = fileText(req.file); } catch (e) { return bad(res, 'Не удалось прочитать файл: ' + e.message); }
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
     if (req.file && ctx.keepFile) try { ctx.keepFile({ name: Buffer.from(req.file.originalname || 'файл', 'latin1').toString('utf8'), size: req.file.size, from: 'site', text: file && file.text || '' }); } catch {}
+    // «привет», «спасибо», «как дела» — мгновенно, без нейросети
+    if (!file && require('./assistant').isSmallTalk(text)) { const t0 = require('./assistant').smallReply(text, (db().settings || {}).adminName || 'Рома', false); if (t0) return res.json({ ok: true, items: [], answer: t0 }); }
     // «Проанализируй сайт, какие ошибки?» — проверка по настоящим данным и настройкам
     if (!file && require('./site-audit').isAudit(text)) { const d0 = db(); let rc = null; try { rc = ctx.ratesCount ? ctx.ratesCount() : null; } catch {} const nm = (d0.settings || {}).adminName || 'Рома', SC = require('./hooks').selfcheck; let live = ''; if (SC) try { live = await SC.report(nm); } catch {} return res.json({ ok: true, items: [], answer: (live ? live + '\n\nНастройки и данные:\n' : '') + require('./site-audit').audit(d0, { name: nm, ratesCount: rc }).text }); }
     // память помощников (общая с Telegram): учит только администратор и сотрудники — этот раздел только для них
@@ -251,6 +253,9 @@ function setup(app, ctx) {
     }
     const all = [text, file && file.text].filter(Boolean).join('\n\n');
     const d = db(); let items = [], ai = 'none', aiError = '';
+    // обычный вопрос (не команда сайту) — сразу отвечаем, без лишнего шага разбора: так быстрее
+    const QUESTION = !file && text.length < 400 && /\?\s*$|^(как|что|почему|зачем|сколько|какой|какая|какие|каков|где|когда|кто|можно ли|есть ли|объясни|расскажи|подскажи|чем|в чём|в чем)/i.test(text) && !/(добав|замени|поменяй|сделай акцент|цвет сайта|удали|скрой|кп агента|ставки агента)/i.test(text);
+    if (QUESTION && aiOn()) { let a = ''; try { a = await ask(text, null, req.body && req.body.history, true); } catch (e) { aiError = String(e.message || e).slice(0, 160); } if (a) return res.json({ ok: true, items: [], answer: a, ai: 'ok' }); }
     if (aiOn()) { try { items = await aiParse(ctx.ai, text, file); ai = 'ok'; } catch (e) { ai = 'failed'; aiError = String(e.message || e).slice(0, 160); } }
     // правила — если ИИ нет, ошибся или ничего не нашёл; список агентов из Excel правила читают точнее
     const ruleItems = rules(all, file, d.settings.siteTheme);
@@ -275,14 +280,14 @@ function setup(app, ctx) {
     try { if (ctx.ratesCount) o.ставок = ctx.ratesCount(); } catch {}
     return JSON.stringify(o).slice(0, 4000);
   }
-  async function ask(text, file, history) {
+  async function ask(text, file, history, quick) {
     const content = [{ type: 'input_text', text: (text || 'Разбери файл и коротко расскажи, что в нём важно для логиста.') }];
     if (file && file.text) content.push({ type: 'input_text', text: 'Файл «' + file.name + '»:\n' + file.text.slice(0, 30000) });
     else if (file && file.kind === 'pdf') content.push({ type: 'input_file', filename: file.name, file_data: 'data:application/pdf;base64,' + file.buf.toString('base64') });
     else if (file && file.kind === 'image') content.push({ type: 'input_image', image_url: 'data:' + (file.mime || 'image/jpeg') + ';base64,' + file.buf.toString('base64') });
     let hist = []; try { hist = (typeof history === 'string' ? JSON.parse(history) : history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: [{ type: m.role === 'user' ? 'input_text' : 'output_text', text: String(m.text).slice(0, 3000) }] })); } catch {}
     const input = [{ role: 'system', content: [{ type: 'input_text', text: require('./assistant').persona('admin', (db().settings || {}).adminName || 'Рома') + ASK_PROMPT + '\n\n' + K().context(text || (file && file.name) || '', { admin: true, brainChars: 9000 }) + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() }] }, ...hist, { role: 'user', content }];
-    return String(await ctx.ai.run(input, { maxTokens: 2500, timeoutMs: 90000, fast: false })).replace(/\*\*/g, '').trim();
+    return String(await ctx.ai.run(input, { maxTokens: quick ? 1200 : 2500, timeoutMs: quick ? 30000 : 90000, fast: !!quick })).replace(/\*\*/g, '').trim();
   }
 
   function find(d, a) { const e = low(a.email), c = low(a.company); return d.crmAgents.find(x => (e && low(x.email) === e) || (c && c !== 'агент' && low(x.company) === c)); }

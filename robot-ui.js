@@ -53,7 +53,7 @@
       + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div>';
     document.body.appendChild(panel);
     log = $('.rb-log', panel); ta = $('textarea', panel); fileIn = $('input[type=file]', panel);
-    $('.rb-x', panel).addEventListener('click', function () { panel.hidden = true; btn.classList.remove('on'); });
+    $('.rb-x', panel).addEventListener('click', function () { toggle(); });
     $('.rb-in', panel).addEventListener('submit', function (e) { e.preventDefault(); send(); });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     ta.addEventListener('input', grow);
@@ -83,12 +83,22 @@
   function toggle() {
     if (!panel) buildPanel();
     var open = panel.hidden; panel.hidden = !open; btn.classList.toggle('on', open);
+    var dim = document.querySelector('.rb-dim'); if (!dim) { dim = document.createElement('div'); dim.className = 'rb-dim'; dim.addEventListener('click', function () { if (panel && !panel.hidden) toggle(); }); document.body.appendChild(dim); }
+    dim.classList.toggle('on', open && window.innerWidth < 560); document.documentElement.style.overflow = open && window.innerWidth < 560 ? 'hidden' : '';
     if (open) { placePanel(); status(); setTimeout(function () { ta.focus(); }, 60); }
   }
   function status() {
     if (!isAdmin()) { aiOn = true; return; } api('/api/robot').then(function (d) { aiOn = !!d.ai; }).catch(function () {});
   }
   function say(html, who) { var d = document.createElement('div'); d.className = 'rb-m ' + (who || 'bot'); d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
+  // живой статус: робот показывает, что делает, чтобы было видно — он не завис
+  function progress(f, admin) {
+    var big = f && f.size > 1500000, steps = f ? [[0, 'Открываю файл'], [2500, big ? 'Файл тяжёлый — читаю внимательно, нужно немного времени' : 'Читаю документ'], [8000, 'Сверяю позиции, вес и объём'], [16000, 'Подбираю маршрут и считаю'], [28000, 'Ещё чуть-чуть — почти готово'], [48000, 'Документ большой, заканчиваю — не закрывайте окно']]
+      : [[0, admin ? 'Разбираю' : 'Думаю'], [3500, 'Собираю ответ'], [10000, 'Ещё чуть-чуть']];
+    var el = say('<span class="rb-typing"><i></i><i></i><i></i></span><span class="rb-pg"></span>'), t = el.querySelector('.rb-pg'), timers = [];
+    steps.forEach(function (st) { timers.push(setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.textContent = st[1] + '…'; t.classList.remove('out'); log.scrollTop = log.scrollHeight; }, st[0] ? 180 : 0); }, st[0])); });
+    return { remove: function () { timers.forEach(clearTimeout); el.remove(); } };
+  }
   function hello() { /* без приветственных простыней: окно открывается пустым */ }
 
   function send() {
@@ -101,7 +111,7 @@
     var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6)));
     hist.push({ role: 'user', text: text || (file ? 'Файл: ' + file.name : '') });
     ta.value = ''; grow(); var fb = $('.rb-file', panel); fb.hidden = true; fb.innerHTML = ''; file = null;
-    var wait = say('<span class="rb-typing"><i></i><i></i><i></i></span> ' + (isAdmin() ? 'Разбираю…' : 'Думаю…'));
+    var wait = progress(sent.file, isAdmin() && !sent.file);
     // клиент и гость — всегда ИИ-логист; администратор — когда прислал инвойс/упаковочный, просит расчёт или выбирает схему
     var DOCS = /invoice|packing|инвойс|упаковоч|\bpl\b|\bci\b|спецификац|proforma|проформ/i, CALC = /посчит|рассчит|расч[её]т|смет|сколько (будет )?стоит|под ключ|схем/i;
     var toLogist = !isAdmin() || logistOn || (sent.file && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
@@ -180,8 +190,8 @@
     btns.forEach(function (b) {
       var el;
       if (b.href) { el = document.createElement('a'); el.href = b.href; if (/^https?:/.test(b.href)) { el.target = '_blank'; el.rel = 'noopener'; } if (/\.pdf$/.test(b.href)) el.setAttribute('download', ''); }
-      if (b.href === '#cabinet') el.addEventListener('click', function (ev) { ev.preventDefault(); if (window.__v3open) window.__v3open('cabinetView'); if (panel) { panel.hidden = true; btn.classList.remove('on'); } });
-      else { el = document.createElement('button'); el.type = 'button'; el.dataset.send = b.send || b.label; }
+      if (b.href === '#cabinet') el.addEventListener('click', function (ev) { ev.preventDefault(); if (window.__v3open) window.__v3open('cabinetView'); if (panel && !panel.hidden) toggle(); });
+      if (!b.href) { el = document.createElement('button'); el.type = 'button'; el.dataset.send = b.send || b.label; }
       el.className = 'rb-q' + (b.href ? ' rb-q-link' : ''); el.textContent = b.label; w.appendChild(el);
     });
     return w;
@@ -243,7 +253,7 @@
     var on = true; // робот виден всем: администратору — управление сайтом, клиенту и гостю — ИИ-логист
     if (on && !btn) build();
     if (btn) btn.hidden = !on;
-    if (!on && panel) { panel.hidden = true; if (btn) btn.classList.remove('on'); }
+    if (!on && panel && !panel.hidden) toggle();
   }
   function init() { sync(); new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

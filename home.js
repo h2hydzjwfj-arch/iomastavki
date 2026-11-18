@@ -58,10 +58,19 @@
     $$('[data-hx]', hx).forEach(function (b) { var on = b.dataset.hx === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     $$('[data-hxc]', hx).forEach(function (c) { c.classList.toggle('on', c.dataset.hxc === mode); });
     var cc = $('[data-hxc="' + mode + '"]', hx), h = $('[data-hx-h]', hx), bd = $('[data-hx-badge]', hx);
-    if (cc && h && cc.dataset.h) h.textContent = T(cc.dataset.h); if (cc && bd && cc.dataset.b) bd.textContent = T(cc.dataset.b);
+    // смена заголовка — плавно: гаснет, меняется, проявляется; высота заранее рассчитана под самый длинный вариант — ничего не прыгает
+    if (cc && h && cc.dataset.h) { var nt = T(cc.dataset.h); if (h.textContent !== nt) { h.classList.add('hx-fade'); clearTimeout(h._t); h._t = setTimeout(function () { h.textContent = nt; h.classList.remove('hx-fade'); }, 220); } }
+    if (cc && bd && cc.dataset.b) bd.textContent = T(cc.dataset.b);
     moveInd(); hx.dataset.mode = mode;
     var bar = $('.hx-bar', hx); if (bar && autoOn) { bar.classList.remove('run'); void bar.offsetWidth; bar.classList.add('run'); }
   }
+  function sizeH() {
+    var h = hx && $('[data-hx-h]', hx); if (!h) return;
+    var m = h.cloneNode(false); m.removeAttribute('data-hx-h'); m.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;min-height:0;width:' + h.clientWidth + 'px'; h.parentNode.appendChild(m);
+    var mx = 0; $$('[data-hxc]', hx).forEach(function (c) { if (c.dataset.h) { m.textContent = T(c.dataset.h); mx = Math.max(mx, m.offsetHeight); } });
+    m.remove(); if (mx) h.style.minHeight = mx + 'px';
+  }
+  if (hx) { var rsT; window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(sizeH, 150); }); setTimeout(sizeH, 0); if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeH); }
   function moveInd() { var b = $('[data-hx].on', hx), i = $('.hx-ind', hx); if (b && i) { i.style.width = b.offsetWidth + 'px'; i.style.transform = 'translateX(' + b.offsetLeft + 'px)'; } }
   if (hx) {
     hx.addEventListener('click', function (e) { var b = e.target.closest('[data-hx]'); if (b) pick(b.dataset.hx, true); });
