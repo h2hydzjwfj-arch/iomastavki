@@ -26,7 +26,10 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
     // --- страницы и файлы
     await check('Главная открывается', async () => { const r = await fetch(B + '/'); ok(r.status === 200); ok((await r.text()).includes('iomastavka')); });
     for (const f of ['/app.js', '/styles.css', '/theme-v3.css', '/night.css', '/night.js', '/theme-v3.js', '/portal-ui.js', '/palettes.css', '/routes-kb.js', '/i18n-v3.js', '/kb.js', '/v4.css', '/geo-asia.js', '/map-calc.js', '/track.js', '/rates-dyn.js', '/tour.js', '/journal-ui.js', '/ved.js', '/crm.css', '/crm-kit.js', '/crm-ui.js', '/crm-calc-ui.js', '/crm-tasks-ui.js', '/crm-clients-ui.js', '/crm-sys-ui.js', '/tnved-ui.js', '/crm-rates-ui.js', '/fact.js', '/crm-fact-ui.js', '/ui.js', '/ui.css', '/home.js', '/home.css', '/routes-map.js', '/calc-ux.js', '/calc.css', '/robot-ui.js', '/robot.css', '/site-custom.js', '/account-menu.js', '/crm-format.js'])
-      await check('Файл ' + f, async () => { const r = await fetch(B + f); ok(r.status === 200, 'код ' + r.status); });
+      await check('Файл ' + f, async () => {
+        const admOnly = ['/journal-ui.js', '/crm-ui.js', '/crm-calc-ui.js', '/crm-tasks-ui.js', '/crm-clients-ui.js', '/crm-sys-ui.js', '/tnved-ui.js', '/crm-rates-ui.js', '/fact.js', '/crm-fact-ui.js', '/crm-format.js', '/contract.js', '/site-edit.js', '/site-dev.js', '/etrn-assist-ui.js', '/ops-ui.js', '/reminders-ui.js'].includes(f);
+        const r = await fetch(B + f); ok(r.status === (admOnly ? 404 : 200), (admOnly ? 'служебный скрипт открыт гостю: ' : 'код ') + r.status);
+      });
     await check('robots.txt и sitemap.xml', async () => { ok((await fetch(B + '/robots.txt')).status === 200); ok((await (await fetch(B + '/sitemap.xml')).text()).includes('<urlset')); });
     await check('Несуществующая страница → 404', async () => { ok((await fetch(B + '/net-takoy')).status === 404); });
     await check('Проверка здоровья /api/health', async () => { const j = await call('g', 'GET', '/api/health'); ok(j.ok && j.storage, JSON.stringify(j)); });
@@ -122,7 +125,7 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
       ok((await call('g', 'GET', '/api/journal'))._status === 401, 'гостю открыт журнал'); ok((await call('c', 'GET', '/api/journal'))._status === 403, 'клиенту открыт журнал');
       const j = await call('a', 'GET', '/api/journal'); ok(j.ok && Array.isArray(j.items), JSON.stringify(j).slice(0, 200));
       const calc = j.items.find(x => x.type === 'calc' && x.from === 'Иу'); ok(calc && calc.weight === 400 && calc.price > 0, 'нет расчёта Иу → Москва: ' + JSON.stringify(j.items.slice(0, 3)).slice(0, 300));
-      ok(j.items.some(x => x.type === 'login' && x.email === 'client@ci.test'), 'нет входа клиента');
+      ok(j.items.some(x => x.type === 'login' && x.role === 'client' && !x.email && !x.phone), 'нет входа клиента (или в журнале лишние личные данные)');
       const r = await fetch(B + '/api/journal/export', { headers: { Cookie: 'auth=' + jar.a } }); const buf = Buffer.from(await r.arrayBuffer()); const t = buf.toString('utf8');
       ok(r.status === 200 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF && /Дата и время;Действие/.test(t), 'выгрузка не похожа на CSV для Excel: ' + r.status + ' ' + t.slice(0, 60));
     });

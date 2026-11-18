@@ -18,7 +18,8 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'нет'); };
   await check('Инструменты: страницы и источники (kody.su, Москва Карго, Шереметьево-Карго, ТрансКонтейнер)', async () => {
     for (const u of ['/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit']) ok((await fetch(B + u)).status === 200, u + ' не открывается');
     const h = await (await fetch(B + '/')).text(); ok(h.includes('tools.js?v=') && h.includes('route-advice.js?v='), 'на сайте старая версия — Render ещё не обновился');
-    const s = await (await fetch(B + '/api/tools/sources')).json(); ok(s.ok, 'нет /api/tools/sources');
+    const sr = await fetch(B + '/api/tools/sources'); if (sr.status === 401 || sr.status === 403) return 'источники закрыты от гостей (служебное) — проверяются в «Работе»';
+    const s = await sr.json(); ok(s.ok, 'нет /api/tools/sources');
     const bad = s.sources.filter(x => !x.ok); ok(!bad.length, 'не отвечают: ' + bad.map(x => x.name + ' (' + (x.error || x.status) + ')').join(', ') + ' — сайт считает по запасному варианту');
     return s.sources.map(x => x.name).join(', ') + (s.dellinKey ? ', Деловые Линии по ключу' : ', Деловые Линии — ориентир (нет ключа)');
   }, true);

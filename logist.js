@@ -132,7 +132,8 @@ function clientRows(k) {
 function make(ctx) {
   const { store } = ctx;
   const db = () => store.load();
-  const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  // номер расчёта — криптостойкий (128 бит): по нему открывается КП, угадать или перебрать нельзя
+  const newId = () => require('crypto').randomBytes(16).toString('hex');
   function calcs(d) { if (!Array.isArray(d.logistCalcs)) d.logistCalcs = []; return d.logistCalcs; }
   const find = id => calcs(db()).find(c => c.id === id);
   function save(c) { const d = db(), l = calcs(d), i = l.findIndex(x => x.id === c.id); if (i >= 0) l[i] = c; else l.unshift(c); d.logistCalcs = l.slice(0, 400); store.save(d); }

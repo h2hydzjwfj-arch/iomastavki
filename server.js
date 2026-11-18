@@ -73,7 +73,8 @@ require('./tools-api').setup(app, { rateLimit, admin: portal.admin }); // инс
 app.get('/api/rates', portal.admin);
 app.put('/api/rates', portal.admin);
 
-const fallbackHash = 'scrypt$16384$8$1$bd186dac2105a3d050c5f769e28d25a2$51e731def6ff02e823b43cb8cfce55adcad745c5c72935ce68d875f583096288';
+// Запасного «зашитого» пароля нет: администратор входит по своему паролю (задаётся на сайте)
+// или по ADMIN_PASSWORD / ADMIN_PASSWORD_HASH из настроек Render.
 
 function safeReadRates() {
   // Сначала рабочая база (DATA_DIR, туда пишет импорт), иначе — стартовая база из репозитория.
@@ -207,7 +208,7 @@ function saveRates(data) {
   fs.writeFileSync(RATES_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
 function verifyPassword(password) {
-  const raw = process.env.ADMIN_PASSWORD_HASH || fallbackHash;
+  const raw = process.env.ADMIN_PASSWORD_HASH || ''; if (!raw) return false;
   const p = raw.split('$');
   if (p.length !== 6 || p[0] !== 'scrypt') return false;
   const N = Number(p[1]), r = Number(p[2]), salt = Buffer.from(p[4], 'hex'), expected = p[5];
@@ -238,6 +239,7 @@ const PAGE_SEO = {
 let INDEX_HTML = null;
 // Разметка служебных разделов (CRM «Работа», экспедиторы и их ставки, пункты меню администратора)
 // отдаётся только с сессией администратора — гости и клиенты не получают её даже в исходном коде страницы.
+const ADMIN_JS = new Set(['crm-ui.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'crm-rates-ui.js', 'crm-fact-ui.js', 'crm-format.js', 'fact.js', 'contract.js', 'tnved-ui.js', 'etrn-assist-ui.js', 'ops-ui.js', 'reminders-ui.js', 'journal-ui.js', 'site-edit.js', 'site-dev.js']);
 const ADMIN_SECTIONS = ['workView', 'forwardersView'];
 function cutSection(html, id) {
   const start = html.indexOf(`<section id="${id}"`); if (start < 0) return html;
@@ -248,9 +250,19 @@ function cutSection(html, id) {
 let PUBLIC_HTML = null;
 function publicIndex(html) {
   let out = html; for (const id of ADMIN_SECTIONS) out = cutSection(out, id);
+  out = out.replace(/<script src="\/([a-z0-9.-]+\.js)(\?[^"]*)?"[^>]*><\/script>/g, (m, f) => ADMIN_JS.has(f) ? '' : m);
   return out.replace(/<button\b[^>]*\bdata-roles="admin"[^>]*>[\s\S]*?<\/button>/g, '').replace(/<button id="agentImportButton"[^>]*>[\s\S]*?<\/button>/, '');
 }
 function isAdminReq(req) { const s = req && verifySession(req.cookies && req.cookies.auth); return !!(s && s.role === 'admin'); }
+// Скрипты рабочего места (CRM, расчёт маржи, факт, ЭТрН, журнал, правка сайта) — только администратору.
+// Гостям и клиентам их нет ни в разметке, ни по прямой ссылке: формулы наценок и маржи — коммерческая тайна.
+app.use((req, res, next) => {
+  const f = req.path.slice(1); if (!ADMIN_JS.has(f)) return next();
+  res.set('Vary', 'Cookie');
+  if (!isAdminReq(req)) return res.status(404).type('text').send('Not found');
+  const set = res.set.bind(res); res.set = (k, v) => set(k, String(k).toLowerCase() === 'cache-control' ? 'private, max-age=3600' : v);
+  next();
+});
 function renderIndex(p, req) {
   if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   if (!PUBLIC_HTML) PUBLIC_HTML = publicIndex(INDEX_HTML);
@@ -306,7 +318,8 @@ function storageIssue() {
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(u)) return 'адрес Supabase в неверном виде — нужно https://<проект>.supabase.co' + hint;
   return 'ключи заданы, но подключение не создано' + hint;
 }
-app.get('/api/health', (req,res) => res.json({ ok: true, storage: cloud && !cloudError ? 'supabase' : 'local', storageIssue: storageIssue() || undefined, uptime: Math.round(process.uptime()), ai: ENV.flags.ai ? (aiBreaker.state().ok ? 'ok' : 'paused') : 'off', bot: ENV.flags.telegramWebhook ? 'webhook' : ENV.flags.telegram ? 'token-only' : 'off' }));
+// здоровье: гостям — только «работает» и вид хранилища; подробности (текст ошибок, переменные) — администратору
+app.get('/api/health', (req,res) => res.json({ ok: true, storage: cloud && !cloudError ? 'supabase' : 'local', storageIssue: isAdminReq(req) ? (storageIssue() || undefined) : undefined, uptime: Math.round(process.uptime()), ai: ENV.flags.ai ? (aiBreaker.state().ok ? 'ok' : 'paused') : 'off', bot: ENV.flags.telegramWebhook ? 'webhook' : ENV.flags.telegram ? 'token-only' : 'off' }));
 app.get('/api/version', (req,res) => res.json({ok:true,version:'28',build:'IOMASTAVKA_FILE_28'}));
 // Weather without API key: Open-Meteo (fixed URL, cached 10 min).
 let weatherCache = { at: 0, data: null };
@@ -699,6 +712,13 @@ app.post('/api/news/article/audio', async(req,res)=>{
   try{const r=await fetch('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify({model:'gpt-4o-mini-tts',voice:process.env.OPENAI_TTS_VOICE||'onyx',input,response_format:'mp3',speed:.94,instructions:`Professional male narrator. Warm, confident, cinematic documentary style. Speak clearly in ${langName(language)}, with natural pauses and calm authority.`})});if(!r.ok)return res.status(r.status).json({ok:false,error:await r.text()||'TTS failed'});res.set('Content-Type','audio/mpeg');res.set('Cache-Control','no-store');res.send(Buffer.from(await r.arrayBuffer()));}catch(e){res.status(502).json({ok:false,error:e.message||'TTS unavailable'});}
 });
 
+// в журнал неудачных входов — замаскированный логин; если это не почта и не телефон (например, пароль ввели не в то поле) — не пишем его вовсе
+function maskLogin(l) {
+  l = String(l || '').trim(); if (!l || l === 'admin') return l;
+  const m = l.match(/^([^@\s]{1,64})@([^@\s]{1,120})$/); if (m) return m[1].slice(0, 2) + '***@' + m[2];
+  const d = l.replace(/\D/g, ''); if (/^[+\d\s()-]{7,20}$/.test(l) && d.length >= 7) return '***' + d.slice(-4);
+  return '(не почта и не телефон)';
+}
 app.post('/api/login', loginLimiter, (req,res) => {
   const login = String(req.body?.login || '').trim().toLowerCase(), password = String(req.body?.password || '');
   let payload = null;
@@ -707,13 +727,13 @@ app.post('/api/login', loginLimiter, (req,res) => {
   const asAdmin = !login || login === 'admin' || (adminEmail && login === adminEmail);
   if (asAdmin) { if (portal.adminPasswordOk(password)) payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 }; }
   else { const u = portal.findClient(login, password); if (u) payload = { role: 'client', uid: u.id, name: u.name, sv: u.sv || 0 }; }
-  if (!payload) { portal.log(req, 'login_fail', { contact: login.slice(0, 120) }); if (asAdmin) GUARD.passwordFail(req); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
+  if (!payload) { portal.log(req, 'login_fail', { contact: maskLogin(login) }); if (asAdmin) GUARD.passwordFail(req); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
   if (payload.role !== 'admin' && GUARD.locked()) return res.status(503).json({ ok: false, error: 'Сайт временно закрыт. Попробуйте позже.' });
   // Администратор: кодовое слово спрашиваем только при подозрении (новое устройство, подбор пароля, блокировка).
   let info = null;
   if (payload.role === 'admin') { info = GUARD.passwordOk(req, res, req.body?.remember); if (!info) return; }
   { const u = payload.role === 'client' ? portal.store.load().users.find(x => x.id === payload.uid) : null;
-    portal.log(req, 'login', { role: payload.role, uid: payload.uid, name: payload.name, email: u ? u.email : '', phone: u ? u.phone : '', company: u ? u.company : '', result: req.body?.remember ? 'с «Запомнить меня»' : '' }); }
+    portal.log(req, 'login', { role: payload.role, uid: payload.uid, name: payload.name, result: req.body?.remember ? 'с «Запомнить меня»' : '' }); } // в журнал — только кто вошёл, без почты и телефона
   // «Запомнить меня»: клиент — 30 дней, администратор — 7 дней; иначе 8 часов.
   const ttl = req.body?.remember ? (payload.role === 'admin' ? 7 : 30) * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
   res.cookie('auth', signSession(payload, Date.now(), ttl), { httpOnly:true, secure:true, sameSite:'lax', maxAge:ttl, path:'/' });

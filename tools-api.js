@@ -356,7 +356,7 @@ function setup(app, opts = {}) {
   }));
 
   // какие источники отвечают (для подсказки в окнах инструментов)
-  app.get('/api/tools/sources', wrap(async (req, res) => {
+  app.get('/api/tools/sources', staff, wrap(async (req, res) => { // какие источники отвечают — служебное, только администратору
     const probe = (name, fn) => cached('src:' + name, 10 * 60 * 1000, () => fn().then(r => ({ name, ok: r.status > 0 && r.status < 500, status: r.status })).catch(e => ({ name, ok: false, error: String(e.message || e).slice(0, 80) })));
     const list = await Promise.all([
       probe('kody.su', () => request('https://www.kody.su/check-tel', { timeout: 8000 })),
