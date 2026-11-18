@@ -109,7 +109,7 @@
     [{ ru: 'Сборный груз', en: 'Groupage', zh: '拼箱货', tr: 'Parsiyel yük' }, 'Москва', 'auto'],
   ];
   var IC = { ok: '<path d="M5 12l4 4 10-10"/>', warn: '<path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>', risk: '<path d="M12 3l9 16H3zM12 10v4M12 17v.5"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>' };
-  var tab = 'now', reg = 0;
+  var tab = 'pulse', reg = 0;
   function L() { try { return localStorage.getItem('iomastavka_lang') || 'ru'; } catch (e) { return 'ru'; } }
   function e(v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function link(k) { var s = S[k]; return '<a href="' + s[1] + '" target="_blank" rel="noopener">' + e(s[0]) + ' ↗</a>'; }
@@ -118,8 +118,10 @@
   function render() {
     var box = document.getElementById('kbBody'); if (!box) return;
     var l = L(), X = function (ru) { return window.IOMA_T ? window.IOMA_T(ru, l) : ru; }, t = function (o) { return o[l] || X(o.ru); }, R = window.IOMA_ROUTES; // немецкий и французский — из общего словаря
-    var h = '<section class="kb-pulse"><div class="kb-ph"><b>' + t(T.pulse) + '</b><span>' + t(T.upd) + '</span></div><div class="kb-pg">' + PULSE.map(function (p) { return '<div class="kb-p kb-' + p.lv + '"><span class="kb-st">' + ic(p.lv) + t(T.st[p.st || p.lv]) + '</span><b>' + e(t(p.n)) + '</b><em>' + p.d + ' ' + t(T.days) + '</em><small>' + e(t(p.t)) + '</small></div>'; }).join('') + '</div></section>';
-    h += '<div class="kb-tabs" role="tablist">' + ['now', 'choose', 'times', 'cross', 'docs'].map(function (k) { return '<button type="button" role="tab" class="chip' + (k === tab ? ' on' : '') + '" aria-selected="' + (k === tab) + '" data-kbt="' + k + '">' + t(T.tabs[k]) + '</button>'; }).join('') + '</div><div class="kb-pane">';
+    var pulse = '<section class="kb-pulse"><div class="kb-ph"><b>' + t(T.pulse) + '</b><span>' + t(T.upd) + '</span></div><div class="kb-pg">' + PULSE.map(function (p) { return '<div class="kb-p kb-' + p.lv + '"><span class="kb-st">' + ic(p.lv) + t(T.st[p.st || p.lv]) + '</span><b>' + e(t(p.n)) + '</b><em>' + p.d + ' ' + t(T.days) + '</em><small>' + e(t(p.t)) + '</small></div>'; }).join('') + '</div></section>';
+    var h = '';
+    h += '<div class="kb-tabs" role="tablist">' + ['pulse', 'now', 'choose', 'times', 'cross', 'docs'].map(function (k) { return '<button type="button" role="tab" class="chip' + (k === tab ? ' on' : '') + '" aria-selected="' + (k === tab) + '" data-kbt="' + k + '">' + (k === 'pulse' ? X('Обстановка') : t(T.tabs[k])) + '</button>'; }).join('') + '</div><div class="kb-pane">';
+    if (tab === 'pulse') h += pulse;
     if (tab === 'now') h += '<div class="kb-news">' + NOW.map(function (x) { return '<article class="k kb-n kb-' + x.lv + '" tabindex="0" aria-expanded="false"><span class="kb-ni">' + ic(x.lv) + '</span><div><b>' + e(t(x.h)) + '</b><p>' + e(x[l] || X(x.ru)) + '</p><span class="kb-src">' + link(x.s) + '</span></div></article>'; }).join('') + '</div>';
     if (tab === 'choose') {
       var txt = CHOOSE[l] ? CHOOSE[l][reg].replace(/^[^:：]+[:：]\s*/, '') : X(CHOOSE.ru[reg].replace(/^[^:：]+[:：]\s*/, ''));

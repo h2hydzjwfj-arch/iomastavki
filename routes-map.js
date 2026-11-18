@@ -368,6 +368,8 @@
       + '<circle class="rmini-b" cx="' + f(last[0]) + '" cy="' + f(last[1]) + '" r="' + f(6.5 * k) + '"/><text class="rmini-t msk" x="' + f(last[0]) + '" y="' + f(last[1] - 14 * k) + '" text-anchor="middle">' + nm(dest, l) + '</text></svg>';
   }
 
-  var GEO_API = { xy: xy, VB: VB, land: land, smooth: smooth, arc: arc, dots: { cn: CN_DOTS, ru: RU_DOTS }, gwNames: GW_NAME, lang: lang, ll: ll, hav: hav };
+  // любая точка по долготе/широте (подписи портов и переходов на интерактивной карте)
+  function xyLL(lon, lat) { C.__p = ['', '', '', lon, lat]; var r = xy('__p'); delete C.__p; return r; }
+  var GEO_API = { xy: xy, xyLL: xyLL, VB: VB, land: land, smooth: smooth, arc: arc, dots: { cn: CN_DOTS, ru: RU_DOTS }, gwNames: GW_NAME, lang: lang, ll: ll, hav: hav };
   window.IOMA_RMAP = { geo: GEO_API, mount: mount, routeFor: routeFor, routeTo: routeTo, find: find, name: nm, cities: C, origins: ORIGINS, routeSvg: routeSvg, gwNames: function (id, l) { return (GW_NAME[id] || []).map(function (k) { return nm(k, l); }); }, gwKeys: function (id) { return (GW_NAME[id] || []).slice(); }, modeName: function (m, l) { return MODE_NAME[m] ? pa(MODE_NAME[m], l) : m; }, ui: ui };
 })();

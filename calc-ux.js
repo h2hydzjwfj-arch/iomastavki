@@ -74,7 +74,7 @@
     var list = PH[p.id], t = list[p.i % list.length](), old = p.el.querySelector('.cx-ph-t:not(.out)');
     if (old && old.textContent === t) return;
     var n = document.createElement('span'); n.className = 'cx-ph-t'; n.textContent = t;
-    if (old) { if (anim && !reduce) { old.classList.add('out'); setTimeout(function () { old.remove(); }, 320); n.classList.add('in'); } else old.remove(); }
+    if (old) { if (anim && !reduce) { old.classList.add('out'); setTimeout(function () { old.remove(); }, 900); n.classList.add('in'); } else old.remove(); }
     $$('.cx-ph-t.out', p.el).forEach(function (x) { if (x !== old) x.remove(); });
     p.el.appendChild(n);
   }
@@ -85,7 +85,7 @@
     if (document.hidden || !isOpen()) return;
     Object.keys(PHS).forEach(function (id) {
       var p = PHS[id]; phSync(p); if (p.inp.value) return;
-      if ((phT + p.delay) % 3 !== 0) return; // каждое поле меняется в свой момент, не все разом
+      if (phT % 3 !== 0) return; // все поля меняются одновременно, раз в 3 секунды
       p.i++; phShow(p, true);
     });
   }

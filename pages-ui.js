@@ -29,6 +29,7 @@
     host.insertBefore(b, host.firstChild);
   }
   function all() { Array.prototype.forEach.call(document.querySelectorAll('.view-layer'), addBack); }
+  window.IOMA_ADD_BACK = addBack;
 
 
   // ---------- сообщения об ошибках: на любой странице, если что-то не получилось ----------
@@ -215,4 +216,105 @@
   document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; close(); Array.prototype.forEach.call(document.querySelectorAll('.suggestions.open, .hover-menu.open, .sg.open, .lx.open'), function (m) { m.classList.remove('open'); }); });
   window.addEventListener('resize', close);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();
+/* Примеры в полях (data-ph="a|b|c"): все поля меняются одновременно раз в 3 секунды, текст плавно перетекает */
+(function () {
+  'use strict';
+  var i = 0;
+  setInterval(function () {
+    if (document.hidden) return; i++;
+    var list = Array.prototype.filter.call(document.querySelectorAll('input[data-ph]'), function (x) { return !x.value && x.offsetParent && document.activeElement !== x; });
+    if (!list.length) return;
+    list.forEach(function (x) { x.classList.add('ph-out'); });
+    setTimeout(function () {
+      list.forEach(function (x) { var v = (x.getAttribute('data-ph') || '').split('|'); if (v.length) x.placeholder = v[i % v.length]; });
+      requestAnimationFrame(function () { list.forEach(function (x) { x.classList.remove('ph-out'); }); });
+    }, 700);
+  }, 3000);
+})();
+/* Калькулятор: что не помещается на экран — на отдельных страницах.
+   «Условия поставки» (Incoterms, экспедитор, расстояние) и «Сохранённые расчёты» открываются своей страницей с «Назад». */
+(function () {
+  'use strict';
+  function $(s, r) { return (r || document).querySelector(s); }
+  function mk(id, title, sub) {
+    var v = document.getElementById(id); if (v) return $('.cx-sub-body', v);
+    v = document.createElement('section'); v.id = id; v.className = 'view-layer cx-subview'; v.setAttribute('aria-hidden', 'true');
+    v.innerHTML = '<div class="cx-wide cx-sub"><div class="cx-sub-h"><h1></h1><p></p></div><div class="cx-sub-body"></div><div class="cx-sub-f"><button type="button" class="cx-sub-done">Готово — к расчёту</button></div></div>';
+    $('h1', v).textContent = title; $('p', v).textContent = sub || '';
+    $('.cx-sub-done', v).addEventListener('click', function () { if (window.__v3open) window.__v3open('calculatorView'); });
+    var anchor = document.getElementById('calculatorView'); anchor.parentNode.insertBefore(v, anchor.nextSibling);
+    return $('.cx-sub-body', v);
+  }
+  function setup() {
+    var calc = document.getElementById('calculatorView'); if (!calc || calc.dataset.sub) return; calc.dataset.sub = '1';
+    var more = $('.v3c-morecard', calc), saved = document.getElementById('v3saved'), head = $('.v3-head', calc);
+    var links = document.createElement('div'); links.className = 'cx-links';
+    if (more) {
+      var body = mk('calcTermsView', 'Условия поставки', 'Необязательно: Incoterms, экспедитор и расстояние — для более точного расчёта');
+      body.appendChild(more); more.classList.add('cx-open');
+      var b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'cx-link'; b1.setAttribute('data-cx-open', 'calcTermsView');
+      b1.innerHTML = '<span>Условия поставки</span><em id="cxTermsVal"></em>'; links.appendChild(b1);
+      var upd = function () { var s = $('#incotermBtn span'); var e = document.getElementById('cxTermsVal'); if (e) e.textContent = s ? s.textContent.trim() : ''; };
+      upd(); new MutationObserver(upd).observe(more, { subtree: true, childList: true, characterData: true });
+    }
+    if (saved) {
+      var body2 = mk('calcSavedView', 'Сохранённые расчёты', 'Расчёты, которые вы сохранили на этом устройстве. Нажмите, чтобы открыть КП.');
+      body2.appendChild(saved);
+      var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'cx-link cx-link-saved'; b2.setAttribute('data-cx-open', 'calcSavedView'); b2.hidden = true;
+      b2.innerHTML = '<span>Сохранённые расчёты</span><em></em>'; links.appendChild(b2);
+      var upd2 = function () { var n = saved.querySelectorAll('[data-kpopen]').length; b2.hidden = saved.hidden || !n; $('em', b2).textContent = n ? String(n) : ''; };
+      upd2(); new MutationObserver(upd2).observe(saved, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    }
+    var upl = $('.v3c-upl', calc); if (upl) { upl.classList.add('cx-link'); links.appendChild(upl); }
+    if (head) head.appendChild(links);
+    document.addEventListener('click', function (e) { var k = e.target.closest && e.target.closest('[data-cx-open]'); if (!k) return; e.preventDefault(); if (window.__v3open) window.__v3open(k.getAttribute('data-cx-open')); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(setup, 300); }); else setTimeout(setup, 300);
+})();
+/* Списки, которые не помещаются на экран (новости, кейсы, справочники): вместо прокрутки — страницы «‹ 1 / 3 ›».
+   На экране остаётся столько карточек, сколько влезает; остальное — на следующих страницах. */
+(function () {
+  'use strict';
+  var SEL = '.news-list, .kb-news, .kb-cross, .kb-times, .kb-docs, .tl-hist, #directoryGrid, #workView tbody, #cabinetView tbody, [data-io-page]';
+  var busy = false, T = 0;
+  function over(v) { return document.documentElement.scrollHeight - innerHeight > 1 || (v && v.scrollHeight - v.clientHeight > 1); }
+  function kids(c) { return Array.prototype.filter.call(c.children, function (x) { return !x.classList.contains('io-pager'); }); }
+  function anchor(c) { if (c.tagName !== 'TBODY') return c; var t = c.closest('table'); return t.parentNode && t.parentNode.children.length === 1 ? t.parentNode : t; }
+  function pager(c) { var p = c.__ioPager; return p && p.isConnected ? p : null; }
+  function show(c, page) {
+    var per = +c.dataset.ioPer || 1, list = kids(c), pages = Math.max(1, Math.ceil(list.length / per));
+    page = Math.max(0, Math.min(pages - 1, page)); c.dataset.ioPage = page;
+    list.forEach(function (x, i) { x.classList.toggle('io-pg-hide', i < page * per || i >= (page + 1) * per); });
+    var p = pager(c); if (p) { p.querySelector('span').textContent = (page + 1) + ' / ' + pages; p.querySelector('[data-d="-1"]').disabled = page === 0; p.querySelector('[data-d="1"]').disabled = page >= pages - 1; }
+  }
+  function fit(c) {
+    var v = c.closest('.view-layer.open'); if (!v || window.innerWidth <= 900) { unfit(c); return; }
+    var list = kids(c); list.forEach(function (x) { x.classList.remove('io-pg-hide'); });
+    var p = pager(c); if (p) p.remove();
+    if (list.length < 2 || !over(v)) { delete c.dataset.ioPer; return; }
+    p = document.createElement('div'); p.className = 'io-pager';
+    p.innerHTML = '<button type="button" data-d="-1" aria-label="Предыдущая страница">‹</button><span></span><button type="button" data-d="1" aria-label="Следующая страница">›</button>';
+    var an = anchor(c); an.parentNode.insertBefore(p, an.nextSibling); c.__ioPager = p;
+    var k = list.length; while (k > 1 && over(v)) { k--; list[k].classList.add('io-pg-hide'); }
+    c.dataset.ioPer = k; show(c, 0);
+    p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || b.disabled) return; show(c, (+c.dataset.ioPage || 0) + (+b.dataset.d)); });
+  }
+  function unfit(c) { kids(c).forEach(function (x) { x.classList.remove('io-pg-hide'); }); var p = pager(c); if (p) p.remove(); delete c.dataset.ioPer; }
+  function run() {
+    if (busy) return; busy = true;
+    try { Array.prototype.forEach.call(document.querySelectorAll('.view-layer.open'), function (v) { Array.prototype.forEach.call(v.querySelectorAll(SEL), function (c) { if (c.offsetParent) fit(c); }); }); }
+    finally { setTimeout(function () { busy = false; }, 50); }
+  }
+  function soon() { clearTimeout(T); T = setTimeout(run, 250); }
+  window.IOMA_PAGER = { run: run };
+  function start() {
+    new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) { var m = ms[i], t = m.target;
+        if (m.type === 'attributes' && t.classList && t.classList.contains('view-layer')) { soon(); return; }
+        if (m.type === 'childList' && t.nodeType === 1 && !(t.classList && t.classList.contains('io-pager')) && !busy && (t.matches(SEL) || t.querySelector(SEL) || t.closest(SEL))) { soon(); return; } }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', soon); soon();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

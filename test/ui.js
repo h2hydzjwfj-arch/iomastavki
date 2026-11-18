@@ -93,7 +93,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.setInputFiles('#v3leadFiles', require('path').join(__dirname, 'fixtures', 'invoice.xlsx')); await p.waitForSelector('#v3leadFlist li');
       await p.check('#v3leadForm [name=consent]'); await p.click('#v3leadForm [type=submit]'); await p.waitForSelector('#v3leadDone:not([hidden])', { timeout: 20000 }); await shot(p, '04b_lead_docs');
     });
-    await step('Гость: база знаний с источниками', async () => { await p.evaluate(() => window.__v3open('kbView')); await p.waitForSelector('#kbBody .kb-n .kb-src a'); await p.waitForSelector('#kbBody .kb-p.kb-risk'); await shot(p, '05a_kb'); await p.click('#kbBody [data-kbt=choose]'); await p.click('#kbBody [data-kbr="3"]'); await p.waitForSelector('#kbBody .kb-ans'); await p.click('#kbBody [data-kbt=docs]'); await p.check('#kbBody [data-kbd="0"]'); await p.waitForSelector('#kbBody .kb-dh b:has-text("1 /")'); await shot(p, '05b_kb_docs'); });
+    await step('Гость: база знаний с источниками', async () => { await p.evaluate(() => window.__v3open('kbView')); await p.click('#kbBody [data-kbt=now]'); await p.waitForSelector('#kbBody .kb-n .kb-src a'); await p.click('#kbBody [data-kbt=pulse]'); await p.waitForSelector('#kbBody .kb-p.kb-risk'); await shot(p, '05a_kb'); await p.click('#kbBody [data-kbt=choose]'); await p.click('#kbBody [data-kbr="3"]'); await p.waitForSelector('#kbBody .kb-ans'); await p.click('#kbBody [data-kbt=docs]'); await p.check('#kbBody [data-kbd="0"]'); await p.waitForSelector('#kbBody .kb-dh b:has-text("1 /")'); await shot(p, '05b_kb_docs'); });
     await step('Гость: английская версия без русских надписей в меню', async () => { await p.evaluate(() => [...document.querySelectorAll('.lang')].find(x => x.dataset.lang === 'en').click()); await p.waitForTimeout(400); const t = await p.textContent('.v3-nav'); if (/[а-яё]/i.test(t)) throw new Error(t); await p.evaluate(() => [...document.querySelectorAll('.lang')].find(x => x.dataset.lang === 'ru').click()); await p.waitForTimeout(300); });
     await step('Гость: немецкий, французский и турецкий — главная, меню и гид без русских надписей', async () => {
       const want = { de: 'Von China nach Russland', fr: 'De la Chine à la Russie', tr: 'Çin’den Rusya’ya' };
@@ -215,10 +215,11 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if (!/ЭТрН/.test(await p.textContent('#etrnRoot'))) throw new Error('помощник ЭТрН не открылся');
       await shot(p, '08c_etrn_guide');
     });
-    await step('Админ: меню аккаунта — состояние сайта, профиль, меню закрывается после выбора', async () => {
-      await A.p.click('.v3-acc'); await A.p.waitForSelector('.am-menu:not([hidden]) [data-am=site]'); await shot(A.p, '08a_admin_menu');
-      await A.p.click('.am-menu [data-am=site]'); await A.p.waitForSelector('#v3accBody .v3p-notif'); if (await A.p.isVisible('.am-menu')) throw new Error('меню не закрылось'); await shot(A.p, '08_admin_account');
-      await A.p.click('.v3-acc'); await A.p.click('.am-menu [data-am=profile]'); await A.p.waitForSelector('.am-modal [data-f=pw]'); await A.p.click('.am-modal .cx-x'); await A.p.waitForSelector('.am-modal', { state: 'detached' });
+    await step('Админ: личный кабинет — страница с разделами, настройки и оформление', async () => {
+      await A.p.click('.v3-acc'); await A.p.waitForSelector('#hubView.open [data-hub=settings]'); await shot(A.p, '08a_admin_hub');
+      await A.p.click('#hubView [data-hub=settings]'); await A.p.waitForSelector('#settingsView.open [data-set=pw]');
+      await A.p.click('#settingsView [data-set=look]'); await A.p.click('#settingsView [data-skin=violet]'); await A.p.waitForFunction(() => document.documentElement.classList.contains('skin-violet'));
+      await A.p.click('#settingsView [data-skin=classic]'); await A.p.waitForFunction(() => document.documentElement.classList.contains('skin-classic')); await shot(A.p, '08_admin_settings');
     });
 
     const C = await ctx();
@@ -226,18 +227,19 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', 'ui@ci.test'); await C.p.fill('#v3loginForm [name=password]', clientPw);
       await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
     });
-    await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'cabinetView'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
+    await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'hubView'); await C.p.click('#hubView [data-hub=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
     await step('Клиент: расчёт сохраняется как КП автоматически', async () => {
       await C.p.evaluate(() => window.__iomaOpenView('calculator')); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '300');
       await C.p.fill('#length', '600'); await C.p.fill('#width', '400'); await C.p.fill('#height', '400');
       await C.p.waitForTimeout(1200); await C.p.keyboard.press('Escape'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved', { timeout: 8000 }); await shot(C.p, '10_client_calc_saved');
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await shot(C.p, '11_client_quotes');
     });
-    await step('Клиент: смена пароля в аккаунте', async () => {
-      await C.p.click('.v3-acc'); await C.p.click('.am-menu [data-am=profile]'); await C.p.waitForSelector('.am-modal [data-f=prof] [name=name]');
-      await C.p.click('.am-modal .am-pw summary'); await C.p.fill('.am-modal [data-f=pw] [name=current]', clientPw); await C.p.fill('.am-modal [data-f=pw] [name=next]', 'ui-new-pass-1');
-      await C.p.click('.am-modal [data-f=pw] [type=submit]'); await C.p.waitForSelector('.am-modal .am-ok:has-text("Пароль изменён")'); await shot(C.p, '12_client_account');
-      await C.p.click('.am-modal .cx-x');
+    await step('Клиент: настройки — профиль с датой рождения и смена пароля', async () => {
+      await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=settings]'); await C.p.click('#hubView [data-hub=settings]');
+      await C.p.waitForSelector('#settingsView.open [data-f=acc] [name=name]'); await C.p.fill('#settingsView [name=birthday]', '1990-05-17');
+      await C.p.click('#settingsView [data-f=acc] [type=submit]'); await C.p.waitForSelector('#settingsView .io-msg.ok');
+      await C.p.click('#settingsView [data-set=pw]'); await C.p.fill('#settingsView [data-f=pw] [name=current]', clientPw); await C.p.fill('#settingsView [data-f=pw] [name=next]', 'ui-new-pass-1');
+      await C.p.click('#settingsView [data-f=pw] [type=submit]'); await C.p.waitForSelector('#settingsView .io-msg.ok:has-text("Пароль изменён")'); await shot(C.p, '12_client_account');
     });
     const Rg = await ctx();
     await step('Новый клиент сам создаёт кабинет и попадает в «Мои грузы»', async () => {

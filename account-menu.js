@@ -94,7 +94,7 @@
     // перехватываем раньше общего обработчика data-open-view: вместо страницы «Аккаунт» — меню
     window.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('.v3-acc');
-      if (t) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); if (menu && !menu.hidden) close(); else open(); return; }
+      if (t) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); if (window.IOMA_HUB) { close(); window.IOMA_HUB.open(); return; } if (menu && !menu.hidden) close(); else open(); return; } // кабинет — отдельной страницей
       if (menu && !menu.hidden && !menu.contains(e.target)) close();
     }, true);
     document.addEventListener('keydown', function (e) {

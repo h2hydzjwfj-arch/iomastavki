@@ -113,8 +113,8 @@
     // наведение мышью: значки связи всплывают сами (Telegram, WhatsApp, звонок, почта)
     var hoverT = 0, show = function (on) { acts.hidden = !on; call.classList.toggle('open', on); $$('[data-call-open]', call).forEach(function (b) { b.setAttribute('aria-expanded', on); }); };
     // только настоящая мышь: на телефоне касание вызывает и «наведение», и щелчок — там значки открываются щелчком
-    call.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'mouse') return; clearTimeout(hoverT); show(true); });
-    call.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'mouse') return; clearTimeout(hoverT); hoverT = setTimeout(function () { show(false); }, 350); });
+    // по наведению ничего не всплывает — только по нажатию (наведение работает лишь в меню шапки)
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !acts.hidden) show(false); });
     var mail = $('[data-mail]', call); if (mail && mail.dataset.mail) { mail.href = 'mailto:' + mail.dataset.mail; mail.hidden = false; }
   }
 
@@ -261,10 +261,9 @@
   }
   function hide() { hideT = setTimeout(function () { tip.classList.remove('on'); cur = null; [].forEach.call(box.children, function (x) { x.classList.remove('on'); }); }, 160); }
   [].forEach.call(box.querySelectorAll('li[data-tip]'), function (li) {
-    li.addEventListener('mouseenter', function () { show(li); }); li.addEventListener('focus', function () { show(li); });
-    li.addEventListener('mouseleave', hide); li.addEventListener('blur', hide);
+    // подсказка этапа — по нажатию (или Enter с клавиатуры), закрывается повторным нажатием и кликом вне
     li.addEventListener('click', function () { if (cur === li && tip.classList.contains('on')) hide(); else show(li); });
+    li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } if (e.key === 'Escape') hide(); });
   });
-  tip.addEventListener('mouseenter', function () { clearTimeout(hideT); }); tip.addEventListener('mouseleave', hide);
   document.addEventListener('click', function (e) { if (!e.target.closest('.hx-steps, .hx-tip')) hide(); });
 })();

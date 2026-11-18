@@ -97,7 +97,8 @@ function publicShipment(s) {
     createdAt: s.createdAt, updatedAt: s.updatedAt,
   };
 }
-function publicUser(u) { return { id: u.id, name: u.name, email: u.email, company: u.company, phone: u.phone, active: u.active !== false, createdAt: u.createdAt }; }
+const SKINS = ['classic', 'ocean', 'amber', 'violet', 'neon', 'aurora'];
+function publicUser(u) { return { id: u.id, name: u.name, email: u.email, company: u.company, phone: u.phone, birthday: u.birthday || '', skin: u.skin || 'classic', active: u.active !== false, createdAt: u.createdAt }; }
 
 function cleanCosts(list) {
   if (!Array.isArray(list)) return [];
@@ -455,14 +456,26 @@ function setup(app, opts) {
   app.get('/api/account', (req, res) => {
     const r = roleOf(req);
     if (r.role === 'guest') return res.status(401).json({ ok: false, error: 'Войдите' });
-    if (r.role === 'admin') { const st = store.load().settings || {}; return res.json({ ok: true, role: 'admin', name: r.name, storage: store.kind, telegram: !!process.env.TELEGRAM_CHAT_ID, botReady: tg.ready(), mail: mail.enabled(), customPassword: !!st.adminHash }); }
+    if (r.role === 'admin') { const st = store.load().settings || {}; return res.json({ ok: true, role: 'admin', name: r.name, storage: store.kind, telegram: !!process.env.TELEGRAM_CHAT_ID, botReady: tg.ready(), mail: mail.enabled(), customPassword: !!st.adminHash, skin: st.adminSkin || 'classic' }); }
     const u = store.load().users.find(x => x.id === r.uid);
     res.json({ ok: true, role: 'client', ...publicUser(u), telegramLinked: !!u.tgChatId, botReady: tg.ready(), mail: mail.enabled() });
   });
   app.patch('/api/account', (req, res) => {
-    const r = roleOf(req); if (r.role !== 'client') return res.status(401).json({ ok: false, error: 'Войдите' });
-    const db = store.load(); const u = db.users.find(x => x.id === r.uid); const b = req.body || {};
+    const r = roleOf(req); const b = req.body || {};
+    if (b.skin != null && !SKINS.includes(String(b.skin))) return res.status(400).json({ ok: false, error: 'Нет такого оформления' });
+    if (r.role === 'admin') { // администратору здесь можно только выбрать оформление
+      const db = store.load(); db.settings = db.settings || {}; if (b.skin != null) db.settings.adminSkin = String(b.skin); store.save(db); return res.json({ ok: true, item: { skin: db.settings.adminSkin || 'classic' } });
+    }
+    if (r.role !== 'client') return res.status(401).json({ ok: false, error: 'Войдите' });
+    const db = store.load(); const u = db.users.find(x => x.id === r.uid);
     if (b.name != null) u.name = str(b.name, 80) || u.name;
+    if (b.skin != null) u.skin = String(b.skin);
+    if (b.birthday != null) {
+      const bd = String(b.birthday).trim();
+      if (bd && !/^\d{4}-\d{2}-\d{2}$/.test(bd)) return res.status(400).json({ ok: false, error: 'Дата рождения — в формате ДД.ММ.ГГГГ' });
+      if (bd) { const d = new Date(bd + 'T00:00:00Z'), y = d.getUTCFullYear(), now = new Date().getUTCFullYear(); if (isNaN(d) || y < now - 110 || y > now - 14 || d.toISOString().slice(0, 10) !== bd) return res.status(400).json({ ok: false, error: 'Проверьте дату рождения' }); }
+      u.birthday = bd;
+    }
     if (b.phone != null) u.phone = str(b.phone, 40);
     if (b.email != null && str(b.email, 120).toLowerCase() !== u.email) {
       const email = str(b.email, 120).toLowerCase();
@@ -471,9 +484,25 @@ function setup(app, opts) {
       if (db.users.some(x => x.email === email)) return res.status(409).json({ ok: false, error: 'Эта почта уже занята' });
       u.email = email;
     }
-    store.save(db); log(req, 'profile', { name: u.name, email: u.email, phone: u.phone });
+    store.save(db); log(req, 'profile', { name: u.name, email: u.email, phone: u.phone, birthday: u.birthday ? 'указана' : '' });
     res.json({ ok: true, item: publicUser(u) });
   });
+  // поздравление с днём рождения: один раз в год, в Telegram (если привязан), после 10:00 по Москве
+  function birthdays() {
+    try {
+      const msk = new Date(Date.now() + 3 * 3600 * 1000), md = msk.toISOString().slice(5, 10), year = msk.getUTCFullYear();
+      if (msk.getUTCHours() < 10 || !tg.ready()) return;
+      const db = store.load(); let changed = false;
+      for (const u of db.users || []) {
+        if (!u.birthday || u.birthday.slice(5) !== md || u.bdGreeted === year || !u.tgChatId || u.active === false) continue;
+        u.bdGreeted = year; changed = true;
+        const first = String(u.name || '').trim().split(/\s+/)[0];
+        tg.send(u.tgChatId, (first ? first + ', с' : 'С') + ' днём рождения! Команда IOMASTAVKA желает здоровья, удачных сделок и чтобы все грузы приходили вовремя.').catch(() => {});
+      }
+      if (changed) store.save(db);
+    } catch {}
+  }
+  if (!process.env.IOMA_NO_SEED) { const t = setInterval(birthdays, 60 * 60 * 1000); if (t.unref) t.unref(); setTimeout(birthdays, 60 * 1000).unref?.(); }
   // envAdminCheck подставляет server.js (пароль из ADMIN_PASSWORD_HASH)
   let envAdminCheck = () => false;
   app.post('/api/account/password', (req, res) => {

@@ -415,8 +415,8 @@ html body:is(.manual-dark,.night:not(.manual-light)) .view-layer:not(#_):not(#_)
 
 /* подсказки в полях калькулятора: одна плавно гаснет, другая плавно проявляется — на одном месте, без наложения */
 html body .cx-ph-t:not(#_):not(#_){position:absolute;inset:0;white-space:nowrap}
-html body .cx-ph-t.in:not(#_):not(#_){animation:ioPhIn .45s ease .25s both!important}
-html body .cx-ph-t.out:not(#_):not(#_){animation:ioPhOut .25s ease both!important}
+html body .cx-ph-t.in:not(#_):not(#_){animation:ioPhIn .9s ease both!important}
+html body .cx-ph-t.out:not(#_):not(#_){animation:ioPhOut .9s ease both!important}
 @keyframes ioPhIn{from{filter:opacity(0)}to{filter:opacity(1)}}
 @keyframes ioPhOut{from{filter:opacity(1)}to{filter:opacity(0)}}
 @media (prefers-reduced-motion:reduce){html body .cx-ph-t:not(#_):not(#_):not(#_){animation:none!important}}
@@ -616,3 +616,302 @@ html body:is(.manual-dark,.night:not(.manual-light)) .cc-pop .cc-f button:not(#_
  html body #calculatorView#calculatorView .v3c-params:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){padding-top:10px!important;padding-bottom:10px!important}
  html body #calculatorView#calculatorView .ca-dims:not(#_):not(#_):not(#_):not(#_){padding-top:4px!important;padding-bottom:4px!important}
 }
+/* светлая тема: поля и плитки — белые с тонким контуром, без серых подложек */
+html body:not(.manual-dark):is(:not(.night),.manual-light) #calculatorView :is(.route .field,.v3c-two .field,.ca-dims,.v3c-dg,.v3c-saved,.dimensions .field,.morecard .field,.fake-select):not(#_):not(#_):not(#_):not(#_){background:#fff!important;border:1px solid #C9D1DB!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) #calculatorView :is(.route .field,.v3c-two .field,.dimensions .field):focus-within:not(#_):not(#_):not(#_):not(#_){border-color:#7C8A9C!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.tl-card .field,.tl-form .field,.v3p-form .field,.v3c-morecard .field):not(#_):not(#_):not(#_){background:#fff!important}
+/* фон: один спокойный градиент без пятен, медленно поворачивается (почти незаметно для глаза) */
+html body .io-bg:not(#_):not(#_):not(#_):not(#_){inset:-60%!important;background:linear-gradient(115deg,#F3F6FB 0%,#E3ECF8 38%,#DDEEF3 62%,#F1F5FA 100%)!important;animation:ioTurn 120s linear infinite!important;will-change:transform}
+html body:is(.manual-dark,.night:not(.manual-light)) .io-bg:not(#_):not(#_):not(#_):not(#_):not(#_){background:linear-gradient(115deg,#141922 0%,#17213A 40%,#14282F 64%,#151A23 100%)!important}
+@keyframes ioTurn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+html{background:#EEF3F9!important}
+
+/* примеры в полях на главной: плавно гаснут и проявляются (меняются все поля разом, раз в 3 секунды) */
+html body input[data-ph]::placeholder{transition:color .7s ease!important}
+html body input[data-ph].ph-out::placeholder{color:transparent!important}
+/* связь с логистом: значки открываются по нажатию и встают в ту же строку вместо номера — ничего не перекрывают */
+html body .hx-call:not(#_){position:relative}
+html body .hx-call .hx-acts:not([hidden]):not(#_):not(#_):not(#_){position:static!important;display:flex!important;gap:6px!important;padding:0!important;margin:0 0 0 auto!important;border:0!important;background:transparent!important;box-shadow:none!important;width:auto!important}
+html body .hx-call.open .hx-num:not(#_):not(#_){display:none!important}
+html body .hx-call .hx-acts .hx-i:not(#_):not(#_):not(#_){width:38px!important;height:38px!important;border-radius:0!important}
+html body .hx-steps li[data-tip]:not(#_){cursor:pointer}
+/* выпадающие списки вне шапки — только по нажатию, без раскрытия при наведении */
+html body .hover-select:hover .hover-menu:not(.open):not(#_):not(#_):not(#_),html body .hover-select:focus-within .hover-menu:not(.open):not(#_):not(#_):not(#_){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+html body .hover-select:hover .fake-select b:not(#_):not(#_){transform:none!important}
+html body .hover-select.ui-on .fake-select b:not(#_):not(#_){transform:rotate(180deg)!important}
+/* калькулятор: ссылки на отдельные страницы рядом с заголовком; пилюли «Откуда/Куда/Вес/Места» убраны — карта крупнее */
+html body #calculatorView .v3-head:not(#_):not(#_){display:flex!important;align-items:baseline;gap:20px;flex-wrap:nowrap}
+html body #calculatorView .v3-head p:not(#_):not(#_){display:none!important}
+html body .cx-links:not(#_){display:flex;gap:6px;align-items:center}
+html body .cx-link:not(#_):not(#_){display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid #C9D1DB;background:#fff;color:inherit;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+html body .cx-link[hidden]:not(#_):not(#_){display:none}
+html body .cx-link em:not(#_):not(#_){font-style:normal;opacity:.6}
+html body .cx-link em:empty:not(#_){display:none}
+html body .cx-link:hover:not(#_):not(#_){border-color:#7C8A9C}
+html body:is(.manual-dark,.night:not(.manual-light)) .cx-link:not(#_):not(#_):not(#_){background:#2B2B2E;border-color:#47474C;color:#F1F1F2}
+html body #calculatorView .cxr-steps:not(#_):not(#_):not(#_):not(#_){display:none!important}
+/* страницы «Условия поставки» и «Сохранённые расчёты» */
+html body .cx-sub:not(#_){max-width:880px;margin:0 auto;padding:8px 0}
+html body .cx-sub-h h1:not(#_){margin:0 0 4px;font-size:32px;font-weight:600}
+html body .cx-sub-h p:not(#_){margin:0 0 18px;opacity:.7}
+html body .cx-sub .v3c-morecard:not(#_):not(#_):not(#_){display:block!important;padding:20px!important;background:#fff;border:1px solid #C9D1DB}
+html body .cx-sub .v3c-morecard .cx-more-b:not(#_):not(#_){display:none!important}
+html body .cx-sub .v3c-morecard>*:not(#_):not(#_){display:revert}
+html body .cx-sub .v3c-morecard .v3c-title:not(#_):not(#_){display:none!important}
+html body .cx-sub #v3saved:not(#_):not(#_){display:flex;flex-direction:column;gap:6px;background:transparent;border:0;padding:0}
+html body .cx-sub #v3saved>b:not(#_){display:none}
+html body .cx-sub #v3saved .v3c-link:not(#_):not(#_){text-align:left;padding:12px 14px;background:#fff;border:1px solid #C9D1DB;font:inherit;cursor:pointer}
+html body .cx-sub-f:not(#_){margin-top:16px}
+html body .cx-sub-done:not(#_):not(#_){height:44px;padding:0 20px;border:0;background:var(--io-acc,#2B5BD7);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+html body:is(.manual-dark,.night:not(.manual-light)) .cx-sub :is(.v3c-morecard,#v3saved .v3c-link):not(#_):not(#_):not(#_){background:#2B2B2E;border-color:#47474C;color:#F1F1F2}
+@media (min-width:901px) and (max-height:700px){
+ html body #calculatorView#calculatorView .v3c-params:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){row-gap:8px!important;gap:8px!important}
+ html body #calculatorView .pg-back:not(#_):not(#_){margin-bottom:2px!important}
+}
+@media (min-width:901px){
+ html body #calculatorView .cx-res .v3c-main:not(#_):not(#_):not(#_):not(#_){max-width:calc(100% - 108px)!important;overflow:hidden}
+ html body #calculatorView .cx-res .terminal-warning:not(#_):not(#_):not(#_){white-space:normal!important}
+ html body #calculatorView .cx-res .result-price-window>:is(.v3p-cta,.v3p-savebtn):not(#_):not(#_):not(#_):not(#_){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (min-width:901px) and (max-height:700px){
+ html body #calculatorView .cx-res :is(.result-kicker,.v3o-head):not(#_):not(#_):not(#_){display:none!important}
+ html body #calculatorView .cx-res .v3c-hero:not(#_):not(#_):not(#_):not(#_){padding:12px 16px!important}
+ html body #calculatorView .cx-res .v3c-opts:not(#_):not(#_):not(#_):not(#_){padding:10px 12px!important}
+ html body #calculatorView .cx-res .result-price:not(#_):not(#_):not(#_){font-size:38px!important}
+}
+@media (min-width:901px) and (max-height:700px){
+ html body #calculatorView .v3-head h1:not(#_):not(#_):not(#_){font-size:26px!important;line-height:1.15!important}
+ html body #calculatorView .v3-head:not(#_):not(#_):not(#_){margin-bottom:6px!important;padding:0!important}
+}
+@media (min-width:901px) and (max-height:700px){
+ html body #calculatorView .cx-res .v3o:not(#_):not(#_):not(#_):not(#_){padding:6px 10px!important}
+}
+@media (min-width:901px) and (max-height:700px){html body #calculatorView.view-layer:not(#_):not(#_){padding-bottom:16px!important}}
+/* ===== невысокие экраны (ноутбук 13–14″): все страницы помещаются без прокрутки ===== */
+@media (min-width:901px) and (max-height:760px){
+ html body .view-layer:not(#_):not(#_){padding-top:4px!important}
+ html body .pg-shell:not(#_):not(#_){padding-top:4px!important;padding-bottom:4px!important}
+ html body .pg-back:not(#_):not(#_):not(#_){height:28px!important;margin:0 0 4px!important}
+ html body .pg-h:not(#_):not(#_){margin-bottom:10px!important}
+ html body .pg-h :is(h1,h2):not(#_):not(#_){font-size:28px!important;line-height:1.15!important;margin:0 0 4px!important}
+ html body .pg-h p:not(#_):not(#_){margin:0!important;font-size:14px!important}
+ html body .sv-c:not(#_):not(#_){display:grid!important;grid-template-columns:36px 1fr;column-gap:12px;padding:12px 14px!important;align-content:start}
+ html body .sv-c>*:not(#_):not(#_){grid-column:2;margin-top:0!important}
+ html body .sv-c>:first-child:not(#_):not(#_){grid-column:1;grid-row:1/span 2;margin:0!important}
+ html body .sv-c :is(h3,b,strong):first-of-type:not(#_):not(#_){margin:4px 0 4px!important}
+ html body .pg-cta:not(#_):not(#_){margin-top:10px!important}
+ html body .pg-cta .hx-btn:not(#_):not(#_){height:42px!important}
+}
+@media (min-width:901px) and (max-height:760px){
+ html body #casesView .cs-g:not(#_):not(#_){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ html body #casesView .cs-more-h:not(#_):not(#_){margin:8px 0 4px!important;font-size:15px!important}
+ html body #casesView .cs-more:not(#_):not(#_){gap:4px!important}
+ html body #casesView .cs-more>span:not(#_):not(#_){padding:3px 8px!important;font-size:12px!important}
+ html body #casesView .cs-body:not(#_):not(#_){padding:8px 4px 4px!important;gap:4px!important}
+}
+@media (min-width:901px) and (max-height:760px){
+ html body #casesView .cs-c .cs-frame:not(#_):not(#_):not(#_){height:84px!important;min-height:0!important;aspect-ratio:auto!important}
+}
+html body .pg-cta .hx-btn:not(#_):not(#_){display:inline-flex!important;align-items:center;justify-content:center}
+/* светлая тема: все поля ввода белые с тонкой рамкой (без серых подложек) */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea):not(.hs input):not(#calculatorView .field input):not(#_):not(#_){background-color:#fff!important;border:1px solid #C9D1DB!important;box-shadow:none!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus:not(.hs input):not(#calculatorView .field input):not(#_):not(#_){border-color:#7C8A9C!important;outline:none!important}
+/* таможенные платежи — компактно, на один экран */
+@media (min-width:901px) and (max-height:760px){
+ html body #customsView .customs-shell:not(#_):not(#_){padding-top:4px!important;padding-bottom:8px!important}
+ html body #customsView .customs-head .eyebrow:not(#_):not(#_){display:none!important}
+ html body #customsView .customs-head h2:not(#_):not(#_){font-size:28px!important;margin:0 0 4px!important}
+ html body #customsView .customs-head p:not(#_):not(#_){font-size:14px!important;margin:0!important}
+ html body #customsView .customs-form:not(#_):not(#_){margin:12px 0 8px!important}
+ html body #customsView .dt-grid:not(#_):not(#_){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px 12px!important;margin-top:8px!important}
+ html body #customsView .dt-f>span:not(#_):not(#_){margin-bottom:4px!important;font-size:13px!important}
+ html body #customsView :is(.dt-f input,.dt-f select):not(#_):not(#_){height:40px!important}
+ html body #customsView .calculate:not(#_):not(#_){height:42px!important;margin-top:10px!important}
+}
+html body #customsView .customs-status:empty:not(#_):not(#_){display:none!important}
+/* плитки-поля (подпись + поле внутри): белая плитка с рамкой, само поле без рамки */
+html body:not(.manual-dark):is(:not(.night),.manual-light) .v3p-f:not(.v3p-hp):not(.v3p-check):not(#_):not(#_):not(#_){background:#fff!important;border:1px solid #C9D1DB!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) .v3p-f :is(input,select,textarea):not(#_):not(#_):not(#_):not(#_){border:0!important;background:transparent!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) .v3p-f:focus-within:not(#_):not(#_):not(#_){border-color:#7C8A9C!important}
+/* заявка: форма в 4 колонки — на один экран */
+@media (min-width:901px){
+ html body #leadView .v3p-narrow:not(#_):not(#_){max-width:1040px!important}
+ html body #leadView .v3-head p:not(#_):not(#_){font-size:14px!important}
+ html body #leadView .v3p-form:not(#_):not(#_):not(#_){display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px!important;padding:18px!important}
+ html body #leadView .v3p-form .v3p-two:not(#_):not(#_){display:contents!important}
+ html body #leadView .v3p-form>*:not(#_):not(#_){margin:0!important}
+ html body #leadView .v3p-form>label.v3p-f:has([name=cargo]):not(#_):not(#_){grid-column:span 2}
+ html body #leadView .v3p-form .v3p-docs:not(#_):not(#_){grid-column:1/span 2}
+ html body #leadView .v3p-form>label.v3p-f:has(textarea):not(#_):not(#_){grid-column:3/span 2}
+ html body #leadView .v3p-form .v3p-drop:not(#_):not(#_):not(#_){margin:0!important;padding:10px 14px!important;min-height:0!important;height:100%}
+ html body #leadView .v3p-form textarea:not(#_):not(#_){min-height:56px!important;height:56px!important;resize:none}
+ html body #leadView .v3p-form .v3p-check:not(#_):not(#_){grid-column:1/span 3;align-self:center}
+ html body #leadView .v3p-form .calculate:not(#_):not(#_){grid-column:4;margin:0!important;height:44px!important}
+ html body #leadView .v3p-form .v3p-hp:not(#_):not(#_){position:absolute!important}
+}
+@media (min-width:901px){
+ html body #leadView .v3p-narrow:not(#_):not(#_):not(#_):not(#_){max-width:1040px!important;width:100%!important}
+ html body #leadView .v3p-form .v3p-drop small:not(#_):not(#_){display:none!important}
+ html body #leadView .v3p-form .v3p-drop b:not(#_):not(#_){font-size:14px!important}
+ html body #leadView .v3p-form>label.v3p-f:has(textarea):not(#_):not(#_):not(#_){height:auto!important}
+ html body #leadView .v3p-form .v3p-f:not(#_):not(#_):not(#_){padding:6px 10px!important;min-height:0!important}
+ html body #leadView .v3p-flist:empty:not(#_):not(#_){display:none!important}
+}
+@media (min-width:901px) and (max-height:760px){
+ html body .v3-head h1:not(#_):not(#_):not(#_){font-size:30px!important;line-height:1.15!important;margin:0 0 4px!important}
+ html body .v3p-form:not(#_):not(#_):not(#_){padding:20px 24px!important}
+ html body .v3p-form .v3p-f:not(#_):not(#_):not(#_){padding:6px 10px!important}
+}
+/* постраничный показ вместо прокрутки */
+html body .io-pg-hide:not(#_):not(#_):not(#_){display:none!important}
+html body .io-pager:not(#_){display:flex;align-items:center;justify-content:flex-start;gap:8px;margin-top:8px}
+html body .io-pager button:not(#_):not(#_){width:32px;height:32px;border:1px solid #C9D1DB;background:#fff;color:inherit;font:inherit;font-size:18px;line-height:1;cursor:pointer}
+html body .io-pager button:disabled:not(#_):not(#_){opacity:.35;cursor:default}
+html body .io-pager span:not(#_){min-width:48px;text-align:center;font-size:13px;opacity:.75}
+html body:is(.manual-dark,.night:not(.manual-light)) .io-pager button:not(#_):not(#_):not(#_){background:#2B2B2E;border-color:#47474C}
+@media (min-width:901px) and (max-height:760px){
+ html body .kb-sources:not(#_):not(#_){display:none!important}
+ html body #newsView .news-shell:not(#_):not(#_){padding-top:6px!important;padding-bottom:6px!important}
+ html body #newsView .directory-head:not(#_):not(#_){margin-bottom:10px!important}
+}
+@media (min-width:901px) and (max-height:760px){
+ html body #newsView .directory-head .eyebrow:not(#_):not(#_){display:none!important}
+ html body #newsView .directory-head h2:not(#_):not(#_){font-size:30px!important;margin:0 0 2px!important;line-height:1.15!important}
+ html body #newsView .v3-filters:not(#_):not(#_){margin-bottom:10px!important}
+}
+/* гид: «Куда везём» — текст и кнопка в одну строку, кнопка обычного размера */
+html body .kb-ans:not(#_):not(#_){display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:18px!important}
+html body .kb-ans p:not(#_):not(#_){flex:1 1 auto!important;min-width:0}
+html body .kb-ans .kb-go:not(#_):not(#_):not(#_){flex:0 0 auto!important;width:auto!important;height:44px!important;min-height:0!important;align-self:center!important;justify-content:center!important;padding:0 20px!important;font-size:15px!important}
+@media (min-width:901px) and (max-height:760px){
+ html body .kb-choose:not(#_):not(#_){padding:14px 18px!important}
+ html body .kb-choose .kb-q:not(#_):not(#_){margin-bottom:8px!important}
+ html body .kb-regs:not(#_):not(#_){margin-bottom:10px!important}
+ html body .kb-all:not(#_):not(#_){margin-top:8px!important}
+}
+@media (min-width:901px) and (max-height:760px){html body .kb-docs .kb-d:not(#_):not(#_){padding-top:6px!important;padding-bottom:6px!important;min-height:0!important}html body .kb-docs:not(#_):not(#_){padding:14px 18px!important}}
+/* «Работа»: меню слева компактное — все разделы видны без прокрутки */
+@media (min-width:901px) and (max-height:820px){
+ html body #workView .cx-head:not(#_):not(#_){margin-bottom:8px!important}
+ html body #workView .cx-head h1:not(#_):not(#_){font-size:26px!important;margin:0!important}
+ html body #workView .cx-nav:not(#_):not(#_){padding:6px!important;gap:0!important}
+ html body #workView .cx-grp:not(#_):not(#_){gap:1px!important;margin:0 0 4px!important;padding:0!important}
+ html body #workView .cx-grp>b:not(#_):not(#_){height:auto!important;margin:4px 6px 2px!important;font-size:10px!important;line-height:14px!important}
+ html body #workView .cx-nav .chip:not(#_):not(#_):not(#_){height:28px!important;min-height:0!important;padding:0 10px!important;font-size:13px!important;border-color:transparent!important;background:transparent!important}
+ html body #workView .cx-nav .chip.on:not(#_):not(#_):not(#_){border-color:#C9D1DB!important;background:#fff!important}
+ html body #workView .cx-nav .chip svg:not(#_):not(#_){width:15px!important;height:15px!important}
+}
+@media (min-width:901px) and (max-height:820px){
+ html body #forwardersView .directory-panel:not(#_):not(#_){padding-top:6px!important}
+ html body #forwardersView .directory-head .eyebrow:not(#_):not(#_){display:none!important}
+ html body #forwardersView .directory-head h2:not(#_):not(#_){font-size:28px!important;margin:0 0 2px!important;line-height:1.15!important}
+ html body #forwardersView .directory-head p:not(#_):not(#_){font-size:13px!important;margin:0!important}
+ html body #forwardersView .directory-head:not(#_):not(#_){margin-bottom:8px!important}
+ html body #forwardersView .v3-drop:not(#_):not(#_):not(#_){min-height:0!important;height:44px!important;padding:0 14px!important;margin-bottom:8px!important}
+ html body #forwardersView .v3-drop small:not(#_):not(#_){display:none!important}
+ html body #forwardersView .directory-table td:not(#_):not(#_){padding-top:6px!important;padding-bottom:6px!important}
+}
+html body .cx-links .v3c-upl:not(#_):not(#_):not(#_){margin:0!important;width:auto!important}
+/* ===== оформления (выбираются в «Настройках») ===== */
+html.skin-amber body .io-bg:not(#_):not(#_):not(#_):not(#_):not(#_){background:linear-gradient(115deg,#FBF6F1 0%,#F6E8DC 40%,#F3EEE6 64%,#FAF6F2 100%)!important}
+html.skin-violet body .io-bg:not(#_):not(#_):not(#_):not(#_):not(#_){background:linear-gradient(115deg,#F6F4FC 0%,#E9E3FA 40%,#E6EEF9 64%,#F6F4FC 100%)!important}
+html.skin-aurora body .io-bg:not(#_):not(#_):not(#_):not(#_):not(#_){inset:0!important;background:linear-gradient(120deg,#EDE7FF,#D9F3F1,#FCE3F1,#E3ECFF,#EDE7FF)!important;background-size:400% 400%!important;animation:ioAurora 24s ease-in-out infinite!important;transform:none!important}
+@keyframes ioAurora{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+html.skin-neon body .io-bg:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){inset:-30%!important;background:radial-gradient(30% 30% at 25% 30%,rgba(0,201,167,.28),transparent 70%),radial-gradient(28% 30% at 75% 35%,rgba(123,92,255,.30),transparent 70%),radial-gradient(34% 32% at 50% 80%,rgba(0,140,255,.22),transparent 70%),#0B0F17!important;animation:ioTurn 60s linear infinite!important}
+html.skin-neon{background:#0B0F17!important}
+html.skin-neon body :is(.hx-panel,.hs,.v3c-params,.cx-route,.v3c-hero,.v3c-opts,.v3p-form,.io-tile,.io-set-body,.io-pager button):not(#_):not(#_):not(#_){box-shadow:0 0 0 1px rgba(0,201,167,.25),0 0 24px rgba(0,201,167,.10)!important}
+html.skin-neon body :is(.calculate,.hx-btn-o,#calculate):not(#_):not(#_):not(#_){box-shadow:0 0 18px rgba(0,201,167,.45)!important}
+@media (prefers-reduced-motion:reduce){html[class*=skin-] body .io-bg:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){animation:none!important}}
+/* ===== личный кабинет и настройки — страницы ===== */
+html body .io-pg-in:not(#_){max-width:1040px;margin:0 auto;padding:4px 0}
+html body .io-page .pg-h h1:not(#_):not(#_){margin:0 0 4px;font-size:32px;font-weight:600;line-height:1.15}
+html body .io-page .pg-h p:not(#_):not(#_){margin:0 0 16px;opacity:.7}
+html body .io-tiles:not(#_){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+html body .io-tile:not(#_):not(#_){display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:118px;padding:18px;border:1px solid #C9D1DB;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+html body .io-tile:hover:not(#_):not(#_){border-color:var(--io-acc,#2B5BD7);box-shadow:0 0 0 1px var(--io-acc,#2B5BD7)}
+html body .io-tile svg:not(#_){width:26px;height:26px;fill:none;stroke:var(--io-acc,#2B5BD7);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}
+html body .io-tile b:not(#_){font-size:16px;font-weight:600}
+html body .io-tile small:not(#_){font-size:13px;opacity:.65;line-height:1.35}
+html body .io-tile-out svg:not(#_):not(#_){stroke:#8A8F98}
+html body .io-bday:not(#_){display:flex;flex-direction:column;gap:2px;margin:0 0 14px;padding:14px 18px;border:1px solid var(--io-acc,#2B5BD7);background:linear-gradient(110deg,rgba(43,91,215,.08),rgba(0,201,167,.08))}
+html body .io-bday[hidden]:not(#_){display:none}
+html body .io-bday b:not(#_){font-size:18px}
+html body .io-set:not(#_){display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
+html body .io-set-nav:not(#_){display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid #C9D1DB;background:#fff}
+html body .io-set-nav button:not(#_):not(#_){display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+html body .io-set-nav button.on:not(#_):not(#_){border-color:#C9D1DB;background:#F3F6FB}
+html body .io-set-nav svg:not(#_){width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+html body .io-set-body:not(#_){padding:20px;border:1px solid #C9D1DB;background:#fff;min-height:240px}
+html body .io-grid:not(#_){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+html body .io-grid label:not(#_){display:flex;flex-direction:column;gap:6px;font-size:13px}
+html body .io-grid label[hidden]:not(#_){display:none}
+html body .io-grid label span:not(#_){opacity:.75}
+html body .io-grid label em:not(#_){font-style:normal;font-size:12px;opacity:.55}
+html body .io-grid input:not(#_):not(#_):not(#_){height:42px;padding:0 12px;font:inherit;font-size:15px}
+html body .io-msg:not(#_){min-height:20px;margin:10px 0 6px;font-size:13px}
+html body .io-msg.ok:not(#_){color:#1E7D4F}html body .io-msg.err:not(#_){color:#B3261E}
+html body .io-save:not(#_):not(#_){height:42px;padding:0 22px;border:0;background:var(--io-acc,#2B5BD7);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+html body .io-hint:not(#_){margin:0 0 14px;opacity:.7;font-size:14px}
+html body .io-skins:not(#_){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+html body .io-skin:not(#_):not(#_){display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px;border:1px solid #C9D1DB;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer}
+html body .io-skin.on:not(#_):not(#_){border-color:var(--io-acc,#2B5BD7);box-shadow:0 0 0 1px var(--io-acc,#2B5BD7)}
+html body .io-skin i:not(#_){position:relative;display:block;width:100%;height:56px;margin-bottom:6px}
+html body .io-skin i u:not(#_){position:absolute;left:10px;bottom:10px;width:44px;height:12px}
+html body .io-skin small:not(#_){font-size:12px;opacity:.6}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.io-tile,.io-set-nav,.io-set-body,.io-skin):not(#_):not(#_):not(#_){background:#26262A;border-color:#47474C;color:#F1F1F2}
+html body:is(.manual-dark,.night:not(.manual-light)) .io-set-nav button.on:not(#_):not(#_):not(#_){background:#333336;border-color:#47474C}
+@media (max-width:900px){html body .io-tiles:not(#_){grid-template-columns:repeat(2,minmax(0,1fr))}html body .io-set:not(#_){grid-template-columns:1fr}html body .io-grid:not(#_){grid-template-columns:1fr}html body .io-skins:not(#_){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:901px) and (max-height:760px){html body .io-tile:not(#_):not(#_):not(#_){min-height:96px;padding:14px}html body .io-page .pg-h h1:not(#_):not(#_):not(#_){font-size:28px}}
+
+@media (min-width:901px) and (max-width:1320px){
+ html body #calculatorView .v3c-cur .currency-source:not(#_):not(#_){display:none!important}
+ html body #calculatorView .v3c-cur .currency-item:not(#_):not(#_):not(#_){padding:6px 8px!important}
+ html body #calculatorView .cx-links .cx-link:not(#_):not(#_){padding:0 10px!important}
+}
+/* интерактивная карта в расчёте ставки */
+html body #calculatorView .cxr-map:not(#_):not(#_){position:relative;overflow:hidden;touch-action:none}
+html body #calculatorView .cxr-map svg.rmini:not(#_){cursor:grab;user-select:none}
+html body #calculatorView .cxr-map.mz-drag svg.rmini:not(#_){cursor:grabbing}
+html body #calculatorView .cxr-hint:not(#_):not(#_){pointer-events:none}
+html body .mz-ui:not(#_){position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:2px;z-index:3}
+html body .mz-ui button:not(#_):not(#_){width:32px;height:32px;border:1px solid #C9D1DB;background:#fff;color:#1B1B1F;font:inherit;font-size:18px;line-height:1;cursor:pointer}
+html body .mz-ui button:hover:not(#_):not(#_){border-color:#7C8A9C}
+html body .mz-leg:not(#_){position:absolute;left:10px;bottom:8px;display:flex;gap:12px;font-size:11px;opacity:.75;z-index:3;pointer-events:none}
+html body .mz-leg span:not(#_){display:inline-flex;align-items:center;gap:5px}
+html body .mz-leg i:not(#_){display:inline-block;width:8px;height:8px}
+html body .mz-k-p:not(#_){background:#1F6FD1}html body .mz-k-b:not(#_){background:#C2410C;transform:rotate(45deg)}html body .mz-k-c:not(#_){background:#6B7280;border-radius:50%}
+html body .mz-lbl text:not(#_){fill:#2A2F3A;font-weight:500;paint-order:stroke;stroke:rgba(255,255,255,.9);stroke-width:calc(var(--u,1) * 3px);stroke-linejoin:round}
+html body .mz-pt.mz-p rect:not(#_){fill:#1F6FD1}
+html body .mz-pt.mz-b rect:not(#_){fill:#C2410C}
+html body .mz-pt.mz-c circle:not(#_){fill:#6B7280}
+html body:is(.manual-dark,.night:not(.manual-light)) .mz-lbl text:not(#_):not(#_){fill:#E6E8EC;stroke:rgba(10,14,22,.85)}
+html body:is(.manual-dark,.night:not(.manual-light)) .mz-ui button:not(#_):not(#_):not(#_){background:#2B2B2E;border-color:#47474C;color:#F1F1F2}
+/* маршрут в расчёте: рекомендации — одной компактной строкой, остальное место — карте */
+@media (min-width:901px){
+ html body #cxRoute .cxa:not(#_):not(#_){display:flex!important;flex-wrap:wrap;align-items:stretch;gap:6px!important;margin:8px 0!important}
+ html body #cxRoute .cxa-h:not(#_):not(#_){display:none!important}
+ html body #cxRoute .cxa-best:not(#_):not(#_):not(#_){display:flex!important;align-items:baseline;gap:8px;flex:1 1 100%;padding:8px 12px!important;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+ html body #cxRoute .cxa-best small:not(#_):not(#_){display:none!important}
+ html body #cxRoute .cxa-best strong:not(#_):not(#_){margin-left:auto}
+ html body #cxRoute .cxa-best span:not(#_):not(#_){overflow:hidden;text-overflow:ellipsis}
+ html body #cxRoute .cxa-alt:not(#_):not(#_){display:flex!important;flex:1 1 100%;gap:6px!important;flex-wrap:nowrap}
+ html body #cxRoute .cxa-alt button:not(#_):not(#_){flex:1 1 0;min-width:0;padding:6px 10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:baseline}
+ html body #cxRoute .cxr-od:not(#_):not(#_){font-size:22px!important}
+ html body #cxRoute :is(.cxr-legs,.cxr-note,.cxr-bar):not(#_):not(#_):not(#_){display:none!important}
+ html body #cxRoute .cxr-map:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){min-height:160px!important}
+}
+/* карта расчёта: море — голубое, Россия и Китай — белые, соседние страны (Корея, Япония, Монголия, Казахстан) — светло-серые */
+html body #calculatorView .cxr-map:not(#_):not(#_):not(#_){background:#D6E5F3!important}
+html body #calculatorView .cxr-map .rm-land path.hot:not(#_):not(#_){fill:#FFFFFF!important;stroke:rgba(22,32,46,.28)!important}
+html body #calculatorView .cxr-map .rm-land path.near:not(#_):not(#_){fill:#EEF0F3!important;stroke:rgba(22,32,46,.22)!important}
+html body #calculatorView .cxr-map .rm-borders path:not(#_):not(#_){stroke:rgba(22,32,46,.25)!important;fill:none!important}
+html body:is(.manual-dark,.night:not(.manual-light)) #calculatorView .cxr-map:not(#_):not(#_):not(#_):not(#_){background:#0F1C2A!important}
+html body:is(.manual-dark,.night:not(.manual-light)) #calculatorView .cxr-map .rm-land path.hot:not(#_):not(#_):not(#_){fill:#2C3038!important;stroke:rgba(255,255,255,.18)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) #calculatorView .cxr-map .rm-land path.near:not(#_):not(#_):not(#_){fill:#22252B!important;stroke:rgba(255,255,255,.12)!important}
+@media (min-width:901px){
+ html body #cxRoute .cxa:not(#_):not(#_):not(#_){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important}
+ html body #cxRoute .cxa-best:not(#_):not(#_):not(#_):not(#_){display:flex!important;height:auto!important;min-height:0!important;width:100%!important;grid-template-columns:none!important}
+ html body #cxRoute .cxa-best>*:not(#_):not(#_):not(#_){grid-column:auto!important;grid-row:auto!important;margin:0!important}
+ html body #cxRoute .cxa-alt:not(#_):not(#_):not(#_){width:100%!important}
+}
+@media (min-width:901px) and (max-height:760px){html body #calculatorView .v3c-params .ca-advice:not(#_):not(#_):not(#_):not(#_):not(#_){display:none!important}}

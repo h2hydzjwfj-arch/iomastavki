@@ -46,11 +46,20 @@
   // цвет: из одного акцента — светлый и тёмный оттенки, во все переменные темы
   function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
   var BRAND = '#C96442'; // фирменный цвет по умолчанию: всё оранжевое и старое синее приводим к нему
+  // оформление, выбранное пользователем в настройках (поверх цвета сайта): классика, синий, оранжевый, фиолетовый, неон, аврора
+  var SKINS = { classic: null, ocean: '#2B5BD7', amber: '#C96442', violet: '#6D4AFF', neon: '#00C9A7', aurora: '#7B5CFF' };
+  function skinName() { try { var v = localStorage.getItem('ioma_skin') || 'classic'; return SKINS.hasOwnProperty(v) ? v : 'classic'; } catch (e) { return 'classic'; } }
+  function skinClasses() {
+    var n = skinName(), h = document.documentElement;
+    Object.keys(SKINS).forEach(function (k) { h.classList.toggle('skin-' + k, k === n); });
+    if (document.body) { document.body.classList.toggle('skin-dark', n === 'neon'); if (n === 'neon') { document.body.classList.add('manual-dark'); document.body.classList.remove('manual-light'); } }
+  }
   function theme() {
-    var id = 'iomaSiteTheme', st = document.getElementById(id);
-    if (!S.theme || !/^#[0-9a-f]{6}$/i.test(S.theme.accent || '')) { if (st) st.remove(); try { localStorage.removeItem('iomaAccent'); } catch (e) {} recolor(BRAND); return; }
-    try { localStorage.setItem('iomaAccent', S.theme.accent); } catch (e) {}
-    var a = S.theme.accent, l = shade(a, .2), d = shade(a, -.2), dd = shade(a, -.34);
+    var id = 'iomaSiteTheme', st = document.getElementById(id), sk = SKINS[skinName()];
+    var acc = sk || (S.theme && S.theme.accent);
+    if (!/^#[0-9a-f]{6}$/i.test(acc || '')) { if (st) st.remove(); try { localStorage.removeItem('iomaAccent'); } catch (e) {} recolor(BRAND); return; }
+    if (!sk) try { localStorage.setItem('iomaAccent', acc); } catch (e) {}
+    var a = acc, l = shade(a, .2), d = shade(a, -.2), dd = shade(a, -.34);
     var css = ':root,html:root body{--io-acc:' + a + ';--io-acc-d:' + d + ';--ui-o1:' + l + ';--ui-o2:' + a + ';--ui-o3:' + d + ';--c-clay:' + a + ';--c-clayd:' + d + ';--c-claydd:' + dd + ';--c-clayl:' + shade(a, .38) + ';--v-acc:' + d + ';--v-accd:' + dd + ';--v-amber:' + d + ';--v-amberd:' + dd + '}';
     if (!st) { st = document.createElement('style'); st.id = id; document.head.appendChild(st); }
     st.textContent = css;
@@ -83,7 +92,7 @@
         var r = rules[i];
         if (r.cssRules && !r.style) { walk(r.cssRules); continue; }
         if (!r.style) continue;
-        if (r.selectorText && /io-bg|io-toast|hx-tip/.test(r.selectorText)) continue; /* фон-перелив всегда голубой — не перекрашиваем */
+        if (r.selectorText && (/io-bg|io-toast|hx-tip|cxr-map|mz-/.test(r.selectorText) || /^\s*html\s*$/.test(r.selectorText))) continue; /* фон-перелив всегда голубой — не перекрашиваем */
         for (var j = 0; j < r.style.length; j++) {
           var p = r.style[j], v = r.style.getPropertyValue(p); if (!/#|rgb/i.test(v)) continue;
           if (/radial-gradient/i.test(v) && isBrand) continue; /* мягкие фоновые пятна не перекрашиваем */
@@ -104,7 +113,10 @@
   function load() {
     // сразу, до ответа сервера: последний известный цвет (без мигания старой палитры)
     var last = null; try { last = localStorage.getItem('iomaAccent'); } catch (e) {}
+    var srv = window.__IOMA_ACCENT;
+    if (typeof srv === 'string') last = srv || null; // сервер уже прислал цвет вместе со страницей
     recolor(/^#[0-9a-f]{6}$/i.test(last || '') ? last : BRAND);
+    if (srv) { S.theme = { accent: srv }; } skinClasses(); if (srv || SKINS[skinName()]) theme();
     return fetch('/api/site/custom', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
       var had = S.texts.length || S.styles.length; S.texts = (d.texts || []).filter(function (t) { return t && t.find && t.replace; }); S.theme = d.theme || null; S.styles = (d.styles || []).filter(function (x) { return x && x.id && x.css; });
@@ -121,7 +133,8 @@
     document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function (e) { if (e.closest(SKIP.replace('input,', ''))) return; ['placeholder', 'title', 'aria-label'].forEach(function (a) { var v = e.getAttribute(a); if (v && v.indexOf(find) >= 0) n++; }); });
     return n;
   }
-  window.IOMA_SITE = { reload: load, count: count, get state() { return S; } };
+  window.IOMA_SITE = { reload: load, count: count, get state() { return S; },
+    skins: Object.keys(SKINS), skin: function (n) { if (n != null) { try { localStorage.setItem('ioma_skin', SKINS.hasOwnProperty(n) ? n : 'classic'); } catch (e) {} skinClasses(); theme(); } return skinName(); } };
   // без смайликов в интерфейсе: цветные эмодзи убираем из текста страниц (простые знаки ✓ ✕ ✎ → остаются)
   var EMO = /(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?![✓✕✎→←↗↑↓©®™•№])\p{Extended_Pictographic})[️‍]*(?:[\u{1F3FB}-\u{1F3FF}])?\s?/gu;
   var NOEMO = 'textarea,input,script,style,code,pre,[contenteditable],svg';
@@ -136,6 +149,14 @@
     deEmoji(document.body);
     new MutationObserver(function () { clearTimeout(emoT); emoT = setTimeout(function () { deEmoji(document.body); }, 150); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
+  // скрипт подключён в <head> сразу после стилей: перекрашиваем до первой отрисовки, чтобы не мелькал чужой цвет
+  (function early() {
+    var srv = window.__IOMA_ACCENT, last = null; try { last = localStorage.getItem('iomaAccent'); } catch (e) {}
+    if (typeof srv === 'string') last = srv || null;
+    try { skinClasses(); if (srv) S.theme = { accent: srv }; if (srv || SKINS[skinName()]) theme(); else recolor(/^#[0-9a-f]{6}$/i.test(last || '') ? last : BRAND); } catch (e) {}
+    if (skinName() === 'neon') { var un = function () { skinClasses(); document.documentElement.classList.remove('io-pre'); }; if (document.body) un(); else document.addEventListener('DOMContentLoaded', un); }
+    else document.documentElement.classList.remove('io-pre');
+  })();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', emoWatch); else emoWatch();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
 })();

@@ -23,10 +23,10 @@
   }
   function bar() {
     return '<form class="hs" autocomplete="off" aria-label="Расчёт доставки">'
-      + '<label class="hs-f"><span>Откуда</span><input name="f" list="hqFrom" value="Иу" placeholder="Город в Китае"></label>'
-      + '<label class="hs-f"><span>Куда</span><input name="t" list="hqTo" value="Москва" placeholder="Город в России"></label>'
-      + '<label class="hs-f"><span>Вес, кг</span><input name="w" inputmode="decimal" placeholder="500"></label>'
-      + '<label class="hs-f"><span>Объём, м³</span><input name="v" inputmode="decimal" placeholder="2"></label>'
+      + '<label class="hs-f"><span>Откуда</span><input name="f" list="hqFrom" placeholder="Иу, Китай" data-ph="Иу, Китай|Нинбо, Китай|Шанхай, Китай|Шэньчжэнь, Китай|Гуанчжоу, Китай|Циндао, Китай|Сеул, Корея"></label>'
+      + '<label class="hs-f"><span>Куда</span><input name="t" list="hqTo" placeholder="Москва" data-ph="Москва|Санкт-Петербург|Новосибирск|Екатеринбург|Казань|Краснодар|Владивосток"></label>'
+      + '<label class="hs-f"><span>Вес, кг</span><input name="w" inputmode="decimal" placeholder="например, 500" data-ph="например, 500|например, 1 200|например, 8 000|например, 350"></label>'
+      + '<label class="hs-f"><span>Объём, м³</span><input name="v" inputmode="decimal" placeholder="например, 2" data-ph="например, 2|например, 5,5|например, 12|например, 0,8"></label>'
       + '<button type="submit" class="hs-go">Рассчитать</button>'
       + '<datalist id="hqFrom"></datalist><datalist id="hqTo"></datalist></form>'
       + '<p class="hs-note">Ориентир за секунды по всем видам транспорта. Точную ставку подтвердит менеджер.</p>'

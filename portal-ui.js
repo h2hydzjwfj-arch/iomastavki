@@ -26,7 +26,7 @@
   var MY={loginView:1,leadView:1,cabinetView:1,workView:1,accountView:1,resetView:1,quoteView:1,kbView:1,trackView:1,etrnView:1,fitView:1,volumeView:1,terminalView:1,russiaView:1,phoneView:1,propisView:1};
   function openView(id){
     if(id==='cabinetView'&&role==='guest')id='loginView';
-    if(id==='workView'&&role!=='admin')id='loginView';if(id==='accountView'&&role==='guest')id='loginView';
+    if(id==='workView'&&role!=='admin')id='loginView';if((id==='accountView'||id==='hubView'||id==='settingsView')&&role==='guest')id='loginView';
     var t=document.getElementById(id);if(!t)return;
     $$('.view-layer').forEach(function(v){v.classList.remove('open');v.setAttribute('aria-hidden','true')});
     t.classList.add('open');t.setAttribute('aria-hidden','false');document.body.classList.add('view-open');
@@ -322,6 +322,14 @@
     if(id==='loginView'&&rf2&&!rf2.hidden&&rf2.dataset.dirty==='1')return {p:'Кабинет ещё не создан — данные формы пропадут.',saveText:'Создать кабинет',save:function(){rf2.requestSubmit();return new Promise(function(){})}};
     return null}
   document.addEventListener('input',function(e){var f=e.target.closest&&e.target.closest('#v3profForm,#v3regForm');if(f)f.dataset.dirty='1'},true);
+  // «Не сохранять» — осознанный выбор: всё введённое стирается, при возврате форма чистая
+  function discard(id){
+    if(id==='calculatorView'){try{sessionStorage.removeItem(CK)}catch(e){}CF.forEach(function(k){var e=document.getElementById(k);if(e&&e.value){e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}});
+      var r=$('#result');if(r){r.innerHTML='';r.classList.add('hidden')}$$('#calculatorView .suggestions.open').forEach(function(x){x.classList.remove('open')});setTimeout(function(){CF.forEach(function(k){var e=document.getElementById(k);if(e)e.value=''});try{sessionStorage.removeItem(CK)}catch(e){}},60)}
+    if(id==='leadView'){lsSet(DK,null);var f=$('#v3leadForm');if(f)f.reset()}
+    if(id==='accountView'){var pf=$('#v3profForm');if(pf){pf.reset();pf.dataset.dirty=''}}
+    if(id==='loginView'&&rf2){rf2.reset();rf2.dataset.dirty=''}
+  }
   var ask=$('#v3ask'),pending=null,bypass=false;
   function leaving(t){if(!t||!t.closest)return false;if(t.closest('#v3ask'))return false;
     if(t.closest('[data-close-view],.view-close,.pg-back,[data-nav],#logoutButton'))return true;
@@ -333,7 +341,7 @@
   window.addEventListener('keydown',function(e){if(e.key!=='Escape'||!ask)return;if(!ask.hidden){e.stopImmediatePropagation();ask.hidden=true;pending=null;return}var info=dirtyInfo();if(!info)return;e.stopImmediatePropagation();showAsk(info,function(){window.__iomaCloseViews&&window.__iomaCloseViews()})},true);
   ask&&ask.addEventListener('click',function(e){var b=e.target.closest('[data-ask]');if(!b&&(e.target!==ask||window.__iomaDownOn!==ask))return;var a=b?b.dataset.ask:'stay',p=pending;
     if(a==='stay'||!p){ask.hidden=true;pending=null;return}
-    if(a==='leave'){ask.hidden=true;pending=null;if(openId()==='leadView')lsSet(DK,null);p.go();return}
+    if(a==='leave'){ask.hidden=true;pending=null;discard(openId());p.go();return}
     b.disabled=true;p.info.save().then(function(){ask.hidden=true;pending=null;b.disabled=false;setTimeout(p.go,350)}).catch(function(x){b.disabled=false;$('#v3askP').textContent=x.message||'Не удалось сохранить'})});
   // черновик заявки возвращается в форму
   var _pl=prefillLead;prefillLead=function(){_pl();var d=lsGet(DK,null),f=$('#v3leadForm');if(d&&f)Object.keys(d).forEach(function(k){if(f[k]&&!f[k].value&&d[k])f[k].value=d[k]})};
