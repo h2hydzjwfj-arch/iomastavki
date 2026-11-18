@@ -32,6 +32,7 @@ function make({ store, ai, fetchSource, newsItems, log }) {
   async function write(item) {
     const head = splitTitle(item.title);
     let src = ''; try { src = item.link ? await fetchSource(item.link) : ''; } catch {}
+    if (/Before you continue|consent\.google|Прежде чем перейти|cookies? (policy|settings)|enable JavaScript/i.test(String(src || '').slice(0, 3000)) || String(src || '').length < 300) src = ''; // страница согласия Google, а не статья
     const material = `Заголовок: ${head.title}\nИздание: ${head.outlet || item.source || ''}\nДата: ${item.date || ''}\nАнонс: ${String(item.description || '').replace(/<[^>]+>/g, ' ').slice(0, 800)}\n\nТекст страницы (может быть пустым):\n${String(src || '').slice(0, 12000)}`;
     const raw = await ai.run([{ role: 'system', content: PROMPT }, { role: 'user', content: material }], { maxTokens: 2200, timeoutMs: 90000 });
     const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) throw new Error('ИИ не вернул текст');

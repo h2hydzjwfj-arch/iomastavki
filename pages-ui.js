@@ -30,6 +30,43 @@
   }
   function all() { Array.prototype.forEach.call(document.querySelectorAll('.view-layer'), addBack); }
 
+
+  // ---------- сообщения об ошибках: на любой странице, если что-то не получилось ----------
+  var shown = {};
+  function isAdmin() { return /\brole-admin\b/.test(document.body.className); }
+  function toast(text, kind) {
+    text = String(text || '').trim(); if (!text) return;
+    var k = text.slice(0, 120); if (shown[k] && Date.now() - shown[k] < 60000) return; shown[k] = Date.now();
+    var box = document.querySelector('.io-toasts'); if (!box) { box = document.createElement('div'); box.className = 'io-toasts'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
+    while (box.children.length >= 3) box.firstChild.remove();
+    var t = document.createElement('div'); t.className = 'io-toast' + (kind === 'ok' ? ' ok' : '');
+    t.innerHTML = '<div><b></b><span></span></div><button type="button" aria-label="Закрыть">✕</button>';
+    t.querySelector('b').textContent = kind === 'ok' ? 'Готово' : 'Не получилось';
+    t.querySelector('span').textContent = text;
+    t.querySelector('button').onclick = function () { t.remove(); };
+    box.appendChild(t); requestAnimationFrame(function () { t.classList.add('on'); });
+    setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 250); }, kind === 'ok' ? 4000 : 9000);
+  }
+  window.IOMA_TOAST = toast;
+  var QUIET = /\/api\/(session|me|login|logout|reminders\/due|ping|health|presence|track-visit|visit|rates\/recommend|news\/article\/audio)\b/;
+  var HUMAN = { 400: 'Проверьте заполненные поля.', 401: 'Нужно войти в аккаунт.', 403: 'Нет доступа к этому действию.', 404: 'Не найдено.', 408: 'Сервер не ответил вовремя.', 413: 'Файл слишком большой.', 429: 'Слишком много запросов — подождите минуту.', 500: 'Сбой на сервере.', 502: 'Внешний сервис не ответил.', 503: 'Сервис временно недоступен.', 504: 'Сервер не ответил вовремя.' };
+  var of = window.fetch;
+  if (of) window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '', method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    var mine = !/^https?:/i.test(url) || url.indexOf(location.origin) === 0;
+    return of.apply(this, arguments).then(function (r) {
+      if (mine && !r.ok && !QUIET.test(url) && (method !== 'GET' || r.status >= 500)) {
+        r.clone().json().then(function (d) { toast((d && (d.error || d.message)) || HUMAN[r.status] || 'Ошибка ' + r.status); }, function () { toast(HUMAN[r.status] || 'Ошибка ' + r.status); });
+      }
+      return r;
+    }, function (e) {
+      if (mine && !QUIET.test(url) && !(e && e.name === 'AbortError')) toast(navigator.onLine === false ? 'Нет интернета — проверьте подключение.' : 'Нет связи с сервером. Попробуйте ещё раз через минуту.');
+      throw e;
+    });
+  };
+  window.addEventListener('error', function (e) { if (!e || !e.message || /ResizeObserver|Script error/i.test(e.message)) return; toast(isAdmin() ? 'Ошибка на странице: ' + e.message : 'На странице что-то пошло не так. Обновите её; если повторится — напишите нам.'); });
+  window.addEventListener('unhandledrejection', function (e) { var m = e && e.reason && (e.reason.message || String(e.reason)); if (!m || /AbortError|aborted|Failed to fetch|Load failed|NetworkError/i.test(m)) return; toast(isAdmin() ? 'Сбой: ' + m : 'На странице что-то пошло не так. Обновите её; если повторится — напишите нам.'); });
+
   // логотип → главная (в любой момент, из любой страницы)
   document.addEventListener('click', function (e) {
     var br = e.target.closest && e.target.closest('.topbar .brand, [data-nav="home"]');
@@ -71,6 +108,7 @@
   }
   var t = 0; function soon() { clearTimeout(t); t = setTimeout(function () { all(); darken(); }, 160); }
   function start() {
+    if (!document.querySelector('.io-bg')) { var bg = document.createElement('div'); bg.className = 'io-bg'; bg.setAttribute('aria-hidden', 'true'); document.body.insertBefore(bg, document.body.firstChild); } // мягкий фон-перелив
     all(); darken();
     new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (!ms[i].target.closest || !ms[i].target.closest('[data-dk]') || ms[i].type === 'childList') { soon(); return; } })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });

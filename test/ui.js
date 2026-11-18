@@ -60,9 +60,12 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.goto(B + '/kejsy'); await p.waitForSelector('#casesView.open [data-case]'); await p.click('[data-case]'); await p.waitForSelector('.cx-ov .cs-m');
       await shot(p, '03c_case'); await p.click('.cx-ov .cx-x'); await p.goto(B + '/'); await p.waitForFunction(() => /role-/.test(document.body.className));
     });
-    await step('Гость: инструменты только для сотрудников — в меню их нет, по адресу — приглашение войти', async () => {
-      await p.goto(B + '/vlezet'); await p.waitForSelector('#fitView.open .tl-login'); await p.goto(B + '/');
-      if (await p.isVisible('.sg-menu [data-open-view="fitView"]')) throw new Error('гость видит инструменты в меню');
+    await step('Гость: «Объём» и «Влезет ли» открыты, отслеживание — с пояснением про личный кабинет, служебные — приглашение войти', async () => {
+      await p.goto(B + '/vlezet'); await p.waitForSelector('#fitView.open .tl-go:not(.tl-login)');
+      await p.goto(B + '/obem'); await p.waitForSelector('#volumeView.open .tl-big');
+      await p.goto(B + '/otsledit'); await p.waitForSelector('#trackView.open .tl-login'); if (!/личном кабинете/.test(await p.textContent('#trackView'))) throw new Error('нет пояснения про личный кабинет');
+      await p.goto(B + '/propis'); await p.waitForSelector('#propisView.open .tl-login'); await p.goto(B + '/');
+      if (await p.isVisible('.sg-menu [data-open-view="propisView"]')) throw new Error('гость видит служебный инструмент в меню');
     });
     await step('Гость: язык одной кнопкой — весь первый экран на английском', async () => {
       await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="en"]'); await p.waitForFunction(() => /From China to Russia/.test(document.querySelector('.hx-h1').textContent));

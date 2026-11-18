@@ -160,7 +160,7 @@ html body *:not(svg):not(svg *):not(#_):not(#_),html body *::before,html body *:
 html body :is(button,input:not([type=radio]):not([type=checkbox]),select,textarea,.cx-btn,.calculate,.chip,.rb-q,.v3p-status,.tag,a.v3p-zip):not(.rb-btn):not(#_):not(#_):not(#_){border-radius:2px!important}
 html body :is(.rb-btn,.hx-av,.status-dot,.trk-dot,.rb-dot,.rb-typing i,.cx-badge,.live-pill i,input[type=radio],[class*="avatar"],.acct-av,.ac-av,.v3-acc-av,.ss-av):not(#_):not(#_):not(#_){border-radius:50%!important}
 /* движение: никаких прыжков и пульсаций — только быстрая смена цвета и прозрачности */
-html body *:not(.rb-typing i):not(#_),html body *::before,html body *::after{animation:none!important}
+html body *:not(.rb-typing i):not(.io-bg):not(#_),html body *::before,html body *::after{animation:none!important}
 html body *:not(#_){transition-property:color,background-color,border-color,opacity,box-shadow!important;transition-duration:.12s!important;transition-timing-function:linear!important}
 @media (prefers-reduced-motion:reduce){html body *:not(#_){transition:none!important}}
 /* тени — только у всплывающих окон */
@@ -324,3 +324,39 @@ html body .view-layer .pg-h p:not(#_):not(#_){margin:0 0 4px!important;max-width
 html body .view-layer .pg-h:not(#_):not(#_){margin-bottom:16px!important}
 html body .tl-view .pg-shell:not(#_):not(#_):not(#_){padding-top:4px!important;padding-bottom:12px!important}
 html body .tl-view:not(#_):not(#_){padding-bottom:0!important}
+/* сообщения об ошибках и успехе */
+.io-toasts{position:fixed;left:20px;bottom:20px;z-index:2147483600;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 40px))}
+.io-toast{display:flex;gap:12px;align-items:flex-start;background:#fff;color:#111;border:1px solid #D9D9D9;border-left:3px solid #C4314B;padding:12px 12px 12px 14px;font:14px/1.45 'Onest',system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 20px rgba(0,0,0,.14)!important;opacity:0;transition:opacity .2s linear!important}
+.io-toast.on{opacity:1}.io-toast.ok{border-left-color:#107C41}
+.io-toast b{display:block;font-weight:600;margin-bottom:2px}.io-toast span{color:#333;overflow-wrap:anywhere}
+.io-toast button{all:unset;cursor:pointer;color:#666;font-size:14px;line-height:1;padding:2px 4px}
+html body:is(.manual-dark,.night:not(.manual-light)) .io-toast{background:#333336;color:#F1F1F2;border-color:#47474C}
+html body:is(.manual-dark,.night:not(.manual-light)) .io-toast span{color:#D6D6DA}
+@media (max-width:560px){.io-toasts{left:12px;right:12px;bottom:12px;max-width:none}}
+
+/* ===== фон: мягкий «водный» перелив голубого, синего и аквамарина — едва заметный, медленный ===== */
+html{background:#F6F9FC!important}html body:not(#_){background:transparent!important}
+html body .io-bg:not(#_){position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+ background:
+  radial-gradient(38% 42% at 18% 22%, rgba(64,140,255,.16), transparent 70%),
+  radial-gradient(34% 40% at 82% 18%, rgba(40,200,190,.14), transparent 70%),
+  radial-gradient(46% 48% at 70% 82%, rgba(32,85,218,.12), transparent 72%),
+  radial-gradient(40% 44% at 22% 86%, rgba(90,210,230,.13), transparent 70%);
+ animation:ioWater 48s ease-in-out infinite alternate}
+@keyframes ioWater{0%{transform:translate3d(0,0,0) rotate(0deg) scale(1)}50%{transform:translate3d(3%,-2%,0) rotate(8deg) scale(1.06)}100%{transform:translate3d(-3%,2%,0) rotate(-6deg) scale(1.03)}}
+@media (prefers-reduced-motion:reduce){html body .io-bg:not(#_){animation:none!important}}
+html:has(body:is(.manual-dark,.night:not(.manual-light))){background:#151A22!important}
+html body:is(.manual-dark,.night:not(.manual-light)) .io-bg:not(#_):not(#_){background:
+  radial-gradient(38% 42% at 18% 22%, rgba(40,110,255,.20), transparent 70%),
+  radial-gradient(34% 40% at 82% 18%, rgba(20,170,170,.16), transparent 70%),
+  radial-gradient(46% 48% at 70% 82%, rgba(32,85,218,.18), transparent 72%),
+  radial-gradient(40% 44% at 22% 86%, rgba(40,160,200,.14), transparent 70%)}
+/* сквозь фон: шапка — полупрозрачная, главная и страницы — без сплошной заливки; карточки и таблицы остаются белыми */
+html body .topbar:not(#_):not(#_){background:rgba(255,255,255,.78)!important;-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px)}
+html body:is(.manual-dark,.night:not(.manual-light)) .topbar:not(#_):not(#_){background:rgba(24,29,38,.78)!important}
+html body :is(.hx,#homeView,main,.v3-main):not(#_):not(#_):not(#_){background:transparent!important}
+html body .view-layer:not(#_):not(#_){background:rgba(246,249,252,.86)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+html body:is(.manual-dark,.night:not(.manual-light)) .view-layer:not(#_):not(#_){background:rgba(21,26,34,.88)!important}
+html body:is(.manual-dark,.night:not(.manual-light)) :is(.hx,#homeView):not(#_):not(#_):not(#_):not(#_){background:transparent!important}
+html body .hx-steps:not(#_):not(#_){background:#fff}html body:is(.manual-dark,.night:not(.manual-light)) .hx-steps:not(#_):not(#_){background:var(--m-bg,#2A2A2D)}
+html body .tl-view .tl-card:not(#_):not(#_){padding:24px!important}html body .tl-view .tl-note:not(#_){font-size:12.5px;margin-top:8px}

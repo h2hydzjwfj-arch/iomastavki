@@ -108,7 +108,7 @@
     if (isAdmin() && !file && /^(для claude|список для claude|очередь для claude|пожелания)[.!?]?$/i.test(text)) { ta.value = ''; grow(); say(esc(text), 'me'); wishes(); return; }
     say(esc(text || '').replace(/\n/g, '<br>') + (file ? '<span class="rb-fchip">' + CLIP + esc(file.name) + '</span>' : ''), 'me');
     var sent = { text: text, file: file };
-    var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6)));
+    var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6))); fd.append('lang', document.documentElement.lang || 'ru');
     hist.push({ role: 'user', text: text || (file ? 'Файл: ' + file.name : '') });
     ta.value = ''; grow(); var fb = $('.rb-file', panel); fb.hidden = true; fb.innerHTML = ''; file = null;
     var wait = progress(sent.file, isAdmin() && !sent.file);
@@ -129,7 +129,7 @@
   }
   var logistOn = false;
   function logist(sent, wait) {
-    var fd = new FormData(); fd.append('text', sent.text); if (sent.file) fd.append('file', sent.file); fd.append('history', JSON.stringify(hist.slice(-6)));
+    var fd = new FormData(); fd.append('text', sent.text); if (sent.file) fd.append('file', sent.file); fd.append('history', JSON.stringify(hist.slice(-6))); fd.append('lang', document.documentElement.lang || 'ru');
     var cid = ''; try { cid = sessionStorage.getItem('iomaCalc') || ''; } catch (x) {}
     fd.append('calcId', cid);
     api('/api/logist', { method: 'POST', form: fd }).then(function (d) {

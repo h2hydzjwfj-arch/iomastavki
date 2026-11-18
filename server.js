@@ -159,8 +159,15 @@ async function openAIFileUpload(buffer, filename, mimetype, key) {
   const d=await r.json(); if(!r.ok) throw new Error(d?.error?.message||'OpenAI file upload failed');
   return d.id;
 }
-async function extractRatesWithAI({key, text, fileId, filename, note=''}) {
+async function extractRatesWithAI({key, text, fileId, filename, note='', file=null}) {
   const model=process.env.OPENAI_MODEL || 'gpt-5.6-luna';
+  if(!key){ // без OpenAI — любая подключённая нейросеть; файл читаем сами (PDF, Excel, Word, текст), сканы — нейросеть со зрением
+    const P=`Ты извлекаешь ставки международной логистики из КП, прайса, переписки или текста. Верни ТОЛЬКО JSON-массив объектов без markdown. Поля: company, from, to, mode (auto|rail|sea|air|multimodal), container, incoterms, weightKg, volumeM3, rate (число), currency, basis (container|kg|m3|shipment), validFrom, validTo, transitDays, notes. Не выдумывай: только то, что есть в документе. ${note?'Примечание: '+note:''}`;
+    const ft=file?require('./robot').fileText(file):null; const body=String(text||'')+(ft&&ft.text?'\n\n'+ft.text:'');
+    const content=[{type:'input_text',text:P+'\n\n'+body.slice(0,120000)}];
+    if(ft&&!ft.text&&ft.buf) content.push({type:'input_file',filename:ft.name,file_data:'data:'+(ft.mime||'application/octet-stream')+';base64,'+ft.buf.toString('base64')});
+    const parsed=parseJsonLoose(await anyAI([{role:'user',content}],{maxTokens:4000,timeoutMs:120000})); return Array.isArray(parsed)?parsed:[parsed];
+  }
   const prompt=`Ты извлекаешь ставки международной логистики из КП, прайса, переписки или текста. Верни ТОЛЬКО JSON-массив объектов без markdown. Поля каждого объекта: company, from, to, mode, incoterms, distanceKm, basis (weight|volume|container|shipment|unknown), weightKg, volumeM3, rate, currency, minCharge, transitDays, validUntil, notes, source. Не выдумывай отсутствующие данные: ставь null. Если в документе несколько ставок — создай несколько объектов. rate должно быть числом только если цена однозначно указана. mode: air|road|rail|sea|multimodal. ${note?`Дополнительная информация пользователя: ${note}`:''}`;
   const content=[{type:'input_text',text:prompt}];
   if(fileId) content.push({type:'input_file',file_id:fileId});
@@ -276,7 +283,7 @@ app.get('/kb.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'
 app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
 app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
 // Новые модули главной и кабинета: карта-калькулятор, трекинг груза, динамика курса, экскурсия, журнал
-for (const f of ['i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
+for (const f of ['i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
@@ -571,6 +578,8 @@ const newsCache={at:0,items:[]};
 
 const newsItemsCached = async () => (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews();
 // Новости на своих страницах: свой текст + первоисточник (издание, ссылка, дата). Публикует сам раз в 6 часов.
+// перевод всего, что не покрыто словарями (интерфейс и ответы робота) — нейросеть + кэш в базе
+const I18N = require('./i18n-ai').setup(app, { store: portal.store, ai: AI_CHAIN }); require('./hooks').i18n = I18N;
 const NEWS = require('./news-pub').setup(app, { store: portal.store, ai: AI_CHAIN, admin: portal.admin, site: () => SITE_URL, page: require('./seo').page, newsItems: newsItemsCached, fetchSource: u => fetchArticleSource(u) });
 seoPages = require('./seo').setup(app, { site: () => SITE_URL, newsItems: newsItemsCached, posts: () => NEWS.posts() });
 // Самопроверка: ИИ, курсы, новости, загрузка документов, Telegram, почта, страницы — каждый день в Telegram и по команде «проверь сайт»
@@ -580,9 +589,17 @@ app.get('/api/selfcheck', auth, async (req, res) => { try { res.json({ ok: true,
 if (process.env.NODE_ENV !== 'test') setInterval(() => SELF.daily().catch(() => {}), 30 * 60e3).unref();
 app.get('/api/news', async (req,res) => {
   try {
-    const items = (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews();
-    res.json({ok:true, updatedAt:newsCache.at, items});
-  } catch { res.status(502).json({ok:false,error:'news unavailable',items:[]}); }
+    let items = [];
+    try { items = (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews(); } catch {}
+    // свои статьи (текст своими словами + источник) — первыми и со ссылкой на страницу сайта; лента изданий — следом
+    const posts = (typeof NEWS !== 'undefined' && NEWS) ? NEWS.posts() : [];
+    const byLink = new Map(posts.map(p => [p.link, p]));
+    const own = posts.slice(0, 40).map(p => ({ title: p.title, description: p.lead, link: p.link, source: p.outlet, date: p.pubDate || p.createdAt, post: '/novosti/' + p.slug, urgent: false }));
+    const rest = items.filter(x => !byLink.has(x.link));
+    const all = own.concat(rest);
+    if (!all.length) return res.json({ok:true,updatedAt:newsCache.at,items:[],note:'Источники новостей сейчас не ответили — лента обновится автоматически.'});
+    res.json({ok:true, updatedAt:newsCache.at, items: all});
+  } catch { res.status(502).json({ok:false,error:'Лента новостей сейчас недоступна',items:[]}); }
 });
 
 
@@ -618,6 +635,11 @@ async function responsesRequest({key,preferred,input,tools,max_output_tokens=100
   }
   aiBreaker.failure(last);
   return {error:last};
+}
+// Любая подключённая нейросеть (каскад ai-providers), если ключа OpenAI нет или он не ответил. Возвращает текст или бросает ошибку с понятным текстом.
+async function anyAI(messages, o={}){
+  if(!AI_CHAIN.enabled()) throw Object.assign(new Error('Не подключён ни один ИИ-ключ. Добавьте ключ любой нейросети в Render → Environment (см. .env.example).'),{status:503});
+  return String(await AI_CHAIN.run(messages,{maxTokens:o.maxTokens||2500,timeoutMs:o.timeoutMs||90000})||'').replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'').trim();
 }
 function responseText(d){
   let text=typeof d?.output_text==='string'?d.output_text:'';
@@ -737,20 +759,21 @@ app.put('/api/rates', auth, (req,res) => {
 
 app.post('/api/agents/import', auth, async (req,res) => {
   const key=process.env.OPENAI_API_KEY;
-  if(!key) return res.status(503).json({ok:false,error:'AI key not configured'});
+  if(!key && !AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Не подключён ни один ИИ-ключ. Добавьте ключ любой нейросети в Render → Environment.'});
   const text=String(req.body?.text||'').trim();
   if(!text) return res.status(400).json({ok:false,error:'Пустой текст'});
   const system=`Ты извлекаешь данные экспедиторов из текста КП, писем, прайс-листов и контактных листов. Верни ТОЛЬКО валидный JSON-массив объектов без markdown. Поля каждого объекта: company, contact, phone, email, site, modes, transport, notes. modes допускаются только rail, road, air, sea, multimodal. transport — массив строк на языке исходного текста. Не придумывай данные. Если один и тот же человек/компания встречается несколько раз, объедини очевидные дубли. Если данных нет, оставь пустую строку/массив.`;
   try{
-    const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},body:JSON.stringify({model:openAIModel(process.env.OPENAI_MODEL),input:[{role:'system',content:system},{role:'user',content:text.slice(0,140000)}],max_output_tokens:1400})});
-    const d=await r.json(); if(!r.ok)return res.status(r.status).json({ok:false,error:d?.error?.message||'AI request failed'});
-    let raw=d.output_text||''; if(!raw&&Array.isArray(d.output))raw=d.output.flatMap(o=>o.content||[]).map(c=>c.text||'').join('');
-    raw=raw.replace(/^```json\s*/,'').replace(/\s*```$/,'').trim(); const parsed=JSON.parse(raw); const incoming=Array.isArray(parsed)?parsed:[];
+    let raw='';
+    if(key){ const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},body:JSON.stringify({model:openAIModel(process.env.OPENAI_MODEL),input:[{role:'system',content:system},{role:'user',content:text.slice(0,140000)}],max_output_tokens:1400})});
+      const d=await r.json().catch(()=>({})); if(r.ok){ raw=d.output_text||''; if(!raw&&Array.isArray(d.output))raw=d.output.flatMap(o=>o.content||[]).map(c=>c.text||'').join(''); } }
+    if(!raw) raw=await anyAI([{role:'system',content:system},{role:'user',content:text.slice(0,60000)}],{maxTokens:3000});
+    raw=raw.replace(/^```json\s*/,'').replace(/\s*```$/,'').trim(); const parsed=parseJsonLoose(raw); const incoming=Array.isArray(parsed)?parsed:[];
     const file=path.join(DATA_DIR,'agents.json'); let existing=[]; try{existing=JSON.parse(fs.readFileSync(file,'utf8'))}catch{}
     const norm=x=>String(x||'').toLowerCase().replace(/[^a-zа-яё0-9]+/gi,''); const keyOf=x=>[norm(x.company),norm(x.contact),norm(x.email),norm(x.phone)].filter(Boolean).join('|');
     let added=0; for(const a of incoming){if(!a||!String(a.company||'').trim())continue;const rec={company:String(a.company||'').trim(),contact:String(a.contact||'').trim(),phone:String(a.phone||'').trim(),email:String(a.email||'').trim(),site:String(a.site||'').trim(),modes:Array.isArray(a.modes)?a.modes.filter(Boolean):[],transport:Array.isArray(a.transport)?a.transport.filter(Boolean):[],notes:String(a.notes||'').trim()};const k=keyOf(rec);const idx=existing.findIndex(x=>keyOf(x)===k);if(idx>=0){existing[idx]={...existing[idx],...Object.fromEntries(Object.entries(rec).filter(([_,v])=>v!==''&&!(Array.isArray(v)&&!v.length)))}}else{existing.push({id:existing.reduce((m,x)=>Math.max(m,Number(x.id)||0),0)+1,...rec});added++}}
     fs.writeFileSync(file,JSON.stringify(existing,null,2)); res.json({ok:true,added,records:existing.slice(-Math.max(added,1))});
-  }catch(e){res.status(502).json({ok:false,error:e.message||'Не удалось разобрать контакты'})}
+  }catch(e){res.status(e.status||502).json({ok:false,error:e.message||'Не удалось разобрать контакты'})}
 });
 
 app.post('/api/rates/import-local', auth, (req,res) => {
@@ -761,7 +784,9 @@ app.post('/api/rates/import-local', auth, (req,res) => {
 
 app.post('/api/rates/import', upload.single('file'), async (req,res) => {
   const key=process.env.OPENAI_API_KEY;
-  if(!key) return res.status(503).json({ok:false,error:'AI key not configured'});
+  if(!key){ if(!req.file?.buffer && !String(req.body?.text||'').trim()) return res.status(400).json({ok:false,error:'Нужен файл или текст'});
+    try{ const records=await extractRatesWithAI({key:null,text:req.body?.text,file:req.file,note:req.body?.note}); if(!records.filter(Boolean).length) return res.status(422).json({ok:false,error:'В документе не нашлось ставок — проверьте, что это КП или прайс со ценами.'}); const result=mergeRateRecords(records,req.file?.originalname||'manual'); return res.json({ok:true,added:result.added,records:result.db.records.slice(-result.added)}); }
+    catch(e){ return res.status(e.status||502).json({ok:false,error:e.message||'Не удалось обработать ставку'}); } }
   if(!req.file?.buffer && !String(req.body?.text||'').trim()) return res.status(400).json({ok:false,error:'Нужен файл или текст'});
   let fileId=null;
   try {
@@ -772,8 +797,8 @@ app.post('/api/rates/import', upload.single('file'), async (req,res) => {
   } catch(e) { res.status(502).json({ok:false,error:e.message||'Не удалось обработать ставку'}); }
 });
 app.post('/api/rates/import-text', async (req,res) => {
-  const key=process.env.OPENAI_API_KEY;
-  if(!key) return res.status(503).json({ok:false,error:'AI key not configured'});
+  const key=process.env.OPENAI_API_KEY||null;
+  if(!key && !AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Не подключён ни один ИИ-ключ'});
   const text=String(req.body?.text||'').trim(); if(!text) return res.status(400).json({ok:false,error:'Пустой текст'});
   try { const records=await extractRatesWithAI({key,text,note:req.body?.note}); const result=mergeRateRecords(records,'chat-text'); res.json({ok:true,added:result.added,records:result.db.records.slice(-result.added)}); }
   catch(e){res.status(502).json({ok:false,error:e.message||'Не удалось обработать текст'});}

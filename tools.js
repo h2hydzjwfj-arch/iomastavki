@@ -552,7 +552,18 @@
   function mount(id) {
     var v = document.getElementById(id), body = v && $('.tl', v); if (!body) return body;
     // инструменты — для сотрудников компании: гостю и клиенту — только приглашение войти
-    if (!document.body.classList.contains('role-admin')) { body.dataset.ok = ''; body.innerHTML = head('Инструменты', 'Только для сотрудников', 'Эти инструменты доступны сотрудникам iomastavka после входа.') + '<button type="button" class="tl-go tl-login" data-open-view="loginView">Войти</button>'; return null; }
+    // открыты всем: объём груза и «влезет ли»; отслеживание — клиентам в личном кабинете, когда есть груз; остальное — сотрудникам
+    var admin = document.body.classList.contains('role-admin'), client = document.body.classList.contains('role-client');
+    var PUBLIC = { fitView: 1, volumeView: 1 };
+    if (!admin && !PUBLIC[id]) {
+      body.dataset.ok = '';
+      if (id === 'trackView') body.innerHTML = head('Отслеживание', 'Отследить груз', client
+        ? 'Статус груза появится в личном кабинете, как только по вашей заявке начнётся перевозка: мы присвоим грузу номер контейнера или накладной, и вы будете видеть, где он сейчас.'
+        : 'Функция станет доступна в личном кабинете, когда у вас будет сделка: вашему грузу присвоят номер контейнера или накладной, и статус будет виден в кабинете.')
+        + (client ? '<button type="button" class="tl-go" data-open-view="cabinetView">Открыть личный кабинет</button>' : '<button type="button" class="tl-go tl-login" data-open-view="loginView">Войти в личный кабинет</button> <button type="button" class="tl-go tl-ghost" data-open-view="leadView">Оставить заявку</button>');
+      else body.innerHTML = head('Инструменты', 'Только для сотрудников', 'Этот раздел доступен сотрудникам iomastavka после входа.') + '<button type="button" class="tl-go tl-login" data-open-view="loginView">Войти</button>';
+      return null;
+    }
     if (body.dataset.ok) return body; body.dataset.ok = '1';
     try { TOOLS[id](body); } catch (e) { body.innerHTML = '<p class="tl-err">Не удалось открыть инструмент: ' + esc(e.message) + '</p>'; }
     var out = $('.tl-out', body); if (out) { new MutationObserver(function () { fitOut(out); }).observe(out, { childList: true }); setTimeout(function () { fitOut(out); }, 1300); }

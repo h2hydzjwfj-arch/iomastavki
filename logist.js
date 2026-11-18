@@ -448,7 +448,11 @@ function setup(app, ctx) {
       let history = []; try { history = typeof b.history === 'string' ? JSON.parse(b.history) : (b.history || []); } catch {}
       const text = String(b.text || '').slice(0, 4000);
       if (!text && !fs.length) return res.status(400).json({ ok: false, error: 'Напишите сообщение или приложите инвойс' });
-      res.json(await L.message({ req, who, text, files: fs, calcId: String(b.calcId || ''), history }));
+      let out = await L.message({ req, who, text, files: fs, calcId: String(b.calcId || ''), history });
+      // клиент выбрал другой язык сайта — робот отвечает на нём (числа, суммы и коды не меняются)
+      const lang = String(b.lang || ''), I = require('./hooks').i18n;
+      if (I && lang && lang !== 'ru') { try { out = await I.reply(lang, out); } catch {} }
+      res.json(out);
     } catch (e) { res.status(500).json({ ok: false, error: 'Не получилось: ' + String(e.message || e).slice(0, 160) }); }
   });
   return L;

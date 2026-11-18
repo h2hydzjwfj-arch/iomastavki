@@ -220,6 +220,8 @@ function setup(app, ctx) {
   app.get('/api/robot', admin, (req, res) => { const d = db(), c = custom(d); res.json({ ok: true, ai: aiOn(), texts: c.texts, theme: c.theme, styles: c.styles, wishes: (d.settings.devWishes || []).filter(w => w.status !== 'done').length }); });
 
   app.post('/api/robot/parse', admin, upload ? upload.single('file') : (q, r, nx) => nx(), async (req, res) => {
+    { const lang = String((req.body || {}).lang || ''), I = require('./hooks').i18n, json = res.json.bind(res);
+      if (I && lang && lang !== 'ru') res.json = o => { if (o && o.answer) I.reply(lang, o).then(json, () => json(o)); else json(o); return res; }; }
     const text = String((req.body || {}).text || '').slice(0, 20000).trim();
     // выгрузка ставок из CRM (скрипт «ставки-фрахта-ДАТА.json») → сразу в базу ставок
     if (req.file && /\.json$/i.test(Buffer.from(req.file.originalname || '', 'latin1').toString('utf8'))) {
