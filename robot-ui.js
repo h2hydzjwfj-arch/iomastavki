@@ -135,7 +135,8 @@
     api('/api/logist', { method: 'POST', form: fd }).then(function (d) {
       wait.remove();
       if (d.calcId) { try { sessionStorage.setItem('iomaCalc', d.calcId); } catch (x) {} }
-      logistOn = !!(d.buttons && d.buttons.some(function (b) { return !b.href; })) || /уточните:/.test(d.answer || '');
+      if (d.reset) { try { sessionStorage.removeItem('iomaCalc'); } catch (x) {} }
+      logistOn = !d.reset && (!!(d.buttons && d.buttons.some(function (b) { return !b.href; })) || /уточните:/.test(d.answer || ''));
       if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); var m = say(fmt(d.answer)); if (d.buttons && d.buttons.length) m.appendChild(quick(d.buttons)); }
     }).catch(function (e) { wait.remove(); logistOn = false; say('<p class="rb-err">' + esc(e.message) + '</p>'); });
   }

@@ -345,8 +345,30 @@ function make(ctx) {
   function schemeOf(t) { t = String(t || '').trim(); if (t.length > 120) return null; for (const [k, re] of SCHEME_RE) if (re.test(t)) return k; return null; }
   const LOGISTIC = /инвойс|invoice|packing|упаковоч|груз|достав|контейнер|ставк|рассчит|посчитай|сколько стоит|кг\b|м³|м3|из\s+[А-ЯA-Z]|в\s+[А-ЯA-Z]\S+\s*$/i;
 
+  // намерения клиента посреди расчёта: отмена, «передумал», новый файл вместо старого
+  const CANCEL_RE = /^\s*(отмен\S*|стоп|хватит|не надо\S*|не нужно\S*|передумал\S*|cancel|stop)(?=[\s.,!?)]|$)|не\s+(надо|нужно|стоит)\s+(больше\s+)?(счита|рассчит|посчит)|не\s+(считай|считайте|рассчитывай)|больше не (надо|нужно|считай)|передумал|отбой|забудь|не актуально|неактуально/i;
+  const REPLACE_RE = /не тот (файл|документ|инвойс)|другой (файл|инвойс|документ)|обновл\S* (файл|инвойс|документ|версия)|вместо (этого|предыдущ)|замени|новый (файл|инвойс)|по новой|заново|сначала/i;
+  const ADD_RE = /дополн|ещё (один|файл|документ)|упаковочн|packing|к (этому|тому же) (инвойсу|расчёту)/i;
+  function isCancel(t) { t = String(t || '').trim(); return !!t && t.length <= 160 && CANCEL_RE.test(t); }
+  // похоже ли сообщение на ответ на вопрос «уточните …» (город, вес, сумма), а не на новую тему
+  function looksLikeAnswer(t, c) {
+    t = String(t || '').trim(); if (!t) return false;
+    if (/\d/.test(t)) return true;
+    if (t.length <= 60 && /(^|[\s,.;:—-])[А-ЯЁA-Z][а-яёa-z-]{2,}/.test(t) && !/\?\s*$/.test(t)) return true;
+    return /^(в|до|из)\s+\S+/i.test(t) && t.length <= 60;
+  }
+
   async function message({ req, who, text, files, calcId, history }) {
     let c = calcId && find(calcId); if (c && c.uid && who.uid && c.uid !== who.uid) c = null;
+    if (c && c.closed) c = null;
+    // «отмена», «не надо считать», «передумал» — сразу останавливаемся
+    if (!files.length && isCancel(text)) {
+      if (c) { c.closed = true; c.closedAt = new Date().toISOString(); save(c); }
+      return { ok: true, calcId: null, reset: true, answer: 'Хорошо, расчёт остановил. Если передумаете — пришлите инвойс или напишите, что и куда везём. Могу ответить на любой другой вопрос.' };
+    }
+    // прислали новый файл вместо предыдущего — начинаем расчёт заново
+    let replaced = false;
+    if (c && files.length && (REPLACE_RE.test(text || '') || (c.file && !ADD_RE.test(text || '')))) { c.closed = true; save(c); c = null; replaced = true; }
     const hist = (history || []).slice(-6).map(m => (m.role === 'user' ? 'Клиент: ' : 'Робот: ') + String(m.text || m.content || '').slice(0, 600)).join('\n');
     const reply = (o) => Object.assign({ ok: true, calcId: c ? c.id : null }, o);
     if (!files.length && AS.isSmallTalk(text)) { const nm = who.role === 'client' ? String(who.name || '').split(/\s+/)[0] : ''; const t = AS.smallReply(text, nm, who.role !== 'admin'); if (t) return reply({ answer: t + (/помочь\?$/.test(t) ? ' Пришлите инвойс — посчитаю доставку за минуту.' : '') }); }
@@ -378,7 +400,8 @@ function make(ctx) {
     // документы или данные о грузе → разбор
     const CARGO_DATA = /\d[\d\s.,]*\s*(кг|kg|т\b|тонн|м³|м3|cbm|шт|pcs|мест|паллет|¥|юан|\$|usd|cny|€|eur|руб)|посчита|рассчита|смет|инвойс|упаковоч/i;
     const plainQuestion = !files.length && /\?\s*$|^(сколько (идёт|идет|едет|дней|времени)|как |что |почему|какие|какой|какая|можно ли|есть ли|где )/i.test(text || '') && !CARGO_DATA.test(text || '');
-    if (!plainQuestion && (files.length || (text && ((LOGISTIC.test(text) && CARGO_DATA.test(text)) || (c && c.facts && missing(c.facts).length))))) {
+    const pendingAnswer = !!(c && c.facts && missing(c.facts).length && looksLikeAnswer(text, c));
+    if (!plainQuestion && (files.length || (text && ((LOGISTIC.test(text) && CARGO_DATA.test(text)) || pendingAnswer)))) {
       if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: who.role === 'admin' ? 'Не могу прочитать документ: ни один ИИ-ключ сейчас не отвечает. Проверьте ключи в Render (раздел Environment).' : 'Сейчас не могу разобрать документ автоматически. Оставьте телефон — менеджер посчитает вручную.' });
       let facts;
       try { facts = await extract(files, text, hist); } catch (e) { return reply({ answer: 'Не получилось прочитать документ' + (who.role === 'admin' ? ' (' + String(e.message || e).slice(0, 160) + ')' : '') + '. Пришлите инвойс в PDF, Excel или чётким фото.' }); }
@@ -387,8 +410,8 @@ function make(ctx) {
       const fdoc = files.find(x => x.buf || x.raw); if (fdoc && !c.file && (fdoc.size || 0) <= 3 * 1024 * 1024 && fdoc.raw) c.file = { name: fdoc.name, b64: fdoc.raw.toString('base64') };
       save(c);
       const miss = missing(c.facts), rt = route(c.facts);
-      let ans = 'Разобрал:\n' + summary(c.facts);
-      if (miss.length) return reply({ answer: ans + '\n\nЧтобы посчитать, уточните: ' + miss.join(', ') + '.' });
+      let ans = (replaced ? 'Взял новый файл, предыдущий расчёт отменил.\n\n' : '') + 'Разобрал:\n' + summary(c.facts);
+      if (miss.length) return reply({ answer: ans + '\n\nЧтобы посчитать, уточните: ' + miss.join(', ') + '.\nПередумали — напишите «отмена». Не тот файл — просто пришлите нужный.', buttons: [{ label: 'Отменить расчёт', send: 'отмена' }] });
       if (rt.notes.length) ans += '\n\nМаршрут:\n' + rt.notes.map(n => '• ' + n).join('\n');
       return reply({ answer: ans + '\n\n' + SCHEME_Q, buttons: SCHEME_BTNS });
     }
@@ -400,7 +423,8 @@ function make(ctx) {
       + (ctx.context ? '\n\n' + ctx.context(text) : '');
     let a = '';
     try { a = String(await ctx.ai.run([{ role: 'system', content: sys }].concat((history || []).slice(-6).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.text || m.content || '') }))).concat([{ role: 'user', content: text }]), { maxTokens: 900, timeoutMs: 30000, fast: true })).replace(/\*\*/g, '').trim(); } catch {}
-    return reply({ answer: a || 'Пришлите инвойс (и упаковочный лист, если есть) — посчитаю доставку и пришлю КП.' });
+    const pend = c && c.facts && missing(c.facts).length ? '\n\nРасчёт по вашему грузу пока на паузе — когда будет удобно, допишите: ' + missing(c.facts).join(', ') + '. Или «отмена».' : '';
+    return reply({ answer: (a || 'Пришлите инвойс (и упаковочный лист, если есть) — посчитаю доставку и пришлю КП.') + pend });
   }
 
   // Telegram: /start calc_<id> — прислать КП и сообщить администратору
@@ -417,7 +441,7 @@ function make(ctx) {
     }
     lead(c, q, 'Telegram ' + (c.contact || '')).catch(() => {});
   }
-  return { message, tgStart, route, schemeOf, quote, clientRows, merge, missing, summary, letter, kpData, pdfOf, find };
+  return { message, isCancel, looksLikeAnswer, tgStart, route, schemeOf, quote, clientRows, merge, missing, summary, letter, kpData, pdfOf, find };
 }
 
 function setup(app, ctx) {

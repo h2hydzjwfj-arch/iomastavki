@@ -67,3 +67,25 @@ test('КП: обращение «Уважаемый/Уважаемая», вал
   assert.strictEqual(LG.validUntil('air', now), '21.11.2026');
   assert.strictEqual(LG.validUntil('fcl_rail', now), '23.11.2026');
 });
+
+test('диалог: «отмена» и «не надо считать» останавливают расчёт; вопрос не превращается в разбор; новый файл заменяет старый', async () => {
+  const db = { settings: {}, users: [] }; let calls = 0;
+  const L = LG.make({ store: { load: () => db, save: () => {} },
+    ai: { enabled: () => true, run: async (m) => { calls++; const sys = String(m[0].content || ''); if (/ИИ-логист IOMASTAVKA на сайте/.test(sys)) return 'Обычно 20–35 дней.'; return JSON.stringify({ items: [{ name: 'ААА', qty: 9999 }], from: 'Иу', places: 99, gross: 9999 }); } },
+    rates: async () => ({ date: '18.11.2026', rates: { USD: 81.5, CNY: 11.3, EUR: 94 } }), estimate: () => ({ ok: false }), dutyOf: async () => '', botName: async () => '', tg: null });
+  const who = { role: 'guest' };
+  let r = await L.message({ who, text: '', files: [{ name: 'packing.pdf', text: 'PACKING AAA 9999' }], calcId: '', history: [] });
+  assert.match(r.answer, /уточните:/); assert.match(r.answer, /отмена/); const id = r.calcId;
+  for (const t of ['отмена', 'не надо больше считать спасибо', 'Ой, передумал, можно не считать', 'стоп']) {
+    const x = await L.message({ who, text: t, files: [], calcId: id, history: [] });
+    assert.ok(x.reset, t); assert.strictEqual(x.calcId, null); assert.match(x.answer, /остановил/); assert.doesNotMatch(x.answer, /Разобрал/);
+  }
+  r = await L.message({ who, text: '', files: [{ name: 'packing.pdf', text: 'PACKING AAA 9999' }], calcId: '', history: [] });
+  const before = calls;
+  const q = await L.message({ who, text: 'а сколько идёт поезд до Москвы?', files: [], calcId: r.calcId, history: [] });
+  assert.doesNotMatch(q.answer, /Разобрал/); assert.match(q.answer, /20–35 дней/); assert.match(q.answer, /на паузе/); assert.strictEqual(calls, before + 1);
+  const a = await L.message({ who, text: 'в Новосибирск', files: [], calcId: r.calcId, history: [] });
+  assert.match(a.answer, /Разобрал/);
+  const n = await L.message({ who, text: 'ой, не тот файл, вот правильный', files: [{ name: 'invoice2.pdf', text: 'INVOICE AAA 9999' }], calcId: r.calcId, history: [] });
+  assert.match(n.answer, /Взял новый файл/); assert.notStrictEqual(n.calcId, r.calcId);
+});
