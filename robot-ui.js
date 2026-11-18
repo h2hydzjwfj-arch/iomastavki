@@ -179,7 +179,7 @@
     var w = document.createElement('div'); w.className = 'rb-quick';
     btns.forEach(function (b) {
       var el;
-      if (b.href) { el = document.createElement('a'); el.href = b.href; if (/^https?:/.test(b.href)) { el.target = '_blank'; el.rel = 'noopener'; } }
+      if (b.href) { el = document.createElement('a'); el.href = b.href; if (/^https?:/.test(b.href)) { el.target = '_blank'; el.rel = 'noopener'; } if (/\.pdf$/.test(b.href)) el.setAttribute('download', ''); }
       if (b.href === '#cabinet') el.addEventListener('click', function (ev) { ev.preventDefault(); if (window.__v3open) window.__v3open('cabinetView'); if (panel) { panel.hidden = true; btn.classList.remove('on'); } });
       else { el = document.createElement('button'); el.type = 'button'; el.dataset.send = b.send || b.label; }
       el.className = 'rb-q' + (b.href ? ' rb-q-link' : ''); el.textContent = b.label; w.appendChild(el);

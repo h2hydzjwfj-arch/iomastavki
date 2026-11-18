@@ -15,11 +15,20 @@ const SCHEMES = {
   own_customs: { n: 2, title: 'Ваш контракт + таможенное оформление', short: 'логистика и растаможка' },
   turnkey: { n: 3, title: 'Под ключ (наш контракт РФ)', short: 'под ключ' }
 };
-const SCHEME_Q = 'Подскажите, по какой схеме будем работать?\n\n'
-  + '1. Ваш контракт (только логистика): вы сами оплачиваете товар поставщику, от нас нужна только перевозка.\n'
-  + '2. Ваш контракт + таможенное оформление: перевозка и наша помощь с растаможкой на ваш контракт.\n'
-  + '3. Под ключ (наш контракт РФ): мы сами выкупаем и оплачиваем товар поставщику, привозим и растаможиваем груз в России, а вы покупаете его у нас как у российской компании с полным пакетом закрывающих документов (УПД/НДС).';
-const SCHEME_BTNS = [{ label: '1. Ваш контракт', send: 'Схема 1' }, { label: '2. Ваш контракт + таможня', send: 'Схема 2' }, { label: '3. Под ключ', send: 'Схема 3' }];
+const SCHEME_Q = 'По какой схеме будем работать?\n\n'
+  + '1. Ваш контракт — товар вы покупаете и оплачиваете поставщику сами, от нас нужна только доставка.\n'
+  + '2. Ваш контракт + растаможка — товар покупаете сами, от нас доставка и таможенное оформление.\n'
+  + '3. Под ключ (наш контракт) — мы сами выкупим и оплатим товар поставщику, привезём и растаможим. От вас — только оплата нам в рублях, вы получаете товар от российской компании с документами.';
+const SCHEME_BTNS = [
+  { label: '1. Ваш контракт (покупаете сами, от нас — доставка)', send: 'Схема 1' },
+  { label: '2. Ваш контракт + растаможка (покупаете сами, от нас — доставка и таможня)', send: 'Схема 2' },
+  { label: '3. Под ключ (мы выкупим, привезём и растаможим — от вас только оплата)', send: 'Схема 3' }];
+// обязательные уточнения в конце каждого КП (можно заменить в настройках: settings.logist.kpNotes)
+const KP_NOTES = [
+  'Все доп. расходы (ИДК, взвешивание, осмотр, досмотр и т. д.), если возникнут, оплачиваются по факту.',
+  'Возможно изменение стоимости при изменении веса, объёма, условий поставки.',
+  'Перед отправкой ставку необходимо подтвердить.',
+  'Дополнительные расходы (оплачиваются по факту возникновения): досмотр, ИДК, ПРР, хранение, использование контейнера, простои, штрафы (отмена/перенос брони), документальное оформление, индексация тарифа.'];
 
 const EXTRACT = 'Ты — ВЭД-логист. Из документов клиента (инвойс, упаковочный лист, фото) и его сообщения извлеки данные о поставке. '
   + 'Ответь ТОЛЬКО JSON без пояснений:\n'
@@ -62,6 +71,37 @@ function route(f) {
 const fmtNum = n => Number(n || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }).replace(/ /g, ' ');
 const money = (n, c) => (Math.round(Number(n) * 100) / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, ' ') + ' ' + ({ CNY: '¥', USD: '$', EUR: '€', RUB: '₽' }[c] || c);
 const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный груз', lcl_rail: 'ЖД, сборный груз', lcl_sea: 'Море + ЖД, сборный груз', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
+// обращение: «Уважаемый Игорь, здравствуйте!» — по имени из ФИО; у компаний и без имени — «Здравствуйте!»
+const MALE_A = /^(илья|никита|кузьма|фома|лука|савва|данила|гаврила|миша|саша|женя|валера|дима|паша|коля|ваня|вова|сережа|серёжа|лёша|леша|костя|гоша|юра)$/i;
+function firstName(name) {
+  const w = String(name || '').replace(/[«»"]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (!w.length || /^(ооо|ип|ао|пао|зао|оао|llc|ltd|co\.?)$/i.test(w[0]) || w.some(x => /^[A-ZА-ЯЁ]{2,}$/.test(x) && x.length > 3)) return '';
+  if (w.length >= 3 && /(вич|вна|ична|оглы|кызы)$/i.test(w[2])) return w[1] + ' ' + w[2];
+  if (w.length === 2 && /(вич|вна|ична)$/i.test(w[1])) return w[0] + ' ' + w[1];
+  return /^[А-ЯЁA-Z][а-яёa-z-]+$/.test(w[0]) ? w[0] : '';
+}
+function greeting(name) {
+  const n = firstName(name); if (!n) return 'Здравствуйте!';
+  const first = n.split(' ')[0], fem = /[ая]$/i.test(first) && !MALE_A.test(first) || /вна$/i.test(n);
+  return (fem ? 'Уважаемая ' : 'Уважаемый ') + n + ', здравствуйте!';
+}
+const isAir = kind => kind === 'air';
+const ddmmyyyy = d => String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+// валидность: авиа — 3 дня, остальные виды — 5 дней
+function validUntil(kind, now) { const d = new Date(now || Date.now()); d.setDate(d.getDate() + (isAir(kind) ? 3 : 5)); return ddmmyyyy(d); }
+// километраж по маршруту (оценка): авиа — по прямой; ЖД/авто — через Забайкальск и Москву; море — до Владивостока и ЖД
+function routeKm(f, kind, rt) {
+  const C = n => PLACES.coords(n), hv = (a, b) => { if (!a || !b) return null; const R = 6371, t = x => x * Math.PI / 180, dl = t(b.lat - a.lat), dn = t(b.lon - a.lon), h = Math.sin(dl / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const A = C(f.from), Z = C(f.to), M = C('Москва'); if (!A || !Z) return null;
+  const leg = (a, b, k) => { const v = hv(a, b); return v == null ? null : v * k; };
+  let parts;
+  if (isAir(kind)) parts = [leg(A, Z, 1.05)];
+  else if (/sea/.test(kind || '')) parts = [leg(A, C('Владивосток'), 1.35), leg(C('Владивосток'), M, 1.45), rt && rt.domestic ? leg(M, Z, 1.25) : 0];
+  else if (rt && rt.direct) parts = [leg(A, Z, 1.25)];
+  else parts = [leg(A, C('Забайкальск'), 1.25), leg(C('Забайкальск'), M, 1.3), rt && rt.domestic ? leg(M, Z, 1.25) : 0];
+  if (parts.some(x => x == null)) return null;
+  return Math.round(parts.reduce((x, y) => x + y, 0) / 50) * 50;
+}
 const MARKUP_OF = { air: 'air', ltl_auto: 'auto', ftl_auto: 'auto', lcl_rail: 'rail', fcl_rail: 'rail', lcl_sea: 'sea', fcl_sea: 'sea' };
 
 // Из чего складывается цена — для клиента (как в «Калькуляторе ВЭД»): внутренние строки спрятаны внутри доставки
@@ -192,49 +232,101 @@ function make(ctx) {
       guessed: items.some(x => x.guessed), dutyUnknown, missing: k.missing || [], options: opts.slice(0, 4) };
   }
 
-  function quoteText(q, f) {
-    const L = [];
-    L.push('Маршрут: ' + (q.pick ? KIND_RU[q.pick.kind] + (q.pick.days ? ', ' + q.pick.days.join('–') + ' дн.' : '') : 'ставку подтвердит менеджер') + (q.dom ? ' + ' + q.dom.label : ''));
-    for (const n of q.route.notes) L.push('• ' + n);
-    L.push('', 'Смета (' + SCHEMES[q.scheme].title + '):');
-    for (const r of q.rows) L.push(r.label + ' — ' + money(r.amount, q.currency));
-    L.push('Итого: ' + money(q.total, q.currency) + (q.rub && q.currency !== 'RUB' ? ' (≈ ' + money(q.rub, 'RUB') + ' по курсу ЦБ' + (q.rateDate ? ' на ' + q.rateDate : '') + ')' : ''));
-    if (q.scheme === 'own' && q.k.customs && q.k.customs.paymentsRub) L.push('Таможенные платежи при растаможке на ваш контракт — справочно ≈ ' + money(q.k.customs.paymentsRub, 'RUB') + ' (оплачиваете сами).');
+  // что входит в ставку «под ключ» — только то, что действительно посчитано
+  function included(q, f) {
+    const keys = new Set(q.k.lines.map(l => l.key)), inc = [];
+    if (keys.has('invoice')) inc.push('инвойс');
+    if (keys.has('invoice') || keys.has('payment')) inc.push('оплата инвойса поставщику');
+    if (q.k.lines.some(l => /^freight0?$/.test(l.key))) inc.push('фрахт + локальные расходы по Китаю');
+    if (keys.has('customs')) inc.push('таможенные платежи (пошлина и НДС)');
+    if (keys.has('fee')) inc.push('таможенный сбор');
+    if (keys.has('declarant')) inc.push('таможенное оформление');
+    if (keys.has('insurance')) inc.push('страхование груза');
+    if (keys.has('chz')) inc.push('ЧЗ (Честный знак)');
+    if (q.dom) inc.push('доставка по России до места назначения (' + f.to + ')');
+    return inc;
+  }
+  function transit(q) {
+    if (!q.pick || !q.pick.days) return '';
+    const add = q.dom ? Math.max(1, Math.ceil(q.dom.km / 500)) : 0, d = q.pick.days.map(x => x + add);
+    return d[0] === d[d.length - 1] ? d[0] + ' дн.' : d[0] + '–' + d[d.length - 1] + ' дн.';
+  }
+  const notes = () => { const n = (db().settings || {}).logist; return n && Array.isArray(n.kpNotes) && n.kpNotes.length ? n.kpNotes : KP_NOTES; };
+  // КП письмом: обращение → «по вашему запросу» → ставка (маршрут, км, срок) → стоимость → валидность → уточнения
+  function letter(c, q, o) {
+    o = o || {}; const f = c.facts, L = [];
+    const kind = q.pick && q.pick.kind, km = routeKm(f, kind, q.route), valid = validUntil(kind, o.now);
+    L.push(greeting(o.name || c.name), '', 'По вашему запросу:');
+    const goods = (f.items || []).map(x => x.name).filter(Boolean);
+    if (goods.length) L.push('Груз: ' + goods.slice(0, 4).join('; ') + (goods.length > 4 ? ' и ещё ' + (goods.length - 4) + ' поз.' : ''));
+    const w = [f.gross && fmtNum(f.gross) + ' кг', f.volume && fmtNum(f.volume) + ' м³', f.places && fmtNum(f.places) + ' мест'].filter(Boolean);
+    if (w.length) L.push('Вес и габариты: ' + w.join(', '));
+    L.push('Маршрут: ' + [f.incoterms, f.from].filter(Boolean).join(' ') + (f.fromCountry && !String(f.from || '').includes(f.fromCountry) ? ', ' + f.fromCountry : '') + ' — ' + (f.to || ''));
+    if (f.invoiceTotal) L.push('Стоимость товара по инвойсу: ' + money(f.invoiceTotal, q.currency));
+    L.push('Оплата: ' + (q.scheme === 'turnkey' ? 'через наш контракт — поставщику платим мы' : 'напрямую поставщику, по вашему контракту'));
+    L.push('', 'Могу предложить следующую ставку:');
+    L.push('Маршрут: ' + (kind ? KIND_RU[kind] + ', ' : '') + (f.from || '') + (kind && !isAir(kind) && !q.route.direct ? (/sea/.test(kind) ? ' — Владивосток' : ' — Забайкальск') + (q.dom ? ' — Москва' : '') : '') + ' — ' + (f.to || '') + (km ? ' (≈ ' + fmtNum(km) + ' км)' : ''));
+    const tr = transit(q); if (tr) L.push('Транзитное время — ' + tr);
+    for (const n of q.route.notes.slice(0, 2)) L.push('• ' + n);
+    L.push('');
+    if (q.scheme === 'turnkey') {
+      L.push('Стоимость под наш контракт составит — ' + money(q.total, q.currency) + ' (покупка самого товара уже входит в эту стоимость), в ставку включено:');
+      for (const x of included(q, f)) L.push('- ' + x);
+      if ((f.risks || {}).certification) L.push('ДС / СС (декларация или сертификат соответствия) для этого товара нужны — стоимость оформления уточню отдельно.');
+      L.push('Дополнительные расходы (ИДК, взвешивание и т. д.) в ставку не включены, при их возникновении они оплачиваются по факту.');
+    } else {
+      L.push('Стоимость (' + SCHEMES[q.scheme].title.toLowerCase() + '):');
+      for (const r of q.rows) L.push('- ' + r.label + ' — ' + money(r.amount, q.currency));
+      L.push('Итого — ' + money(q.total, q.currency));
+      if (q.scheme === 'own' && q.k.customs && q.k.customs.paymentsRub) L.push('Таможенные платежи при растаможке на ваш контракт — справочно ≈ ' + money(q.k.customs.paymentsRub, 'RUB') + ' (оплачиваете сами).');
+    }
+    if (q.rub && q.currency !== 'RUB') L.push('≈ ' + money(q.rub, 'RUB') + ' по курсу ЦБ РФ' + (q.rateDate ? ' на ' + q.rateDate : '') + '.');
+    L.push('', 'Ставка валидна до ' + valid + ' г. Если срок действия истёк, ставку необходимо обновить.');
     const fine = [];
     if (q.guessed) fine.push('код ТН ВЭД подобран по описанию — окончательно его определит декларант');
     if (q.dutyUnknown) fine.push('по части позиций нет ставки пошлины — пришлите коды ТН ВЭД, пересчитаю');
     if (q.pick && q.pick.source !== 'base') fine.push('ставка доставки — ориентир по рынку, подтвердим у перевозчика');
-    if (q.dom) fine.push('доставка по России — ориентир');
-    if (fine.length) L.push('', 'Расчёт предварительный: ' + fine.join('; ') + '.');
-    return L.join('\n');
+    if (fine.length) L.push('Расчёт предварительный: ' + fine.join('; ') + '.');
+    L.push('', 'Необходимые уточнения по ставкам:'); for (const n of notes()) L.push('*' + n);
+    return { text: L.join('\n'), valid, km, transit: tr };
   }
+  // совместимость: краткий текст (заявка администратору, старые места)
+  function quoteText(q, f) { return letter({ facts: f, name: '' }, q).text; }
 
-  function kpData(c, q) {
-    const f = c.facts;
-    return { client: c.name || '', from: f.from || '', to: f.to || '', cargo: (f.items || []).slice(0, 3).map(x => x.name).filter(Boolean).join(', ').slice(0, 120), weight: f.gross || 0, volume: f.volume || 0, places: f.places || 0,
-      mode: q.pick ? KIND_RU[q.pick.kind] : '', transit: q.pick && q.pick.days ? q.pick.days.join('–') + ' дн.' : '', valid: '5 дней',
+  function kpData(c, q, o) {
+    const f = c.facts, lt = letter(c, q, o), turnkey = q.scheme === 'turnkey', kind = q.pick && q.pick.kind;
+    return { client: c.name || '', greeting: greeting((o && o.name) || c.name), from: [f.incoterms, f.from].filter(Boolean).join(' '), to: f.to || '',
+      cargo: (f.items || []).slice(0, 3).map(x => x.name).filter(Boolean).join(', ').slice(0, 200), weight: f.gross || 0, volume: f.volume || 0, places: f.places ? fmtNum(f.places) + ' мест' : '',
+      transport: kind ? KIND_RU[kind] : '', transit: lt.transit, valid: lt.valid + ' г.', km: lt.km ? '≈ ' + fmtNum(lt.km) + ' км' : '',
+      pay: turnkey ? 'Через наш контракт — поставщику платим мы' : 'Напрямую поставщику, по вашему контракту',
+      title: turnkey ? 'Стоимость под наш контракт (покупка товара уже входит)' : 'Стоимость: ' + SCHEMES[q.scheme].title.toLowerCase(),
       total: q.total, sign: ({ CNY: '¥', USD: '$', EUR: '€', RUB: '₽' }[q.currency] || q.currency), word: q.currency, rub: q.rub, rateDate: q.rateDate,
-      rows: q.rows.map(r => ({ label: r.label, amount: r.amount })), date: new Date().toLocaleDateString('ru-RU'),
-      extra: [SCHEMES[q.scheme].title].concat(q.route.notes).join(' · ').slice(0, 900) };
+      rows: turnkey ? [] : q.rows.map(r => ({ label: r.label, amount: r.amount })), inc: turnkey ? included(q, f) : [],
+      date: new Date().toLocaleDateString('ru-RU'), number: 'IO-' + String(c.id || '').slice(0, 6).toUpperCase(),
+      extra: (turnkey ? 'Дополнительные расходы (ИДК, взвешивание и т. д.) в ставку не включены, при их возникновении они оплачиваются по факту. ' : '') + 'Ставка валидна до ' + lt.valid + ' г. Если срок действия истёк, ставку необходимо обновить.',
+      notes: notes() };
   }
+  function pdfOf(c, q, o) { return require('./kp-pdf').build(kpData(c, q, o)); }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  function kpHtml(q, f) {
-    return '<div class="kp kp-logist"><h3>' + esc((f.from || '') + ' → ' + (f.to || '')) + '</h3><p>' + esc(SCHEMES[q.scheme].title) + (q.pick ? ' · ' + esc(KIND_RU[q.pick.kind]) + (q.pick.days ? ', ' + q.pick.days.join('–') + ' дн.' : '') : '') + '</p><table>'
-      + q.rows.map(r => '<tr><td>' + esc(r.label) + '</td><td>' + esc(money(r.amount, q.currency)) + '</td></tr>').join('')
-      + '<tr><th>Итого</th><th>' + esc(money(q.total, q.currency)) + '</th></tr></table>' + (q.rub ? '<p>≈ ' + esc(money(q.rub, 'RUB')) + ' по курсу ЦБ</p>' : '') + '</div>';
-  }
+  function kpHtml(q, f, text) { return '<div class="kp kp-logist"><pre style="white-space:pre-wrap;font:inherit;margin:0">' + esc(text || quoteText(q, f)) + '</pre></div>'; }
 
-  async function deliver(c, q, u) {
-    const d = db(), data = kpData(c, q);
+  // клиенту: «Мои КП» + Telegram (PDF и текст) + почта (PDF и текст)
+  async function deliver(c, q, u, lt) {
+    const d = db(), data = kpData(c, q, { name: u && u.name });
     const out = { cabinet: false, telegram: false, email: false };
     if (u) {
       if (!Array.isArray(d.clientKps)) d.clientKps = [];
-      d.clientKps.unshift({ id: newId(), dealId: null, uid: u.id, number: 'IO-' + c.id.slice(0, 6).toUpperCase(), title: 'КП: ' + [c.facts.from, c.facts.to].filter(Boolean).join(' → '), createdAt: new Date().toISOString(), by: 'Робот-помощник',
-        total: q.total, currency: q.currency, rub: q.rub, route: [c.facts.from, c.facts.to].filter(Boolean).join(' — '), cargo: data.cargo, valid: '5 дней', html: kpHtml(q, c.facts), text: quoteText(q, c.facts).slice(0, 8000) });
+      d.clientKps.unshift({ id: newId(), dealId: null, uid: u.id, number: data.number, title: 'КП: ' + [c.facts.from, c.facts.to].filter(Boolean).join(' → '), createdAt: new Date().toISOString(), by: 'Робот-помощник',
+        total: q.total, currency: q.currency, rub: q.rub, route: [c.facts.from, c.facts.to].filter(Boolean).join(' — '), cargo: data.cargo, valid: data.valid, html: kpHtml(q, c.facts, lt.text), text: lt.text.slice(0, 8000) });
       d.clientKps = d.clientKps.slice(0, 5000); store.save(d); out.cabinet = true;
-      if (ctx.deliverKp) { try { const s = await ctx.deliverKp(u, data); out.telegram = !!s.telegram; out.email = !!s.email; } catch {} }
+      if (ctx.deliverKp) { try { const s = await ctx.deliverKp(u, data, lt.text); out.telegram = !!s.telegram; out.email = !!s.email; } catch {} }
     }
     return out;
+  }
+  // гость оставил почту — PDF и текст на почту
+  async function mailGuest(c, q, lt) {
+    if (!c.email || !ctx.sendMail) return false;
+    try { const pdf = pdfOf(c, q); return !!(await ctx.sendMail(c.email, 'Коммерческое предложение IOMASTAVKA ' + kpData(c, q).number, lt.text + '\n\nIOMASTAVKA', [{ filename: pdf.name, content: pdf.buffer }])); } catch { return false; }
   }
   async function lead(c, q, via) {
     if (!ctx.tg || !ctx.tg.ready || !ctx.tg.ready() || !process.env.TELEGRAM_CHAT_ID) return;
@@ -255,22 +347,30 @@ function make(ctx) {
     const hist = (history || []).slice(-6).map(m => (m.role === 'user' ? 'Клиент: ' : 'Робот: ') + String(m.text || m.content || '').slice(0, 600)).join('\n');
     const reply = (o) => Object.assign({ ok: true, calcId: c ? c.id : null }, o);
     if (!files.length && AS.isSmallTalk(text)) { const nm = who.role === 'client' ? String(who.name || '').split(/\s+/)[0] : ''; const t = AS.smallReply(text, nm, who.role !== 'admin'); if (t) return reply({ answer: t + (/помочь\?$/.test(t) ? ' Пришлите инвойс — посчитаю доставку за минуту.' : '') }); }
-    // выбор схемы
+    // гость оставил почту — запомним и, если КП уже готово, отправим
+    const em = String(text || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+    if (c && em && !files.length) {
+      c.email = em[0].toLowerCase(); save(c);
+      if (c.quote) { let q = null; try { q = await quote(c, c.scheme); } catch {} if (q) { const lt = letter(c, q); const ok = await mailGuest(c, q, lt); return reply({ answer: ok ? 'Отправил КП на ' + c.email + ' — PDF и текст.' : 'Почту записал. Отправить письмо сейчас не получилось — менеджер пришлёт КП вручную.', buttons: [{ label: 'Скачать КП (PDF)', href: '/api/logist/kp/' + c.id + '.pdf' }] }); } }
+    }
+    // выбор схемы → КП: текст здесь + PDF; клиенту — в кабинет, Telegram и на почту; гостю — Telegram или почта
     const sch = schemeOf(text);
     if (c && c.facts && sch && !files.length && !missing(c.facts).length) {
       let q; try { q = await quote(c, sch); } catch (e) { return reply({ answer: 'Не получилось посчитать: ' + e.message + '. Менеджер свяжется с вами.' }); }
+      const u = who.role === 'client' ? (db().users || []).find(x => x.id === who.uid) : null;
+      if (u) c.name = c.name || u.name || u.company || '';
       c.scheme = sch; c.quote = { total: q.total, currency: q.currency, rub: q.rub, rows: q.rows, scheme: sch, kind: q.pick && q.pick.kind }; c.quotedAt = new Date().toISOString(); save(c);
-      const body = quoteText(q, c.facts);
-      if (who.role === 'client') {
-        const u = (db().users || []).find(x => x.id === who.uid); c.name = c.name || (u && (u.company || u.name)) || ''; save(c);
-        const s = await deliver(c, q, u); lead(c, q, 'клиент на сайте').catch(() => {});
-        return reply({ answer: body + '\n\nКП сохранено в личном кабинете («Мои КП»)' + (s.telegram ? ' и отправлено в Telegram' : '') + (s.email ? (s.telegram ? ' и' : ' и отправлено') + ' на почту' : '') + '.', buttons: [{ label: 'Открыть «Мои КП»', href: '#cabinet' }] });
+      const lt = letter(c, q, { name: u && u.name }), pdfBtn = { label: 'Скачать КП (PDF)', href: '/api/logist/kp/' + c.id + '.pdf' };
+      if (u) {
+        const s = await deliver(c, q, u, lt); lead(c, q, 'клиент на сайте').catch(() => {});
+        const where = ['в личном кабинете («Мои КП»)', s.telegram && 'в Telegram', s.email && 'на почту ' + u.email].filter(Boolean);
+        return reply({ answer: lt.text + '\n\nКП (PDF и текст) — ' + where.join(', ') + '.' + (!s.telegram ? ' Чтобы получать КП в Telegram, привяжите его в личном кабинете.' : ''), buttons: [pdfBtn, { label: 'Открыть «Мои КП»', href: '#cabinet' }] });
       }
-      const bot = await ctx.botName();
       lead(c, q, who.role === 'admin' ? 'проверка администратором' : 'гость на сайте').catch(() => {});
-      if (!bot) return reply({ answer: body + '\n\nОставьте телефон или Telegram — менеджер пришлёт КП файлом.' });
-      return reply({ answer: 'Я уже подобрал для вас оптимальный маршрут, рассчитал стоимость и сформировал коммерческое предложение.\n\n' + body + '\n\nЧтобы мгновенно получить готовое КП с расчётом, перейдите в наш Telegram-бот — он сразу пришлёт документ.',
-        buttons: [{ label: 'Получить КП в Telegram', href: 'https://t.me/' + bot + '?start=calc_' + c.id }] });
+      const btns = [pdfBtn]; const bot = await ctx.botName(); if (bot && who.role !== 'admin') btns.push({ label: 'Получить КП в Telegram', href: 'https://t.me/' + bot + '?start=calc_' + c.id });
+      let tail = '';
+      if (who.role !== 'admin') { if (c.email) tail = (await mailGuest(c, q, lt)) ? '\n\nКП отправлено на ' + c.email + '.' : ''; else tail = '\n\nОтправлю КП в Telegram (кнопка ниже) или на почту — просто напишите адрес.'; }
+      return reply({ answer: lt.text + tail, buttons: btns });
     }
     // документы или данные о грузе → разбор
     if (files.length || (text && (LOGISTIC.test(text) || (c && c.facts && missing(c.facts).length)))) {
@@ -304,15 +404,15 @@ function make(ctx) {
     if (!c || !c.quote) { await ctx.tg.send(chat, 'Расчёт не найден или устарел. Пришлите инвойс сюда или на сайте — посчитаю заново.'); return; }
     c.tgChat = chat; c.contact = (from.username ? '@' + from.username : '') + (from.first_name ? ' ' + from.first_name : ''); c.name = c.name || from.first_name || ''; save(c);
     let q; try { q = await quote(c, c.scheme || c.quote.scheme); } catch { q = null; }
-    const data = q ? kpData(c, q) : null;
-    if (data) {
-      try { const pdf = require('./kp-pdf').build(data); await ctx.tg.sendDocument(chat, pdf.buffer, pdf.name, 'Коммерческое предложение IOMASTAVKA'); }
-      catch { await ctx.tg.send(chat, quoteText(q, c.facts)); }
-      await ctx.tg.send(chat, 'Готово! Вопросы по расчёту — пишите сюда, менеджер на связи. Чтобы видеть грузы и КП в личном кабинете — зарегистрируйтесь на сайте.');
+    if (q) {
+      const lt = letter(c, q, { name: from.first_name && ((from.first_name || '') + (from.last_name ? ' ' + from.last_name : '')) });
+      try { const pdf = pdfOf(c, q, { name: from.first_name }); await ctx.tg.sendDocument(chat, pdf.buffer, pdf.name, 'Коммерческое предложение IOMASTAVKA'); } catch {}
+      for (let i = 0; i < lt.text.length; i += 3900) await ctx.tg.send(chat, lt.text.slice(i, i + 3900));
+      await ctx.tg.send(chat, 'Вопросы по расчёту — пишите сюда, менеджер на связи.');
     }
     lead(c, q, 'Telegram ' + (c.contact || '')).catch(() => {});
   }
-  return { message, tgStart, route, schemeOf, quote, clientRows, merge, missing, summary };
+  return { message, tgStart, route, schemeOf, quote, clientRows, merge, missing, summary, letter, kpData, pdfOf, find };
 }
 
 function setup(app, ctx) {
@@ -326,6 +426,16 @@ function setup(app, ctx) {
     next();
   };
   const files = ctx.upload ? ctx.upload.array('file', 3) : (q, r, n) => n();
+  // КП файлом: ссылку знает только тот, кому её выдали (номер расчёта случайный); клиент — только свои, администратор — все
+  app.get('/api/logist/kp/:id.pdf', async (req, res) => {
+    const who = ctx.roleOf(req), c = L.find(String(req.params.id || ''));
+    if (!c || !c.quote || (c.uid && who.role !== 'admin' && c.uid !== who.uid)) return res.status(404).json({ ok: false, error: 'КП не найдено' });
+    try {
+      const q = await L.quote(c, c.scheme || c.quote.scheme), u = c.uid ? (ctx.store.load().users || []).find(x => x.id === c.uid) : null;
+      const pdf = L.pdfOf(c, q, { name: u && u.name });
+      res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(pdf.name)); res.send(pdf.buffer);
+    } catch (e) { res.status(500).json({ ok: false, error: 'Не получилось собрать PDF: ' + String(e.message || e).slice(0, 120) }); }
+  });
   app.post('/api/logist', limit, files, async (req, res) => {
     try {
       const who = ctx.roleOf(req), b = req.body || {};
@@ -339,4 +449,4 @@ function setup(app, ctx) {
   return L;
 }
 
-module.exports = { make, setup, route, clientRows, SCHEMES };
+module.exports = { make, setup, route, clientRows, SCHEMES, greeting, validUntil, routeKm };

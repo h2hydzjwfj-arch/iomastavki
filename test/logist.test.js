@@ -29,10 +29,41 @@ test('диалог: инвойс → вопрос о схеме с кнопка�
     dutyOf: async () => '10%', botName: async () => 'iomastavka_bot', tg: null });
   const who = { role: 'guest' };
   let r = await L.message({ who, text: 'посчитайте доставку', files: [{ name: 'invoice.pdf', text: 'INVOICE AAA 9999' }], calcId: '', history: [] });
-  assert.match(r.answer, /Разобрал/); assert.match(r.answer, /по какой схеме/); assert.strictEqual(r.buttons.length, 3);
-  r = await L.message({ who, text: 'Схема 2', files: [], calcId: r.calcId, history: [] });
-  assert.match(r.answer, /Смета \(Ваш контракт \+ таможенное оформление\)/);
-  assert.match(r.answer, /Таможенные платежи: пошлина и НДС/);
+  assert.match(r.answer, /Разобрал/); assert.match(r.answer, /По какой схеме/); assert.strictEqual(r.buttons.length, 3);
+  assert.match(r.buttons[2].label, /мы выкупим, привезём и растаможим/);
+  const id = r.calcId;
+  r = await L.message({ who, text: 'Схема 2', files: [], calcId: id, history: [] });
+  assert.match(r.answer, /^Здравствуйте!/);
+  assert.match(r.answer, /По вашему запросу:/); assert.match(r.answer, /Вес и габариты: 780 кг, 3,2 м³, 6 мест/);
+  assert.match(r.answer, /Могу предложить следующую ставку:/); assert.match(r.answer, /≈ [\d ]+ км/); assert.match(r.answer, /Транзитное время — 20–35 дн\./);
+  assert.match(r.answer, /Таможенные платежи: пошлина и НДС/); assert.match(r.answer, /Итого — /);
+  assert.match(r.answer, /Ставка валидна до \d\d\.\d\d\.\d{4} г\. Если срок действия истёк, ставку необходимо обновить/);
+  assert.match(r.answer, /Необходимые уточнения по ставкам:\n\*Все доп\. расходы/);
   assert.doesNotMatch(r.answer, /Маржа|На налоги|Наценка/);
-  assert.match(r.buttons[0].href, /^https:\/\/t\.me\/iomastavka_bot\?start=calc_[a-z0-9]+$/);
+  assert.match(r.buttons[0].href, /^\/api\/logist\/kp\/[a-z0-9]+\.pdf$/);
+  assert.match(r.buttons[1].href, /^https:\/\/t\.me\/iomastavka_bot\?start=calc_[a-z0-9]+$/);
+  // под ключ: только итог и что входит, без разбивки
+  r = await L.message({ who, text: 'Схема 3', files: [], calcId: id, history: [] });
+  assert.match(r.answer, /Стоимость под наш контракт составит — .+ \(покупка самого товара уже входит в эту стоимость\), в ставку включено:/);
+  assert.match(r.answer, /- фрахт \+ локальные расходы по Китаю/);
+  assert.doesNotMatch(r.answer, /Итого — /);
+  // PDF собирается
+  const pdf = L.pdfOf(L.find(id), await L.quote(L.find(id), 'turnkey'), { name: 'Петров Игорь Сергеевич' });
+  assert.ok(pdf.buffer.slice(0, 5).toString() === '%PDF-');
+});
+
+test('обращение по имени', () => {
+  const L = LG.make({ store: { load: () => ({ settings: {} }), save: () => {} } });
+  assert.ok(typeof L.letter === 'function');
+});
+test('КП: обращение «Уважаемый/Уважаемая», валидность авиа 3 дня, остальное 5', () => {
+  assert.strictEqual(LG.greeting('Петров Игорь Сергеевич'), 'Уважаемый Игорь Сергеевич, здравствуйте!');
+  assert.strictEqual(LG.greeting('Игорь'), 'Уважаемый Игорь, здравствуйте!');
+  assert.strictEqual(LG.greeting('Анна Смирнова'), 'Уважаемая Анна, здравствуйте!');
+  assert.strictEqual(LG.greeting('Никита'), 'Уважаемый Никита, здравствуйте!');
+  assert.strictEqual(LG.greeting('ООО «ААА»'), 'Здравствуйте!');
+  assert.strictEqual(LG.greeting(''), 'Здравствуйте!');
+  const now = new Date(2026, 10, 18);
+  assert.strictEqual(LG.validUntil('air', now), '21.11.2026');
+  assert.strictEqual(LG.validUntil('fcl_rail', now), '23.11.2026');
 });

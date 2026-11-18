@@ -415,7 +415,7 @@ function setup(app, opts) {
   // ИИ-логист для клиентов и гостей: инвойс → маршрут → схема → смета → КП (кабинет, Telegram) + заявка администратору
   let botUser = process.env.TELEGRAM_BOT_USERNAME || '';
   const botName = async () => { if (botUser) return botUser.replace(/^@/, ''); try { const r = tg.ready() ? await tg.api('getMe', {}) : null; botUser = (r && r.result && r.result.username) || ''; } catch {} return botUser; };
-  const LOGIST = require('./logist').setup(app, { store, upload, roleOf, tg, botName, deliverKp, ai: opts.ai, rates: opts.rates || (async () => null),
+  const LOGIST = require('./logist').setup(app, { store, upload, roleOf, tg, botName, deliverKp, sendMail: async (to, subj, text, att) => { if (!mail.enabled()) return false; await mail.send(to, subj, text, att); return true; }, ai: opts.ai, rates: opts.rates || (async () => null),
     fileText: require('./robot').fileText, estimate: (b, usd) => runEstimate(b, usd),
     dutyOf: async code => { const info = await TNV.fetchTnved(code, tnvedDeps.get); return info && info.duty && info.duty.text; },
     context: t => require('./knowledge').make(store).context(t, { admin: false }) });
@@ -436,13 +436,13 @@ function setup(app, opts) {
     return h ? verifyHash(pw, h) : envCheck(pw);
   }
   // КП клиенту файлом: Telegram (если подключён) и почта (если настроена и указана), кабинет — всегда
-  async function deliverKp(u, data) {
+  async function deliverKp(u, data, text) {
     const out = { telegram: false, email: false, name: '', tgLinked: !!(u && u.tgChatId), hasEmail: !!(u && u.email), mailOn: mail.enabled() };
     let pdf; try { pdf = require('./kp-pdf').build(data); } catch (e) { out.error = e.message; return out; }
     out.name = pdf.name;
     const D = pdf.data, line = 'Коммерческое предложение от IOMASTAVKA' + (D.from || D.to ? ': ' + [D.from, D.to].filter(Boolean).join(' — ') : '') + ', от ' + (D.date || '') + '. Итог — ' + Math.round(D.total).toLocaleString('ru-RU') + ' ' + (D.sign || D.word) + '.';
-    if (u && u.tgChatId && tg.ready()) { try { await tg.sendDocument(u.tgChatId, pdf.buffer, pdf.name, line + '\nТакже оно есть в вашем личном кабинете.'); out.telegram = true; } catch (e) { out.tgError = String(e.message || e).slice(0, 120); } }
-    if (u && u.email && mail.enabled()) { try { await mail.send(u.email, pdf.name.replace(/\.pdf$/, ''), line + '\n\nКП во вложении, а также в вашем личном кабинете: ' + SITE0 + '/kabinet\n\nIOMASTAVKA', [{ filename: pdf.name, content: pdf.buffer }]); out.email = true; } catch (e) { out.mailError = String(e.message || e).slice(0, 120); } }
+    if (u && u.tgChatId && tg.ready()) { try { await tg.sendDocument(u.tgChatId, pdf.buffer, pdf.name, line + '\nТакже оно есть в вашем личном кабинете.'); if (text) for (let i = 0; i < text.length; i += 3900) await tg.send(u.tgChatId, text.slice(i, i + 3900)); out.telegram = true; } catch (e) { out.tgError = String(e.message || e).slice(0, 120); } }
+    if (u && u.email && mail.enabled()) { try { await mail.send(u.email, pdf.name.replace(/\.pdf$/, ''), (text ? text + '\n\n' : line + '\n\n') + 'КП во вложении (PDF), а также в вашем личном кабинете: ' + SITE0 + '/kabinet\n\nIOMASTAVKA', [{ filename: pdf.name, content: pdf.buffer }]); out.email = true; } catch (e) { out.mailError = String(e.message || e).slice(0, 120); } }
     return out;
   }
   async function tellUser(u, subject, text) {

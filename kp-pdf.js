@@ -6,9 +6,9 @@ const { PDF } = require('./pdf');
 
 let FONTS = null;
 const fonts = () => FONTS || (FONTS = { r: fs.readFileSync(path.join(__dirname, 'fonts', 'DejaVuSans.ttf')), b: fs.readFileSync(path.join(__dirname, 'fonts', 'DejaVuSans-Bold.ttf')) });
-const ACC = '#C96442', INK = '#1a1a1a', MUT = '#6b6b6b', LINE = '#e6e1dc', SOFT = '#fbf3ef';
+const ACC = '#C96442', INK = '#1a1a1a', MUT = '#6b6b6b', LINE = '#e3e3e3', SOFT = '#f4f4f4';
 const s = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 300);
-const money = v => Math.round(Number(v) || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
+const money = v => { const n = Math.round((Number(v) || 0) * 100) / 100; return n.toLocaleString('ru-RU', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, ' '); };
 
 // данные КП от браузера → только нужные поля
 function clean(d) {
@@ -23,7 +23,8 @@ function clean(d) {
     rub: d.rub == null || d.rub === '' ? null : Number(d.rub) || null, rateDate: s(d.rateDate, 20), bank: !!d.bank, rows,
     inc: (Array.isArray(d.inc) ? d.inc : []).slice(0, 20).map(t => s(t, 160)).filter(Boolean),
     customsAside: d.customsAside && typeof d.customsAside === 'object' ? { dutyRub: Number(d.customsAside.dutyRub) || 0, vatRub: Number(d.customsAside.vatRub) || 0, feeRub: Number(d.customsAside.feeRub) || 0 } : null,
-    extra: s(d.extra, 600), manager: s(d.manager, 60) || 'Роман', phone: s(d.phone, 40) || '+7 953 550-56-54',
+    extra: s(d.extra, 600), greeting: s(d.greeting, 120), km: s(d.km, 30),
+    notes: (Array.isArray(d.notes) ? d.notes : []).slice(0, 8).map(t => s(t, 400)).filter(Boolean), manager: s(d.manager, 60) || 'Роман', phone: s(d.phone, 40) || '+7 953 550-56-54',
   };
 }
 
@@ -44,7 +45,8 @@ function build(raw) {
   p.text(RT, y - 2, 'Коммерческое предложение', { font: B, size: 12, align: 'right', color: INK });
   p.text(RT, y + 14, [D.number ? '№ ' + D.number : '', 'от ' + (D.date || '')].filter(Boolean).join(' · '), { font: R, size: 9.5, align: 'right', color: MUT });
   y += 34; p.line(L, y, RT, y, { color: LINE }); y += 26;
-  if (D.client) { p.text(L, y, 'Для: ' + D.client, { font: R, size: 10, color: MUT }); y += 20; }
+  if (D.greeting) { p.text(L, y, D.greeting, { font: B, size: 11.5, color: INK }); y += 18; y += p.para(L, y, 'По вашему запросу могу предложить следующую ставку.', { font: R, size: 10, color: INK, width: W }) + 12; }
+  else if (D.client) { p.text(L, y, 'Для: ' + D.client, { font: R, size: 10, color: MUT }); y += 20; }
   // итог
   p.text(L, y, D.title, { font: R, size: 10, color: MUT }); y += 30;
   const tw = p.text(L, y, money(D.total), { font: B, size: 30, color: INK });
@@ -62,7 +64,7 @@ function build(raw) {
   }
   // параметры
   const cells = [['Груз', D.cargo], ['Вес брутто', D.weight ? money(D.weight) + ' кг' : ''], ['Объём', D.volume ? String(Math.round(D.volume * 100) / 100).replace('.', ',') + ' м³' : ''], ['Места и габариты', D.places],
-    ['Транспорт', D.transport], ['Срок доставки', D.transit], ['Предложение действует до', D.valid], ['Поставщик', D.supplier], ['Оплата поставщику', D.pay]].filter(c => c[1]);
+    ['Транспорт', D.transport], ['Расстояние по маршруту', D.km], ['Транзитное время', D.transit], ['Ставка валидна до', D.valid], ['Поставщик', D.supplier], ['Оплата поставщику', D.pay]].filter(c => c[1]);
   const cw = (W - 16) / 2;
   for (let i = 0; i < cells.length; i += 2) {
     const pair = cells.slice(i, i + 2), hs = pair.map(c => p.wrap(c[1], B, 10.5, cw).length * 14 + 18), h = Math.max(...hs);
@@ -82,6 +84,10 @@ function build(raw) {
   }
   if (D.customsAside) { const c = D.customsAside, t = 'Таможенные платежи оплачиваются отдельно (справочно): пошлина ' + money(c.dutyRub) + ' ₽, НДС ' + money(c.vatRub) + ' ₽' + (c.feeRub ? ', сбор ' + money(c.feeRub) + ' ₽' : '') + '.'; need(40); y += p.para(L, y + 10, t, { font: R, size: 9.5, color: MUT, width: W }) + 8; }
   if (D.extra) { need(60); y += p.para(L, y + 10, D.extra, { font: R, size: 8.5, color: MUT, width: W, lh: 12 }) + 10; }
+  if (D.notes.length) {
+    need(30 + D.notes.length * 26); y += 6; p.text(L, y, 'Необходимые уточнения по ставкам', { font: B, size: 10.5, color: INK }); y += 8;
+    D.notes.forEach(t => { need(28); y += p.para(L, y + 10, '* ' + t, { font: R, size: 9, color: INK, width: W, lh: 12.5 }) + 2; }); y += 6;
+  }
   // подпись и подвал
   need(70); y += 16;
   p.text(L, y, 'Логист', { font: R, size: 9, color: MUT }); p.line(L + 44, y + 2, L + 180, y + 2, { color: '#bbbbbb' }); p.text(L + 188, y, D.manager, { font: B, size: 10, color: INK });
