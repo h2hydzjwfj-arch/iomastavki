@@ -1,0 +1,711 @@
+[
+ {
+  "id": 1,
+  "company": "ААА 1",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa1@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 2,
+  "company": "ААА 2",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa2@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 3,
+  "company": "ААА 3",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa3@example.test",
+  "site": "",
+  "modes": [
+   "air"
+  ],
+  "transport": [
+   "Авиа"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 4,
+  "company": "ААА 4",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa4@example.test",
+  "site": "",
+  "modes": [
+   "air"
+  ],
+  "transport": [
+   "Авиа"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 5,
+  "company": "ААА 5",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa5@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 6,
+  "company": "ААА 6",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa6@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 7,
+  "company": "ААА 7",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa7@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 8,
+  "company": "ААА 8",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa8@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "air",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Авиа",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 9,
+  "company": "ААА 9",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa9@example.test",
+  "site": "",
+  "modes": [
+   "air"
+  ],
+  "transport": [
+   "Авиа"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 10,
+  "company": "ААА 10",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa10@example.test",
+  "site": "",
+  "modes": [
+   "air"
+  ],
+  "transport": [
+   "Авиа"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 11,
+  "company": "ААА 11",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa11@example.test",
+  "site": "",
+  "modes": [
+   "air"
+  ],
+  "transport": [
+   "Авиа"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 12,
+  "company": "ААА 12",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa12@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 13,
+  "company": "ААА 13",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa13@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 14,
+  "company": "ААА 14",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa14@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 15,
+  "company": "ААА 15",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa15@example.test",
+  "site": "",
+  "modes": [
+   "road"
+  ],
+  "transport": [
+   "Авто"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 16,
+  "company": "ААА 16",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa16@example.test",
+  "site": "",
+  "modes": [
+   "sea"
+  ],
+  "transport": [
+   "Море"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 17,
+  "company": "ААА 17",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa17@example.test",
+  "site": "",
+  "modes": [
+   "road"
+  ],
+  "transport": [
+   "Авто"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 18,
+  "company": "ААА 18",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa18@example.test",
+  "site": "",
+  "modes": [
+   "air"
+  ],
+  "transport": [
+   "Авиа"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 19,
+  "company": "ААА 19",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa19@example.test",
+  "site": "",
+  "modes": [
+   "air"
+  ],
+  "transport": [
+   "Авиа"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 20,
+  "company": "ААА 20",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa20@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 21,
+  "company": "ААА 21",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa21@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 22,
+  "company": "ААА 22",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa22@example.test",
+  "site": "",
+  "modes": [
+   "rail"
+  ],
+  "transport": [
+   "Прямое Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 23,
+  "company": "ААА 23",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa23@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 24,
+  "company": "ААА 24",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa24@example.test",
+  "site": "",
+  "modes": [
+   "air"
+  ],
+  "transport": [
+   "Авиа"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 25,
+  "company": "ААА 25",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa25@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 26,
+  "company": "ААА 26",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa26@example.test",
+  "site": "",
+  "modes": [
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 27,
+  "company": "ААА 27",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa27@example.test",
+  "site": "",
+  "modes": [
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 28,
+  "company": "ААА 28",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa28@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 29,
+  "company": "ААА 29",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa29@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 30,
+  "company": "ААА 30",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa30@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Авто",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 31,
+  "company": "ААА 31",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa31@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Прямое Ж/Д",
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 32,
+  "company": "ААА 32",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa32@example.test",
+  "site": "",
+  "modes": [
+   "sea",
+   "multimodal"
+  ],
+  "transport": [
+   "Море",
+   "Море + Ж/Д"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 33,
+  "company": "ААА 33",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa33@example.test",
+  "site": "",
+  "modes": [
+   "sea"
+  ],
+  "transport": [
+   "Море"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 34,
+  "company": "ААА 34",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa34@example.test",
+  "site": "",
+  "modes": [
+   "sea"
+  ],
+  "transport": [
+   "Море"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 35,
+  "company": "ААА 35",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa35@example.test",
+  "site": "",
+  "modes": [
+   "road"
+  ],
+  "transport": [
+   "Авто"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 36,
+  "company": "ААА 36",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa36@example.test",
+  "site": "",
+  "modes": [
+   "rail",
+   "road"
+  ],
+  "transport": [
+   "Ж/Д",
+   "Авто"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 37,
+  "company": "ААА 37",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa37@example.test",
+  "site": "",
+  "modes": [
+   "road"
+  ],
+  "transport": [
+   "Авто"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 38,
+  "company": "ААА 38",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa38@example.test",
+  "site": "",
+  "modes": [
+   "road"
+  ],
+  "transport": [
+   "Мелкие груза"
+  ],
+  "notes": ""
+ },
+ {
+  "id": 39,
+  "company": "ААА 39",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa39@example.test",
+  "site": "",
+  "modes": [
+   "road"
+  ],
+  "transport": [
+   "Автовывоз с СВХ, машина 42-43 куб.м."
+  ],
+  "notes": ""
+ },
+ {
+  "id": 40,
+  "company": "ААА 40",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa40@example.test",
+  "site": "",
+  "modes": [
+   "road"
+  ],
+  "transport": [
+   "Автовывоз с СВХ, машина до 18 куб.м."
+  ],
+  "notes": ""
+ },
+ {
+  "id": 41,
+  "company": "ААА 41",
+  "contact": "ААА",
+  "phone": "+7 999 999-99-99",
+  "email": "aaa41@example.test",
+  "site": "",
+  "modes": [
+   "road"
+  ],
+  "transport": [
+   "Автовывоз с СВХ, более 20 куб.м."
+  ],
+  "notes": ""
+ }
+]

@@ -2,3 +2,9 @@ node_modules/
 test-output/
 __pycache__/
 .env
+
+# Конфиденциальные данные — только в базе сайта (Supabase), не в репозитории
+agents.json
+rates.json
+rates-seed/
+*.secret.json

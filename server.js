@@ -97,9 +97,8 @@ app.put('/api/rates', portal.admin);
 // или по ADMIN_PASSWORD / ADMIN_PASSWORD_HASH из настроек Render.
 
 function safeReadRates() {
-  // Сначала рабочая база (DATA_DIR, туда пишет импорт), иначе — стартовая база из репозитория.
-  try { return JSON.parse(fs.readFileSync(RATES_FILE, 'utf8')); } catch {}
-  try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'rates.json'), 'utf8')); } catch { return {}; }
+  // Ставки — только из рабочей базы (DATA_DIR ↔ Supabase). В репозитории ставок нет: это себестоимость.
+  try { return JSON.parse(fs.readFileSync(RATES_FILE, 'utf8')); } catch { return {}; }
 }
 
 function ensureRateDb() {
@@ -783,6 +782,7 @@ app.post('/api/logout', (req,res) => {
   res.clearCookie('auth', { httpOnly:true, secure:true, sameSite:'lax', path:'/' });
   res.json({ ok:true });
 });
+// Справочник агентов хранится в базе (Supabase, state/agents.json), не в коде и не в репозитории.
 const BUILTIN_AGENTS = [];
 app.get('/api/agents', (req,res) => { try { const file=path.join(DATA_DIR,'agents.json'); const records=JSON.parse(fs.readFileSync(file,'utf8')); const out=Array.isArray(records)&&records.length?records:BUILTIN_AGENTS; res.json({ok:true,records:out}); } catch { res.json({ok:true,records:BUILTIN_AGENTS}); } });
 app.get('/api/rates', (req,res) => res.json(ensureRateDb()));
