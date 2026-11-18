@@ -10,11 +10,12 @@ const PROVIDERS = {
   openai: { env: ['OPENAI_API_KEY'], files: true, label: 'OpenAI' },
   anthropic: { env: ['ANTHROPIC_API_KEY', 'CLAUDE_API_KEY'], files: true, label: 'Claude' },
   groq: { env: ['GROQ_API_KEY'], files: false, label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'GROQ_MODEL', def: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'], images: true, vision: 'GROQ_VISION_MODEL', visionDef: ['qwen/qwen3.8-27b', 'qwen/qwen3.6-27b', 'meta-llama/llama-4-scout-17b-16e-instruct'] },
-  deepseek: { env: ['DEEPSEEK_API_KEY', 'DEEPSEAK_API_KEY'], files: false, label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'DEEPSEEK_MODEL', def: 'deepseek-chat' },
-  openrouter: { env: ['OPENROUTER_API_KEY'], files: false, label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'OPENROUTER_MODEL', def: 'openrouter/auto' },
-  mistral: { env: ['MISTRAL_API_KEY'], files: false, label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'MISTRAL_MODEL', def: 'mistral-large-latest' },
+  deepseek: { env: ['DEEPSEEK_API_KEY', 'DEEPSEAK_API_KEY'], files: false, label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'DEEPSEEK_MODEL', def: 'deepseek-chat', deep: 'deepseek-reasoner' },
+  // бесплатный пул OpenRouter (работает из РФ): модели «:free»; фото — бесплатные модели со зрением
+  openrouter: { env: ['OPENROUTER_API_KEY'], files: false, label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'OPENROUTER_MODEL', def: ['openrouter/free', 'deepseek/deepseek-chat-v3-0324:free', 'qwen/qwen3-235b-a22b:free', 'meta-llama/llama-3.3-70b-instruct:free'], images: true, vision: 'OPENROUTER_VISION_MODEL', visionDef: ['qwen/qwen2.5-vl-72b-instruct:free', 'google/gemini-2.0-flash-exp:free', 'meta-llama/llama-4-maverick:free'] },
+  mistral: { env: ['MISTRAL_API_KEY'], files: false, label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'MISTRAL_MODEL', def: ['mistral-small-latest', 'mistral-large-latest'] },
   cerebras: { env: ['CEREBRAS_API_KEY'], files: false, label: 'Cerebras', url: 'https://api.cerebras.ai/v1/chat/completions', model: 'CEREBRAS_MODEL', def: ['gpt-oss-120b', 'llama-3.3-70b'] },
-  zai: { env: ['ZAI_API_KEY', 'GLM_API_KEY'], files: false, label: 'GLM', url: 'https://api.z.ai/api/paas/v4/chat/completions', model: 'ZAI_MODEL', def: ['glm-4.7-flash', 'glm-4.5-flash'] },
+  zai: { env: ['ZAI_API_KEY', 'GLM_API_KEY'], files: false, label: 'GLM', url: 'https://api.z.ai/api/paas/v4/chat/completions', model: 'ZAI_MODEL', def: ['glm-4-flash', 'glm-4.7-flash', 'glm-4.5-flash'] },
   cohere: { env: ['COHERE_API_KEY'], files: false, label: 'Cohere', url: 'https://api.cohere.ai/compatibility/v1/chat/completions', model: 'COHERE_MODEL', def: ['command-a-03-2025'] },
   nvidia: { env: ['NVIDIA_API_KEY'], files: false, label: 'NVIDIA', url: 'https://integrate.api.nvidia.com/v1/chat/completions', model: 'NVIDIA_MODEL', def: ['meta/llama-3.3-70b-instruct'] },
   cloudflare: { env: ['CLOUDFLARE_API_TOKEN'], files: false, label: 'Cloudflare AI', model: 'CLOUDFLARE_MODEL', def: ['@cf/meta/llama-3.3-70b-instruct-fp8-fast'] },
@@ -23,9 +24,13 @@ const PROVIDERS = {
 };
 const breakers = {};
 const keyOf = id => { for (const e of PROVIDERS[id].env) if (process.env[e]) return process.env[e]; return ''; };
+// Порядок по умолчанию (ТЗ): сначала бесплатные, работающие из РФ без VPN; затем бесплатные зарубежные; DeepSeek — платный резерв, последним.
+const DEFAULT_ORDER = ['openrouter', 'cloudflare', 'zai', 'gemini', 'groq', 'mistral', 'cerebras', 'nvidia', 'cohere', 'yandex', 'openai', 'anthropic', 'deepseek'];
+// Фото и сканы: модели со зрением
+const VISION_ORDER = ['gemini', 'openrouter', 'groq', 'openai', 'anthropic'];
 function order() {
   const custom = String(process.env.AI_ORDER || '').split(/[,\s]+/).map(s => s.trim().toLowerCase()).filter(id => PROVIDERS[id]);
-  const all = [...new Set([...custom, ...Object.keys(PROVIDERS)])];
+  const all = [...new Set([...custom, ...DEFAULT_ORDER, ...Object.keys(PROVIDERS)])];
   return all.filter(id => keyOf(id) && !(id === 'yandex' && !process.env.YANDEX_FOLDER_ID) && !(id === 'cloudflare' && !process.env.CLOUDFLARE_ACCOUNT_ID) && id !== 'gigachat');
 }
 // быстрый режим (бот в Telegram): сначала самые быстрые, без «размышлений», короткие таймауты на каждую
@@ -90,7 +95,7 @@ async function compat(id, key, input, o) {
   const P = PROVIDERS[id];
   // фото — модели со зрением (у Groq есть бесплатные), текст — обычные
   const img = P.images && hasBinary(input);
-  const models = [...new Set(img ? [process.env[P.vision]].concat(P.visionDef) : o.fast && FAST_MODELS[id] ? FAST_MODELS[id] : [process.env[P.model]].concat(P.def))].filter(Boolean); let last;
+  const models = [...new Set(img ? [process.env[P.vision]].concat(P.visionDef) : o.fast && FAST_MODELS[id] ? FAST_MODELS[id] : (o.complex && P.deep ? [process.env.DEEPSEEK_REASONER_MODEL || P.deep] : []).concat([process.env[P.model]], P.def))].filter(Boolean); let last;
   const url = id === 'cloudflare' ? 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID || '') + '/ai/v1/chat/completions' : P.url;
   const messages = img ? parts(input).map(m => ({ role: m.role, content: m.role === 'system' ? m.content.map(c => c.text || '').join('\n') : m.content.map(c => c.type === 'input_image' ? { type: 'image_url', image_url: { url: c.image_url } } : { type: 'text', text: String(c.text || '') }) })) : textOnly(input);
   for (const model of models) {
@@ -108,7 +113,10 @@ function make({ openai } = {}) {
   const providers = () => order().map(id => ({ id, label: PROVIDERS[id].label, files: PROVIDERS[id].files, state: br(id).state() }));
   async function run(input, opt = {}) {
     const deadline = Date.now() + (opt.timeoutMs || 120000), bin = hasBinary(input), tried = [], fast = !!opt.fast, cap = fast ? 12000 : 90000;
-    const ids = fast ? order().slice().sort((a, b) => (FAST.indexOf(a) + 1 || 99) - (FAST.indexOf(b) + 1 || 99)) : order();
+    let ids = fast ? order().slice().sort((a, b) => (FAST.indexOf(a) + 1 || 99) - (FAST.indexOf(b) + 1 || 99)) : order();
+    if (bin && !hasPdf(input)) { const v = String(process.env.AI_VISION_ORDER || '').split(/[,\s]+/).filter(id => PROVIDERS[id]); const vo = v.length ? v : VISION_ORDER; ids = ids.slice().sort((a, b) => (vo.indexOf(a) + 1 || 99) - (vo.indexOf(b) + 1 || 99)); }
+    // сложный многостраничный документ — сразу платному резерву (если ключ вставлен), затем остальным
+    if (opt.complex && ids.includes('deepseek') && !bin) ids = ['deepseek'].concat(ids.filter(x => x !== 'deepseek'));
     for (const id of ids) {
       const b = br(id); if (!b.allow()) { tried.push(PROVIDERS[id].label + ': отдыхает после ошибок'); continue; }
       if (bin && !PROVIDERS[id].files && !(PROVIDERS[id].images && !hasPdf(input))) { tried.push(PROVIDERS[id].label + ': не читает ' + (hasPdf(input) ? 'PDF' : 'файлы')); continue; }
@@ -117,7 +125,7 @@ function make({ openai } = {}) {
         let text;
         if (id === 'openai') { if (!openai) continue; text = await openai(input, { maxTokens: opt.maxTokens, timeoutMs: Math.min(left, cap) }); }
         else if (CALL[id]) text = await CALL[id](keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, cap), fast });
-        else text = await compat(id, keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, cap), fast });
+        else text = await compat(id, keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, cap), fast, complex: !!opt.complex });
         if (!text) throw new Error('пустой ответ');
         b.success(); run.last = PROVIDERS[id].label; return text;
       } catch (e) { b.failure({ status: e.status, error: String(e.message || e).slice(0, 200) }); tried.push(PROVIDERS[id].label + ': ' + String(e.message || e).slice(0, 120)); }
@@ -127,4 +135,4 @@ function make({ openai } = {}) {
   return { enabled, providers, run, state: () => ({ providers: providers() }) };
 }
 
-module.exports = { make, PROVIDERS, order, hasBinary };
+module.exports = { make, PROVIDERS, order, hasBinary, DEFAULT_ORDER, VISION_ORDER };

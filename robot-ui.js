@@ -42,12 +42,14 @@
     window.addEventListener('resize', function () { placeDefault(); if (panel && !panel.hidden) placePanel(); });
   }
 
+  var UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>';
   function buildPanel() {
     panel = document.createElement('div'); panel.className = 'rb-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Робот-помощник');
-    panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b><small data-ai>…</small></div><button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
+    panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b></div><button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
       + '<div class="rb-log" aria-live="polite"></div>'
-      + '<form class="rb-in"><div class="rb-file" hidden></div><textarea rows="2" placeholder="Спросите что угодно о сайте или пришлите файл: инвойс, КП, упаковочный"></textarea>'
-      + '<div class="rb-act"><label class="rb-att" title="Приложить файл: Excel, Word, текст' + '; PDF и фото — с ИИ">' + CLIP + '<input type="file" hidden accept=".xlsx,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp"></label><button type="button" class="rb-site">Правки сайта</button><button type="button" class="rb-site rb-wl">Для Claude</button><button type="submit" class="rb-send" aria-label="Отправить">' + SEND + '</button></div></form>'
+      // внизу одна строка: скрепка · поле · круглая кнопка ↑
+      + '<form class="rb-in"><div class="rb-file" hidden></div><div class="rb-row"><label class="rb-att" title="Приложить инвойс, упаковочный лист, фото или скриншот" aria-label="Приложить файл">' + CLIP + '<input type="file" hidden accept=".xlsx,.xls,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp"></label>'
+      + '<textarea rows="1" placeholder="Сообщение или файл"></textarea><button type="submit" class="rb-send" aria-label="Отправить">' + UP + '</button></div></form>'
       + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div>';
     document.body.appendChild(panel);
     log = $('.rb-log', panel); ta = $('textarea', panel); fileIn = $('input[type=file]', panel);
@@ -56,8 +58,6 @@
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     ta.addEventListener('input', grow);
     fileIn.addEventListener('change', function () { if (fileIn.files[0]) setFile(fileIn.files[0]); fileIn.value = ''; });
-    $('.rb-site', panel).addEventListener('click', siteEdits);
-    $('.rb-wl', panel).addEventListener('click', wishes);
     ['dragenter', 'dragover'].forEach(function (ev) { panel.addEventListener(ev, function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); panel.classList.add('dropping'); } }); });
     ['dragleave', 'drop'].forEach(function (ev) { panel.addEventListener(ev, function (e) { if (ev === 'dragleave' && panel.contains(e.relatedTarget)) return; panel.classList.remove('dropping'); }); });
     panel.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) setFile(f); });
@@ -86,16 +86,16 @@
     if (open) { placePanel(); status(); setTimeout(function () { ta.focus(); }, 60); }
   }
   function status() {
-    api('/api/robot').then(function (d) { aiOn = !!d.ai; $('[data-ai]', panel).innerHTML = aiOn ? '<i class="ok"></i>На связи' : '<i></i>Работаю по правилам'; }).catch(function (e) { $('[data-ai]', panel).textContent = e.message; });
+    if (!isAdmin()) { aiOn = true; return; } api('/api/robot').then(function (d) { aiOn = !!d.ai; }).catch(function () {});
   }
   function say(html, who) { var d = document.createElement('div'); d.className = 'rb-m ' + (who || 'bot'); d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
-  function hello() {
-    say('<p>Пришлите текст или файл — разложу по местам. Ничего не меняю без вашего «Применить».</p><div class="rb-ex">' + EX.map(function (x) { return '<button type="button" data-ex="' + esc(x) + '">' + esc(x.length > 58 ? x.slice(0, 56) + '…' : x) + '</button>'; }).join('') + '</div>'
-      + '<p class="rb-small">Отвечаю на вопросы, разбираю документы и КП, добавляю агентов и ставки. Учите меня обычными словами: «отвечай так…», «запомни…» — это же будет знать бот в Telegram. «Что ты помнишь?» — список.</p><p class="rb-small">Меняю сайт: тексты («Замени «…» на «…»») и вид («Сделай кнопку «Рассчитать» крупнее», «Скрой блок «…»»). Всё, что требует программирования, записываю в список «Для Claude».</p>');
-  }
+  function hello() { /* без приветственных простыней: окно открывается пустым */ }
 
   function send() {
     var text = ta.value.trim(); if (!text && !file) { ta.focus(); return; }
+    // бывшие кнопки — теперь команды администратора
+    if (isAdmin() && !file && /^(правки сайта|покажи правки|история правок|отменить правку|мои правки)[.!?]?$/i.test(text)) { ta.value = ''; grow(); say(esc(text), 'me'); siteEdits(); return; }
+    if (isAdmin() && !file && /^(для claude|список для claude|очередь для claude|пожелания)[.!?]?$/i.test(text)) { ta.value = ''; grow(); say(esc(text), 'me'); wishes(); return; }
     say(esc(text || '').replace(/\n/g, '<br>') + (file ? '<span class="rb-fchip">' + CLIP + esc(file.name) + '</span>' : ''), 'me');
     var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6)));
     hist.push({ role: 'user', text: text || (file ? 'Файл: ' + file.name : '') });

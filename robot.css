@@ -146,3 +146,17 @@ body.night:not(.manual-light) .rb-x:not(#_){background:#2C2C2E;color:#F1F1F2}
 .rb-send:not(#_),.rb-go:not(#_){background:#C96442;color:#fff;box-shadow:none}
 .rb-send:not(#_):hover,.rb-go:not(#_):hover{background:#B5583A}
 .rb-send:not(#_) svg{stroke:#fff}
+
+/* окно робота: строгий минимум — шапка (иконка, заголовок, ×) и одна строка ввода */
+.rb-panel .rb-ht small{display:none!important}
+.rb-in:not(#_){gap:6px;padding:10px 12px 12px}
+.rb-row{display:flex;align-items:flex-end;gap:8px}
+html:root body .rb-in .rb-row textarea:not(#_){flex:1;min-width:0;min-height:40px;height:40px;max-height:140px;padding:9px 14px;border-radius:20px;border:1px solid #E7E7E9;background:#F4F4F5;font-size:15px;line-height:20px}
+html:root body .rb-in .rb-row textarea:not(#_):focus{background:#fff;border-color:#C96442;box-shadow:none}
+.rb-row .rb-att:not(#_){width:40px;height:40px;border-radius:50%;border:1px solid #E7E7E9;color:#111;background:#fff}
+.rb-row .rb-att:not(#_):hover{border-color:#C96442}
+.rb-row .rb-send:not(#_){width:40px;height:40px;min-width:40px;border-radius:50%;padding:0;display:grid;place-items:center;background:#C96442}
+.rb-row .rb-send:not(#_) svg{width:18px;height:18px;stroke:#fff;stroke-width:2.4;fill:none}
+.rb-row .rb-send:not(#_):hover{background:#B5583A}
+.rb-log:empty{min-height:120px}
+html:root body .rb-in .rb-row textarea:not(#_):focus,html:root body .rb-in .rb-row textarea:not(#_):focus-visible{outline:none!important;border-color:#C96442!important;box-shadow:0 0 0 3px rgba(201,100,66,.14)!important}
