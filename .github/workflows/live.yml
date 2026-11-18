@@ -25,7 +25,8 @@ jobs:
       - run: node test/live.js
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: live-screenshots
           path: test-output/
-          retention-days: 14
+          retention-days: 3
