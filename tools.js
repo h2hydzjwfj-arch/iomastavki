@@ -333,7 +333,7 @@
       field('Физический вес', '<input inputmode="decimal" data-k="weight" value="' + esc(saved.weight || '') + '">') +
       field('Платный вес', '<input inputmode="decimal" data-k="chargeable" value="' + esc(saved.chargeable || '') + '">') +
       '<p class="tm-cap">Особенности груза — по умолчанию генеральный</p>' +
-      '<div class="tl-checks">' + [['dangerous', 'Опасный'], ['radio', 'Радиоактивный'], ['perishable', 'Скоропортящийся и/или с заявленным температурным режимом'], ['valuable', 'Ценный'], ['animals', 'Живые животные'], ['remains', 'Человеческие останки']].map(function (c) { return '<label><input type="checkbox" data-cat="' + c[0] + '"> ' + c[1] + '</label>'; }).join('') + '</div>' +
+      '<div class="tl-checks">' + [['dangerous', 'Опасный'], ['radio', 'Радиоактивный'], ['perishable', 'Скоропортящийся, t° режим'], ['valuable', 'Ценный'], ['animals', 'Живые животные'], ['remains', 'Человеческие останки']].map(function (c) { return '<label><input type="checkbox" data-cat="' + c[0] + '"> ' + c[1] + '</label>'; }).join('') + '</div>' +
       '<div class="tm-2">' + field('Дата прилёта', '<input type="date" data-k="from" value="' + iso(today) + '">') + field('Дата выдачи', '<input type="date" data-k="to" value="' + iso(later) + '">') + '</div>' +
       '<div class="tl-checks">' + box('load', 'Включить погрузку/разгрузку') + box('after16', 'Груз готов к выдаче после 16:00') + '</div></div>' +
       // --- Шереметьево-Карго: «Калькулятор стоимости хранения и обработки импортного груза»

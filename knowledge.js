@@ -12,7 +12,7 @@ try { BRAIN += '\n\n' + fs.readFileSync(path.join(__dirname, 'kontur-etrn.md'), 
 // логика сайта по разделам — в ответ берём только нужные куски, чтобы не упираться в лимиты бесплатных нейросетей
 const SECTIONS = BRAIN.split(/\n(?=\S[^\n]{2,90}\n)/).map(s => s.trim()).filter(s => s.length > 40);
 
-const TEACH = /^\s*(запомни|запиши|сохрани|учти|учи|выучи|изучи|возьми на заметку|возьми это на заметку|добавь в память|отложи у себя|отложи|на заметку|новая формула|формула)(?![а-яёa-z])[\s:,—-]*/i;
+const TEACH = /^\s*(запомни|запиши|сохрани|учти|учи|выучи|изучи|возьми на заметку|возьми это на заметку|добавь в память|отложи у себя|отложи|на заметку|новая формула|формула|дополни|заполни|допиши|имей в виду|к сведению|для опыта|новое правило|новая информация|важная информация|важно|полезно знать|(?:я\s+)?(?:сегодня\s+|только что\s+)?(?:узнал[аи]?|выяснил[аи]?|понял[аи]?)(?:\s+(?:сегодня|что|новое))*)(?![а-яёa-z])[\s:,—-]*/i;
 const FORGET = /^\s*(забудь|удали из памяти|сотри из памяти)(?![а-яёa-z])[\s:,—-]*/i;
 const LIST = /^\s*(что ты помнишь|что ты знаешь|покажи память|твоя память|список заметок)\??\s*$/i;
 const PUBLIC = /^\s*(для клиентов|клиентам можно|можно клиентам|публично)(?![а-яёa-z])[\s:,—-]*/i;
@@ -24,7 +24,7 @@ function make(store) {
   const db = () => { const d = store.load(); d.settings = d.settings || {}; d.settings.aiNotes = Array.isArray(d.settings.aiNotes) ? d.settings.aiNotes : []; return d; };
   const list = (opt = {}) => db().settings.aiNotes.filter(n => opt.admin || n.pub);
   function remember(text, by, src, opt = {}) {
-    let t = String(text || '').replace(TEACH, '').trim(), pub = !!opt.pub;
+    let t = String(text || '').replace(TEACH, '').replace(/^(что|это|вот что|следующее)(?![а-яёa-z])[\s:,—-]*/i, '').trim(), pub = !!opt.pub;
     if (PUBLIC.test(t)) { pub = true; t = t.replace(PUBLIC, '').trim(); }
     if (t.length < 2) return null;
     const d = db(), n = { id: crypto.randomBytes(3).toString('hex'), text: t.slice(0, 8000), title: String(opt.title || '').slice(0, 120), pub, by: by || 'Администратор', src: src || 'site', at: new Date().toISOString() };

@@ -1004,3 +1004,92 @@ html body:is(.manual-dark,.night:not(.manual-light)) #workView .cx-dh:not(#_):no
 html body:is(.manual-dark,.night:not(.manual-light)) #workView .cx-dh .cx-dname:not(#_):not(#_){color:#F1F1F2!important}
 html body:is(.manual-dark,.night:not(.manual-light)) #workView .cx-dh :is(small,.cx-age-l,label,span):not(#_):not(#_){color:#B8BCC4!important}
 html body .cx-chk:not(#_){border-radius:0}
+/* Терминальные: форма в две колонки, флажки в три — всё на одном экране */
+@media (min-width:901px){
+html body .tm-mc:not(#_){display:grid!important;grid-template-columns:1fr 1fr;gap:8px 16px;align-items:end}
+html body .tm-mc>.tl-checks:not(#_),html body .tm-mc>.tm-2:not(#_){grid-column:1/-1}
+html body .tm-mc>.tl-checks:not(.tm-row):not(#_){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 16px}
+html body .tm-mc>.tl-checks>label:not(#_){min-height:0;padding:3px 0!important;font-size:13px}
+html body .tm-mc .tl-f:not(#_){margin:0!important}
+html body .tm-mc :is(input:not([type=checkbox]):not([type=radio]),.ui-sel):not(#_){height:40px!important;min-height:40px!important}
+html body .tl-form .tl-seg button:not(#_){min-height:44px!important;height:44px}
+html body .tl-form:not(#_){padding-top:16px!important;padding-bottom:16px!important}
+/* Кейсы: карточки ниже, чипсы плотнее */
+html body .cs-frame.empty:not(#_){height:56px!important;min-height:0!important}
+html body .cs-more:not(#_){margin-top:8px!important}
+html body .cs-more :is(button,a,span):not(#_){padding-top:5px!important;padding-bottom:5px!important;font-size:13px}
+}
+@media (min-width:901px){
+html body .tl-grid:not(#_){grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)!important}
+html body .tm-mc>:not(label):not(#_){grid-column:1/-1}
+html body .tm-mc>.tl-checks>label:not(#_){align-items:center}
+}
+@media (min-width:901px){
+html body .tm-mc>.tm-cap:not(#_){margin:4px 0 0!important}
+html body .tl-form .tl-seg button:not(#_){min-height:40px!important;height:40px}
+html body .tl-form .tl-seg:not(#_){margin-bottom:6px!important}
+}
+@media (min-width:901px) and (max-height:780px){
+html body .view-layer.open .pg-shell .pg-h h2:not(#_){font-size:28px!important;line-height:1.15!important}
+html body .tm-mc .tl-f>span:not(#_){font-size:12px;margin-bottom:2px!important}
+}
+@media (min-width:901px){
+html body .tm-mc:not(#_){grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-flow:row dense}
+html body .tm-mc>.tl-checks.tm-row:not(#_),html body .tm-mc>.tm-2:not(#_){grid-column:span 2!important}
+html body .tm-mc>.tl-checks.tm-row:not(#_){align-self:end;padding-bottom:8px}
+html body .tm-mc>.tm-cap:not(#_),html body .tm-mc>.tl-checks:not(.tm-row):not(#_){grid-column:1/-1!important}
+}
+@media (min-width:901px){html body .tm-mc>.tl-checks:not(#_){margin:0!important}html body .tm-mc>.tm-cap:not(#_){margin:2px 0 -4px!important}}
+/* сделка: короткая боковая колонка — «Сохранить» + меню «Ещё»; документы — отдельной вкладкой */
+html body #crmDeal .cx-dacts:not(#_){display:grid!important;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+html body #crmDeal .cx-dmenu:not(#_){position:relative}
+html body #crmDeal .cx-dmenu>summary:not(#_){list-style:none;cursor:pointer;height:40px;padding:0 16px;display:flex;align-items:center;border:1px solid #C3CAD3;background:#fff;color:#111;font-weight:600;font-size:14px;user-select:none}
+html body #crmDeal .cx-dmenu>summary:not(#_)::-webkit-details-marker{display:none}
+html body #crmDeal .cx-dmenu>summary:not(#_)::after{content:'';width:6px;height:6px;margin-left:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+html body #crmDeal .cx-dmenu>div:not(#_){position:absolute;right:0;bottom:calc(100% + 4px);z-index:20;min-width:210px;background:#fff;border:1px solid #D0D4DA;box-shadow:0 6px 20px rgba(0,0,0,.12);display:flex;flex-direction:column}
+html body #crmDeal .cx-dmenu>div>button:not(#_){all:unset;cursor:pointer;padding:10px 14px;font-size:14px;color:#111}
+html body #crmDeal .cx-dmenu>div>button:not(#_):hover{background:#F2F4F7}
+html body #crmDeal .cx-dmenu>div>button[data-y=archive]:not(#_),html body #crmDeal .cx-dmenu>div>button[data-y=close]:not(#_){color:#A4262C}
+html body #crmDeal .cx-dpane[data-dp=docs] .cx-chk:not(#_){margin:0;max-width:520px}
+html body:is(.manual-dark,.night:not(.manual-light)) #crmDeal :is(.cx-dmenu>summary,.cx-dmenu>div):not(#_){background:#2A2A2D;color:#F1F1F2;border-color:#47474C}
+html body:is(.manual-dark,.night:not(.manual-light)) #crmDeal .cx-dmenu>div>button:not(#_){color:#F1F1F2}
+/* сделка: плотная боковая колонка, чтобы всё помещалось на экран */
+html body #crmDeal .cx-dside:not(#_){gap:8px!important;padding-top:14px!important;padding-bottom:14px!important}
+html body #crmDeal .cx-dh:not(#_){display:grid!important;grid-template-columns:1fr 1fr;gap:6px 8px!important;padding:10px 12px!important}
+html body #crmDeal .cx-dh>:is(.cx-dname,small,.cx-closed):not(#_){grid-column:1/-1}
+html body #crmDeal .cx-dh>small:not(.cx-age-l):not(#_){font-size:12px!important;line-height:1.35}
+html body #crmDeal .cx-dh .cx-mgr:not(#_){display:block!important}
+html body #crmDeal .cx-dh .cx-mgr>span:not(#_){display:none!important}
+html body #crmDeal .cx-dh :is(.cx-pill,.cx-mgr) :is(select,.ui-sel):not(#_){height:36px!important;min-height:36px!important;font-size:13px!important}
+html body #crmDeal .cx-dh .cx-dname:not(#_):not(#_){font-size:18px!important;height:34px!important}
+html body #crmDeal .cx-client-empty:not(#_){min-height:0!important;height:36px!important;padding:0!important;font-size:14px!important}
+html body #crmDeal .cx-cfs:not(#_){gap:6px!important}
+html body #crmDeal .cx-cfs .cx-cf:not(#_){gap:2px!important;margin:0!important}
+html body #crmDeal .cx-cfs .cx-cf>span:not(#_){font-size:12px!important;line-height:1.2}
+html body #crmDeal .cx-cfs :is(input,select,.ui-sel):not([type=checkbox]):not(#_){height:36px!important;min-height:36px!important;font-size:13.5px!important}
+html body #crmDeal .cx-cfs .cx-pair:not(#_){gap:8px!important;margin:0!important}
+html body #crmDeal .cx-more>summary:not(#_){padding:6px 0!important;border:0!important;background:none!important}
+html body #crmDeal .cx-more:not(#_){border:0!important;padding:0!important;margin:0!important}
+html body #crmDeal .cx-dacts:not(#_){margin-top:4px!important}
+html body #crmDeal .cx-dacts>*:not(#_){height:38px}
+html body #crmDeal .cx-dh:not(#_){grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important}
+html body #crmDeal .cx-dh>*:not(#_){min-width:0;max-width:100%;box-sizing:border-box}
+html body #crmDeal .cx-dh .cx-dname:not(#_):not(#_){width:100%!important}
+html body #crmDeal .cx-dh :is(.cx-pill,.cx-mgr):not(#_){width:100%!important;min-width:0}
+html body #crmDeal .cx-dh .cx-age-l:not(#_){align-self:center;white-space:nowrap;font-size:12px!important}
+html body #crmDeal .cx-back:not(#_){margin-bottom:-2px}
+html body #crmDeal .cx-dh :is(.cx-pill,.cx-mgr) .ui-sel:not(#_){width:100%!important;min-width:0!important}
+html body #crmDeal .cx-dh>small.cx-age-l:not(#_){grid-column:auto!important}
+html body #crmDeal .cx-dh:not(#_){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto!important}
+html body #crmDeal .cx-dh .cx-pill:not(#_){gap:6px!important;padding-left:8px!important}
+html body #crmDeal .cx-dh .cx-pill .ui-sel:not(#_),html body #crmDeal .cx-dh .cx-mgr .ui-sel:not(#_){padding-left:8px!important;padding-right:22px!important}
+html body #crmDeal .cx-dh:not(#_){grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+html body #crmDeal .cx-dh .cx-pill:not(#_){padding-left:10px!important}
+html body #crmDeal .cx-dh .cx-pill:not(#_){display:flex!important;align-items:center;min-width:0}
+html body #crmDeal .cx-dh .cx-pill>.ui-sel:not(#_){flex:1 1 auto;width:auto!important;min-width:0!important}
+html body #crmDeal .cx-dh .cx-mgr>.ui-sel:not(#_){width:100%!important}
+@media (min-width:901px){html body #workView .cx-head h1:not(#_):not(#_):not(#_):not(#_){font-size:26px!important;line-height:1.2!important;margin:0!important}html body #workView .cx-head:not(#_){margin-bottom:10px!important;padding:0!important}}
+html body #workView #crmDeal .cx-dh:not(#_):not(#_){border:0!important;padding:0!important;background:transparent!important;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)!important}
+html body #crmDeal .cx-dh .cx-pill .ui-sel:not(#_){font-size:12.5px!important;padding-left:6px!important;padding-right:18px!important}
+html body #crmDeal .cx-dh .cx-pill:not(#_){padding-left:0!important}
+html body #workView #crmDeal.cx-page :is(.cx-dside,.cx-dmain):not(#_){padding-top:12px!important;padding-bottom:12px!important}

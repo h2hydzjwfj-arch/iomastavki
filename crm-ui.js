@@ -173,20 +173,19 @@
     var stageOpts = st.concat(closed ? [x.stage] : []); var modes = [['', '—']].concat(Object.keys(m.modes).map(function (k) { return [k, m.modes[k]]; }));
     var side = '<button type="button" class="cx-back" data-y="back">← Назад ' + (back === 'inbox' ? 'к входящим' : back === 'tasks' ? 'к задачам' : back === 'clients' ? 'к клиентам' : back === 'wallet' ? 'к моим средствам' : 'к сделкам') + '</button>'
       + '<div class="cx-dh"><input class="cx-dname" name="title" form="cxDealForm" value="' + esc(x.title || '') + '" placeholder="Название сделки…" aria-label="Название сделки">'
-      + '<small>№ ' + esc(x.number) + ' · создана ' + K.dt(x.createdAt) + (x.source ? ' · <em class="crm-src">' + esc(x.source) + '</em>' : '') + catBadge(x.category) + '</small>'
+      + '<small>№ ' + esc(x.number) + ' · создана ' + K.dt(x.createdAt) + (x.daysInStage != null && !closed ? ' · ' + K.ageDot(x.daysInStage) + ' на этапе' : '') + (x.source ? ' · <em class="crm-src">' + esc(x.source) + '</em>' : '') + catBadge(x.category) + '</small>'
       + (closed ? '<div class="cx-closed ' + x.status + '"><b>' + ({ won: '✓ Сделка завершена успешно', closed: 'Сделка закрыта', deleted: 'Сделка в архиве' }[x.status]) + '</b>' + (x.closeReason ? '<span>Причина: ' + esc(x.closeReason) + (x.closeComment ? ' — ' + esc(x.closeComment) : '') + '</span>' : '') + '<button type="button" class="cx-btn sm" data-y="' + (x.status === 'deleted' ? 'restore' : 'reopen') + '">' + (x.status === 'deleted' ? 'Восстановить' : 'Вернуть в работу') + '</button></div>'
         : '<div class="cx-pill ' + K.stageCls(x.stage) + '"><i></i>' + sel('stage', x.stage, stageOpts, 'cx-stagesel') + '</div>')
       + '<label class="cx-mgr"><span>Ответственный</span>' + sel('manager', x.manager, [['', '— не назначен —']].concat((m.managers || []).map(function (v) { return [v, v]; })), 'cx-mgrsel') + '</label>'
-      + (x.daysInStage != null && !closed ? '<small class="cx-age-l">' + K.ageDot(x.daysInStage) + ' на этапе</small>' : '') + '</div>'
+      + '</div>'
       + (c ? '<div class="cx-client"><button type="button" class="cx-cl-main" data-y="client" data-id="' + esc(c.id) + '"><span class="cx-ava">' + esc(K.initials(c.contact || c.company)) + '</span><span><b>' + esc(c.company || c.contact) + '</b><small>' + esc(c.company && c.contact ? c.contact : 'Клиент') + (c.deals > 1 ? ' · сделок: ' + c.deals : '') + '</small></span></button><button type="button" class="cx-link cx-change" data-y="linkclient">сменить</button>'
         + (c.phone ? '<a href="' + esc(/^@/.test(c.phone) ? 'https://t.me/' + c.phone.slice(1) : 'tel:' + c.phone.replace(/[^\d+]/g, '')) + '" target="_blank" rel="noopener">📞 ' + esc(c.phone) + '</a>' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">✉️ ' + esc(c.email) + '</a>' : '') + (c.email ? '<button type="button" class="cx-link" data-y="mail">Написать письмо →</button>' : '') + '</div>'
         : '<button type="button" class="cx-client-empty" data-y="linkclient">+ Привязать клиента</button>')
       + '<form class="cx-cfs" id="cxDealForm" autocomplete="off">'
-      + (x.funnel === m.incoming ? cf('Перенести в', sel('funnel', x.funnel, m.funnels)) : '')
       + cf('Груз', '<input name="cargo" value="' + esc(x.cargo || '') + '" placeholder="не указано">')
       + '<div class="cx-pair">' + cf('Вес, кг', '<input name="weight" type="number" step="any" min="0" value="' + esc(x.weight == null ? '' : x.weight) + '">') + cf('Объём, м³', '<input name="volume" type="number" step="any" min="0" value="' + esc(x.volume == null ? '' : x.volume) + '">') + '</div>'
       + '<div class="cx-pair">' + cf('Откуда', '<input name="from" value="' + esc(x.from || '') + '">') + cf('Куда', '<input name="to" value="' + esc(x.to || '') + '">') + '</div>'
-      + cf('Перевозка', sel('mode', x.mode, modes))
+      + (x.funnel === m.incoming ? '<div class="cx-pair">' + cf('Перевозка', sel('mode', x.mode, modes)) + cf('Перенести в', sel('funnel', x.funnel, m.funnels)) + '</div>' : cf('Перевозка', sel('mode', x.mode, modes)))
       + '<details class="cx-more"><summary>Подробнее</summary>'
       + (x.funnel !== m.incoming ? cf('Воронка', sel('funnel', x.funnel, m.funnels)) : '') + cf('Источник', sel('source', x.source, m.sources))
       + (x.funnel === m.incoming ? cf('Категория', sel('category', x.category || 'заявка', m.categories)) : '')
@@ -195,14 +194,12 @@
       + '<div class="cx-pair">' + cf('Сумма сделки', '<input name="amount" type="number" step="any" min="0" value="' + esc(x.amount == null ? '' : x.amount) + '">') + cf('Валюта', sel('currency', x.currency || 'USD', ['USD', 'CNY', 'RUB', 'EUR'])) + '</div>'
       + '<p class="cx-sub2">Контакт из заявки</p>' + cf('Контакт', '<input name="contactName" value="' + esc(x.contactName || '') + '">') + cf('Компания', '<input name="company" value="' + esc(x.company || '') + '">') + cf('Телефон', '<input name="contactPhone" value="' + esc(tel) + '">' + (telHref ? '<a class="cx-call" href="' + esc(telHref) + '" target="_blank" rel="noopener" title="Позвонить / написать">↗</a>' : '')) + cf('Email', '<input name="contactEmail" value="' + esc(x.contactEmail || '') + '">')
       + '</details>'
-      + '<div class="cx-dacts">' + (closed ? '' : '<button type="button" class="cx-btn danger" data-y="close">Закрыть сделку</button><button type="button" class="cx-btn ok" data-y="won">✓ Успешно</button>') + '<button type="submit" class="cx-btn primary">Сохранить</button></div>'
-      + (x.status !== 'deleted' ? '<button type="button" class="cx-link danger" data-y="archive">🗑 Перенести в архив</button>' : '') + '</form>';
-    side += checklistHtml(x, closed);
+      + '<div class="cx-dacts"><button type="submit" class="cx-btn primary">Сохранить</button>'
+      + ((!closed || x.status !== 'deleted') ? '<details class="cx-dmenu"><summary>Ещё</summary><div>' + (closed ? '' : '<button type="button" data-y="won">Завершить успешно</button><button type="button" data-y="close">Закрыть сделку</button>') + (x.status !== 'deleted' ? '<button type="button" data-y="archive">Перенести в архив</button>' : '') + '</div></details>' : '') + '</div></form>';
     var acts = x.activity || [], tasks = r.tasks || [];
-    var main = '<div class="cx-dtabs" role="tablist">' + [['act', 'Активность (' + acts.filter(function (a) { return !a.internal; }).length + ')'], ['tasks', 'Задачи (' + tasks.length + ')'], ['rates', 'Ставки'], ['files', 'Файлы (' + (x.files || []).length + ')'], ['calc', 'Калькулятор ВЭД' + (r.calcs.length ? ' (' + r.calcs.length + ')' : '')], ['kp', 'КП (' + r.quotes.length + ')'], ['fin', 'Финансы']].concat(x.status === 'won' || x.fact ? [['fact', 'Факт']] : [], [['etrn', 'ЭТрН']]).map(function (t) { return '<button type="button" class="chip' + (lastTab === t[0] ? ' on' : '') + '" data-y="tab" data-t="' + t[0] + '">' + t[1].replace(/ \((\d+)\)$/, function (_, n) { return n === '0' ? '' : ' <small>' + n + '</small>'; }) + '</button>'; }).join('') + '</div>'
-      + '<div class="cx-dpane" data-dp="act"></div><div class="cx-dpane" data-dp="tasks" hidden></div><div class="cx-dpane" data-dp="rates" hidden></div><div class="cx-dpane" data-dp="files" hidden></div><div class="cx-dpane" data-dp="calc" hidden></div><div class="cx-dpane" data-dp="kp" hidden></div><div class="cx-dpane" data-dp="fin" hidden></div><div class="cx-dpane" data-dp="fact" hidden></div><div class="cx-dpane" data-dp="etrn" hidden></div>';
+    var main = '<div class="cx-dtabs" role="tablist">' + [['act', 'Активность (' + acts.filter(function (a) { return !a.internal; }).length + ')'], ['tasks', 'Задачи (' + tasks.length + ')'], ['rates', 'Ставки'], ['files', 'Файлы (' + (x.files || []).length + ')'], ['calc', 'Калькулятор ВЭД' + (r.calcs.length ? ' (' + r.calcs.length + ')' : '')], ['kp', 'КП (' + r.quotes.length + ')'], ['docs', 'Документы ' + CHECK.filter(function (k) { return (x.checklist || {})[k[0]]; }).length + '/' + CHECK.length], ['fin', 'Финансы']].concat(x.status === 'won' || x.fact ? [['fact', 'Факт']] : [], [['etrn', 'ЭТрН']]).map(function (t) { return '<button type="button" class="chip' + (lastTab === t[0] ? ' on' : '') + '" data-y="tab" data-t="' + t[0] + '">' + t[1].replace(/ \((\d+)\)$/, function (_, n) { return n === '0' ? '' : ' <small>' + n + '</small>'; }) + '</button>'; }).join('') + '</div>'
+      + '<div class="cx-dpane" data-dp="act"></div><div class="cx-dpane" data-dp="tasks" hidden></div><div class="cx-dpane" data-dp="rates" hidden></div><div class="cx-dpane" data-dp="files" hidden></div><div class="cx-dpane" data-dp="calc" hidden></div><div class="cx-dpane" data-dp="kp" hidden></div><div class="cx-dpane" data-dp="docs" hidden>' + checklistHtml(x, closed) + '</div><div class="cx-dpane" data-dp="fin" hidden></div><div class="cx-dpane" data-dp="fact" hidden></div><div class="cx-dpane" data-dp="etrn" hidden></div>';
     var left = closed ? [] : CHECK.filter(function (c) { return !(x.checklist || {})[c[0]]; });
-    if (left.length && left.length < CHECK.length + 1) main = '<div class="cx-remind"><b>Осталось по сделке:</b> ' + left.map(function (c) { return esc(c[1]); }).join(', ') + '</div>' + main;
     box.innerHTML = '<div class="cx-deal"><aside class="cx-dside k">' + side + '</aside><div class="cx-dmain k">' + main + '</div></div>';
     bindDeal(box);
     showTab(lastTab);
@@ -254,8 +251,7 @@
     api('/api/deals/' + encodeURIComponent(cur.item.id), { method: 'PATCH', body: b }).then(function (r) {
       cur.item.checklist = (r.item && r.item.checklist) || cur.item.checklist; var box = $('#crmDeal'), x = cur.item;
       var h = $('.cx-check-h small', box); if (h) h.textContent = CHECK.filter(function (k) { return (x.checklist || {})[k[0]]; }).length + ' из ' + CHECK.length;
-      var rm = $('.cx-remind', box), left = CHECK.filter(function (k) { return !(x.checklist || {})[k[0]]; });
-      if (rm) { if (left.length) rm.innerHTML = '<b>Осталось по сделке:</b> ' + left.map(function (c) { return esc(c[1]); }).join(', '); else rm.remove(); }
+      var tb = $('.cx-dtabs [data-t="docs"]', box); if (tb) tb.textContent = 'Документы ' + CHECK.filter(function (k) { return (x.checklist || {})[k[0]]; }).length + '/' + CHECK.length;
     }).catch(function (er) { el.checked = !el.checked; toast(er.message, 'err'); });
   });
   function patch(b) { return api('/api/deals/' + encodeURIComponent(cur.item.id), { method: 'PATCH', body: b }).then(function () { K.meta(true); K.badges(); return reload(); }).catch(function (e) { toast(e.message, 'err'); }); }
@@ -457,3 +453,5 @@
   K.on('deals', function () { render('deals'); });
   window.IOMA_CRM = { loadDeals: function () { render('deals'); }, loadInbox: function () { render('inbox'); }, openDeal: openDeal, reload: reload, render: render, newDeal: newDeal, showTab: function (t, openId) { if (cur && $('#crmDeal .cx-dtabs')) showTab(t, openId); }, get current() { return cur; } };
 })();
+/* меню «Ещё» в сделке: открывается по нажатию, закрывается кликом вне или после выбора */
+document.addEventListener('click', function (e) { Array.prototype.forEach.call(document.querySelectorAll('details.cx-dmenu[open]'), function (d) { if (!d.contains(e.target) || e.target.closest('button[data-y]')) d.open = false; }); });

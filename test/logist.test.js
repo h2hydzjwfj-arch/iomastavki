@@ -122,3 +122,17 @@ test('диалог: ставка без стоимости товара; «ст�
   r = await L.message({ who, text: 'USD', files: [], calcId: id2, history: [] });
   assert.strictEqual(L.find(id2).facts.currency, 'USD');
 });
+
+test('заявка до Находки: ставка агента за м³ из базы, иначе ориентир по тарифу с честной пометкой', async () => {
+  const db = { settings: {}, users: [] }; let base = [];
+  const L = LG.make({ store: { load: () => db, save: () => {} },
+    ai: { enabled: () => true, run: async () => JSON.stringify({ items: [{ name: 'ААА', qty: 4 }], from: 'Цзинин', to: 'Находка', places: 4, gross: 256, volume: 1.43, modes: ['auto'], incoterms: 'EXW' }) },
+    rates: async () => null, estimate: () => ({ ok: true, options: [{ kind: 'ltl_auto', price: 999, currency: 'USD', days: [18, 25] }, { kind: 'air', price: 9999, currency: 'USD', days: [5, 9] }] }),
+    rateList: (f, t, m) => base.filter(r => r.mode === m), dutyOf: async () => '', botName: async () => '', tg: null });
+  const who = { role: 'admin' };
+  let r = await L.message({ who, text: 'Тендер №58, EXW, АВТО сборное, 4 места, 256 кг, 1,43 м³, Цзинин → Находка', files: [], calcId: '', history: [] });
+  assert.match(r.answer, /ориентир до Москвы/); assert.match(r.answer, /до Находка цена может отличаться/); assert.doesNotMatch(r.answer, /Авиа/);
+  base = [{ mode: 'auto', basis: 'm3', rate: 100, currency: 'USD' }];
+  r = await L.message({ who, text: 'Тендер №58, EXW, АВТО сборное, 4 места, 256 кг, 1,43 м³, Цзинин → Находка', files: [], calcId: '', history: [] });
+  assert.match(r.answer, /по ставкам агентов — 143,00 \$/); assert.match(r.answer, /до Находка/);
+});

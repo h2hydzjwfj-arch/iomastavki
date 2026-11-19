@@ -417,7 +417,7 @@ function setup(app, opts) {
   let botUser = process.env.TELEGRAM_BOT_USERNAME || '';
   const botName = async () => { if (botUser) return botUser.replace(/^@/, ''); try { const r = tg.ready() ? await tg.api('getMe', {}) : null; botUser = (r && r.result && r.result.username) || ''; } catch {} return botUser; };
   const LOGIST = require('./logist').setup(app, { store, upload, roleOf, tg, botName, deliverKp, sendMail: async (to, subj, text, att) => { if (!mail.enabled()) return false; await mail.send(to, subj, text, att); return true; }, ai: opts.ai, rates: opts.rates || (async () => null),
-    fileText: require('./robot').fileText, estimate: (b, usd) => runEstimate(b, usd),
+    fileText: require('./robot').fileText, estimate: (b, usd) => runEstimate(b, usd), rateList: (f, t, m) => (opts.rateList ? opts.rateList(f, t, m) : []),
     dutyOf: async code => { const info = await TNV.fetchTnved(code, tnvedDeps.get); return info && info.duty && info.duty.text; },
     context: t => require('./knowledge').make(store).context(t, { admin: false }) });
   if (process.env.NODE_ENV !== 'test') { setTimeout(() => REM.tgTick().catch(() => {}), 90e3).unref(); setInterval(() => REM.tgTick().catch(() => {}), 15 * 60e3).unref(); }

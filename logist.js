@@ -496,11 +496,24 @@ function make(ctx) {
         vars = (est && est.ok ? est.options : []).filter(o => !rt.avoid.includes(o.kind)).filter(o => !want.length || want.some(m => (m === 'air' && o.kind === 'air') || (m === 'auto' && /auto/.test(o.kind)) || (m === 'rail' && /rail/.test(o.kind)) || (m === 'sea' && /sea/.test(o.kind))))
           .slice(0, 4).map(o => ({ kind: o.kind, label: KIND_RU[o.kind] || o.kind, price: o.price, currency: o.currency || 'USD', days: (o.days || []).join('–') + ' дн.' }));
       } catch {}
+      // ставки агентов из базы до самого города (сборный авто/ЖД за м³ или кг, авиа за кг) — точнее тарифа; тариф остаётся ориентиром
+      let fromBase = 0;
+      try { if (ctx.rateList) { const W = +c.facts.gross || 0, V = +c.facts.volume || 0, want = (c.facts.modes || []).filter(x => x !== 'any');
+        const tryMode = (m, kind, label, days) => { if (want.length && !want.includes(m)) return;
+          const recs = (ctx.rateList(c.facts.from, c.facts.to, m) || []).filter(r => /m3|kg/.test(String(r.basis || '')));
+          const priced = recs.map(r => { const k = String(r.basis) === 'kg' ? (m === 'air' ? Math.max(W, V * 167) : W) : Math.max(V, 1); return { r, price: Math.round(k * Number(r.rate) + (+r.minCharge > k * Number(r.rate) ? +r.minCharge - k * Number(r.rate) : 0)) }; }).filter(x => x.price > 0).sort((a, b) => a.price - b.price);
+          if (!priced.length) return; const b = priced[0], cur = String(b.r.currency || 'USD').toUpperCase();
+          vars = vars.filter(v => !(m === 'air' ? v.kind === 'air' : m === 'auto' ? v.kind === 'ltl_auto' : v.kind === 'lcl_rail'));
+          vars.unshift({ kind, label: label + ' — по ставкам агентов', price: b.price, currency: cur, days: (String(b.r.transitDays || '').match(/\d+\D+\d+/) ? String(b.r.transitDays).replace(/[^\d–-]+/g, '').replace('-', '–') : days) + ' дн.', base: true }); fromBase++; };
+        if (W + V > 0) { tryMode('auto', 'ltl_auto', KIND_RU.ltl_auto, '18–25'); tryMode('rail', 'lcl_rail', KIND_RU.lcl_rail, '25–35'); tryMode('air', 'air', KIND_RU.air, '5–9'); } } } catch {}
+      const toCity = String(c.facts.to || '').trim();
       if (rt.notes.length) ans += '\n\nПо маршруту:\n' + rt.notes.map(n => '• ' + n).join('\n');
       const ap = approxNote(c.facts); if (ap) ans += '\n\n' + ap;
-      if (!vars.length) return reply({ answer: ans + '\n\nПо таким видам доставки на этом маршруте у меня нет ставки. Передам запрос менеджеру — он уточнит у перевозчиков. Или выберите другой вид доставки.' + (qs.length ? '\n\nИ уточните, пожалуйста:\n' + qs.map((x, i) => (i + 1) + '. ' + x).join('\n') : '') });
+      if (!vars.length) return reply({ answer: ans + '\n\nРобот не может посчитать этот вариант: по таким видам доставки на этом маршруте нет ни ставок агентов, ни наших тарифов. Свяжитесь с менеджером — он пришлёт ставку по вашему запросу. Или выберите другой вид доставки.' + (qs.length ? '\n\nИ уточните, пожалуйста:\n' + qs.map((x, i) => (i + 1) + '. ' + x).join('\n') : '') });
       c.variants = vars; if (vars.length === 1) c.mode = vars[0].kind; save(c);
-      ans += '\n\nПредварительно, только доставка' + (rt.direct ? '' : ' до Москвы') + ':\n' + vars.map((v, i) => (vars.length > 1 ? (i + 1) + '. ' : '') + v.label + ' — ' + money(v.price, v.currency) + ', ' + v.days).join('\n');
+      const tariffOnly = vars.filter(v => !v.base).length, farTo = !rt.direct && toCity && !/москв/i.test(toCity);
+      ans += '\n\nПредварительно, только доставка' + (farTo && !fromBase ? ' (ориентир до Москвы)' : rt.direct || fromBase ? ' до ' + toCity : ' до Москвы') + ':\n' + vars.map((v, i) => (vars.length > 1 ? (i + 1) + '. ' : '') + v.label + ' — ' + money(v.price, v.currency) + ', ' + v.days).join('\n');
+      if (tariffOnly) ans += '\n\n' + (fromBase ? 'Варианты без пометки — ' : 'Это ') + 'ориентир по нашим тарифам' + (farTo ? ' до Москвы: ставок агентов до ' + toCity + ' в базе нет, до ' + toCity + ' цена может отличаться' : '') + '. Если вариант подходит — менеджер подтвердит актуальную ставку у перевозчика.';
       if (qs.length) ans += '\n\nУточните, пожалуйста:\n' + qs.map((x, i) => (i + 1) + '. ' + x).join('\n');
       if (vars.length > 1 && !c.mode) return reply({ answer: ans + '\n\nКакой вариант оформить в КП?', buttons: vars.map((v, i) => ({ label: (i + 1) + '. ' + v.label, send: 'Вариант ' + (i + 1) })).concat([{ label: 'Отменить расчёт', send: 'отмена' }]) });
       if (c.pendingScheme && !(c.pendingScheme !== 'own' && !(+c.facts.invoiceTotal > 0 && c.facts.currency))) { const ps = c.pendingScheme; c.pendingScheme = null; save(c); return message({ req, who, text: 'Схема ' + SCHEMES[ps].n, files: [], calcId: c.id, history }); }

@@ -240,6 +240,8 @@ function setup(app, ctx) {
           + '\n\nПо каждому маршруту и контейнеру взял лучшую ставку, все остальные цены и число агентов — в примечании. Калькулятор и КП уже считают по ним. Всего ставок в базе: ' + ((out && out.db && out.db.records && out.db.records.length) || '—') + '.' });
       }
     }
+    // данные о грузе (вес + объём + маршрут/тендер) — это расчёт ставки, а не сделка; сделку заводим, только если прямо попросили
+    if (!req.file && /(\d[\d\s.,]*\s*(кг|kg)|вес\s*\(?кг)[\s\S]*(м³|м3|cbm|объ[её]м)|(м³|м3|объ[её]м)[\s\S]*\d[\d\s.,]*\s*(кг|kg)/i.test(text) && /откуда|куда|пункт (отправ|назнач)|адрес (отправ|назнач)|страна (отправ|назнач)|exw|fob|fca|cif|dap|ddp|инкотермс|incoterms|тендер|из\s+[А-ЯЁA-Z]|в\s+[А-ЯЁA-Z]/i.test(text) && !/сделк|в crm|в црм|в срм|в работу|заведи|создай|добавь (груз|в)/i.test(text)) return res.json({ ok: true, items: [], redirect: 'logist' });
     let file = null; try { file = fileText(req.file); } catch (e) { return bad(res, 'Не удалось прочитать файл: ' + e.message); }
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
     if (req.file && ctx.keepFile) try { ctx.keepFile({ name: Buffer.from(req.file.originalname || 'файл', 'latin1').toString('utf8'), size: req.file.size, from: 'site', text: file && file.text || '' }); } catch {}

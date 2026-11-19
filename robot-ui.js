@@ -157,6 +157,7 @@
     var toLogist = !isAdmin() || cargoText || (logistOn && !isJson) || (sent.file && !isJson && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
     if (toLogist) { logist(sent, wait); return; }
     api('/api/robot/parse', { method: 'POST', form: fd }).then(function (d) {
+      if (d.redirect === 'logist') { logist(sent, wait); return; }
       if (!d.items.length && !d.answer && sent.file && !isJson) { logist(sent, wait); return; } // файл не про правки сайта — значит, груз: считаем
       wait.remove();
       if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); say(fmt(d.answer)); }
