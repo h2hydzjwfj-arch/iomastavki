@@ -36,7 +36,7 @@ function order() {
 // быстрый режим (бот в Telegram): сначала самые быстрые, без «размышлений», короткие таймауты на каждую
 const FAST = ['groq', 'cerebras', 'zai', 'mistral', 'cloudflare', 'gemini', 'openrouter', 'nvidia', 'cohere', 'openai', 'deepseek', 'anthropic', 'yandex'];
 const FAST_MODELS = { groq: ['llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'], cerebras: ['llama-3.3-70b', 'gpt-oss-120b'], mistral: ['mistral-small-latest'], zai: ['glm-4.5-flash', 'glm-4.7-flash'] };
-const PARKED = {}, NO_MONEY = /insufficient[ _]balance|insufficient_quota|billing|payment required|exceeded your current quota|credit balance/i;
+const PARKED = {}, NO_MONEY = /insufficient[ _]balance|insufficient_quota|no credits|billing|payment required|exceeded your current quota|credit balance/i;
 const br = id => breakers[id] || (breakers[id] = RES.breaker({ limit: 3, coolMs: 120000 }));
 
 // ---- перевод входа в форматы разных API
@@ -144,9 +144,9 @@ function make({ openai } = {}) {
       try {
         const input = [{ role: 'user', content: 'Ответь одним словом: ок' }];
         let text;
-        if (id === 'openai') text = openai ? await openai(input, { maxTokens: 16, timeoutMs: 20000 }) : '';
-        else if (CALL[id]) text = await CALL[id](keyOf(id), input, { maxTokens: 16, ms: 20000 });
-        else text = await compat(id, keyOf(id), input, { maxTokens: 16, ms: 20000 });
+        if (id === 'openai') text = openai ? await openai(input, { maxTokens: 200, timeoutMs: 20000 }) : '';
+        else if (CALL[id]) text = await CALL[id](keyOf(id), input, { maxTokens: 200, ms: 20000 });
+        else text = await compat(id, keyOf(id), input, { maxTokens: 200, ms: 20000 });
         out.push({ id, label: P.label, ok: !!text, info: text ? 'отвечает, ' + (Date.now() - t0) + ' мс' : 'пустой ответ' });
       } catch (e) { const m = String(e.message || e).replace(/(key|token)=[^&\s]+/gi, '$1=***').replace(/AIza[\w-]{10,}|gsk_[\w]{10,}|sk-[\w-]{10,}/g, '***').slice(0, 160); if (NO_MONEY.test(m) || e.status === 402) PARKED[id] = Date.now() + 6 * 3600 * 1000; out.push({ id, label: P.label, ok: false, info: (e.status ? 'HTTP ' + e.status + ': ' : '') + m }); }
     }
