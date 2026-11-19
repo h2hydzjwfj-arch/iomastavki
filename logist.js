@@ -19,6 +19,10 @@ const SCHEME_Q = 'По какой схеме будем работать?\n\n'
   + '1. Ваш контракт — товар вы покупаете и оплачиваете поставщику сами, от нас нужна только доставка.\n'
   + '2. Ваш контракт + растаможка — товар покупаете сами, от нас доставка и таможенное оформление.\n'
   + '3. Под ключ (наш контракт) — мы сами выкупим и оплатим товар поставщику, привезём и растаможим. От вас — только оплата нам в рублях, вы получаете товар от российской компании с документами.';
+// если клиент сам сказал про растаможку и оплату — предлагаем подходящую схему первой, но выбирает он
+function suggestedScheme(f) { f = f || {}; if (f.payVia === 'ours') return 'turnkey'; if (f.customs === 'yes') return 'own_customs'; if (f.customs === 'no' && f.payVia === 'client') return 'own'; return ''; }
+function schemeQ(f) { const s = suggestedScheme(f); return (s ? 'Судя по вашим словам, подходит схема ' + SCHEMES[s].n + ' — ' + SCHEMES[s].short + '. Подтвердите или выберите другую.\n\n' : '') + SCHEME_Q; }
+function schemeBtns(f) { const s = suggestedScheme(f); return s ? [SCHEME_BTNS[SCHEMES[s].n - 1]].concat(SCHEME_BTNS.filter((x, i) => i !== SCHEMES[s].n - 1)) : SCHEME_BTNS; }
 const SCHEME_BTNS = [
   { label: '1. Ваш контракт (покупаете сами, от нас — доставка)', send: 'Схема 1' },
   { label: '2. Ваш контракт + растаможка (покупаете сами, от нас — доставка и таможня)', send: 'Схема 2' },
@@ -30,17 +34,29 @@ const KP_NOTES = [
   'Перед отправкой ставку необходимо подтвердить.',
   'Дополнительные расходы (оплачиваются по факту возникновения): досмотр, ИДК, ПРР, хранение, использование контейнера, простои, штрафы (отмена/перенос брони), документальное оформление, индексация тарифа.'];
 
-const EXTRACT = 'Ты — ВЭД-логист. Из документов клиента (инвойс, упаковочный лист, фото) и его сообщения извлеки данные о поставке. '
+const EXTRACT = 'Ты — ВЭД-логист. Из документов клиента (инвойс, упаковочный лист, фото, анкета) и его сообщения извлеки данные о поставке. '
+  + 'Сообщение может быть в любом виде: анкета «вопрос — ответ», список мест, свободный текст, адрес на китайском. Учитывай и то, что было ранее в диалоге.\n'
   + 'Ответь ТОЛЬКО JSON без пояснений:\n'
-  + '{"items":[{"name":"","qty":0,"value":0,"gross":0,"net":0,"code":"","codeGuess":""}],"currency":"CNY","invoiceTotal":0,'
-  + '"from":"","fromCountry":"","to":"","places":0,"dims":"","volume":0,"gross":0,"net":0,"incoterms":"","urgent":false,'
-  + '"risks":{"certification":false,"chestnyZnak":false,"dangerous":false,"batteries":false,"sanctions":false,"notes":""},"docs":[]}\n'
-  + 'Правила: from/to — города (по-русски), fromCountry — страна отправления; currency — CNY/USD/EUR/RUB; value — стоимость позиции в валюте инвойса; '
-  + 'числа без пробелов; volume — в м³ (посчитай из габаритов мест, если они есть); gross/net — в кг; '
-  + 'code — код ТН ВЭД, если он есть в документе; codeGuess — вероятный 10-значный код ТН ВЭД ЕАЭС по описанию, если кода нет; '
-  + 'risks: certification — товару нужны сертификаты/декларации ЕАЭС; chestnyZnak — обязательная маркировка «Честный знак» (обувь, одежда, шины, парфюм, электроника и т.п.); '
-  + 'dangerous/batteries — опасный груз, литиевые батареи; sanctions — двойное назначение/санкционный товар; '
-  + 'docs — какие документы распознаны: "invoice", "packing". Чего нет в данных — 0 или "". Ничего не выдумывай.';
+  + '{"items":[{"name":"","qty":0,"value":0,"gross":0,"net":0,"code":"","codeGuess":""}],"currency":"","invoiceTotal":0,"noValue":false,'
+  + '"from":"","fromCountry":"","fromAddress":"","to":"","toAddress":"","places":0,"dims":"","volume":0,"gross":0,"net":0,"incoterms":"",'
+  + '"modes":[],"urgent":false,"customs":"","payVia":"","paid":"","contactName":"","phone":"","comment":"",'
+  + '"risks":{"certification":false,"chestnyZnak":false,"dangerous":false,"batteries":false,"sanctions":false,"notes":""},"docs":[],'
+  + '"ack":"","questions":[]}\n'
+  + 'Правила:\n'
+  + '— НИЧЕГО НЕ ДОДУМЫВАЙ за клиента. Чего нет в данных — 0, "", false или []. Неясное — не заполняй, а спроси в questions.\n'
+  + '— from/to — города по-русски (адрес в Китае → город: 济宁市 → Цзинин, 深圳 → Шэньчжэнь); fromAddress/toAddress — адрес как написан, если он дан.\n'
+  + '— currency — CNY/USD/EUR/RUB ТОЛЬКО если валюта названа явно ($, дол., долларов, USD, ¥, юаней, RMB, €, евро, руб.). Сумма без валюты → currency "" и вопрос о валюте.\n'
+  + '— noValue=true, если клиент сказал, что стоимости нет, она не важна, не знает её, или написал 0 в ответ на вопрос о стоимости.\n'
+  + '— modes — только явно названные виды доставки: "air" (авиа, самолёт), "auto" (авто, машина, фура), "rail" (ЖД, поезд), "sea" (море); «любой», «все варианты», «посчитай всё» → ["any"].\n'
+  + '— incoterms — EXW/FOB/FCA/CIF/DAP и т. п., если названы. urgent — только если сказано «срочно».\n'
+  + '— customs: "yes" — нужна растаможка, "no" — растаможат сами; payVia: "ours" — нужна наша оплата поставщику / наш контракт, "client" — платят сами; paid: "yes"/"no" — оплачен ли товар.\n'
+  + '— Список мест: places — сколько мест; gross — сумма весов брутто всех мест, кг; volume — сумма объёмов, м³ (из габаритов, если объёма нет; мм/см переведи сам). Числа без пробелов.\n'
+  + '— value — стоимость позиции в валюте инвойса; code — код ТН ВЭД из документа; codeGuess — вероятный 10-значный код ТН ВЭД ЕАЭС по описанию.\n'
+  + '— items: реальные товары; если товар не назван — items пустой (не пиши «Груз»).\n'
+  + '— risks: certification — нужны сертификаты/декларации ЕАЭС; chestnyZnak — обязательная маркировка; dangerous/batteries — опасный груз, литиевые батареи; sanctions — двойное назначение/санкции.\n'
+  + '— docs — распознанные документы: "invoice", "packing".\n'
+  + '— ack — одна короткая живая фраза по-русски: что ты понял из ПОСЛЕДНЕГО сообщения клиента (например: «Понял, стоимость не важна — считаю только доставку.»). Без приветствий.\n'
+  + '— questions — до 3 коротких уточнений о том, что в данных неоднозначно или противоречит (не спрашивай то, что уже известно). Например: «1710 — это доллары?», «Вес 1 кг — на всё место или на одну единицу?».';
 
 // ---------- маршрутные правила ----------
 const BORDER_CN = /маньчжур|manzhouli|суйфэн|suifenhe|эрлян|erenhot|erlian|хоргос|khorgos|урумчи|urumqi|хэйхэ|heihe|кашгар|kashgar|алашанькоу|alashankou|забайкальск|благовещенск|пограничн/i;
@@ -154,9 +170,16 @@ function make(ctx) {
   }
   function merge(a, b) {
     const o = Object.assign({}, a || {});
-    for (const k of ['currency', 'from', 'fromCountry', 'to', 'dims', 'incoterms']) if (b[k]) o[k] = String(b[k]).slice(0, 120);
+    for (const k of ['from', 'fromCountry', 'to', 'dims', 'incoterms', 'contactName', 'phone']) if (b[k]) o[k] = String(b[k]).slice(0, 120);
+    for (const k of ['fromAddress', 'toAddress', 'comment']) if (b[k]) o[k] = String(b[k]).slice(0, 400);
+    if (b.currency && /^(CNY|USD|EUR|RUB)$/i.test(String(b.currency).trim())) o.currency = String(b.currency).trim().toUpperCase();
     for (const k of ['invoiceTotal', 'places', 'volume', 'gross', 'net']) if (+b[k] > 0) o[k] = +b[k];
+    if (+b.invoiceTotal > 0) o.noValue = false; else if (b.noValue) { o.noValue = true; o.invoiceTotal = 0; }
     if (b.urgent) o.urgent = true;
+    for (const k of ['customs', 'payVia', 'paid']) if (b[k]) o[k] = String(b[k]).toLowerCase().slice(0, 10);
+    const MODES = ['air', 'auto', 'rail', 'sea', 'any'];
+    const md = (Array.isArray(b.modes) ? b.modes : []).map(x => String(x).toLowerCase()).filter(x => MODES.includes(x));
+    if (md.length) o.modes = md.includes('any') ? ['any'] : [...new Set(md)];
     const items = (Array.isArray(b.items) ? b.items : []).filter(x => x && (x.name || x.value || x.code)).slice(0, 60).map(x => ({ name: String(x.name || '').slice(0, 160), qty: +x.qty || 0, value: +x.value || 0, gross: +x.gross || 0, net: +x.net || 0, code: String(x.code || '').replace(/\D/g, '').slice(0, 10), codeGuess: String(x.codeGuess || '').replace(/\D/g, '').slice(0, 10) }));
     if (items.length) {
       if (!o.items || !o.items.length || items.some(x => x.value)) o.items = items.map((x, i) => Object.assign({}, (o.items || [])[i] || {}, x, { gross: x.gross || ((o.items || [])[i] || {}).gross || 0 }));
@@ -165,29 +188,48 @@ function make(ctx) {
     const r = Object.assign({}, o.risks || {}); for (const k of ['certification', 'chestnyZnak', 'dangerous', 'batteries', 'sanctions']) if (b.risks && b.risks[k]) r[k] = true;
     if (b.risks && b.risks.notes) r.notes = String(b.risks.notes).slice(0, 400); o.risks = r;
     o.docs = [...new Set([...(o.docs || []), ...((Array.isArray(b.docs) ? b.docs : []).filter(x => /invoice|packing/.test(x)))])];
-    if (!o.invoiceTotal && o.items && o.items.length) o.invoiceTotal = o.items.reduce((s, x) => s + (x.value || 0), 0);
+    if (!o.invoiceTotal && !o.noValue && o.items && o.items.length) o.invoiceTotal = o.items.reduce((s, x) => s + (x.value || 0), 0);
     if (!o.gross && o.items) { const g = o.items.reduce((s, x) => s + (x.gross || 0), 0); if (g) o.gross = g; }
     return o;
   }
+  // без чего ставку не посчитать: откуда, куда, вес или объём, вид доставки (стоимость товара нужна только для растаможки и «под ключ»)
   function missing(f) {
     const m = [];
-    if (!f.from) m.push('город отправления'); if (!f.to || /^(росси[яи]|рф|russia|россию)$/i.test(String(f.to).trim())) m.push('город доставки в России');
-    if (!(+f.gross > 0)) m.push('вес брутто, кг');
-    if (!(+f.invoiceTotal > 0)) m.push('стоимость товара по инвойсу');
+    if (!f.from) m.push('откуда везём (город или адрес поставщика)'); if (!f.to || /^(росси[яи]|рф|russia|россию)$/i.test(String(f.to).trim())) m.push('куда доставить (город в России)');
+    if (!(+f.gross > 0) && !(+f.volume > 0)) m.push('вес или объём груза');
+    if (!(f.modes && f.modes.length)) m.push('вид доставки: авиа, авто, ЖД или море (можно несколько — сравню)');
     return m;
   }
+  // уточнения, без которых расчёт неточный, но возможен
+  function clarify(f) {
+    const q = [];
+    if (+f.invoiceTotal > 0 && !f.currency) q.push('Стоимость ' + fmtNum(f.invoiceTotal) + ' — в какой валюте: доллары, юани или евро?');
+    return q;
+  }
+  const MODE_RU = { air: 'авиа', auto: 'авто', rail: 'ЖД', sea: 'море', any: 'любой — сравню варианты' };
   function summary(f) {
     const L = [];
-    if (f.items && f.items.length) L.push('Товар: ' + f.items.slice(0, 6).map(x => x.name + (x.qty ? ' — ' + fmtNum(x.qty) + ' шт.' : '')).join('; ') + (f.items.length > 6 ? ` и ещё ${f.items.length - 6}` : ''));
-    if (f.invoiceTotal) L.push('Стоимость: ' + money(f.invoiceTotal, f.currency || 'CNY'));
-    if (f.from || f.to) L.push('Маршрут: ' + (f.from || '?') + ' → ' + (f.to || '?'));
+    const goods = (f.items || []).filter(x => x.name && !/^(груз|товар|cargo|goods)$/i.test(String(x.name).trim()));
+    if (goods.length) L.push('Товар: ' + goods.slice(0, 6).map(x => x.name + (x.qty ? ' — ' + fmtNum(x.qty) + ' шт.' : '')).join('; ') + (goods.length > 6 ? ` и ещё ${goods.length - 6}` : ''));
+    if (f.from || f.to) L.push('Маршрут: ' + [f.incoterms, f.from || '?'].filter(Boolean).join(' ') + ' → ' + (f.to || '?'));
+    if (f.fromAddress) L.push('Забор: ' + f.fromAddress);
+    if (f.toAddress) L.push('Доставка: ' + f.toAddress);
     const w = [f.places && fmtNum(f.places) + ' мест', f.gross && 'брутто ' + fmtNum(f.gross) + ' кг', f.net && 'нетто ' + fmtNum(f.net) + ' кг', f.volume && fmtNum(f.volume) + ' м³'].filter(Boolean);
     if (w.length) L.push('Груз: ' + w.join(', '));
+    if (f.modes && f.modes.length) L.push('Вид доставки: ' + f.modes.map(x => MODE_RU[x] || x).join(', ') + (f.urgent ? ' (срочно)' : ''));
+    if (+f.invoiceTotal > 0) L.push('Стоимость товара: ' + (f.currency ? money(f.invoiceTotal, f.currency) : fmtNum(f.invoiceTotal) + ' (валюта не указана)'));
+    else if (f.noValue) L.push('Стоимость товара: не указана — считаю только доставку');
+    const extra = [f.customs === 'yes' && 'нужна растаможка', f.customs === 'no' && 'растаможка своя', f.payVia === 'ours' && 'нужна оплата поставщику через нас', f.payVia === 'client' && 'поставщику платите сами', f.paid === 'yes' && 'товар оплачен', f.paid === 'no' && 'товар ещё не оплачен'].filter(Boolean);
+    if (extra.length) L.push('Условия: ' + extra.join(', '));
+    if (f.contactName || f.phone) L.push('Контакт: ' + [f.contactName, f.phone].filter(Boolean).join(', '));
+    if (f.comment) L.push('Комментарий: ' + f.comment);
     const r = f.risks || {}, rs = [r.certification && 'нужны сертификаты/декларации ЕАЭС', r.chestnyZnak && 'обязательная маркировка «Честный знак»', (r.dangerous || r.batteries) && 'опасный груз / батареи — особые условия перевозки', r.sanctions && 'возможны санкционные ограничения — проверим до отгрузки'].filter(Boolean);
     if (rs.length) L.push('Риски: ' + rs.join('; '));
-    if (!(f.docs || []).includes('packing') && (f.docs || []).includes('invoice')) L.push('Упаковочного листа нет — ' + (f.volume ? 'объём взял из инвойса' : 'объём оценю по весу (≈250 кг в 1 м³); пришлите packing list — расчёт станет точнее'));
+    if (!(f.docs || []).includes('packing') && (f.docs || []).includes('invoice') && !f.volume) L.push('Упаковочного листа нет — объём оценю по весу; пришлите packing list, расчёт станет точнее');
     return L.join('\n');
   }
+  // ставка без точного адреса — ориентировочная
+  const approxNote = f => !f.fromAddress ? 'Ставка ориентировочная: точного адреса поставщика нет — считаю от города ' + (f.from || 'отправления') + '.' : '';
 
   // ---------- 2–4. маршрут и смета ----------
   async function quote(c, scheme) {
@@ -196,7 +238,10 @@ function make(ctx) {
     const R = (rates && rates.rates) || {};
     const est = ctx.estimate({ from: f.from, to: rt.direct ? f.to : 'Москва', weight: f.gross, volume: f.volume, places: f.places, dangerous: !!((f.risks || {}).dangerous || (f.risks || {}).batteries) }, +R.USD || 0);
     let opts = est && est.ok ? est.options.filter(o => !rt.avoid.includes(o.kind)) : [];
-    let pick = null; for (const k of rt.prefer) { pick = opts.find(o => o.kind === k); if (pick) break; }
+    // только те виды доставки, о которых просил клиент
+    const want = (f.modes || []).filter(x => x !== 'any');
+    if (want.length) { const ok = o => want.some(m => (m === 'air' && o.kind === 'air') || (m === 'auto' && /auto/.test(o.kind)) || (m === 'rail' && /rail/.test(o.kind)) || (m === 'sea' && /sea/.test(o.kind))); const only = (est && est.ok ? est.options : []).filter(ok); if (only.length) opts = only; }
+    let pick = null; if (c.mode) pick = opts.find(o => o.kind === c.mode) || null; if (!pick) for (const k of rt.prefer) { pick = opts.find(o => o.kind === k); if (pick) break; }
     pick = pick || opts.find(o => o.kind === (est || {}).recommended) || opts[0] || null;
     // доставка по России от Москвы (ориентир; ставки — в настройках «logist»)
     let dom = null;
@@ -284,6 +329,7 @@ function make(ctx) {
     if (q.rub && q.currency !== 'RUB') L.push('≈ ' + money(q.rub, 'RUB') + ' по курсу ЦБ РФ' + (q.rateDate ? ' на ' + q.rateDate : '') + '.');
     L.push('', 'Ставка валидна до ' + valid + ' г. Если срок действия истёк, ставку необходимо обновить.');
     const fine = [];
+    if (!f.fromAddress) fine.push('точного адреса поставщика нет — ставка посчитана от города ' + (f.from || 'отправления'));
     if (q.guessed) fine.push('код ТН ВЭД подобран по описанию — окончательно его определит декларант');
     if (q.dutyUnknown) fine.push('по части позиций нет ставки пошлины — пришлите коды ТН ВЭД, пересчитаю');
     if (q.pick && q.pick.source !== 'base') fine.push('ставка доставки — ориентир по рынку, подтвердим у перевозчика');
@@ -380,8 +426,20 @@ function make(ctx) {
       if (c.quote) { let q = null; try { q = await quote(c, c.scheme); } catch {} if (q) { const lt = letter(c, q); const ok = await mailGuest(c, q, lt); return reply({ answer: ok ? 'Отправил КП на ' + c.email + ' — PDF и текст.' : 'Почту записал. Отправить письмо сейчас не получилось — менеджер пришлёт КП вручную.', buttons: [{ label: 'Скачать КП (PDF)', href: '/api/logist/kp/' + c.id + '.pdf' }] }); } }
     }
     // выбор схемы → КП: текст здесь + PDF; клиенту — в кабинет, Telegram и на почту; гостю — Telegram или почта
+    // выбор варианта доставки: «Вариант 2» или название («авиа»)
+    const vm = String(text || '').trim().match(/^вариант\s*(\d)/i);
+    if (c && c.facts && c.variants && c.variants.length && !files.length && (vm || (String(text || '').length < 40 && c.variants.some(v => new RegExp('^' + v.label.split(',')[0].replace(/[+()]/g, '.'), 'i').test(String(text).trim()))))) {
+      const v = vm ? c.variants[+vm[1] - 1] : c.variants.find(v => new RegExp('^' + v.label.split(',')[0].replace(/[+()]/g, '.'), 'i').test(String(text).trim()));
+      if (v) { c.mode = v.kind; save(c); return reply({ answer: 'Беру ' + v.label.toLowerCase() + ' — ' + money(v.price, v.currency || 'USD') + ', ' + v.days + '.\n\n' + schemeQ(c.facts), buttons: schemeBtns(c.facts) }); }
+    }
     const sch = schemeOf(text);
     if (c && c.facts && sch && !files.length && !missing(c.facts).length) {
+      // растаможка и «под ключ» без стоимости товара и её валюты не считаются — спрашиваем, а не додумываем
+      if (sch !== 'own' && !(+c.facts.invoiceTotal > 0 && c.facts.currency)) {
+        c.pendingScheme = sch; save(c);
+        const why = +c.facts.invoiceTotal > 0 ? 'Уточните валюту стоимости ' + fmtNum(c.facts.invoiceTotal) + ': доллары, юани или евро?' : 'Для этого нужна стоимость товара по инвойсу и её валюта — например, «1710 USD».';
+        return reply({ answer: (sch === 'turnkey' ? 'Схема «под ключ»' : 'Схема с растаможкой') + ' считает пошлину и НДС от стоимости товара. ' + why + '\nЕсли стоимости пока нет — выберите схему 1, посчитаю только доставку.', buttons: [{ label: '1. Только доставка', send: 'Схема 1' }, { label: 'Отменить расчёт', send: 'отмена' }] });
+      }
       let q; try { q = await quote(c, sch); } catch (e) { return reply({ answer: 'Не получилось посчитать: ' + e.message + '. Менеджер свяжется с вами.' }); }
       const u = who.role === 'client' ? (db().users || []).find(x => x.id === who.uid) : null;
       if (u) c.name = c.name || u.name || u.company || '';
@@ -398,23 +456,55 @@ function make(ctx) {
       if (who.role !== 'admin') { if (c.email) tail = (await mailGuest(c, q, lt)) ? '\n\nКП отправлено на ' + c.email + '.' : ''; else tail = '\n\nОтправлю КП в Telegram (кнопка ниже) или на почту — просто напишите адрес.'; }
       return reply({ answer: lt.text + tail, buttons: btns });
     }
-    // документы или данные о грузе → разбор
-    const CARGO_DATA = /\d[\d\s.,]*\s*(кг|kg|т\b|тонн|м³|м3|cbm|шт|pcs|мест|паллет|¥|юан|\$|usd|cny|€|eur|руб)|посчита|рассчита|смет|инвойс|упаковоч/i;
+    // документы или данные о грузе → разбор (в разговоре о расчёте любое не-вопросительное сообщение — уточнение)
+    const CARGO_DATA = /\d[\d\s.,]*\s*(кг|kg|т\b|тонн|м³|м3|cbm|шт|pcs|мест|паллет|¥|юан|\$|usd|cny|€|eur|руб)|посчита|рассчита|смет|инвойс|упаковоч|ставк/i;
     const plainQuestion = !files.length && /\?\s*$|^(сколько (идёт|идет|едет|дней|времени)|как |что |почему|какие|какой|какая|можно ли|есть ли|где )/i.test(text || '') && !CARGO_DATA.test(text || '');
-    const pendingAnswer = !!(c && c.facts && missing(c.facts).length && looksLikeAnswer(text, c));
+    const pendingAnswer = !!(c && c.facts && !plainQuestion && String(text || '').trim());
     if (!plainQuestion && (files.length || (text && ((LOGISTIC.test(text) && CARGO_DATA.test(text)) || pendingAnswer)))) {
-      if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: who.role === 'admin' ? 'Не могу прочитать документ: ни один ИИ-ключ сейчас не отвечает. Проверьте ключи в Render (раздел Environment).' : 'Сейчас не могу разобрать документ автоматически. Оставьте телефон — менеджер посчитает вручную.' });
+      if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: who.role === 'admin' ? 'Не могу прочитать данные: ни один ИИ-ключ сейчас не отвечает. Проверьте ключи в Render (раздел Environment).' : 'Сейчас не могу разобрать данные автоматически. Оставьте телефон — менеджер посчитает вручную.' });
       let facts;
-      try { facts = await extract(files, text, hist); } catch (e) { return reply({ answer: 'Не получилось прочитать документ' + (who.role === 'admin' ? ' (' + String(e.message || e).slice(0, 160) + ')' : '') + '. Пришлите инвойс в PDF, Excel или чётким фото.' }); }
+      const known = c && c.facts ? '\n\nУже известно по расчёту: ' + JSON.stringify(Object.assign({}, c.facts, { items: (c.facts.items || []).slice(0, 5) })).slice(0, 2500) : '';
+      try { facts = await extract(files, text, hist + known); } catch (e) { return reply({ answer: 'Не получилось прочитать' + (files.length ? ' документ' : ' сообщение') + (who.role === 'admin' ? ' (' + String(e.message || e).slice(0, 160) + ')' : '') + '. ' + (files.length ? 'Пришлите инвойс в PDF, Excel или чётким фото.' : 'Напишите, пожалуйста, иначе: откуда, куда, вес или объём и как везти.') }); }
+      // явные ответы — без ИИ: «нет стоимости», «0», «не важна»
+      const tt = String(text || '').trim();
+      if (c && c.facts && !files.length && /^(0|0[.,]0+)$|нет\s+стоимост|без\s+стоимост|стоимост\S*\s+(нет|не\s+важн|не\s+знаю|неизвестн)|не\s+важн/i.test(tt)) facts.noValue = true;
+      const cm = tt.match(/^(usd|доллар\S*|\$|cny|rmb|юан\S*|¥|eur|евро|€|rub|руб\S*)$/i);
+      if (cm && c && c.facts && +c.facts.invoiceTotal > 0) facts.currency = /usd|дол|\$/i.test(cm[1]) ? 'USD' : /cny|rmb|юан|¥/i.test(cm[1]) ? 'CNY' : /eur|евро|€/i.test(cm[1]) ? 'EUR' : 'RUB';
+      // вид доставки словами клиента — без ИИ
+      const tm = []; if (/авиа|самол[её]т|air/i.test(tt)) tm.push('air'); if (/(^|[^а-яё])авто|машин|фур|truck/i.test(tt)) tm.push('auto'); if (/(^|[^а-яё])жд|ж\/д|ж\.д|поезд|желез/i.test(tt)) tm.push('rail'); if (/мор[еяю]|морск|sea/i.test(tt)) tm.push('sea'); if (/люб(ой|ым|ая)|без разниц|не важно как|все вариант|сравни/i.test(tt)) tm.push('any');
+      if (tm.length) facts.modes = [...new Set((Array.isArray(facts.modes) ? facts.modes : []).concat(tm))];
       if (!c) c = { id: newId(), at: new Date().toISOString(), uid: who.uid || null, role: who.role, facts: {} };
+      const before = JSON.stringify(c.facts);
       c.facts = merge(c.facts, facts);
+      if (facts.contactName && !c.name) c.name = String(facts.contactName).slice(0, 80);
+      if (facts.phone && !c.contact) c.contact = String(facts.phone).slice(0, 40);
       const fdoc = files.find(x => x.buf || x.raw); if (fdoc && !c.file && (fdoc.size || 0) <= 3 * 1024 * 1024 && fdoc.raw) c.file = { name: fdoc.name, b64: fdoc.raw.toString('base64') };
+      if (JSON.stringify(c.facts) !== before) { c.variants = null; c.mode = c.mode && (c.facts.modes || []).length ? c.mode : null; }
       save(c);
       const miss = missing(c.facts), rt = route(c.facts);
-      let ans = (replaced ? 'Взял новый файл, предыдущий расчёт отменил.\n\n' : '') + 'Разобрал:\n' + summary(c.facts);
-      if (miss.length) return reply({ answer: ans + '\n\nЧтобы посчитать, уточните: ' + miss.join(', ') + '.\nПередумали — напишите «отмена». Не тот файл — просто пришлите нужный.', buttons: [{ label: 'Отменить расчёт', send: 'отмена' }] });
-      if (rt.notes.length) ans += '\n\nМаршрут:\n' + rt.notes.map(n => '• ' + n).join('\n');
-      return reply({ answer: ans + '\n\n' + SCHEME_Q, buttons: SCHEME_BTNS });
+      const qs = [...new Set(clarify(c.facts).concat((Array.isArray(facts.questions) ? facts.questions : []).map(x => String(x).trim()).filter(x => x && x.length < 220)))].slice(0, 3);
+      const ack = String(facts.ack || '').replace(/^(здравствуйте|привет)[!,.\s]*/i, '').trim().slice(0, 240);
+      let ans = (replaced ? 'Взял новый файл, предыдущий расчёт отменил.\n\n' : '') + (ack ? ack + '\n\n' : '') + 'Что понял:\n' + summary(c.facts);
+      if (miss.length) {
+        const ask = miss.concat(qs);
+        return reply({ answer: ans + '\n\n' + (ask.length === 1 ? 'Чтобы посчитать, подскажите: ' + ask[0] + '.' : 'Чтобы посчитать, подскажите:\n' + ask.map((x, i) => (i + 1) + '. ' + x.replace(/[.?]$/, '') + (/\?/.test(x) ? '?' : '')).join('\n')) + '\n\nЕсли что-то понял неверно — поправьте. Передумали — «отмена».', buttons: [{ label: 'Отменить расчёт', send: 'отмена' }] });
+      }
+      // всё для доставки есть: предварительные варианты по выбранным видам доставки
+      let vars = [];
+      try { const est = ctx.estimate({ from: c.facts.from, to: rt.direct ? c.facts.to : 'Москва', weight: c.facts.gross, volume: c.facts.volume, places: c.facts.places, dangerous: !!((c.facts.risks || {}).dangerous || (c.facts.risks || {}).batteries) }, 0);
+        const want = (c.facts.modes || []).filter(x => x !== 'any');
+        vars = (est && est.ok ? est.options : []).filter(o => !rt.avoid.includes(o.kind)).filter(o => !want.length || want.some(m => (m === 'air' && o.kind === 'air') || (m === 'auto' && /auto/.test(o.kind)) || (m === 'rail' && /rail/.test(o.kind)) || (m === 'sea' && /sea/.test(o.kind))))
+          .slice(0, 4).map(o => ({ kind: o.kind, label: KIND_RU[o.kind] || o.kind, price: o.price, currency: o.currency || 'USD', days: (o.days || []).join('–') + ' дн.' }));
+      } catch {}
+      if (rt.notes.length) ans += '\n\nПо маршруту:\n' + rt.notes.map(n => '• ' + n).join('\n');
+      const ap = approxNote(c.facts); if (ap) ans += '\n\n' + ap;
+      if (!vars.length) return reply({ answer: ans + '\n\nПо таким видам доставки на этом маршруте у меня нет ставки. Передам запрос менеджеру — он уточнит у перевозчиков. Или выберите другой вид доставки.' + (qs.length ? '\n\nИ уточните, пожалуйста:\n' + qs.map((x, i) => (i + 1) + '. ' + x).join('\n') : '') });
+      c.variants = vars; if (vars.length === 1) c.mode = vars[0].kind; save(c);
+      ans += '\n\nПредварительно, только доставка' + (rt.direct ? '' : ' до Москвы') + ':\n' + vars.map((v, i) => (vars.length > 1 ? (i + 1) + '. ' : '') + v.label + ' — ' + money(v.price, v.currency) + ', ' + v.days).join('\n');
+      if (qs.length) ans += '\n\nУточните, пожалуйста:\n' + qs.map((x, i) => (i + 1) + '. ' + x).join('\n');
+      if (vars.length > 1 && !c.mode) return reply({ answer: ans + '\n\nКакой вариант оформить в КП?', buttons: vars.map((v, i) => ({ label: (i + 1) + '. ' + v.label, send: 'Вариант ' + (i + 1) })).concat([{ label: 'Отменить расчёт', send: 'отмена' }]) });
+      if (c.pendingScheme && !(c.pendingScheme !== 'own' && !(+c.facts.invoiceTotal > 0 && c.facts.currency))) { const ps = c.pendingScheme; c.pendingScheme = null; save(c); return message({ req, who, text: 'Схема ' + SCHEMES[ps].n, files: [], calcId: c.id, history }); }
+      return reply({ answer: ans + '\n\n' + schemeQ(c.facts), buttons: schemeBtns(c.facts) });
     }
     // обычный вопрос клиента
     if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: 'Пришлите инвойс (и упаковочный лист, если есть) — посчитаю доставку и пришлю КП.' });

@@ -790,6 +790,20 @@ app.post('/api/logout', (req,res) => {
 const BUILTIN_AGENTS = [];
 app.get('/api/agents', (req,res) => { try { const file=path.join(DATA_DIR,'agents.json'); const records=JSON.parse(fs.readFileSync(file,'utf8')); const out=Array.isArray(records)&&records.length?records:BUILTIN_AGENTS; res.json({ok:true,records:out}); } catch { res.json({ok:true,records:BUILTIN_AGENTS}); } });
 app.get('/api/rates', (req,res) => res.json(ensureRateDb()));
+// «Ставки агентов» (только админ): кто и какую ставку дал — из базы ставок (КП агентов) и из ответов на запросы по сделкам.
+// Ничего не придумываем: если записей нет — список пустой, интерфейс так и пишет.
+app.get('/api/agent-rates', portal.admin, (req,res) => {
+  const today = new Date().toISOString().slice(0,10), items = [];
+  const iso = v => { const s = String(v||''); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0]; m = s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : ''; };
+  for (const r of (ensureRateDb().records||[])) { const rate = Number(r.rate); if (!(rate > 0)) continue;
+    items.push({ src: 'base', agent: String(r.company||'—'), from: String(r.from||''), to: String(r.to||''), mode: String(r.mode||''), container: String(r.container||''), rate, currency: String(r.currency||'USD').toUpperCase(), basis: String(r.basis||r.incoterms||''), transit: r.transitDays ? String(r.transitDays) : '', validFrom: iso(r.validFrom), validUntil: iso(r.validUntil), source: String(r.source||''), at: iso(r.updatedAt||r.validFrom) }); }
+  try { const d = portal.store.load(); const deals = new Map((d.deals||[]).map(x => [x.id, x]));
+    for (const q of (d.rq||[])) { const deal = deals.get(q.dealId); for (const t of (q.rates||[])) { if (!(Number(t.amount) > 0)) continue;
+      items.push({ src: 'rq', agent: String(t.agent||'—'), from: String((deal&&deal.from)||''), to: String(t.route_to||(deal&&deal.to)||''), mode: String((deal&&deal.mode)||''), container: String(t.container||''), rate: Number(t.amount), currency: String(t.currency||'USD').toUpperCase(), basis: String(t.unit||''), transit: String(t.transit||''), validFrom: '', validUntil: iso(t.validUntil), status: String(t.status||''), source: 'Запрос ' + q.id + (deal ? ' · ' + String(deal.title||deal.id).slice(0,80) : ''), at: iso(q.createdAt) }); } } } catch {}
+  for (const x of items) x.state = !x.validUntil ? 'unknown' : x.validUntil >= today ? 'valid' : 'expired';
+  items.sort((a,b) => (b.at||'').localeCompare(a.at||''));
+  res.json({ ok: true, today, items });
+});
 app.get('/api/rates/recommend', (req,res) => {
   const db=ensureRateDb(); const from=String(req.query.from||''), to=String(req.query.to||''), mode=String(req.query.mode||''); const distance=Number(req.query.distance);
   const matches=db.records.map(r=>({...r,_score:routeScore(r,from,to,mode,Number.isFinite(distance)?distance:null)})).filter(r=>rateRouteMatches(r,from,to,mode)&&r.rate!=null&&Number.isFinite(Number(r.rate))&&Number(r.rate)>0).sort((a,b)=>b._score-a._score||new Date(b.updatedAt||0)-new Date(a.updatedAt||0)).slice(0,8);

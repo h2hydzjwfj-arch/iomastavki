@@ -29,9 +29,12 @@ test('диалог: инвойс → вопрос о схеме с кнопка�
     dutyOf: async () => '10%', botName: async () => 'iomastavka_bot', tg: null });
   const who = { role: 'guest' };
   let r = await L.message({ who, text: 'посчитайте доставку', files: [{ name: 'invoice.pdf', text: 'INVOICE AAA 9999' }], calcId: '', history: [] });
-  assert.match(r.answer, /Разобрал/); assert.match(r.answer, /По какой схеме/); assert.strictEqual(r.buttons.length, 3);
-  assert.match(r.buttons[2].label, /мы выкупим, привезём и растаможим/);
+  assert.match(r.answer, /Что понял:/); assert.match(r.answer, /вид доставки/); assert.doesNotMatch(r.answer, /стоимост\S* товара по инвойсу/i);
   const id = r.calcId;
+  r = await L.message({ who, text: 'ЖД', files: [], calcId: id, history: [] });
+  assert.match(r.answer, /Предварительно, только доставка/); assert.match(r.answer, /ЖД|ж\/д|поезд/i); assert.doesNotMatch(r.answer, /Авиа/);
+  assert.match(r.answer, /По какой схеме/); assert.strictEqual(r.buttons.length, 3);
+  assert.match(r.buttons[2].label, /мы выкупим, привезём и растаможим/);
   r = await L.message({ who, text: 'Схема 2', files: [], calcId: id, history: [] });
   assert.match(r.answer, /^Здравствуйте!/);
   assert.match(r.answer, /По вашему запросу:/); assert.match(r.answer, /Вес и габариты: 780 кг, 3,2 м³, 6 мест/);
@@ -75,17 +78,47 @@ test('диалог: «отмена» и «не надо считать» ост�
     rates: async () => ({ date: '18.11.2026', rates: { USD: 81.5, CNY: 11.3, EUR: 94 } }), estimate: () => ({ ok: false }), dutyOf: async () => '', botName: async () => '', tg: null });
   const who = { role: 'guest' };
   let r = await L.message({ who, text: '', files: [{ name: 'packing.pdf', text: 'PACKING AAA 9999' }], calcId: '', history: [] });
-  assert.match(r.answer, /уточните:/); assert.match(r.answer, /отмена/); const id = r.calcId;
+  assert.match(r.answer, /подскажите:/); assert.match(r.answer, /отмена/); const id = r.calcId;
   for (const t of ['отмена', 'не надо больше считать спасибо', 'Ой, передумал, можно не считать', 'стоп']) {
     const x = await L.message({ who, text: t, files: [], calcId: id, history: [] });
-    assert.ok(x.reset, t); assert.strictEqual(x.calcId, null); assert.match(x.answer, /остановил/); assert.doesNotMatch(x.answer, /Разобрал/);
+    assert.ok(x.reset, t); assert.strictEqual(x.calcId, null); assert.match(x.answer, /остановил/); assert.doesNotMatch(x.answer, /Что понял/);
   }
   r = await L.message({ who, text: '', files: [{ name: 'packing.pdf', text: 'PACKING AAA 9999' }], calcId: '', history: [] });
   const before = calls;
   const q = await L.message({ who, text: 'а сколько идёт поезд до Москвы?', files: [], calcId: r.calcId, history: [] });
-  assert.doesNotMatch(q.answer, /Разобрал/); assert.match(q.answer, /20–35 дней/); assert.match(q.answer, /на паузе/); assert.strictEqual(calls, before + 1);
+  assert.doesNotMatch(q.answer, /Что понял/); assert.match(q.answer, /20–35 дней/); assert.match(q.answer, /на паузе/); assert.strictEqual(calls, before + 1);
   const a = await L.message({ who, text: 'в Новосибирск', files: [], calcId: r.calcId, history: [] });
-  assert.match(a.answer, /Разобрал/);
+  assert.match(a.answer, /Что понял/);
   const n = await L.message({ who, text: 'ой, не тот файл, вот правильный', files: [{ name: 'invoice2.pdf', text: 'INVOICE AAA 9999' }], calcId: r.calcId, history: [] });
   assert.match(n.answer, /Взял новый файл/); assert.notStrictEqual(n.calcId, r.calcId);
+});
+
+// живой диалог из жалобы: робот не должен требовать стоимость товара для ставки и должен принимать «нет стоимости»
+test('диалог: ставка без стоимости товара; «стоимости нет» и «0» принимаются; валюту уточняет; анкета с авиа и авто', async () => {
+  const db = { settings: {}, users: [] }; let next = {};
+  const L = LG.make({ store: { load: () => db, save: () => {} },
+    ai: { enabled: () => true, run: async () => JSON.stringify(next) },
+    rates: async () => ({ date: '18.11.2026', rates: { USD: 81.5, CNY: 11.3, EUR: 94 } }),
+    estimate: () => ({ ok: true, options: [{ kind: 'lcl_sea', price: 999, currency: 'USD', days: [40, 55] }, { kind: 'lcl_rail', price: 999, currency: 'USD', days: [25, 35] }, { kind: 'ltl_auto', price: 999, currency: 'USD', days: [18, 25] }, { kind: 'air', price: 9999, currency: 'USD', days: [5, 9] }] }),
+    dutyOf: async () => '', botName: async () => '', tg: null });
+  const who = { role: 'guest' };
+  next = { items: [{ name: 'ААА', qty: 4 }], places: 4, gross: 256, volume: 1.43, ack: 'Понял, 4 места.', questions: [] };
+  let r = await L.message({ who, text: 'посчитайте: 4 места, 256 кг, 1,43 м3', files: [], calcId: '', history: [] });
+  assert.match(r.answer, /откуда/); assert.match(r.answer, /куда/); assert.match(r.answer, /вид доставки/);
+  assert.doesNotMatch(r.answer, /стоимост/i); const id = r.calcId;
+  next = { from: 'Гуанчжоу', to: 'Москва' };
+  r = await L.message({ who, text: 'из Гуанчжоу в Москву, любой', files: [], calcId: id, history: [] });
+  assert.match(r.answer, /Предварительно, только доставка/); assert.match(r.answer, /Какой вариант/); assert.doesNotMatch(r.answer, /стоимост\S* товара по инвойсу/i);
+  next = {};
+  r = await L.message({ who, text: 'Стоимости нет', files: [], calcId: id, history: [] });
+  assert.ok(L.find(id).facts.noValue); assert.doesNotMatch(r.answer, /уточните.*стоимост/i);
+  r = await L.message({ who, text: 'Схема 2', files: [], calcId: id, history: [] });
+  assert.match(r.answer, /стоимость товара по инвойсу и её валюта|выберите схему 1/);
+  // анкета: стоимость без явной валюты → один вопрос про валюту; виды — авиа и авто
+  next = { items: [{ name: 'ААА модули', qty: 1 }], invoiceTotal: 9999, from: 'Шэньчжэнь', fromAddress: 'ААА', incoterms: 'EXW', gross: 1, volume: 0.006, to: 'Москва', toAddress: 'ААА', customs: 'yes', payVia: 'ours', modes: ['air', 'auto'] };
+  r = await L.message({ who, text: 'Товар ААА, 9999, EXW Шэньчжэнь ААА, 1 кг 20х15х20, растаможка да, оплата через ваш контракт, авиа и авто, доставка Москва ААА', files: [], calcId: '', history: [] });
+  assert.match(r.answer, /валют/i); assert.match(r.answer, /Авиа/); assert.doesNotMatch(r.answer, /море|Море/);
+  const id2 = r.calcId;
+  r = await L.message({ who, text: 'USD', files: [], calcId: id2, history: [] });
+  assert.strictEqual(L.find(id2).facts.currency, 'USD');
 });

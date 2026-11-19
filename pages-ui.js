@@ -288,22 +288,23 @@
     list.forEach(function (x, i) { x.classList.toggle('io-pg-hide', i < page * per || i >= (page + 1) * per); });
     var p = pager(c); if (p) { p.querySelector('span').textContent = (page + 1) + ' / ' + pages; p.querySelector('[data-d="-1"]').disabled = page === 0; p.querySelector('[data-d="1"]').disabled = page >= pages - 1; }
   }
-  function fit(c) {
-    var v = c.closest('.view-layer.open'); if (!v || window.innerWidth <= 900) { unfit(c); return; }
-    var list = kids(c); list.forEach(function (x) { x.classList.remove('io-pg-hide'); });
-    var p = pager(c); if (p) p.remove();
-    if (list.length < 2 || !over(v)) { delete c.dataset.ioPer; return; }
-    p = document.createElement('div'); p.className = 'io-pager';
-    p.innerHTML = '<button type="button" data-d="-1" aria-label="Предыдущая страница">‹</button><span></span><button type="button" data-d="1" aria-label="Следующая страница">›</button>';
-    var an = anchor(c); an.parentNode.insertBefore(p, an.nextSibling); c.__ioPager = p;
-    var k = list.length; while (k > 1 && over(v)) { k--; list[k].classList.add('io-pg-hide'); }
-    c.dataset.ioPer = k; show(c, 0);
-    p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || b.disabled) return; show(c, (+c.dataset.ioPage || 0) + (+b.dataset.d)); });
+  // несколько списков на одной странице урезаются по очереди — у кого сейчас больше строк, тот и отдаёт строку
+  function fitAll(v, cs) {
+    if (window.innerWidth <= 900) { cs.forEach(unfit); return; }
+    var st = cs.map(function (c) { var list = kids(c); list.forEach(function (x) { x.classList.remove('io-pg-hide'); }); var p = pager(c); if (p) p.remove(); delete c.dataset.ioPer; return { c: c, list: list, k: list.length, p: null }; });
+    if (!over(v)) return;
+    st.forEach(function (o) { if (o.list.length < 2) return; var p = document.createElement('div'); p.className = 'io-pager';
+      p.innerHTML = '<button type="button" data-d="-1" aria-label="Предыдущая страница">‹</button><span></span><button type="button" data-d="1" aria-label="Следующая страница">›</button>';
+      var an = anchor(o.c); an.parentNode.insertBefore(p, an.nextSibling); o.c.__ioPager = p; o.p = p;
+      p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || b.disabled) return; show(o.c, (+o.c.dataset.ioPage || 0) + (+b.dataset.d)); }); });
+    var guard = 5000;
+    while (over(v) && guard--) { var top = null; st.forEach(function (o) { if (o.p && o.k > 1 && (!top || o.k > top.k)) top = o; }); if (!top) break; top.k--; top.list[top.k].classList.add('io-pg-hide'); }
+    st.forEach(function (o) { if (!o.p) return; if (o.k >= o.list.length) { o.p.remove(); return; } o.c.dataset.ioPer = o.k; show(o.c, 0); });
   }
   function unfit(c) { kids(c).forEach(function (x) { x.classList.remove('io-pg-hide'); }); var p = pager(c); if (p) p.remove(); delete c.dataset.ioPer; }
   function run() {
     if (busy) return; busy = true;
-    try { Array.prototype.forEach.call(document.querySelectorAll('.view-layer.open'), function (v) { Array.prototype.forEach.call(v.querySelectorAll(SEL), function (c) { if (c.offsetParent) fit(c); }); }); }
+    try { Array.prototype.forEach.call(document.querySelectorAll('.view-layer.open'), function (v) { var cs = Array.prototype.filter.call(v.querySelectorAll(SEL), function (c) { return c.offsetParent; }); if (cs.length) fitAll(v, cs); }); }
     finally { setTimeout(function () { busy = false; }, 50); }
   }
   function soon() { clearTimeout(T); T = setTimeout(run, 250); }

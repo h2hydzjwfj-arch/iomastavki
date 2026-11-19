@@ -45,15 +45,17 @@
   var UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>';
   function buildPanel() {
     panel = document.createElement('div'); panel.className = 'rb-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Робот-помощник');
-    panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b></div><button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
+    panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b></div>' + (isAdmin() ? '<button type="button" class="rb-exp" title="Экспорт чата — скачать и скопировать переписку для Claude" aria-label="Экспорт чата"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>' : '') + '<button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
       + '<div class="rb-log" aria-live="polite"></div>'
       // внизу одна строка: скрепка · поле · круглая кнопка ↑
       + '<form class="rb-in"><div class="rb-file" hidden></div><div class="rb-row"><label class="rb-att" title="Приложить инвойс, упаковочный лист, фото или скриншот" aria-label="Приложить файл">' + CLIP + '<input type="file" hidden accept=".xlsx,.xls,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp,.json"></label>'
       + '<textarea rows="1" placeholder="Сообщение или файл"></textarea><button type="submit" class="rb-send" aria-label="Отправить">' + UP + '</button></div></form>'
-      + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div>';
+      + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div><span class="rb-grip tl" title="Потяните, чтобы изменить размер"></span><span class="rb-grip br" title="Потяните, чтобы изменить размер"></span>';
     document.body.appendChild(panel);
     log = $('.rb-log', panel); ta = $('textarea', panel); fileIn = $('input[type=file]', panel);
     $('.rb-x', panel).addEventListener('click', function () { toggle(); });
+    var ex = $('.rb-exp', panel); if (ex) ex.addEventListener('click', exportChat);
+    $$('.rb-grip', panel).forEach(function (g) { g.addEventListener('pointerdown', function (e) { startResize(e, g.classList.contains('tl')); }); });
     $('.rb-in', panel).addEventListener('submit', function (e) { e.preventDefault(); send(); });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     ta.addEventListener('input', grow);
@@ -66,19 +68,47 @@
   }
   function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; }
   function setFile(f) { file = f; var box = $('.rb-file', panel); box.hidden = false; box.innerHTML = CLIP + '<span>' + esc(f.name) + '</span><button type="button" aria-label="Убрать файл">×</button>'; $('button', box).onclick = function () { file = null; box.hidden = true; box.innerHTML = ''; }; ta.focus(); }
+  // размер окна робота: тянется за угол, запоминается в браузере
+  var SZ = 'ioma-robot-size';
+  function size() { try { var z = JSON.parse(localStorage.getItem(SZ) || 'null'); if (z && z.w > 0 && z.h > 0) return z; } catch (e) {} return null; }
+  function startResize(e, tl) {
+    if (e.button !== 0 || window.innerWidth < 560) return; e.preventDefault();
+    var r0 = panel.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY; panel.classList.add('sizing');
+    panel.style.cssText = 'left:' + r0.left + 'px;top:' + r0.top + 'px;right:auto;bottom:auto;width:' + r0.width + 'px;height:' + r0.height + 'px;max-height:none';
+    function mv(ev) {
+      var dx = ev.clientX - x0, dy = ev.clientY - y0, vw = window.innerWidth, vh = window.innerHeight;
+      var w = Math.max(320, Math.min(vw - 16, tl ? r0.width - dx : r0.width + dx)), h = Math.max(360, Math.min(vh - 16, tl ? r0.height - dy : r0.height + dy));
+      var L = tl ? Math.max(8, r0.right - w) : r0.left, T = tl ? Math.max(8, r0.bottom - h) : r0.top;
+      w = tl ? r0.right - L : Math.min(w, vw - 8 - L); h = tl ? r0.bottom - T : Math.min(h, vh - 8 - T);
+      panel.style.left = L + 'px'; panel.style.top = T + 'px'; panel.style.width = w + 'px'; panel.style.height = h + 'px';
+    }
+    function up() { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); panel.classList.remove('sizing'); var r = panel.getBoundingClientRect(); try { localStorage.setItem(SZ, JSON.stringify({ w: Math.round(r.width), h: Math.round(r.height) })); } catch (er) {} }
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+  }
+  // экспорт переписки (только администратору): файл .txt и копия в буфер — удобно переслать Claude
+  function exportChat() {
+    var L = ['Переписка с роботом-помощником IOMASTAVKA', 'Страница: ' + location.pathname, 'Время: ' + new Date().toLocaleString('ru-RU'), ''];
+    $$('.rb-m', log).forEach(function (m) { if (m.querySelector('.rb-typing')) return; var t = (m.innerText || '').trim(); if (!t) return; L.push((m.classList.contains('me') ? 'Я' : 'Робот') + ':'); L.push(t); L.push(''); });
+    if (L.length <= 4) { say('<p>Переписка пока пустая — экспортировать нечего.</p>'); return; }
+    var txt = L.join('\n'), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+    a.download = 'robot-chat-' + new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-') + '.txt'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    try { navigator.clipboard.writeText(txt).then(function () { flash('Переписка скачана и скопирована'); }, function () { flash('Переписка скачана'); }); } catch (er) { flash('Переписка скачана'); }
+  }
+  function flash(t) { var b = $('.rb-exp', panel); if (!b) return; b.setAttribute('data-done', t); b.classList.add('done'); setTimeout(function () { b.classList.remove('done'); }, 1800); }
   function placePanel() {
-    var r = btn.getBoundingClientRect(), W = Math.min(410, window.innerWidth - 16), vw = window.innerWidth, vh = window.innerHeight;
+    var z = size(), r = btn.getBoundingClientRect(), W = Math.min(z ? z.w : 410, window.innerWidth - 16), vw = window.innerWidth, vh = window.innerHeight;
     if (vw < 560) { panel.style.cssText = 'left:8px;right:8px;width:auto;bottom:8px;top:auto;max-height:' + Math.round(vh * .82) + 'px'; return; }
     var up = r.top - 18, down = vh - r.bottom - 18, onRight = r.left + r.width / 2 > vw / 2, side = onRight ? r.left - 12 : vw - r.right - 12;
     // мало места сверху и снизу, но есть сбоку — окно рядом с кнопкой, во всю высоту
     if (Math.max(up, down) < 560 && side >= W + 8) {
-      var H = Math.min(680, vh - 16), top = Math.max(8, Math.min(vh - H - 8, r.top + r.height / 2 - H / 2));
-      panel.style.cssText = 'width:' + W + 'px;left:' + (onRight ? r.left - 12 - W : r.right + 12) + 'px;right:auto;top:' + top + 'px;bottom:auto;max-height:' + H + 'px';
+      var H = Math.min(z ? z.h : 680, vh - 16), top = Math.max(8, Math.min(vh - H - 8, r.top + r.height / 2 - H / 2));
+      panel.style.cssText = 'width:' + W + 'px;left:' + (onRight ? r.left - 12 - W : r.right + 12) + 'px;right:auto;top:' + top + 'px;bottom:auto;max-height:' + H + 'px' + (z ? ';height:' + H + 'px' : '');
       return;
     }
     var left = Math.max(8, Math.min(vw - W - 8, onRight ? r.right - W : r.left)), below = down > up;
-    var maxH = Math.max(320, Math.min(680, below ? down : up));
-    panel.style.cssText = 'width:' + W + 'px;left:' + left + 'px;right:auto;max-height:' + maxH + 'px;' + (below ? 'top:' + Math.min(vh - maxH - 8, r.bottom + 10) + 'px;bottom:auto' : 'bottom:' + Math.max(8, vh - r.top + 10) + 'px;top:auto');
+    var maxH = Math.max(320, Math.min(z ? z.h : 680, z ? vh - 16 : (below ? down : up)));
+    panel.style.cssText = 'width:' + W + 'px;left:' + left + 'px;right:auto;max-height:' + maxH + 'px;' + (z ? 'height:' + maxH + 'px;' : '') + (below ? 'top:' + Math.min(vh - maxH - 8, r.bottom + 10) + 'px;bottom:auto' : 'bottom:' + Math.max(8, vh - r.top + 10) + 'px;top:auto');
   }
   function toggle() {
     if (!panel) buildPanel();

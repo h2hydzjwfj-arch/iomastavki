@@ -421,4 +421,49 @@
     };
   }
   K.on('tariffs', loadTariffs);
+
+  /* ======================= СТАВКИ АГЕНТОВ: кто, какую ставку и когда дал; что действует сейчас ======================= */
+  var ARM = { air: 'Авиа', road: 'Авто', auto: 'Авто', rail: 'ЖД', sea: 'Море', multimodal: 'Море + ЖД' };
+  var ARS = { valid: ['действует', 'green'], expired: ['истекла', 'red'], unknown: ['срок не указан', ''] };
+  function loadAgentRates() {
+    var box = $('#cxAgentRates'); if (!box) return;
+    box.innerHTML = '<p class="cx-load">Загружаю ставки агентов…</p>';
+    api('/api/agent-rates').then(function (r) {
+      var all = r.items || [], F = { q: '', mode: '', state: '', src: '' };
+      var dd = function (v) { return v ? v.split('-').reverse().join('.') : '—'; };
+      var money = function (x) { return K.num(x.rate) + ' ' + esc(x.currency); };
+      if (!all.length) { box.innerHTML = '<section class="k cx-ar"><b class="v3c-title">Ставки агентов</b><p class="cx-ar-empty">Ставок агентов в базе пока нет. Они появятся, когда вы загрузите КП агента (раздел «Экспедиторы» → «Загрузить КП») или внесёте ответ агента на запрос во вкладке «Ставки» сделки.</p></section>'; return; }
+      // «рынок сейчас»: только действующие ставки, лучшая (минимальная) по каждому направлению и виду
+      var live = all.filter(function (x) { return x.state === 'valid'; }), best = {};
+      live.forEach(function (x) { var k = [x.from, x.to, x.mode, x.container, x.currency].join('|'); if (!best[k] || x.rate < best[k].rate) best[k] = Object.assign({ n: 0 }, x); best[k].n++; });
+      var last = all.reduce(function (m, x) { return x.at && x.at > m ? x.at : m; }, '');
+      var market = Object.keys(best).map(function (k) { return best[k]; });
+      var mHtml = market.length ? '<table class="cx-ar-t"><thead><tr><th>Направление</th><th>Вид</th><th>Контейнер</th><th>Лучшая ставка</th><th>Агент</th><th>Действует до</th><th>Ставок</th></tr></thead><tbody data-io-page>' + market.map(function (x) { return '<tr><td>' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + '</td><td>' + esc(ARM[x.mode] || x.mode || '—') + '</td><td>' + esc(x.container || '—') + '</td><td><b>' + money(x) + '</b></td><td>' + esc(x.agent) + '</td><td>' + dd(x.validUntil) + '</td><td>' + x.n + '</td></tr>'; }).join('') + '</tbody></table>'
+        : '<p class="cx-ar-empty">Действующих ставок сейчас нет: у всех записей срок истёк или не указан' + (last ? ' (последняя получена ' + dd(last) + ')' : '') + '. Рыночный уровень по ним оценивать нельзя — запросите свежие ставки у агентов.</p>';
+      function rows() {
+        var q = F.q.toLowerCase();
+        return all.filter(function (x) { return (!F.mode || x.mode === F.mode) && (!F.state || x.state === F.state) && (!F.src || x.src === F.src) && (!q || [x.agent, x.from, x.to, x.container, x.source].join(' ').toLowerCase().indexOf(q) >= 0); });
+      }
+      function list() {
+        var L = rows(), el = $('[data-arl]', box);
+        $('[data-arn]', box).textContent = L.length + ' из ' + all.length;
+        el.innerHTML = L.length ? '<table class="cx-ar-t"><thead><tr><th>Агент</th><th>Направление</th><th>Вид</th><th>Контейнер / ед.</th><th>Ставка</th><th>Транзит</th><th>Действует до</th><th>Получена</th><th>Источник</th></tr></thead><tbody data-io-page>' + L.map(function (x) { var st = ARS[x.state] || ARS.unknown;
+          return '<tr><td><b>' + esc(x.agent) + '</b></td><td>' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + '</td><td>' + esc(ARM[x.mode] || x.mode || '—') + '</td><td>' + esc(x.container || x.basis || '—') + '</td><td><b>' + money(x) + '</b></td><td>' + esc(x.transit || '—') + '</td><td><span class="cx-ar-st ' + st[1] + '">' + (x.validUntil ? dd(x.validUntil) : st[0]) + '</span></td><td>' + dd(x.at) + '</td><td class="cx-ar-src" title="' + esc(x.source) + '">' + esc(x.src === 'rq' ? x.source : 'КП агента') + '</td></tr>'; }).join('') + '</tbody></table>'
+          : '<p class="cx-ar-empty">По этим условиям ставок нет.</p>';
+        if (window.IOMA_PAGER) window.IOMA_PAGER.run();
+      }
+      var modes = Object.keys(all.reduce(function (m, x) { if (x.mode) m[x.mode] = 1; return m; }, {}));
+      box.innerHTML = '<div class="cx-subnav cx-ar-sw" role="tablist"><button type="button" data-arv="all" class="on">Все ставки</button><button type="button" data-arv="market">Рынок сейчас</button></div>'
+        + '<section class="k cx-ar" data-arp="market" hidden><div class="cx-h"><b>Рынок сейчас</b><span class="cx-mut cx-small">лучшая действующая ставка по каждому направлению, на ' + dd(r.today) + '</span></div>' + mHtml + '</section>'
+        + '<section class="k cx-ar" data-arp="all"><div class="cx-h"><b>Все ставки агентов</b><span class="cx-mut cx-small" data-arn></span></div>'
+        + '<div class="cx-ar-f"><input type="search" data-f="q" placeholder="Агент, город, контейнер" aria-label="Поиск по ставкам">'
+        + '<select data-f="mode" aria-label="Вид перевозки"><option value="">Все виды</option>' + modes.map(function (m) { return '<option value="' + esc(m) + '">' + esc(ARM[m] || m) + '</option>'; }).join('') + '</select>'
+        + '<select data-f="state" aria-label="Срок"><option value="">Любой срок</option><option value="valid">Действуют</option><option value="expired">Истекли</option><option value="unknown">Срок не указан</option></select>'
+        + '<select data-f="src" aria-label="Источник"><option value="">Все источники</option><option value="base">КП агентов</option><option value="rq">Ответы на запросы</option></select></div><div data-arl></div></section>';
+      $$('[data-arv]', box).forEach(function (b) { b.addEventListener('click', function () { $$('[data-arv]', box).forEach(function (x) { x.classList.toggle('on', x === b); }); $$('[data-arp]', box).forEach(function (x) { x.hidden = x.dataset.arp !== b.dataset.arv; }); if (window.IOMA_PAGER) window.IOMA_PAGER.run(); }); });
+      $$('[data-f]', box).forEach(function (i) { i.addEventListener(i.tagName === 'INPUT' ? 'input' : 'change', function () { F[i.dataset.f] = i.value; list(); }); });
+      list();
+    }).catch(function (x) { box.innerHTML = '<p class="v3p-err">' + esc(x.message) + '</p>'; });
+  }
+  K.on('agentrates', loadAgentRates);
 })();
