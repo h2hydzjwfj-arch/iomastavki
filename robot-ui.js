@@ -151,7 +151,10 @@
     // клиент и гость — всегда ИИ-логист; администратор — когда прислал инвойс/упаковочный, просит расчёт или выбирает схему
     var DOCS = /invoice|packing|инвойс|упаковоч|\bpl\b|\bci\b|спецификац|proforma|проформ/i, CALC = /посчит|рассчит|расч[её]т|смет|сколько (будет )?стоит|под ключ|схем/i;
     var isJson = sent.file && /\.json$/i.test(sent.file.name); // выгрузка ставок из CRM — в базу ставок, не в расчёт
-    var toLogist = !isAdmin() || (logistOn && !isJson) || (sent.file && !isJson && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
+    // данные о грузе (вес/объём + маршрут, тендер, заявка) — всегда расчёт ставки; сделку в CRM создаём, только если об этом прямо попросили
+    var CARGO = /(\d[\d\s.,]*\s*(кг|kg)|вес\s*\(?кг)[\s\S]*(м³|м3|cbm|объ[её]м)|(м³|м3|объ[её]м)[\s\S]*\d[\d\s.,]*\s*(кг|kg)/i, ROUTEW = /откуда|куда|пункт (отправ|назнач)|адрес (отправ|назнач)|страна (отправ|назнач)|exw|fob|fca|cif|dap|ddp|инкотермс|incoterms|тендер|из\s+[А-ЯЁA-Z]|в\s+[А-ЯЁA-Z]/i, TOCRM = /сделк|в crm|в црм|в срм|в работу|заведи|создай|добавь (груз|в)/i;
+    var cargoText = !sent.file && CARGO.test(sent.text) && ROUTEW.test(sent.text) && !TOCRM.test(sent.text);
+    var toLogist = !isAdmin() || cargoText || (logistOn && !isJson) || (sent.file && !isJson && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
     if (toLogist) { logist(sent, wait); return; }
     api('/api/robot/parse', { method: 'POST', form: fd }).then(function (d) {
       if (!d.items.length && !d.answer && sent.file && !isJson) { logist(sent, wait); return; } // файл не про правки сайта — значит, груз: считаем

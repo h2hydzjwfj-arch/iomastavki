@@ -994,3 +994,13 @@ html body .cx-ar-best>div:not(#_){padding:6px 10px;font-size:12.5px;gap:0}
 html body .cx-ar-best b:not(#_){font-size:17px}
 html body .cx-ar-t td:not(#_){white-space:normal}
 html body .cx-ar-src:not(#_){max-width:none}
+/* карточка сделки: без тёмно-синей плашки — белый фон, чёрный только текст */
+html body #workView .cx-dh:not(#_):not(#_){background:#fff!important;color:#111!important;border:1px solid #D0D4DA;border-radius:0!important;box-shadow:none!important}
+html body #workView .cx-dh .cx-dname:not(#_):not(#_){color:#111!important;border-bottom:1px dashed #C3CAD3!important}
+html body #workView .cx-dh .cx-dname:not(#_):not(#_)::placeholder{color:#8A9099!important}
+html body #workView .cx-dh :is(small,.cx-age-l,label,span):not(#_):not(#_){color:#5B6270!important}
+html body #workView .cx-dh .crm-src:not(#_):not(#_){background:#F2F4F7!important;color:#3A404A!important}
+html body:is(.manual-dark,.night:not(.manual-light)) #workView .cx-dh:not(#_):not(#_){background:var(--m-surf,#333336)!important;color:#F1F1F2!important;border-color:#47474C}
+html body:is(.manual-dark,.night:not(.manual-light)) #workView .cx-dh .cx-dname:not(#_):not(#_){color:#F1F1F2!important}
+html body:is(.manual-dark,.night:not(.manual-light)) #workView .cx-dh :is(small,.cx-age-l,label,span):not(#_):not(#_){color:#B8BCC4!important}
+html body .cx-chk:not(#_){border-radius:0}

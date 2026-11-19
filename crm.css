@@ -862,7 +862,7 @@ mark.fm-hl{background:color-mix(in srgb,var(--ui-o2,#2B66F0) 13%,transparent);co
 .kp-rows td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:16px}
 .kp-rows .kp-tot td{font-weight:600;border-top:1px solid #E7C9B5}
 .cv-chzu{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--m-mut,#777);margin-left:12px}
-.cx-check{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--m-line,#e6e6e6);border-radius:12px}
+.cx-chk{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--m-line,#e6e6e6);border-radius:12px}
 .cx-check-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
 .cx-check-h small{color:var(--m-mut,#8a8a8a);font-size:12px}
 .cx-ci{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13.5px;cursor:pointer}

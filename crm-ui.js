@@ -245,7 +245,7 @@
   var CHECK = [['kp', 'КП отправлено клиенту'], ['invoice', 'Инвойс'], ['packing', 'Упаковочный лист'], ['znk', 'ЗНК'], ['ppFreight', 'ПП за фрахт'], ['ppPay', 'ПП по оплате инвойса'], ['waybill', 'Накладная'], ['description', 'Описание товара'], ['upd', 'УПД']];
   function checklistHtml(x, closed) {
     var c = x.checklist || {}, done = CHECK.filter(function (k) { return c[k[0]]; }).length;
-    return '<div class="cx-check"><div class="cx-check-h"><b>Документы и шаги</b><small>' + done + ' из ' + CHECK.length + '</small></div>'
+    return '<div class="cx-chk"><div class="cx-check-h"><b>Документы и шаги</b><small>' + done + ' из ' + CHECK.length + '</small></div>'
       + CHECK.map(function (k) { return '<label class="cx-ci"><input type="checkbox" data-chk="' + k[0] + '"' + (c[k[0]] ? ' checked' : '') + (closed ? ' disabled' : '') + '><span>' + esc(k[1]) + '</span></label>'; }).join('') + '</div>';
   }
   document.addEventListener('change', function (e) {
