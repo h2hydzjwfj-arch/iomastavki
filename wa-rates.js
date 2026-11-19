@@ -50,7 +50,7 @@ function convert(pack, opt = {}) {
     if (!from || !to) continue;
     const key = [from, to, S.mode, cont, weightKg || '', basis, cur, S.note].join('|');
     const g = groups.get(key) || { from, to, mode: S.mode, container: cont, weightKg, basis, currency: cur, note: S.note, col, prices: [] };
-    g.prices.push({ price, offers: Number(r.offers) || 1 });
+    g.prices.push({ price, offers: Number(r.offers) || 1, agent: String(r.agent || r.company || r.forwarder || r.agentName || '').trim().slice(0, 120) });
     groups.set(key, g);
   }
   const records = [];
@@ -61,7 +61,7 @@ function convert(pack, opt = {}) {
     records.push({
       company: 'Сводка агентов (CRM)', from: g.from, to: g.to, mode: g.mode, container: g.container || undefined, weightKg: g.weightKg || undefined,
       rate: best.price, currency: g.currency, basis: g.basis, validFrom: day, source: src, sourceType: 'crm_export', approximateAfterValidity: true,
-      offers, notes: `${g.note[0].toUpperCase() + g.note.slice(1)}${g.col ? ', ' + g.col : ''}: лучшая ${fmt(best.price)} ${g.currency}; все предложения: ${list} ${g.currency}. ${src}.`,
+      offers, byAgent: g.prices.some(p => p.agent) ? g.prices.map(p => ({ agent: p.agent || 'агент не указан', price: p.price, offers: p.offers })) : undefined, notes: `${g.note[0].toUpperCase() + g.note.slice(1)}${g.col ? ', ' + g.col : ''}: лучшая ${fmt(best.price)} ${g.currency}; все предложения: ${list} ${g.currency}. ${src}.`,
     });
   }
   return { records, stats: { rows: rows.length, records: records.length, routes: new Set(records.map(r => r.from + '→' + r.to)).size, destinations: new Set(records.map(r => r.to)).size } };

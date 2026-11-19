@@ -790,19 +790,33 @@ app.post('/api/logout', (req,res) => {
 const BUILTIN_AGENTS = [];
 app.get('/api/agents', (req,res) => { try { const file=path.join(DATA_DIR,'agents.json'); const records=JSON.parse(fs.readFileSync(file,'utf8')); const out=Array.isArray(records)&&records.length?records:BUILTIN_AGENTS; res.json({ok:true,records:out}); } catch { res.json({ok:true,records:BUILTIN_AGENTS}); } });
 app.get('/api/rates', (req,res) => res.json(ensureRateDb()));
-// «Ставки агентов» (только админ): кто и какую ставку дал — из базы ставок (КП агентов) и из ответов на запросы по сделкам.
-// Ничего не придумываем: если записей нет — список пустой, интерфейс так и пишет.
+// «Ставки агентов» (только админ): одно направление + вид + контейнер = одна строка, внутри — все предложения: кто, сколько, когда.
+// Источники: КП агентов (база ставок), сводка из CRM (имена агентов в выгрузке есть не всегда — тогда так и пишем), ответы на запросы по сделкам.
+// Ничего не придумываем: нет данных — пустой список.
 app.get('/api/agent-rates', portal.admin, (req,res) => {
-  const today = new Date().toISOString().slice(0,10), items = [];
+  const today = new Date().toISOString().slice(0,10), offers = [];
   const iso = v => { const s = String(v||''); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0]; m = s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : ''; };
+  const num = t => Number(String(t).replace(/[\s  ]/g,'').replace(',','.'));
+  const UNIT = { container: '', m3: 'за м³', kg: 'за кг', shipment: 'за отправку' };
   for (const r of (ensureRateDb().records||[])) { const rate = Number(r.rate); if (!(rate > 0)) continue;
-    items.push({ src: 'base', agent: String(r.company||'—'), from: String(r.from||''), to: String(r.to||''), mode: String(r.mode||''), container: String(r.container||''), rate, currency: String(r.currency||'USD').toUpperCase(), basis: String(r.basis||r.incoterms||''), transit: r.transitDays ? String(r.transitDays) : '', validFrom: iso(r.validFrom), validUntil: iso(r.validUntil), source: String(r.source||''), at: iso(r.updatedAt||r.validFrom) }); }
+    const crm = r.sourceType === 'crm_export' || /^Сводка агентов/.test(String(r.company||''));
+    const notes = String(r.notes||''), pre = notes.split(/:\s*лучшая/)[0], kind = crm ? (/,/.test(pre) && /\d|кг|фур|конт/i.test(pre.split(',').pop()) ? pre.replace(/,[^,]*$/, '') : pre).trim() : '';
+    const base = { from: String(r.from||''), to: String(r.to||''), mode: String(r.mode||''), container: String(r.container||'') + (r.weightKg ? ' +' + r.weightKg + ' кг' : ''), unit: UNIT[r.basis] != null ? UNIT[r.basis] : String(r.basis||''), kind, currency: String(r.currency||'USD').toUpperCase(),
+      transit: r.transitDays ? String(r.transitDays) : '', validUntil: iso(r.validUntil), at: iso(r.updatedAt||r.validFrom), source: String(r.source||'') };
+    if (crm) {
+      // «все предложения: 3 500, 3 700 ×2 USD» — каждая цена отдельным предложением; имя агента — если оно есть в выгрузке
+      const named = Array.isArray(r.byAgent) ? r.byAgent.filter(x => x && Number(x.price) > 0) : [];
+      if (named.length) for (const x of named) offers.push({ ...base, agent: String(x.agent||'агент не указан'), rate: Number(x.price), count: Number(x.offers)||1, src: 'crm' });
+      else { const m = notes.match(/все предложения:\s*([^A-ZА-Я]*?)\s*[A-Z]{3}\b/); const list = m ? m[1].split(/,\s*(?=\d)/).map(t => { const k = t.match(/×\s*(\d+)/); return { price: num(t.replace(/×\s*\d+/, '')), n: k ? +k[1] : 1 }; }).filter(x => x.price > 0) : [];
+        for (const x of (list.length ? list : [{ price: rate, n: Number(r.offers)||1 }])) offers.push({ ...base, agent: '', rate: x.price, count: x.n, src: 'crm' }); }
+    } else offers.push({ ...base, agent: String(r.company||''), rate, count: 1, src: 'base', note: notes.slice(0,200) });
+  }
   try { const d = portal.store.load(); const deals = new Map((d.deals||[]).map(x => [x.id, x]));
     for (const q of (d.rq||[])) { const deal = deals.get(q.dealId); for (const t of (q.rates||[])) { if (!(Number(t.amount) > 0)) continue;
-      items.push({ src: 'rq', agent: String(t.agent||'—'), from: String((deal&&deal.from)||''), to: String(t.route_to||(deal&&deal.to)||''), mode: String((deal&&deal.mode)||''), container: String(t.container||''), rate: Number(t.amount), currency: String(t.currency||'USD').toUpperCase(), basis: String(t.unit||''), transit: String(t.transit||''), validFrom: '', validUntil: iso(t.validUntil), status: String(t.status||''), source: 'Запрос ' + q.id + (deal ? ' · ' + String(deal.title||deal.id).slice(0,80) : ''), at: iso(q.createdAt) }); } } } catch {}
-  for (const x of items) x.state = !x.validUntil ? 'unknown' : x.validUntil >= today ? 'valid' : 'expired';
-  items.sort((a,b) => (b.at||'').localeCompare(a.at||''));
-  res.json({ ok: true, today, items });
+      offers.push({ from: String((deal&&deal.from)||''), to: String(t.route_to||(deal&&deal.to)||''), mode: String((deal&&deal.mode)||''), container: String(t.container||''), unit: String(t.unit||''), kind: '', currency: String(t.currency||'USD').toUpperCase(),
+        transit: String(t.transit||''), validUntil: iso(t.validUntil), at: iso(q.createdAt), source: 'Запрос ' + q.id + (deal ? ' · ' + String(deal.title||deal.id).slice(0,80) : ''), agent: String(t.agent||''), rate: Number(t.amount), count: 1, src: 'rq', status: String(t.status||'') }); } } } catch {}
+  for (const x of offers) { x.state = x.validUntil ? (x.validUntil >= today ? 'valid' : 'expired') : 'unknown'; x.age = x.at ? Math.round((Date.parse(today) - Date.parse(x.at)) / 864e5) : null; }
+  res.json({ ok: true, today, offers });
 });
 app.get('/api/rates/recommend', (req,res) => {
   const db=ensureRateDb(); const from=String(req.query.from||''), to=String(req.query.to||''), mode=String(req.query.mode||''); const distance=Number(req.query.distance);

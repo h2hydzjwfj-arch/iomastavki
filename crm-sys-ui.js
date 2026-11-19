@@ -422,49 +422,55 @@
   }
   K.on('tariffs', loadTariffs);
 
-  /* ======================= СТАВКИ АГЕНТОВ: кто, какую ставку и когда дал; что действует сейчас ======================= */
-  var ARM = { air: 'Авиа', road: 'Авто', auto: 'Авто', rail: 'ЖД', sea: 'Море', multimodal: 'Море + ЖД' };
-  var ARS = { valid: ['действует', 'green'], expired: ['истекла', 'red'], unknown: ['срок не указан', ''] };
-  // одна таблица на все строки: прокручивается внутри своего блока, страница остаётся на одном экране, шапка таблицы закреплена
-  function fitAr() { $$('#cxAgentRates .cx-ar-sc').forEach(function (w) { if (!w.offsetParent) return; var top = w.getBoundingClientRect().top; w.style.maxHeight = Math.max(240, window.innerHeight - top - 40) + 'px'; var over = document.documentElement.scrollHeight - window.innerHeight; if (over > 0) w.style.maxHeight = Math.max(240, parseFloat(w.style.maxHeight) - over - 2) + 'px'; }); }
+  /* ======================= СТАВКИ АГЕНТОВ: подбор лучшей ставки по маршруту и контейнеру, все предложения агентов ======================= */
+  var ARM = { air: 'Авиа', road: 'Авто', auto: 'Авто', rail: 'ЖД', rail_port: 'ЖД-доплата от порта', sea: 'Море', multimodal: 'Мультимодальная' };
+  function fitAr() { $$('#cxAgentRates .cx-ar-sc').forEach(function (w) { if (!w.offsetParent) return; var top = w.getBoundingClientRect().top; w.style.maxHeight = Math.max(200, window.innerHeight - top - 40) + 'px'; var over = document.documentElement.scrollHeight - window.innerHeight; if (over > 0) w.style.maxHeight = Math.max(200, parseFloat(w.style.maxHeight) - over - 2) + 'px'; }); }
   window.addEventListener('resize', fitAr);
   function loadAgentRates() {
     var box = $('#cxAgentRates'); if (!box) return;
     box.innerHTML = '<p class="cx-load">Загружаю ставки агентов…</p>';
     api('/api/agent-rates').then(function (r) {
-      var all = r.items || [], F = { q: '', mode: '', state: '', src: '' };
+      var all = r.offers || [], F = { from: '', to: '', mode: '', cont: '', fresh: '' }, open = {};
       var dd = function (v) { return v ? v.split('-').reverse().join('.') : '—'; };
-      var money = function (x) { return K.num(x.rate) + ' ' + esc(x.currency); };
-      if (!all.length) { box.innerHTML = '<section class="k cx-ar"><b class="v3c-title">Ставки агентов</b><p class="cx-ar-empty">Ставок агентов в базе пока нет. Они появятся, когда вы загрузите КП агента (раздел «Экспедиторы» → «Загрузить КП») или внесёте ответ агента на запрос во вкладке «Ставки» сделки.</p></section>'; return; }
-      // «рынок сейчас»: только действующие ставки, лучшая (минимальная) по каждому направлению и виду
-      var live = all.filter(function (x) { return x.state === 'valid'; }), best = {};
-      live.forEach(function (x) { var k = [x.from, x.to, x.mode, x.container, x.currency].join('|'); if (!best[k] || x.rate < best[k].rate) best[k] = Object.assign({ n: 0 }, x); best[k].n++; });
-      var last = all.reduce(function (m, x) { return x.at && x.at > m ? x.at : m; }, '');
-      var market = Object.keys(best).map(function (k) { return best[k]; });
-      var mHtml = market.length ? '<div class="cx-ar-sc"><table class="cx-ar-t"><thead><tr><th>Направление</th><th>Вид</th><th>Контейнер</th><th>Лучшая ставка</th><th>Агент</th><th>Действует до</th><th>Ставок</th></tr></thead><tbody data-no-page>' + market.map(function (x) { return '<tr><td>' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + '</td><td>' + esc(ARM[x.mode] || x.mode || '—') + '</td><td>' + esc(x.container || '—') + '</td><td><b>' + money(x) + '</b></td><td>' + esc(x.agent) + '</td><td>' + dd(x.validUntil) + '</td><td>' + x.n + '</td></tr>'; }).join('') + '</tbody></table></div>'
-        : '<p class="cx-ar-empty">Действующих ставок сейчас нет: у всех записей срок истёк или не указан' + (last ? ' (последняя получена ' + dd(last) + ')' : '') + '. Рыночный уровень по ним оценивать нельзя — запросите свежие ставки у агентов.</p>';
-      function rows() {
-        var q = F.q.toLowerCase();
-        return all.filter(function (x) { return (!F.mode || x.mode === F.mode) && (!F.state || x.state === F.state) && (!F.src || x.src === F.src) && (!q || [x.agent, x.from, x.to, x.container, x.source].join(' ').toLowerCase().indexOf(q) >= 0); });
-      }
+      var amt = function (v, c) { return K.num(v) + ' ' + esc(c); };
+      if (!all.length) { box.innerHTML = '<section class="k cx-ar"><b class="v3c-title">Ставки агентов</b><p class="cx-ar-empty">Ставок агентов в базе пока нет. Они появятся, когда вы загрузите КП агента («Экспедиторы» → «Загрузить КП»), выгрузку ставок из CRM (файл в окно робота) или внесёте ответ агента во вкладке «Ставки» сделки.</p></section>'; return; }
+      // одна строка = направление + вид + тип ставки + контейнер/единица + валюта; внутри — все предложения
+      var G = {}, groups = [];
+      all.forEach(function (o) { var k = [o.from.toLowerCase(), o.to.toLowerCase(), o.mode, o.kind, o.container, o.unit, o.currency].join('|'); var g = G[k]; if (!g) { g = G[k] = { k: k, from: o.from, to: o.to, mode: o.mode, kind: o.kind, container: o.container, unit: o.unit, currency: o.currency, offers: [] }; groups.push(g); } g.offers.push(o); });
+      groups.forEach(function (g) { g.offers.sort(function (a, b) { return a.rate - b.rate; }); g.best = g.offers[0]; g.n = g.offers.reduce(function (s, o) { return s + (o.count || 1); }, 0); g.agents = Object.keys(g.offers.reduce(function (m, o) { if (o.agent) m[o.agent] = 1; return m; }, {})); g.last = g.offers.reduce(function (m, o) { return o.at && o.at > m ? o.at : m; }, ''); });
+      var uniq = function (f) { return Object.keys(all.reduce(function (m, o) { var v = f(o); if (v) m[v] = 1; return m; }, {})).sort(function (a, b) { return a.localeCompare(b, 'ru'); }); };
+      var froms = uniq(function (o) { return o.from; }), tos = uniq(function (o) { return o.to; }), conts = uniq(function (o) { return o.container || o.unit; }), modes = uniq(function (o) { return o.mode; });
+      var opt = function (list, label, map) { return '<option value="">' + label + '</option>' + list.map(function (v) { return '<option value="' + esc(v) + '">' + esc(map ? map[v] || v : v) + '</option>'; }).join(''); };
+      var who = function (o) { return o.agent ? esc(o.agent) : '<span class="cx-mut">агент не указан в выгрузке CRM</span>'; };
+      var what = function (g) { return g.kind ? esc(g.kind) : esc(ARM[g.mode] || g.mode || '—'); };
+      var unit = function (g) { return esc(g.container || '') + (g.unit ? (g.container ? ', ' : '') + esc(g.unit) : '') || '—'; };
+      box.innerHTML = '<section class="k cx-ar"><div class="cx-h"><b>Ставки агентов</b><span class="cx-mut cx-small" data-arn></span></div>'
+        + '<div class="cx-ar-f"><select data-f="from" aria-label="Откуда">' + opt(froms, 'Откуда — любой') + '</select><select data-f="to" aria-label="Куда">' + opt(tos, 'Куда — любой') + '</select>'
+        + '<select data-f="mode" aria-label="Вид перевозки">' + opt(modes, 'Любой вид', ARM) + '</select><select data-f="cont" aria-label="Контейнер или единица">' + opt(conts, 'Любой контейнер') + '</select>'
+        + '<select data-f="fresh" aria-label="Свежесть"><option value="">За всё время</option><option value="14">Не старше 14 дней</option><option value="30">Не старше 30 дней</option><option value="valid">Только действующие</option></select></div>'
+        + '<div data-arb></div><div data-arl></div></section>';
+      function ok(o) { return (!F.fresh || (F.fresh === 'valid' ? o.state === 'valid' : o.age != null && o.age <= +F.fresh)); }
       function list() {
-        var L = rows(), el = $('[data-arl]', box);
-        $('[data-arn]', box).textContent = L.length + ' из ' + all.length;
-        el.innerHTML = L.length ? '<div class="cx-ar-sc"><table class="cx-ar-t"><thead><tr><th>Агент</th><th>Направление</th><th>Вид</th><th>Контейнер / ед.</th><th>Ставка</th><th>Транзит</th><th>Действует до</th><th>Получена</th><th>Источник</th></tr></thead><tbody data-no-page>' + L.map(function (x) { var st = ARS[x.state] || ARS.unknown;
-          return '<tr><td><b>' + esc(x.agent) + '</b></td><td>' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + '</td><td>' + esc(ARM[x.mode] || x.mode || '—') + '</td><td>' + esc(x.container || x.basis || '—') + '</td><td><b>' + money(x) + '</b></td><td>' + esc(x.transit || '—') + '</td><td><span class="cx-ar-st ' + st[1] + '">' + (x.validUntil ? dd(x.validUntil) : st[0]) + '</span></td><td>' + dd(x.at) + '</td><td class="cx-ar-src" title="' + esc(x.source) + '">' + esc(x.src === 'rq' ? x.source : 'КП агента') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        var L = groups.map(function (g) { var of = g.offers.filter(ok); return of.length ? { g: g, of: of } : null; }).filter(function (x) { if (!x) return false; var g = x.g; return (!F.from || g.from === F.from) && (!F.to || g.to === F.to) && (!F.mode || g.mode === F.mode) && (!F.cont || (g.container || g.unit) === F.cont); });
+        $('[data-arn]', box).textContent = L.length + ' направлений · ' + L.reduce(function (s, x) { return s + x.of.length; }, 0) + ' предложений';
+        // лучшая ставка — когда выбран маршрут или контейнер: самая низкая среди найденного, с пояснением что это за ставка
+        var bb = $('[data-arb]', box);
+        if ((F.from || F.to) && L.length) {
+          var top = L.slice().sort(function (a, b) { return a.of[0].rate - b.of[0].rate; }).slice(0, 3);
+          bb.innerHTML = '<div class="cx-ar-best">' + top.map(function (x, i) { var o = x.of[0], g = x.g;
+            return '<div class="' + (i ? '' : 'on') + '"><span class="cx-mut">' + (i ? 'Ещё вариант' : 'Лучшая ставка') + '</span><b>' + amt(o.rate, o.currency) + '</b><span>' + esc(g.from) + ' → ' + esc(g.to) + ' · ' + what(g) + ' · ' + unit(g) + '</span><span>' + who(o) + ' · получена ' + dd(o.at) + (o.age > 30 ? ' <em class="cx-ar-old">старше месяца — уточните у агента</em>' : '') + '</span></div>'; }).join('') + '</div>';
+        } else bb.innerHTML = '<p class="cx-ar-hint">Выберите откуда, куда и контейнер — покажу лучшую ставку по вашим данным и кто её дал.</p>';
+        var el = $('[data-arl]', box);
+        el.innerHTML = L.length ? '<div class="cx-ar-sc"><table class="cx-ar-t"><thead><tr><th>Направление</th><th>Вид / тип ставки</th><th>Контейнер, единица</th><th>Лучшая</th><th>Предложений</th><th>Кто дал лучшую</th></tr></thead><tbody data-no-page>' + L.map(function (x) {
+          var g = x.g, of = x.of, b = of[0], hi = of[of.length - 1], n = of.reduce(function (s, o) { return s + (o.count || 1); }, 0), last = of.reduce(function (m, o) { return o.at && o.at > m ? o.at : m; }, '');
+          var row = '<tr class="cx-ar-g' + (open[g.k] ? ' on' : '') + '" data-k="' + esc(g.k) + '"><td><b>' + esc(g.from || '—') + ' → ' + esc(g.to || '—') + '</b></td><td>' + what(g) + '</td><td>' + unit(g) + '</td><td><b>' + amt(b.rate, b.currency) + '</b>' + (hi.rate > b.rate ? '<small>до ' + amt(hi.rate, hi.currency) + '</small>' : '') + '</td><td>' + n + '</td><td>' + who(b) + '<small>получена ' + dd(last) + '</small></td></tr>';
+          if (open[g.k]) row += of.map(function (o) { return '<tr class="cx-ar-o"><td></td><td colspan="2">' + who(o) + (o.count > 1 ? ' <span class="cx-mut">— эту цену дали ' + o.count + ' предложения</span>' : '') + '</td><td>' + amt(o.rate, o.currency) + '</td><td>' + [o.transit ? 'транзит ' + esc(o.transit) : '', o.validUntil ? 'действует до ' + dd(o.validUntil) : ''].filter(Boolean).join(', ') + '</td><td class="cx-ar-src" title="' + esc(o.source) + '">' + esc(o.source || '') + ' · ' + dd(o.at) + '</td></tr>'; }).join('');
+          return row; }).join('') + '</tbody></table></div>'
           : '<p class="cx-ar-empty">По этим условиям ставок нет.</p>';
         fitAr();
       }
-      var modes = Object.keys(all.reduce(function (m, x) { if (x.mode) m[x.mode] = 1; return m; }, {}));
-      box.innerHTML = '<div class="cx-subnav cx-ar-sw" role="tablist"><button type="button" data-arv="all" class="on">Все ставки</button><button type="button" data-arv="market">Рынок сейчас</button></div>'
-        + '<section class="k cx-ar" data-arp="market" hidden><div class="cx-h"><b>Рынок сейчас</b><span class="cx-mut cx-small">лучшая действующая ставка по каждому направлению, на ' + dd(r.today) + '</span></div>' + mHtml + '</section>'
-        + '<section class="k cx-ar" data-arp="all"><div class="cx-h"><b>Все ставки агентов</b><span class="cx-mut cx-small" data-arn></span></div>'
-        + '<div class="cx-ar-f"><input type="search" data-f="q" placeholder="Агент, город, контейнер" aria-label="Поиск по ставкам">'
-        + '<select data-f="mode" aria-label="Вид перевозки"><option value="">Все виды</option>' + modes.map(function (m) { return '<option value="' + esc(m) + '">' + esc(ARM[m] || m) + '</option>'; }).join('') + '</select>'
-        + '<select data-f="state" aria-label="Срок"><option value="">Любой срок</option><option value="valid">Действуют</option><option value="expired">Истекли</option><option value="unknown">Срок не указан</option></select>'
-        + '<select data-f="src" aria-label="Источник"><option value="">Все источники</option><option value="base">КП агентов</option><option value="rq">Ответы на запросы</option></select></div><div data-arl></div></section>';
-      $$('[data-arv]', box).forEach(function (b) { b.addEventListener('click', function () { $$('[data-arv]', box).forEach(function (x) { x.classList.toggle('on', x === b); }); $$('[data-arp]', box).forEach(function (x) { x.hidden = x.dataset.arp !== b.dataset.arv; }); fitAr(); }); });
-      $$('[data-f]', box).forEach(function (i) { i.addEventListener(i.tagName === 'INPUT' ? 'input' : 'change', function () { F[i.dataset.f] = i.value; list(); }); });
+      $$('[data-f]', box).forEach(function (i) { i.addEventListener('change', function () { F[i.dataset.f] = i.value; list(); }); });
+      box.addEventListener('click', function (e) { var t = e.target.closest('.cx-ar-g'); if (!t) return; open[t.dataset.k] = !open[t.dataset.k]; list(); });
       list();
     }).catch(function (x) { box.innerHTML = '<p class="v3p-err">' + esc(x.message) + '</p>'; });
   }
