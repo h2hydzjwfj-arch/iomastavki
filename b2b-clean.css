@@ -55,3 +55,5 @@ html body:not(.manual-dark):is(:not(.night),.manual-light) div.v3c-upl:not(#_):n
 html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-grp :is(.chip,button,a):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border-color:transparent!important;border-radius:10px!important;box-shadow:none!important;justify-content:flex-start}
 html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-grp :is(.chip,button,a):not(.on):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){background:transparent!important}
 html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-grp :is(.chip,button,a):not(.on):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x):hover{background:#F1F5F9!important}
+/* выбор транспорта — только кнопками сверху; дублирующий выпадающий список в «Габаритах» скрыт */
+html body .cx-dup-transport:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){display:none!important}

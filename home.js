@@ -3,6 +3,15 @@
    карта маршрутов из Китая в Москву (routes-map.js). Тексты переводятся через общий словарь (IOMA_T_ADD). */
 (function () {
   'use strict';
+  // «Посчитать по инвойсу (EXW / FOB)» в AI-ассистенте: открыть выбор инвойса или упаковочного листа и подставить запрос.
+  // Ловим на погружении, чтобы общий обработчик быстрых вопросов не отправил текст кнопки сразу.
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-invoice-chip]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var inp = document.getElementById('assistantInput'), f = document.getElementById('aiFile');
+    if (inp) { inp.value = 'Посчитай доставку по инвойсу: условия EXW / FOB, маршрут и сроки'; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (f) f.click(); else if (inp) inp.focus();
+  }, true);
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   function lang() { try { var l = localStorage.getItem('iomastavka_lang'); return ['en', 'zh', 'de', 'fr', 'tr'].indexOf(l) >= 0 ? l : 'ru'; } catch (e) { return 'ru'; } }
