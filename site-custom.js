@@ -47,12 +47,12 @@
   function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
   var BRAND = '#2563EB'; // фирменный цвет по умолчанию (19.11: единый стиль по ЭТрН) — королевский синий: всё оранжевое и старое синее приводим к нему
   // оформление, выбранное пользователем в настройках (поверх цвета сайта): классика, синий, оранжевый, фиолетовый, неон, аврора
-  var SKINS = { classic: null, glass: '#2B66F0', soft: '#2B66F0', ocean: '#2B5BD7', amber: '#C96442', violet: '#6D4AFF', neon: '#00C9A7', aurora: '#7B5CFF' };
-  function skinName() { try { var v = localStorage.getItem('ioma_skin') || 'classic'; return SKINS.hasOwnProperty(v) ? v : 'classic'; } catch (e) { return 'classic'; } }
+  var SKINS = { neon: '#00C9A7' }; // единственное оформление сайта — «Неон», светлый и тёмный режим (19.11.2026)
+  function skinName() { return 'neon'; }
   function skinClasses() {
     var n = skinName(), h = document.documentElement;
     Object.keys(SKINS).forEach(function (k) { h.classList.toggle('skin-' + k, k === n); });
-    if (document.body) { document.body.classList.toggle('skin-dark', n === 'neon'); if (n === 'neon') { document.body.classList.add('manual-dark'); document.body.classList.remove('manual-light'); } }
+    // светлый или тёмный режим выбирается кнопкой в шапке — неон их больше не навязывает
   }
   function theme() {
     var id = 'iomaSiteTheme', st = document.getElementById(id), sk = SKINS[skinName()];
@@ -134,7 +134,7 @@
     return n;
   }
   window.IOMA_SITE = { reload: load, count: count, get state() { return S; },
-    skins: Object.keys(SKINS), skin: function (n) { if (n != null) { try { localStorage.setItem('ioma_skin', SKINS.hasOwnProperty(n) ? n : 'classic'); } catch (e) {} skinClasses(); theme(); } return skinName(); } };
+    skins: Object.keys(SKINS), skin: function (n) { if (n != null) { try { localStorage.setItem('ioma_skin', 'neon'); } catch (e) {} skinClasses(); theme(); } return skinName(); } };
   // без смайликов в интерфейсе: цветные эмодзи убираем из текста страниц (простые знаки ✓ ✕ ✎ → остаются)
   var EMO = /(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?![✓✕✎→←↗↑↓©®™•№])\p{Extended_Pictographic})[️‍]*(?:[\u{1F3FB}-\u{1F3FF}])?\s?/gu;
   var NOEMO = 'textarea,input,script,style,code,pre,[contenteditable],svg';

@@ -97,7 +97,7 @@ function publicShipment(s) {
     createdAt: s.createdAt, updatedAt: s.updatedAt,
   };
 }
-const SKINS = ['classic', 'glass', 'soft', 'ocean', 'amber', 'violet', 'neon', 'aurora'];
+const SKINS = ['classic', 'neon', 'ocean', 'amber', 'violet', 'aurora']; // клиент всегда показывает «Неон»; старые значения принимаем для совместимости
 function publicUser(u) { return { id: u.id, name: u.name, email: u.email, company: u.company, phone: u.phone, birthday: u.birthday || '', skin: u.skin || 'classic', active: u.active !== false, createdAt: u.createdAt }; }
 
 function cleanCosts(list) {

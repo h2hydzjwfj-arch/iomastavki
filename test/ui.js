@@ -218,8 +218,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Админ: личный кабинет — страница с разделами, настройки и оформление', async () => {
       await A.p.click('.v3-acc'); await A.p.waitForSelector('#hubView.open [data-hub=settings]'); await shot(A.p, '08a_admin_hub');
       await A.p.click('#hubView [data-hub=settings]'); await A.p.waitForSelector('#settingsView.open [data-set=pw]');
-      await A.p.click('#settingsView [data-set=look]'); await A.p.click('#settingsView [data-skin=violet]'); await A.p.waitForFunction(() => document.documentElement.classList.contains('skin-violet'));
-      await A.p.click('#settingsView [data-skin=classic]'); await A.p.waitForFunction(() => document.documentElement.classList.contains('skin-classic')); await shot(A.p, '08_admin_settings');
+      // оформление одно — «Неон» (светлый и тёмный режим кнопкой в шапке), выбора тем больше нет
+      if (await A.p.$('#settingsView [data-set=look]')) throw new Error('вкладка «Оформление» не должна показываться');
+      if (!(await A.p.evaluate(() => document.documentElement.classList.contains('skin-neon')))) throw new Error('нет оформления «Неон»'); await shot(A.p, '08_admin_settings');
     });
 
     const C = await ctx();

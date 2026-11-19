@@ -106,7 +106,7 @@
   function drawSettings(tab) {
     var v = section('settingsView', '<header class="pg-h"><h1></h1></header><div class="io-set"><nav class="io-set-nav"></nav><div class="io-set-body"></div></div>');
     $('h1', v).textContent = T('Настройки');
-    var client = role() === 'client', tabs = (client ? [['acc', 'user', 'Аккаунт']] : []).concat([['pw', 'lock', 'Пароль'], ['look', 'palette', 'Оформление']]);
+    var client = role() === 'client', tabs = (client ? [['acc', 'user', 'Аккаунт']] : []).concat([['pw', 'lock', 'Пароль']]); // оформление одно — «Неон»; светлый/тёмный — кнопкой в шапке
     tab = tab || v.dataset.tab || tabs[0][0]; if (!tabs.some(function (t) { return t[0] === tab; })) tab = tabs[0][0]; v.dataset.tab = tab;
     $('.io-set-nav', v).innerHTML = tabs.map(function (t) { return '<button type="button" class="' + (t[0] === tab ? 'on' : '') + '" data-set="' + t[0] + '">' + ic(t[1]) + '<span>' + esc(T(t[2])) + '</span></button>'; }).join('');
     var a = me || {}, b = $('.io-set-body', v), h = '';
