@@ -94,7 +94,7 @@
   }
   function exportChat() {
     var L = ['Переписка с роботом-помощником IOMASTAVKA', 'Страница: ' + location.pathname, 'Время: ' + new Date().toLocaleString('ru-RU'), ''];
-    $$('.rb-m', log).forEach(function (m) { if (m.querySelector('.rb-typing')) return; var t = (m.innerText || '').trim(); if (!t) return; L.push((m.classList.contains('me') ? 'Я' : 'Робот') + ':'); L.push(t); L.push(''); });
+    $$('.rb-m', log).forEach(function (m) { if (m.querySelector('.rb-typing') || m.classList.contains('took')) return; var t = (m.innerText || '').trim(); if (!t) return; L.push((m.classList.contains('me') ? 'Я' : 'Робот') + ':'); L.push(t); L.push(''); });
     if (L.length <= 4) { say('<p>Переписка пока пустая — экспортировать нечего.</p>'); return; }
     var txt = L.join('\n'), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
@@ -131,10 +131,13 @@
   function progress(f, admin) {
     var big = f && f.size > 1500000, steps = f ? [[0, 'Открываю файл'], [2500, big ? 'Файл тяжёлый — читаю внимательно, нужно немного времени' : 'Читаю документ'], [8000, 'Сверяю позиции, вес и объём'], [16000, 'Подбираю маршрут и считаю'], [28000, 'Ещё чуть-чуть — почти готово'], [48000, 'Документ большой, заканчиваю — не закрывайте окно']]
       : [[0, admin ? 'Разбираю' : 'Думаю'], [3500, 'Собираю ответ'], [10000, 'Ещё чуть-чуть']];
-    var el = say('<span class="rb-typing"><i></i><i></i><i></i></span><span class="rb-pg"></span>'), t = el.querySelector('.rb-pg'), timers = [];
+    var el = say('<span class="rb-typing"><i></i><i></i><i></i></span><span class="rb-pg"></span><span class="rb-sec">0 с</span>'), t = el.querySelector('.rb-pg'), sec = el.querySelector('.rb-sec'), timers = [], t0 = Date.now();
     steps.forEach(function (st) { timers.push(setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.textContent = st[1] + '…'; t.classList.remove('out'); log.scrollTop = log.scrollHeight; }, st[0] ? 180 : 0); }, st[0])); });
-    return { remove: function () { timers.forEach(clearTimeout); el.remove(); } };
+    // секундомер, как у Claude: сколько робот уже думает
+    var tick = setInterval(function () { sec.textContent = dur(Date.now() - t0); }, 1000);
+    return { remove: function () { timers.forEach(clearTimeout); clearInterval(tick); el.remove(); var ms = Date.now() - t0; if (ms >= 1000) say('<span class="rb-took">Думал ' + dur(ms) + '</span>', 'took'); } };
   }
+  function dur(ms) { var x = Math.round(ms / 1000), m = Math.floor(x / 60); return m ? m + ' мин ' + (x % 60) + ' с' : x + ' с'; }
   function hello() { /* без приветственных простыней: окно открывается пустым */ }
 
   function send() {

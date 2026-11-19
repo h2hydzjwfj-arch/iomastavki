@@ -47,7 +47,7 @@
   function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
   var BRAND = '#2563EB'; // фирменный цвет по умолчанию (19.11: единый стиль по ЭТрН) — королевский синий: всё оранжевое и старое синее приводим к нему
   // оформление, выбранное пользователем в настройках (поверх цвета сайта): классика, синий, оранжевый, фиолетовый, неон, аврора
-  var SKINS = { classic: null, ocean: '#2B5BD7', amber: '#C96442', violet: '#6D4AFF', neon: '#00C9A7', aurora: '#7B5CFF' };
+  var SKINS = { classic: null, glass: '#2B66F0', ocean: '#2B5BD7', amber: '#C96442', violet: '#6D4AFF', neon: '#00C9A7', aurora: '#7B5CFF' };
   function skinName() { try { var v = localStorage.getItem('ioma_skin') || 'classic'; return SKINS.hasOwnProperty(v) ? v : 'classic'; } catch (e) { return 'classic'; } }
   function skinClasses() {
     var n = skinName(), h = document.documentElement;
