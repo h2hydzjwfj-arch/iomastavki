@@ -291,7 +291,8 @@ test('«Факт» в сделке: черновик из расчёта, сох
   assert.equal(dr.saved, false); assert.equal(dr.won, false); assert.equal(dr.fact.invoice, 70296); assert.ok(dr.fact.contractTotal > 70296);
   assert.ok(dr.fact.expenses.some(e => /Фрахт/.test(e.label) && e.currency === 'CNY' && e.plan > 0)); assert.ok(dr.fact.expenses.some(e => /ДТ/.test(e.label) && e.plan > 0));
   const f = { ...dr.fact, contractTotal: 147821, rateSupplier: 10.8975, rateDt: 11.9677, incomes: [{ label: 'Оплата', amount: 1000000, date: '2026-10-01' }], expenses: dr.fact.expenses.map(e => ({ ...e, amount: /Фрахт/.test(e.label) ? 16958 : '', rate: /Фрахт/.test(e.label) ? 12.6128 : '' })) };
-  const sv = await call('PUT', '/api/deals/' + x.id + '/fact', f); assert.ok(sv.body.ok); assert.equal(sv.body.result.invoiceRub, 766050.66);
+  assert.equal(dr.fact.bankPct, 3); // по умолчанию +3% банку за конвертацию, как в рабочей таблице
+  const sv = await call('PUT', '/api/deals/' + x.id + '/fact', f); assert.ok(sv.body.ok); assert.equal(sv.body.result.invoiceRub, 789032.18);
   let w = (await call('GET', '/api/wallet')).body; assert.equal(w.items.length, 0); // сделка ещё не успешная
   await call('PATCH', '/api/deals/' + x.id, { status: 'won' });
   w = (await call('GET', '/api/wallet')).body; assert.equal(w.items.length, 1); assert.equal(w.bonusPct, 5);
@@ -357,4 +358,16 @@ test('КП агента файлом: текст из файла разбира�
   assert.ok(r.body.ok); assert.equal(r.body.rates[0].amount, 3650); assert.equal(r.body.rates[0].validUntil, '2099-12-30'); assert.match(r.body.rates[0].contact, /Anna Chen · anna@oceanstar.example/);
   const p = await call('POST', '/api/rq/' + rq.id + '/replies', { itemId: rq.items[0].id }, { file: { originalname: 'kp.pdf', buffer: Buffer.from('%PDF-1.4') } });
   assert.equal(p.status, 400); assert.match(p.body.error, /скопируйте текст/);
+});
+
+test('«Факт» как в рабочей таблице: инвойс +3% (+ТД), три курса, маржа = приходы − расходы', () => {
+  const F = require('../fact');
+  // данные условные, арифметика — как в таблице владельца
+  const f = { currency: 'CNY', contractTotal: 147910, invoice: 70296, bankPct: 3, supplierPaid: 72405, rateSupplier: 10.8975, rateDt: 11.9677,
+    expenses: [{ label: 'Фрахт', currency: 'CNY', amount: 16958, rate: 12.6128 }, { label: 'Таможенные платежи (ДТ)', currency: 'RUB', amount: 393899.16 }, { label: 'Декларант', currency: 'RUB', amount: 10000 }, { label: 'Вывоз', currency: 'RUB', amount: 15000 }, { label: 'Терминальные расходы', currency: 'RUB', amount: 33040.82 }],
+    incomes: [{ amount: 767956.39 }, { amount: 924698.29 }, { amount: 7000 }] };
+  const r = F.calc(f);
+  assert.equal(r.invoiceRub, 789033.49); assert.equal(r.spent, 1454861.33); assert.equal(r.paid, 1699654.68); assert.equal(r.margin, 244793.35); assert.equal(r.services, 75505);
+  // без ручной суммы поставщику: инвойс × (1 + 3% + 4% ТД)
+  assert.equal(F.calc({ currency: 'CNY', contractTotal: 23789, invoice: 9158.88, bankPct: 3, tdPct: 4, rateSupplier: 11.4842 }).supplierCur, 9800);
 });

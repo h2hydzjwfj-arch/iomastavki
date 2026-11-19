@@ -1093,3 +1093,40 @@ html body #workView #crmDeal .cx-dh:not(#_):not(#_){border:0!important;padding:0
 html body #crmDeal .cx-dh .cx-pill .ui-sel:not(#_){font-size:12.5px!important;padding-left:6px!important;padding-right:18px!important}
 html body #crmDeal .cx-dh .cx-pill:not(#_){padding-left:0!important}
 html body #workView #crmDeal.cx-page :is(.cx-dside,.cx-dmain):not(#_){padding-top:12px!important;padding-bottom:12px!important}
+/* «Факт» в виде рабочей таблицы */
+html body .fx-sw:not(#_){margin:6px 0 10px}
+html body .fx-xl:not(#_){display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:0;border:1px solid #D0D4DA}
+html body .fx-xl table:not(#_){width:100%;border-collapse:collapse;font-size:13px}
+html body .fx-xl th:not(#_){background:#F6E3D6;color:#111;font-weight:600;text-align:center;padding:6px 8px;border:1px solid #D0D4DA;font-size:12.5px}
+html body .fx-xl td:not(#_){padding:5px 8px;border:1px solid #E3E6EA;white-space:nowrap}
+html body .fx-xl td.n:not(#_){text-align:right;font-variant-numeric:tabular-nums}
+html body .fx-xl tr.fx-rate td:not(#_){color:#3A404A;background:#F7F8FA}
+html body .fx-xl tfoot td:not(#_){background:#FBF3D9;font-weight:600}
+html body .fx-mg:not(#_){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:16px;background:#E8F5EC;color:#0E6B2F;text-align:center;border-left:1px solid #D0D4DA}
+html body .fx-mg.red:not(#_){background:#FBEAEA;color:#A4262C}
+html body .fx-mg b:not(#_){font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+html body .fx-mg small:not(#_){font-size:13px;font-weight:600;color:#111}
+html body .fx-mg span:not(#_){font-size:12px;color:#5B6270}
+html body .fx-mg em:not(#_){font-style:normal;font-size:12px;color:#8A5300}
+html body .fx-mg .fx-mg-c:not(#_){margin-top:6px}
+@media (max-width:900px){html body .fx-xl:not(#_){grid-template-columns:1fr;overflow-x:auto}html body .fx-mg:not(#_){border-left:0;border-top:1px solid #D0D4DA}}
+html body:is(.manual-dark,.night:not(.manual-light)) .fx-xl :is(th,td):not(#_){border-color:#47474C;background:transparent;color:#F1F1F2}
+html body:is(.manual-dark,.night:not(.manual-light)) .fx-mg:not(#_){background:#1E3326;color:#8FD3A4}
+html body .fx-xl:not(#_):not(#_){display:flex!important;align-items:stretch}
+html body .fx-xl>table:not(#_){flex:1 1 auto;min-width:0}
+html body .fx-xl>.fx-mg:not(#_){flex:0 0 220px}
+@media (max-width:900px){html body .fx-xl:not(#_):not(#_){flex-direction:column}html body .fx-xl>.fx-mg:not(#_){flex-basis:auto}}
+html body .fx-xl:not(#_):not(#_){flex-direction:column}
+html body .fx-xl>.fx-mg:not(#_){order:-1;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:baseline;gap:4px 14px;padding:10px 14px;border-left:0;border-bottom:1px solid #D0D4DA;text-align:left}
+html body .fx-xl>.fx-mg b:not(#_){font-size:22px}
+html body .fx-xl>.fx-mg .fx-mg-c:not(#_){margin:0 0 0 auto}
+html body .fx-xl td:not(#_),html body .fx-xl th:not(#_){padding:4px 7px!important}
+html body .fx-xl th:not(#_){white-space:normal}
+html body .fx-xl table:not(#_){table-layout:fixed;font-size:12.5px}
+html body .fx-xl th:first-child:not(#_){width:27%}
+html body .fx-xl td:not(#_){overflow:hidden;text-overflow:ellipsis}
+html body .fx-xl td:first-child:not(#_){white-space:normal}
+html body .fx .fx-head:not(#_){margin-bottom:0!important}
+html body .fx .fx-sw:not(#_){margin:4px 0 8px!important}
+html body .fx-xl th:first-child:not(#_):not(#_){width:23%}
+html body .fx-xl tfoot td:not(#_){font-size:12px;overflow:visible;padding-left:2px!important}

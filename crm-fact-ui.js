@@ -42,6 +42,8 @@
     var due = '<section class="fx-card"><h4>Клиент должен</h4><div class="fx-grid">'
       + '<label class="cx-f"><span>Сумма контракта</span><span class="fx-amt">' + inp('data-f="contractTotal"', f.contractTotal, '0', '130px') + curSel('data-f="currency"', c) + '</span></label>'
       + '<label class="cx-f"><span>в т. ч. инвойс, ' + esc(c) + '</span>' + inp('data-f="invoice"', f.invoice, '0', '130px') + '</label>'
+      + '<label class="cx-f"><span>Комиссия банка, % / торговый дом, %</span><span class="fx-amt">' + inp('data-f="bankPct" aria-label="Комиссия банка за конвертацию, %"', f.bankPct, '3', '70px') + '<span class="cx-mut">+</span>' + inp('data-f="tdPct" aria-label="Торговый дом, %"', f.tdPct, 'ТД 4', '70px') + '</span></label>'
+      + '<label class="cx-f"><span>Ушло поставщику, ' + esc(c) + ' (если сумма точная)</span>' + inp('data-f="supplierPaid"', f.supplierPaid, 'посчитаю сам', '130px') + '</label>'
       + '<label class="cx-f"><span>Курс оплаты поставщику, ₽ за 1 ' + esc(c) + '</span><span class="fx-amt">' + inp('data-f="rateSupplier"', f.rateSupplier, f.payment === 'bank' ? 'курс банка' : 'ЦБ на день оплаты', '110px') + '<input type="date" data-f="dateSupplier" value="' + esc(f.dateSupplier || '') + '" aria-label="Дата оплаты поставщику"></span></label>'
       + '<label class="cx-f"><span>Курс ЦБ на дату ДТ, ₽ за 1 ' + esc(c) + '</span><span class="fx-amt">' + inp('data-f="rateDt"', f.rateDt, 'графа 23 ДТ', '110px') + '<input type="date" data-f="dateDt" value="' + esc(f.dateDt || '') + '" aria-label="Дата ДТ"></span></label>'
       + '</div><div class="fx-sum" data-o="dueLines"></div>'
@@ -50,7 +52,9 @@
     var spent = '<section class="fx-card"><h4>Потратили</h4><div class="fx-row fx-fixed"><span>Оплата поставщику (инвойс по курсу оплаты)</span><b class="fx-rub" data-o="supplier"></b></div>' + (f.expenses || []).map(rowE).join('')
       + '<button type="button" class="cx-link" data-x="add-e">+ расход</button><div class="fx-sum" data-o="spentLines"></div></section>';
     var aside = '<aside class="fx-aside"><div class="fx-tot" data-o="totals"></div><label class="cx-f"><span>Комментарий</span><textarea data-f="note" rows="3">' + esc(f.note || '') + '</textarea></label></aside>';
-    this.el.innerHTML = '<div class="fx">' + head + '<div class="fx-body"><div class="fx-main">' + due + paid + spent + '</div>' + aside + '</div></div>';
+    var view = this.view || (r.saved ? 'table' : 'form');
+    var sw = '<div class="cx-seg fx-sw"><button type="button" data-x="v-table"' + (view === 'table' ? ' class="on"' : '') + '>Таблица</button><button type="button" data-x="v-form"' + (view === 'form' ? ' class="on"' : '') + '>Внести данные</button></div>';
+    this.el.innerHTML = '<div class="fx">' + head + sw + '<div class="fx-tbl" data-o="table"' + (view === 'table' ? '' : ' hidden') + '></div><div class="fx-body"' + (view === 'form' ? '' : ' hidden') + '><div class="fx-main">' + due + paid + spent + '</div>' + aside + '</div></div>';
     this.paint();
     if (!this.bound) { this.bound = true; this.el.addEventListener('input', this.onInput.bind(this)); this.el.addEventListener('change', this.onInput.bind(this)); this.el.addEventListener('click', this.onClick.bind(this)); }
   };
@@ -67,6 +71,7 @@
       + (R.extraRub ? '<div><span>Доп. расходы клиенту</span><b>' + rub(R.extraRub) + '</b></div>' : '') + '<div class="fx-total"><span>Итого клиент должен</span><b>' + rub(R.due) + '</b></div>');
     out('paidLines', '<div class="fx-total"><span>Оплачено</span><b>' + rub(R.paid) + '</b></div><div class="fx-total ' + (R.debt > 0.004 ? 'red' : 'green') + '"><span>' + (R.debt > 0.004 ? 'Долг клиента' : R.debt < -0.004 ? 'Переплата клиента' : 'Долга нет') + '</span><b>' + rub(Math.abs(R.debt)) + '</b></div>');
     out('supplier', rub(R.invoiceRub));
+    out('table', table(R, this.f, c));
     R.expenses.slice(1).forEach(function (e, i) { out('e' + i, (e.fact ? rub(e.rub) : '<small class="cx-mut">не внесено</small>') + (e.diff != null && Math.abs(e.diff) >= 0.01 ? '<small class="fx-diff ' + (e.diff > 0 ? 'red' : 'green') + '">' + (e.diff > 0 ? '+' : '−') + rub0(Math.abs(e.diff)) + ' к плану</small>' : e.plan != null && !e.fact ? '<small class="cx-mut">план ' + rub0(e.plan) + '</small>' : '')); });
     out('spentLines', '<div class="fx-total"><span>Всего потратили</span><b>' + rub(R.spent) + '</b></div>' + (R.planSpent != null ? '<div><span class="cx-mut">по плану (без инвойса)</span><span class="cx-mut">' + rub0(R.planSpent) + '</span></div>' : ''));
     out('totals', '<div class="fx-big"><small>Прибыль компании</small><b class="' + (R.profit < 0 ? 'red' : '') + '">' + rub(R.profit) + '</b></div>'
@@ -82,6 +87,7 @@
   };
   Fact.prototype.onClick = function (e) {
     var b = e.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x, self = this, f = this.f;
+    if (x === 'v-table' || x === 'v-form') { this.read(); this.view = x.slice(2); return this.draw(); }
     if (x === 'paid') { if (!self.r.saved) return; return api('/api/deals/' + self.deal.id + '/fact/paid', { method: 'POST', body: { paid: b.checked } }).then(function (o) { f.bonusPaid = o.paid; f.bonusPaidAt = o.paidAt; toast(o.paid ? 'Отмечено: мои средства получены' : 'Отметка снята'); self.paint(); }).catch(function (er) { b.checked = !b.checked; toast(er.message, 'err'); }); }
     this.read();
     if (x === 'add-e') { f.expenses.push({ label: 'Иные расходы', currency: 'RUB', amount: '', rate: '', plan: null }); return this.draw(); }
@@ -91,6 +97,28 @@
     if (x === 'save') return K.guard(b, function () { return api('/api/deals/' + self.deal.id + '/fact', { method: 'PUT', body: f }).then(function (o) { self.r.saved = true; self.r.updatedAt = new Date().toISOString(); self.f = o.fact; self.dirty = false; toast('«Факт» сохранён' + (o.result.ok ? '' : ' — не хватает: ' + o.result.missing.join(', '))); self.draw(); }); });
     if (x === 'reset') return K.confirm('Заново взять сумму контракта, инвойс и плановые расходы из расчёта? Внесённые суммы пропадут.', 'Взять план').then(function (ok) { if (ok) api('/api/deals/' + self.deal.id + '/fact/reset', { method: 'POST' }).then(function (o) { self.r = Object.assign(self.r, o, { saved: false }); self.f = o.fact; self.draw(); }).catch(function (er) { toast(er.message, 'err'); }); });
   };
+
+  // вид как в рабочей таблице: расходы в валюте и в рублях, задолженность клиента, приходы, три курса, маржа одной цифрой
+  function table(R, f, c) {
+    var sg = SIGN[c] || c, nn = function (v) { return Number(v).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }, cur = function (v, k) { return v ? nn(v) + (k && k !== c ? ' ' + (SIGN[k] || k) : '') : ''; }, rb = function (v) { return v == null ? '' : nn(v); };
+    var exp = R.expenses, inc = R.incomes, dtI = -1;
+    exp.forEach(function (e, i) { if (dtI < 0 && /тамож|ДТ/i.test(e.label)) dtI = i; }); if (dtI < 0) dtI = 0;
+    var fr = exp.find(function (e) { return /фрахт/i.test(e.label) && e.rate; });
+    var n = Math.max(exp.length, inc.length), rows = '';
+    for (var i = 0; i < n; i++) {
+      var e = exp[i], p = inc[i];
+      rows += '<tr><td>' + (e ? esc(e.label) : '') + '</td><td class="n">' + (e && e.currency && e.currency !== 'RUB' && e.fact ? cur(e.amount, e.currency) : '') + '</td><td class="n">' + (i === dtI && R.services > 0 ? cur(R.services, c) : '') + '</td>'
+        + '<td class="n">' + (e ? (e.fact ? rb(e.rub) : '<span class="cx-mut">не внесено</span>') : '') + '</td><td class="n">' + (p ? rb(p.rub) : '') + '</td></tr>';
+    }
+    var rate = function (l, v) { return '<tr class="fx-rate"><td>' + l + '</td><td class="n">' + (v ? Number(v).toLocaleString('ru-RU', { minimumFractionDigits: 4, maximumFractionDigits: 5 }) + ' ₽' : '<span class="cx-mut">—</span>') + '</td><td></td><td></td><td></td></tr>'; };
+    var m = R.margin, debt = R.debt > 0.004;
+    return '<div class="fx-xl"><table><thead><tr><th>Расшифровка</th><th>Расходы (' + sg + ')</th><th>Задолженность клиента (' + sg + ')</th><th>Расходы (₽)</th><th>Приходы (₽)</th></tr></thead><tbody data-no-page>' + rows
+      + (c !== 'RUB' ? rate('Курс оплаты поставщику', R.rateSupplier) + rate('Курс ДТ', R.rateDt) + rate('Курс оплаты фрахта', fr && fr.rate) : '')
+      + '</tbody><tfoot><tr><td>Итого</td><td></td><td></td><td class="n"><b>' + rub(R.spent) + '</b></td><td class="n"><b>' + rub(R.paid) + '</b></td></tr></tfoot></table>'
+      + '<div class="fx-mg' + (m < 0 ? ' red' : '') + '"><small>Маржа</small><b>' + rub(m) + '</b><span>приходы − расходы</span>'
+      + (debt ? '<em>Клиент ещё должен ' + rub(R.debt) + ' — с ним маржа ≈ ' + rub(R.profit) + '</em>' : '') + '<span class="fx-mg-c">Сумма контракта: ' + nn(R.contract) + ' ' + sg + '</span></div></div>'
+      + (R.missing.length ? '<p class="fx-warn red">Не хватает: ' + R.missing.map(esc).join(', ') + '</p>' : '');
+  }
 
   /* ================= ЭТрН ================= */
   // по документу владельца «Сценарии доставки груза»: 1А/1Б — контракт клиента (мы — экспедитор), 2А/2Б — наш контракт (мы продаём товар)

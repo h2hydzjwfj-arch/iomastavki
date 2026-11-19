@@ -26,13 +26,15 @@
     if (invoice && !rS) missing.push('курс оплаты поставщику');
     if (contract - invoice > 0 && !rD) missing.push('курс ЦБ на дату ДТ');
     if (invoice > contract && contract) warnings.push('Инвойс больше суммы контракта — проверьте суммы');
-    var invoiceRub = r2(invoice * rS), services = r2(contract - invoice), servicesRub = r2(services * rD);
+    // как в рабочей таблице: поставщику уходит инвойс + комиссия банка за конвертацию (3%) + торговый дом (4%, если платим через ТД)
+    var bankPct = num(f.bankPct), tdPct = num(f.tdPct), supplierCur = has(f.supplierPaid) ? r2(num(f.supplierPaid)) : r2(invoice * (1 + (bankPct + tdPct) / 100));
+    var invoiceRub = r2(supplierCur * rS), services = r2(contract - supplierCur), servicesRub = r2(services * rD);
     var extra = (f.extraBilled || []).filter(function (e) { return has(e.amount); }).map(function (e) { return { label: e.label || 'Доп. расходы клиенту', rub: r2(num(e.amount)) }; });
     var extraRub = r2(extra.reduce(function (s, e) { return s + e.rub; }, 0));
     var due = r2(invoiceRub + servicesRub + extraRub);
     var inc = (f.incomes || []).filter(function (e) { return has(e.amount); }).map(function (e) { return { label: e.label || 'Оплата клиента', date: e.date || '', rub: r2(num(e.amount)) }; });
     var paid = r2(inc.reduce(function (s, e) { return s + e.rub; }, 0));
-    var exp = [{ key: 'supplier', label: 'Оплата поставщику (инвойс ' + fmt(invoice) + ' ' + cur + ')', rub: invoiceRub, plan: null, fact: true }];
+    var exp = [{ key: 'supplier', label: 'Инвойс' + (bankPct ? ' + ' + fmt(bankPct) + '%' : '') + (tdPct ? ' + ТД ' + fmt(tdPct) + '%' : ''), currency: cur, amount: supplierCur, rate: rS, rub: invoiceRub, plan: null, fact: true }];
     (f.expenses || []).forEach(function (e, i) {
       var c = String(e.currency || 'RUB').toUpperCase(), a = num(e.amount), rt = c === 'RUB' ? 1 : num(e.rate);
       var row = { key: 'e' + i, label: e.label || 'Расход', currency: c, amount: a, rate: c === 'RUB' ? null : rt, plan: has(e.plan) ? r2(num(e.plan)) : null, fact: has(e.amount) };
@@ -46,7 +48,7 @@
     var bonus = profit > 0 ? r2(profit * pct / 100) : 0;
     var plan = exp.filter(function (e) { return e.plan != null; });
     return {
-      ok: !missing.length, currency: cur, rateSupplier: rS, rateDt: rD, contract: contract, invoice: invoice, services: services,
+      ok: !missing.length, currency: cur, rateSupplier: rS, rateDt: rD, contract: contract, invoice: invoice, services: services, bankPct: bankPct, tdPct: tdPct, supplierCur: supplierCur, margin: cash,
       invoiceRub: invoiceRub, servicesRub: servicesRub, extra: extra, extraRub: extraRub, due: due,
       incomes: inc, paid: paid, debt: debt, expenses: exp, spent: spent, profit: profit, cash: cash,
       bonusPct: pct, bonus: bonus, planSpent: plan.length ? r2(plan.reduce(function (s, e) { return s + e.plan; }, 0)) : null,
@@ -69,7 +71,7 @@
     if (!ex.some(function (e) { return /термин/i.test(e.label); })) ex.push({ label: 'Терминальные расходы', currency: 'RUB', amount: '', plan: null });
     if (!ex.some(function (e) { return /вывоз|автодостав/i.test(e.label); })) ex.push({ label: 'Вывоз / автодоставка', currency: 'RUB', amount: '', plan: null });
     return {
-      currency: c.currency || 'CNY', contractTotal: num(c.total) || '', invoice: num(c.invoice) || '', rateSupplier: '', rateDt: '',
+      currency: c.currency || 'CNY', contractTotal: num(c.total) || '', invoice: num(c.invoice) || '', bankPct: 3, tdPct: /td|торг/i.test(String(c.payment || '')) ? 4 : '', rateSupplier: '', rateDt: '',
       payment: c.payment || '', expenses: ex, incomes: [{ label: 'Оплата клиента', amount: '', date: '' }], extraBilled: [],
     };
   }

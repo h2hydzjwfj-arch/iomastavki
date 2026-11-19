@@ -22,7 +22,7 @@ function setup(app, ctx) {
   function clean(b) {
     const rows = (a, f, max) => (Array.isArray(a) ? a.slice(0, max) : []).map(f);
     return {
-      currency: cur(b.currency || 'CNY'), contractTotal: numOrEmpty(b.contractTotal), invoice: numOrEmpty(b.invoice),
+      currency: cur(b.currency || 'CNY'), contractTotal: numOrEmpty(b.contractTotal), invoice: numOrEmpty(b.invoice), bankPct: numOrEmpty(b.bankPct), tdPct: numOrEmpty(b.tdPct), supplierPaid: numOrEmpty(b.supplierPaid),
       rateSupplier: numOrEmpty(b.rateSupplier), rateDt: numOrEmpty(b.rateDt), dateSupplier: dateOk(b.dateSupplier), dateDt: dateOk(b.dateDt), payment: str(b.payment, 10),
       expenses: rows(b.expenses, e => ({ label: str(e.label, 120) || 'Расход', currency: cur(e.currency), amount: numOrEmpty(e.amount), rate: numOrEmpty(e.rate), plan: e.plan === '' || e.plan == null ? null : n(e.plan), date: dateOk(e.date) }), 40),
       incomes: rows(b.incomes, e => ({ label: str(e.label, 120) || 'Оплата клиента', amount: numOrEmpty(e.amount), date: dateOk(e.date) }), 40),
