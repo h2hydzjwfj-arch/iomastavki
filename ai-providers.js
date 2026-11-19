@@ -135,7 +135,7 @@ function make({ openai } = {}) {
     throw Object.assign(new Error(tried.length ? 'Ни одна нейросеть не ответила — ' + tried.join('; ') : 'Нет ключей ИИ в Render'), { status: 503 });
   }
   // самопроверка ключей: крошечный запрос к каждой нейросети с ключом; в ответе только «ок» или причина, без ключей
-  async function probe(ids = ['gemini', 'groq', 'openai', 'deepseek']) {
+  async function probe(ids = Object.keys(PROVIDERS)) {
     const out = [];
     for (const id of ids) {
       const P = PROVIDERS[id]; if (!P) continue;
