@@ -136,3 +136,30 @@ test('заявка до Находки: ставка агента за м³ из
   r = await L.message({ who, text: 'Тендер №58, EXW, АВТО сборное, 4 места, 256 кг, 1,43 м³, Цзинин → Находка', files: [], calcId: '', history: [] });
   assert.match(r.answer, /по ставкам агентов — 143,00 \$/); assert.match(r.answer, /до Находка/);
 });
+
+test('после КП новый груз — новый расчёт; Находка без «через Москву»; без стоимости нет справочных ТП; валюта — коротким вопросом', async () => {
+  const db = { settings: {}, users: [] }; let next = {};
+  const L = LG.make({ store: { load: () => db, save: () => {} },
+    ai: { enabled: () => true, run: async () => JSON.stringify(next) },
+    rates: async () => ({ date: '19.11.2026', rates: { USD: 81.5, CNY: 11.3, EUR: 94 } }),
+    estimate: () => ({ ok: true, options: [{ kind: 'ltl_auto', price: 999, currency: 'USD', days: [18, 25] }, { kind: 'air', price: 9999, currency: 'USD', days: [5, 9] }] }),
+    dutyOf: async () => '10%', botName: async () => '', tg: null });
+  const who = { role: 'admin' };
+  next = { items: [{ name: 'ААА', qty: 4 }], from: 'Цзинин', fromAddress: 'ААА', to: 'Находка', toAddress: 'ААА', places: 4, gross: 256, volume: 1.43, modes: ['auto'] };
+  let r = await L.message({ who, text: 'Тендер, 4 места, 256 кг, 1,43 м³, EXW Цзинин → Находка, авто сборное', files: [], calcId: '', history: [] });
+  const id = r.calcId;
+  r = await L.message({ who, text: 'Схема 1', files: [], calcId: id, history: [] });
+  assert.doesNotMatch(r.answer, /Москва — Находка|Забайкальск/); assert.doesNotMatch(r.answer, /справочно/); assert.match(r.answer, /по тарифу до Москвы/);
+  next = { from: 'Цюаньчжоу', to: 'Москва', places: 51, gross: 714, volume: 4.284, modes: ['air'] };
+  r = await L.message({ who, text: 'посчитай: 714 кг, 4,284 м³, 51 место, авиа, Цюаньчжоу', files: [], calcId: id, history: [] });
+  assert.notStrictEqual(r.calcId, id); assert.match(r.answer, /новый запрос/); assert.doesNotMatch(r.answer, /Цзинин|ААА/);
+  const id2 = r.calcId;
+  next = {};
+  r = await L.message({ who, text: 'Схема 3', files: [], calcId: id2, history: [] });
+  next = { invoiceTotal: 9999 };
+  r = await L.message({ who, text: '9999', files: [], calcId: id2, history: [] });
+  assert.match(r.answer, /^Стоимость 9 999 — в какой валюте\?$/); assert.strictEqual(r.buttons.length, 3);
+  next = {};
+  r = await L.message({ who, text: 'CNY', files: [], calcId: id2, history: [] });
+  assert.match(r.answer, /Стоимость под наш контракт составит/);
+});

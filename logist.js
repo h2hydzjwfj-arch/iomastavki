@@ -62,6 +62,7 @@ const EXTRACT = 'Ты — ВЭД-логист. Из документов кли�
 const BORDER_CN = /маньчжур|manzhouli|суйфэн|suifenhe|эрлян|erenhot|erlian|хоргос|khorgos|урумчи|urumqi|хэйхэ|heihe|кашгар|kashgar|алашанькоу|alashankou|забайкальск|благовещенск|пограничн/i;
 const URAL_SIB = /екатеринбург|челябинск|тюмен|курган|перм|уф[аеы]|магнитогорск|новосибирск|омск|томск|барнаул|кемерово|новокузнецк|красноярск|иркутск|улан-удэ|чит[аеы]\b|абакан|сургут|нижневартовск|оренбург/i;
 const BLACK_SEA = /новороссийск|туапсе|анап|геленджик|краснодар|сочи|ростов|таганрог|темрюк|крым|севастопол|симферопол|феодоси|керч|ейск|азов/i;
+const FAR_EAST = /владивосток|находк|уссурийск|арт[её]м|хабаровск|благовещенск|биробиджан|комсомольск-на-амуре|спасск-дальн|партизанск|большой камень|пограничн/i;
 const MOSCOW = /москв|moscow|подольск|химк|балаших|мытищ|люберц|домодедов|красногорск|одинцов/i;
 const EUROPE = /герман|germany|польш|poland|итал|italy|франц|france|нидерланд|netherlands|голланд|бельг|belgium|чех|czech|испан|spain|австри|austria|литв|латв|эстон|финлянд|швец|sweden|венгр|hungary|словак|словен|румын|болгар|греци|дани|denmark|португ|ирланд|европ|europe/i;
 
@@ -77,11 +78,17 @@ function route(f) {
     prefer.unshift('ftl_auto', 'ltl_auto'); avoid.push('lcl_sea', 'fcl_sea'); direct = true; domestic = false;
     notes.push(`Отправка из приграничного Китая (${f.from}) — прямое авто до ${f.to} без перегрузов через Москву: быстрее и без лишних плеч.`);
   }
+  // Дальний Восток: из Китая напрямую через Пограничный / Суйфэньхэ (или морем), не через Москву
+  let farEast = false;
+  if (FAR_EAST.test(to)) {
+    farEast = true; domestic = false;
+    notes.push(`До ${f.to} из Китая везут напрямую — через погранпереход Пограничный / Суйфэньхэ или морем, не через Москву. Наши тарифы считаются до Москвы, поэтому цена ниже — ориентир сверху; ставку до ${f.to} подтвердит менеджер.`);
+  }
   if (BLACK_SEA.test(to)) {
     avoid.push('lcl_sea', 'fcl_sea');
     notes.push(`В ${f.to} прямое море не предлагаю: прямые судозаходы в порты Чёрного моря ограничены, акватория в зоне риска. Надёжнее везти ЖД или авто до Москвы (или морем через Владивосток + ЖД до Москвы), дальше — выделенной фурой или сборным авто до места назначения. Так безопаснее, а сроки — реальные.`);
   }
-  return { notes, prefer, avoid, direct, domestic, europe };
+  return { notes, prefer, avoid, direct, domestic, europe, farEast };
 }
 
 const fmtNum = n => Number(n || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }).replace(/ /g, ' ');
@@ -113,7 +120,7 @@ function routeKm(f, kind, rt) {
   let parts;
   if (isAir(kind)) parts = [leg(A, Z, 1.05)];
   else if (/sea/.test(kind || '')) parts = [leg(A, C('Владивосток'), 1.35), leg(C('Владивосток'), M, 1.45), rt && rt.domestic ? leg(M, Z, 1.25) : 0];
-  else if (rt && rt.direct) parts = [leg(A, Z, 1.25)];
+  else if (rt && (rt.direct || rt.farEast)) parts = [leg(A, Z, 1.25)];
   else parts = [leg(A, C('Забайкальск'), 1.25), leg(C('Забайкальск'), M, 1.3), rt && rt.domestic ? leg(M, Z, 1.25) : 0];
   if (parts.some(x => x == null)) return null;
   return Math.round(parts.reduce((x, y) => x + y, 0) / 50) * 50;
@@ -311,7 +318,7 @@ function make(ctx) {
     if (f.invoiceTotal) L.push('Стоимость товара по инвойсу: ' + money(f.invoiceTotal, q.currency));
     L.push('Оплата: ' + (q.scheme === 'turnkey' ? 'через наш контракт — поставщику платим мы' : 'напрямую поставщику, по вашему контракту'));
     L.push('', 'Могу предложить следующую ставку:');
-    L.push('Маршрут: ' + (kind ? KIND_RU[kind] + (q.pick.units > 1 ? ' (' + q.pick.note.split(' · ')[0] + ')' : '') + ', ' : '') + (f.from || '') + (kind && !isAir(kind) && !q.route.direct ? (/sea/.test(kind) ? ' — Владивосток' : ' — Забайкальск') + (q.dom ? ' — Москва' : '') : '') + ' — ' + (f.to || '') + (km ? ' (≈ ' + fmtNum(km) + ' км)' : ''));
+    L.push('Маршрут: ' + (kind ? KIND_RU[kind] + (q.pick.units > 1 ? ' (' + q.pick.note.split(' · ')[0] + ')' : '') + ', ' : '') + (f.from || '') + (kind && !isAir(kind) && !q.route.direct && !q.route.farEast ? (/sea/.test(kind) ? ' — Владивосток' : ' — Забайкальск') + (q.dom ? ' — Москва' : '') : '') + ' — ' + (f.to || '') + (km ? ' (≈ ' + fmtNum(km) + ' км)' : ''));
     const tr = transit(q); if (tr) L.push('Транзитное время — ' + tr);
     for (const n of q.route.notes.slice(0, 2)) L.push('• ' + n);
     L.push('');
@@ -324,7 +331,7 @@ function make(ctx) {
       L.push('Стоимость (' + SCHEMES[q.scheme].title.toLowerCase() + '):');
       for (const r of q.rows) L.push('- ' + r.label + ' — ' + money(r.amount, q.currency));
       L.push('Итого — ' + money(q.total, q.currency));
-      if (q.scheme === 'own' && q.k.customs && q.k.customs.paymentsRub) L.push('Таможенные платежи при растаможке на ваш контракт — справочно ≈ ' + money(q.k.customs.paymentsRub, 'RUB') + ' (оплачиваете сами).');
+      if (q.scheme === 'own' && +f.invoiceTotal > 0 && !f.noValue && q.k.customs && q.k.customs.paymentsRub) L.push('Таможенные платежи при растаможке на ваш контракт — справочно ≈ ' + money(q.k.customs.paymentsRub, 'RUB') + ' (оплачиваете сами).');
     }
     if (q.rub && q.currency !== 'RUB') L.push('≈ ' + money(q.rub, 'RUB') + ' по курсу ЦБ РФ' + (q.rateDate ? ' на ' + q.rateDate : '') + '.');
     L.push('', 'Ставка валидна до ' + valid + ' г. Если срок действия истёк, ставку необходимо обновить.');
@@ -332,7 +339,7 @@ function make(ctx) {
     if (!f.fromAddress) fine.push('точного адреса поставщика нет — ставка посчитана от города ' + (f.from || 'отправления'));
     if (q.guessed) fine.push('код ТН ВЭД подобран по описанию — окончательно его определит декларант');
     if (q.dutyUnknown) fine.push('по части позиций нет ставки пошлины — пришлите коды ТН ВЭД, пересчитаю');
-    if (q.pick && q.pick.source !== 'base') fine.push('ставка доставки — ориентир по рынку, подтвердим у перевозчика');
+    if (q.pick && q.pick.source !== 'base') fine.push(q.route && q.route.farEast ? 'ставка доставки посчитана по тарифу до Москвы — до ' + (f.to || 'вашего города') + ' напрямую обычно дешевле, подтвердим у перевозчика' : 'ставка доставки — ориентир по рынку, подтвердим у перевозчика');
     if (fine.length) L.push('Расчёт предварительный: ' + fine.join('; ') + '.');
     L.push('', 'Необходимые уточнения по ставкам:'); for (const n of notes()) L.push('*' + n);
     return { text: L.join('\n'), valid, km, transit: tr };
@@ -473,6 +480,13 @@ function make(ctx) {
       // вид доставки словами клиента — без ИИ
       const tm = []; if (/авиа|самол[её]т|air/i.test(tt)) tm.push('air'); if (/(^|[^а-яё])авто|машин|фур|truck/i.test(tt)) tm.push('auto'); if (/(^|[^а-яё])жд|ж\/д|ж\.д|поезд|желез/i.test(tt)) tm.push('rail'); if (/мор[еяю]|морск|sea/i.test(tt)) tm.push('sea'); if (/люб(ой|ым|ая)|без разниц|не важно как|все вариант|сравни/i.test(tt)) tm.push('any');
       if (tm.length) facts.modes = [...new Set((Array.isArray(facts.modes) ? facts.modes : []).concat(tm))];
+      // новый запрос в том же чате: по прошлому уже выдано КП или пришёл другой груз (другой вес и объём/места) — начинаем новый расчёт, старые данные не тянем
+      let fresh = false;
+      if (c && c.facts && !files.length && +facts.gross > 0 && (+facts.volume > 0 || +facts.places > 0) && (c.quote || c.scheme || (+c.facts.gross > 0 && Math.abs(+facts.gross - +c.facts.gross) / +c.facts.gross > 0.05))) {
+        c.closed = true; save(c); c = null; fresh = true;
+        try { facts = await extract(files, text, ''); } catch {}
+        if (tm.length) facts.modes = [...new Set((Array.isArray(facts.modes) ? facts.modes : []).concat(tm))];
+      }
       if (!c) c = { id: newId(), at: new Date().toISOString(), uid: who.uid || null, role: who.role, facts: {} };
       const before = JSON.stringify(c.facts);
       c.facts = merge(c.facts, facts);
@@ -482,9 +496,13 @@ function make(ctx) {
       if (JSON.stringify(c.facts) !== before) { c.variants = null; c.mode = c.mode && (c.facts.modes || []).length ? c.mode : null; }
       save(c);
       const miss = missing(c.facts), rt = route(c.facts);
-      const qs = [...new Set(clarify(c.facts).concat((Array.isArray(facts.questions) ? facts.questions : []).map(x => String(x).trim()).filter(x => x && x.length < 220)))].slice(0, 3);
+      const cl = clarify(c.facts), askCur = cl.some(x => /валют/i.test(x));
+      const qs = [...new Set(cl.concat((Array.isArray(facts.questions) ? facts.questions : []).map(x => String(x).trim()).filter(x => x && x.length < 220)
+        .filter(x => !(askCur && /валют|usd|юан|доллар/i.test(x)) && !((c.facts.noValue || +c.facts.invoiceTotal > 0) && /стоимост|инвойс/i.test(x) && !/валют/i.test(x)) && !(c.facts.currency && /валют/i.test(x)))))].slice(0, 3);
+      // ждём схему «растаможка / под ключ», не хватает только валюты — спрашиваем коротко, без повторения всего расчёта
+      if (c.pendingScheme && +c.facts.invoiceTotal > 0 && !c.facts.currency && !missing(c.facts).length) return reply({ answer: 'Стоимость ' + fmtNum(c.facts.invoiceTotal) + ' — в какой валюте?', buttons: [{ label: 'Юани (CNY)', send: 'CNY' }, { label: 'Доллары (USD)', send: 'USD' }, { label: 'Евро (EUR)', send: 'EUR' }] });
       const ack = String(facts.ack || '').replace(/^(здравствуйте|привет)[!,.\s]*/i, '').trim().slice(0, 240);
-      let ans = (replaced ? 'Взял новый файл, предыдущий расчёт отменил.\n\n' : '') + (ack ? ack + '\n\n' : '') + 'Что понял:\n' + summary(c.facts);
+      let ans = (replaced ? 'Взял новый файл, предыдущий расчёт отменил.\n\n' : fresh ? 'Это новый запрос — считаю его отдельно, прошлый расчёт закрыл.\n\n' : '') + (ack ? ack + '\n\n' : '') + 'Что понял:\n' + summary(c.facts);
       if (miss.length) {
         const ask = miss.concat(qs);
         return reply({ answer: ans + '\n\n' + (ask.length === 1 ? 'Чтобы посчитать, подскажите: ' + ask[0] + '.' : 'Чтобы посчитать, подскажите:\n' + ask.map((x, i) => (i + 1) + '. ' + x.replace(/[.?]$/, '') + (/\?/.test(x) ? '?' : '')).join('\n')) + '\n\nЕсли что-то понял неверно — поправьте. Передумали — «отмена».', buttons: [{ label: 'Отменить расчёт', send: 'отмена' }] });
