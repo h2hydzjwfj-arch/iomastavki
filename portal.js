@@ -689,7 +689,7 @@ function setup(app, opts) {
     if (tg.ready()) { try { out.bot.info = '@' + (await tg.username()); out.bot.ok = !!out.bot.info.slice(1); } catch (e) { out.bot = { ok: false, info: e.message }; } } else out.bot.info = 'Нет TELEGRAM_BOT_TOKEN';
     if (!process.env.TELEGRAM_WEBHOOK_SECRET) { out.bot.ok = false; out.bot.info += ' · нет TELEGRAM_WEBHOOK_SECRET — клиенты не смогут подключить бота'; }
     const to = str(req.body && req.body.email, 120) || process.env.ADMIN_EMAIL || '';
-    if (!mail.enabled()) out.email.info = 'Нет RESEND_API_KEY (или SMTP_URL) в Render';
+    if (!mail.enabled()) out.email.info = String(process.env.ENABLE_OUTBOUND_MAIL || '').trim().toLowerCase() !== 'true' ? 'Отправка выключена: добавьте ENABLE_OUTBOUND_MAIL=true в Render' : 'Нет RESEND_API_KEY (или SMTP_URL) в Render';
     else if (!to) out.email.info = 'Укажите почту для проверки';
     else { try { await mail.send(to, 'Проверка iomastavka', 'Письма с сайта работают.'); out.email = { ok: true, info: 'Письмо отправлено на ' + to + (mail.kind ? ' через ' + mail.kind() : '') }; } catch (e) { out.email.info = 'Ошибка почты: ' + e.message; } }
     res.json({ ok: true, ...out });
@@ -877,10 +877,14 @@ function mailer() {
     try { tr = require('nodemailer').createTransport(process.env.SMTP_URL); } catch (e) { console.error('nodemailer:', e.message); }
     return tr;
   }
+  // Внешняя почта выключена, пока в Render не задано ENABLE_OUTBOUND_MAIL=true (даже при наличии RESEND_API_KEY / SMTP_URL):
+  // запросы ставок и КП формируются черновиками, наружу ничего не уходит.
+  const allowed = () => String(process.env.ENABLE_OUTBOUND_MAIL || '').trim().toLowerCase() === 'true';
   return {
-    enabled: () => !!(resendKey() || transport()),
-    kind: () => (resendKey() ? 'Resend' : transport() ? 'SMTP' : ''),
+    enabled: () => allowed() && !!(resendKey() || transport()),
+    kind: () => (!allowed() ? '' : resendKey() ? 'Resend' : transport() ? 'SMTP' : ''),
     send: async (to, subject, text, attachments) => {
+      if (!allowed()) throw new Error('Отправка писем выключена: нет ENABLE_OUTBOUND_MAIL=true в Render');
       if (resendKey()) {
         const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 10000);
         try {

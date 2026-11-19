@@ -244,12 +244,16 @@ test('почта через Resend: правильный запрос', async ()
   global.fetch = async (url, o) => { calls.push([url, o]); return { ok: true, text: async () => '' }; };
   process.env.RESEND_API_KEY = 're_test'; process.env.RESEND_FROM = 'iomastavka <kp@iomastavka.ru>';
   try {
+    // без ENABLE_OUTBOUND_MAIL=true почта выключена, даже если ключ Resend задан; наружу ничего не уходит
+    const off = mailer(); assert.strictEqual(off.enabled(), false); assert.strictEqual(off.kind(), '');
+    await assert.rejects(off.send('client@test.ru', 'КП', 'текст'), /ENABLE_OUTBOUND_MAIL/); assert.strictEqual(calls.length, 0);
+    process.env.ENABLE_OUTBOUND_MAIL = 'true';
     const m = mailer(); assert.ok(m.enabled()); assert.strictEqual(m.kind(), 'Resend');
     await m.send('client@test.ru', 'КП', 'текст');
     assert.strictEqual(calls[0][0], 'https://api.resend.com/emails');
     const body = JSON.parse(calls[0][1].body); assert.deepStrictEqual(body.to, ['client@test.ru']); assert.strictEqual(body.from, 'iomastavka <kp@iomastavka.ru>');
     assert.strictEqual(calls[0][1].headers.Authorization, 'Bearer re_test');
-  } finally { global.fetch = realFetch; delete process.env.RESEND_API_KEY; delete process.env.RESEND_FROM; }
+  } finally { global.fetch = realFetch; delete process.env.RESEND_API_KEY; delete process.env.RESEND_FROM; delete process.env.ENABLE_OUTBOUND_MAIL; }
 });
 
 test('восстановление пароля администратора: ссылка на почту ADMIN_EMAIL, новый пароль работает', async () => {

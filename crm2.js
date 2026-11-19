@@ -568,7 +568,7 @@ function setup(app, ctx) {
   app.post('/api/mail/send', admin, async (req, res) => {
     const b = req.body || {}; const to = str(b.to, 160), subject = str(b.subject, 200), text = str(b.text, 20000);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return bad(res, 'Укажите почту получателя'); if (!subject || !text) return bad(res, 'Тема и текст письма обязательны');
-    if (!ctx.mail || !ctx.mail.enabled()) return bad(res, 'Отправка писем не настроена: добавьте RESEND_API_KEY или SMTP_URL в Render', 503);
+    if (!ctx.mail || !ctx.mail.enabled()) return bad(res, 'Отправка писем выключена: нужны RESEND_API_KEY (или SMTP_URL) и ENABLE_OUTBOUND_MAIL=true в Render', 503);
     let ok = true, error = '';
     try { await ctx.mail.send(to, subject, text); } catch (e) { ok = false; error = e.message; }
     const d = db(); const x = b.dealId && dealOf(d, b.dealId);

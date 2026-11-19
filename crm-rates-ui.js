@@ -5,7 +5,7 @@
   var K = window.CX; if (!K) return;
   var $ = K.$, $$ = K.$$, esc = K.esc, api = K.api, toast = K.toast;
   var MODE = { air: 'Авиа', road: 'Авто', rail: 'ЖД', sea: 'Море', multimodal: 'Мульти' };
-  var ST = { sent: ['отправлено', 'blue'], manual: ['отправить вручную', ''], error: ['ошибка отправки', 'red'], replied: ['ответил', 'green'] };
+  var ST = { sent: ['отправлено', 'blue'], manual: ['черновик — отправить вручную', ''], error: ['ошибка отправки', 'red'], replied: ['ответил', 'green'] };
   var deal = null, box = null, V = null;
   var fmt = function (v) { return Number(v || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }); };
 
@@ -72,7 +72,7 @@
         var ids = Object.keys(sel).filter(function (k) { return sel[k]; }); if (!ids.length) return toast('Выберите агентов', 'err');
         var b = this; b.disabled = true;
         api('/api/deals/' + deal.id + '/rq', { method: 'POST', body: { agentIds: ids, subject: $('[data-s]', el).value, text: $('[data-t]', el).value, send: !!($('[data-send]', el) && $('[data-send]', el).checked) } }).then(function (r) {
-          md.close(); toast('Запрос создан' + (r.sent ? ': письмом — ' + r.sent : '') + (r.manual ? ', вручную — ' + r.manual : ''));
+          md.close(); toast(r.sent ? 'Запрос создан: письмом — ' + r.sent + (r.manual ? ', вручную — ' + r.manual : '') : 'Черновик запроса готов и скопирован — отправьте агентам сами');
           if (r.manual) copyText(r.request.subject + '\n\n' + r.request.text, false);
           load();
         }).catch(function (e) { b.disabled = false; toast(e.message, 'err'); });
