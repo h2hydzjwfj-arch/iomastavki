@@ -1130,3 +1130,61 @@ html body .fx .fx-head:not(#_){margin-bottom:0!important}
 html body .fx .fx-sw:not(#_){margin:4px 0 8px!important}
 html body .fx-xl th:first-child:not(#_):not(#_){width:23%}
 html body .fx-xl tfoot td:not(#_){font-size:12px;overflow:visible;padding-left:2px!important}
+
+/* =====================================================================
+   ТЗ, блок 5 (19.11.2026): строгая B2B-платформа — светлый серо-голубой фон, белые «парящие» карточки,
+   графитовый текст, тёмно-графитовые главные кнопки, скругления 16 px (карточки, окна) и 10 px (кнопки, поля, чипы),
+   цифры — по сетке. Только светлая тема; структура и логика прежние.
+   ===================================================================== */
+html body:not(.manual-dark):is(:not(.night),.manual-light):not(#_):not(.b2x){
+  --b2-bg:linear-gradient(180deg,#F1F5F9 0%,#E2E8F0 100%);--b2-ink:#0F172A;--b2-mut:#475569;--b2-bd:rgba(15,23,42,.08);
+  --b2-shadow:0 10px 30px -5px rgba(15,23,42,.06),0 4px 10px -2px rgba(15,23,42,.03);
+  --b2-btn:#0F172A;--b2-btn-h:#334155;
+  background:var(--b2-bg)!important;background-attachment:fixed!important;color:var(--b2-ink)!important;
+}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.view-layer,.pg-shell,main):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){background:transparent!important}
+/* текст */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(h1,h2,h3,h4,b,strong,label,td,th,p,li):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){color:inherit}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(h1,h2,h3,h4,.v3c-title):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){color:#0F172A!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(small,.cx-mut,.v3p-hint,.muted,.pwk-txt,.cx-small,.sub,.hint):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){color:#475569!important}
+/* карточки и окна: белые, тонкая рамка, мягкая тень, 16 px */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.k,.card,.hx-panel,.hs,.hx-steps,.v3-card,.v3c-card,.v3p-form,.v3p-card,.cx-form,.cx-route,.customs-shell,.service-card,.calculator-card,.directory-panel,.assistant-shell,.v3c-res,.kb-card,.case-card,.svc,.nw-card,.ui-card,.tl-card,.tl-form,.tl-out,.cv-card,.fx-card,.ea-card,.hx-card,.trk-card,.tour-card,.cx-dside,.cx-dmain,.crm-side,.cx-nav,.rb-panel,.rd,.cc-pop,.mc-pick,.io-form,.am-form,.cx-dmenu>div,.sg-menu,.lx-menu,.ui-sel-list,.ui-pop):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){
+  background:#FFFFFF!important;border:1px solid rgba(15,23,42,.08)!important;border-radius:16px!important;
+  box-shadow:0 10px 30px -5px rgba(15,23,42,.06),0 4px 10px -2px rgba(15,23,42,.03)!important;color:#0F172A!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html body:not(.manual-dark):is(:not(.night),.manual-light) .k .k:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){box-shadow:none!important}
+/* поля ввода, выпадающие списки — 10 px */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,.ui-sel,.ui-sel-btn):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){
+  border-radius:10px!important;border-color:rgba(15,23,42,.12)!important;color:#0F172A!important;background-color:#FFFFFF!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(input,select,textarea,.ui-sel):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x):focus,
+html body:not(.manual-dark):is(:not(.night),.manual-light) .ui-sel:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x):focus-within{border-color:#334155!important;box-shadow:0 0 0 3px rgba(51,65,85,.15)!important;outline:none}
+/* все кнопки, чипы, сегменты — 10 px, без «пилюль» и острых углов */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(button,.cx-btn,.chip,.cx-chip,.v3-chip,.mode-chip,.tl-chip,.ea-chip,.kp-chip,.cx-seg,.cx-seg button,.tl-seg button,.sd-seg button,.seg button,.ui-seg button,.v3-pill,.hx-btn,.rm-btn,.tl-btn,.nbtn,a.calculate,.pwk-gen):not(.rb-btn):not(.pwk-eye):not(.v3p-eye):not(.mc-pin):not([role=switch]):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border-radius:10px!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.cx-seg,.tl-seg,.sd-seg,.seg,.ui-seg):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){padding:3px;background:#F1F5F9!important;border:1px solid rgba(15,23,42,.06)!important}
+/* главные кнопки действия: тёмно-графитовые, белый текст, мягкий hover */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.calculate,#calculate,.cx-btn.primary,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.v3-loginbtn,.tl-go,.nw-go,.am-go,.ui-gate-go,.go,.hx-btn-o,.hs-go,.hx-btn-l,button[type=submit].primary,.assistant-save,.rb-send):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){
+  background:#0F172A!important;background-image:none!important;color:#FFFFFF!important;border:1px solid #0F172A!important;border-radius:10px!important;
+  box-shadow:0 6px 16px -8px rgba(15,23,42,.45)!important;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease!important;transform:none!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.calculate,#calculate,.cx-btn.primary,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.v3-loginbtn,.tl-go,.nw-go,.am-go,.ui-gate-go,.go,.hx-btn-o,.hs-go,.hx-btn-l,button[type=submit].primary,.assistant-save,.rb-send):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x):hover{background:#334155!important;border-color:#334155!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.calculate,#calculate,.cx-btn.primary,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.v3-loginbtn,.tl-go,.go,.hx-btn-o):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x)::before,
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.calculate,#calculate,.cx-btn.primary,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.v3-loginbtn,.tl-go,.go,.hx-btn-o):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x)::after{display:none!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.calculate,#calculate,.cx-btn.primary,.v3p-btn,.btn-primary,.go,.tl-go):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x) *{color:#FFFFFF!important}
+/* второстепенные кнопки: белые с тонкой рамкой */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.cx-btn:not(.primary):not(.ok):not(.danger),.nbtn:not(.pri),.btn-ghost,.v3p-btn2,.hx-btn-g,.tl-btn,.rm-btn):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){background:#FFFFFF!important;color:#0F172A!important;border:1px solid rgba(15,23,42,.12)!important;box-shadow:none!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.cx-btn:not(.primary):not(.ok):not(.danger),.nbtn:not(.pri),.btn-ghost,.v3p-btn2,.hx-btn-g,.tl-btn,.rm-btn):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x):hover{background:#F1F5F9!important}
+/* выбранные чипы и вкладки — графит */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.chip,.cx-chip,.v3-chip,.mode-chip,.tl-chip,.ea-chip,.cx-seg button,.tl-seg button,.seg button,.ui-seg button,.cx-dtabs button,.fx-sw button,.cx-ar-sw button):is(.on,.active,[aria-pressed="true"],[aria-selected="true"]):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){background:#0F172A!important;color:#FFFFFF!important;border-color:#0F172A!important}
+/* цифры — по сетке: калькулятор, курсы, расчёты, таблицы */
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.calc-result,.result-price,.cv-card,.fx,.fx-xl,.cx-ar-t,.cxr-tot,.mc-o-p,.mc-sum,.rt,.v3-cur,.rd-stats,.tl-out,.trk-rates,td,th,.cx-dmain,.pwk-info,[class*=price],[class*=rate],[class*=total],[class*=sum]):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){font-variant-numeric:tabular-nums}
+html body:not(.manual-dark):is(:not(.night),.manual-light) input[type=number]:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){font-variant-numeric:tabular-nums}
+html body:not(.manual-dark):is(:not(.night),.manual-light) .view-layer:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x),html body:not(.manual-dark):is(:not(.night),.manual-light) .view-layer.open:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){background:linear-gradient(180deg,#F1F5F9 0%,#E2E8F0 100%)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.chip,.cx-chip,.v3-chip,.mode-chip,.tl-chip,.ea-chip,.cx-seg button,.tl-seg button,.seg button,.ui-seg button,.cx-dtabs button,.fx-sw button,.cx-ar-sw button):is(.on,.active,[aria-pressed="true"],[aria-selected="true"]):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x) *{color:#FFFFFF!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.calculate,#calculate,.cx-btn.primary,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.v3-loginbtn,.tl-go,.nw-go,.am-go,.ui-gate-go,.go,.hx-btn-o,.hs-go,.hx-btn-l,button[type=submit].primary,.assistant-save,.rb-send):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){-webkit-text-fill-color:#FFFFFF!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.chip,.cx-chip,.v3-chip,.mode-chip,.tl-chip,.ea-chip,.cx-seg button,.tl-seg button,.seg button,.ui-seg button,.cx-dtabs button,.fx-sw button,.cx-ar-sw button):is(.on,.active,[aria-pressed="true"],[aria-selected="true"]):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x),html body:not(.manual-dark):is(:not(.night),.manual-light) :is(.chip,.cx-chip,.cx-seg button,.tl-seg button,.seg button,.cx-dtabs button,.fx-sw button):is(.on,.active,[aria-pressed="true"],[aria-selected="true"]):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x) *{-webkit-text-fill-color:#FFFFFF!important;color:#FFFFFF!important}
+/* боковое меню «Работы»: выбранный пункт — светлая плашка, графитовый текст */
+html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-grp :is(.chip,button,a).on:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2y){background:#E2E8F0!important;color:#0F172A!important;-webkit-text-fill-color:#0F172A!important;border-color:transparent!important;box-shadow:none!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-grp :is(.chip,button,a).on:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2y) *{color:#0F172A!important;-webkit-text-fill-color:#0F172A!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) .hx-panel .hx-panel:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border:0!important;box-shadow:none!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-kcol:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border-radius:16px!important;background:rgba(255,255,255,.55)!important;border:1px solid rgba(15,23,42,.06)!important}
+html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-kc:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border-radius:12px!important}

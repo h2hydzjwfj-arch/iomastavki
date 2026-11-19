@@ -92,7 +92,7 @@
         var r = rules[i];
         if (r.cssRules && !r.style) { walk(r.cssRules); continue; }
         if (!r.style) continue;
-        if (r.selectorText && (/io-bg|io-toast|hx-tip|cxr-map|mz-/.test(r.selectorText) || /^\s*html\s*$/.test(r.selectorText))) continue; /* фон-перелив всегда голубой — не перекрашиваем */
+        if (r.selectorText && (/io-bg|io-toast|hx-tip|cxr-map|mz-|b2x/.test(r.selectorText) || /^\s*html\s*$/.test(r.selectorText))) continue; /* фон-перелив всегда голубой — не перекрашиваем */
         for (var j = 0; j < r.style.length; j++) {
           var p = r.style[j], v = r.style.getPropertyValue(p); if (!/#|rgb/i.test(v)) continue;
           if (/radial-gradient/i.test(v) && isBrand) continue; /* мягкие фоновые пятна не перекрашиваем */
