@@ -323,7 +323,7 @@ app.get('/kb.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'
 app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
 app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
 // Новые модули главной и кабинета: карта-калькулятор, трекинг груза, динамика курса, экскурсия, журнал
-for (const f of ['i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
+for (const f of ['i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js', 'b2b-clean.css','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
@@ -605,12 +605,9 @@ async function fetchNews(){
   const recent=all.filter(x=>age(x)<=14*864e5), older=all.filter(x=>age(x)>14*864e5&&age(x)<=60*864e5);
   const selected=recent.concat(recent.length<18?older.slice(0,18-recent.length):[]).slice(0,30).map(x=>({...x,urgent:newsIsUrgent(x)}));
   if(!selected.length){
-    const key=process.env.OPENAI_API_KEY;
-    if(key){
-      const prompt=`Собери 10 свежих новостей за последние 7 дней для сайта iomastavka: международная логистика Азия/Китай→Россия, перевозки, ВЭД, таможня ЕАЭС/РФ, документы и обязательные требования. Приоритет: официальные источники ФТС/ЕЭК/Минтранс/правительство, затем надежные отраслевые СМИ. Верни только JSON-массив объектов: title,link,date,source,description,urgent. urgent=true только для реально значимых изменений правил, запретов, пошлин, обязательных требований или таможенных решений. Текущая дата: ${new Date().toISOString()}`;
-      const out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL,input:[{role:'user',content:prompt}],tools:[{type:'web_search',search_context_size:'medium'}],max_output_tokens:2200});
-      if(!out.error){try{const raw=responseText(out.d);const parsed=parseJsonLoose(raw);if(Array.isArray(parsed))selected.push(...parsed.map(x=>({...x,urgent:Boolean(x.urgent)||newsIsUrgent(x)})).slice(0,24));}catch{}}
-    }
+    // запасной вариант: свежие правила ВЭД через Tavily (ФТС, ЕЭК, Альта), без платного поиска OpenAI
+    try{ const TV=require('./tavily'); const found=await TV.search('ФТС таможня ЕАЭС изменения правил импорт пошлины маркировка',{domains:TV.VED_DOMAINS,max:10,days:14});
+      selected.push(...found.map(x=>({title:x.title,link:x.url,date:x.date?new Date(x.date).toISOString():new Date().toISOString(),source:(x.url.match(/^https?:\/\/([^/]+)/)||[])[1]||'Tavily',description:x.content.slice(0,500)})).map(x=>({...x,urgent:newsIsUrgent(x)})).slice(0,24)); }catch{}
   }
   newsCache.at=Date.now(); newsCache.items=selected;
   return selected;
@@ -719,15 +716,13 @@ async function fetchArticleSource(url){
 }
 function parseLooseJson(text){try{return JSON.parse(text)}catch{const a=text.indexOf('{'),b=text.lastIndexOf('}');if(a>=0&&b>a)return JSON.parse(text.slice(a,b+1));throw new Error('Invalid article JSON')}}
 app.post('/api/news/article', async(req,res)=>{
-  const key=process.env.OPENAI_API_KEY;if(!key)return res.status(503).json({ok:false,error:'AI key not configured'});
+  if(!AI_CHAIN.enabled())return res.status(503).json({ok:false,error:'AI key not configured'});
   const title=String(req.body?.title||'').trim(); if(!title)return res.status(400).json({ok:false,error:'Article title required'});
   const language=String(req.body?.language||'ru'); const sourceText=await fetchArticleSource(String(req.body?.link||''));
   const model=openAIModel(process.env.OPENAI_MODEL);
   const prompt=`Create a beautiful, self-contained study article from the supplied news item. If the source page text is empty or inaccessible, use the supplied title and description only and clearly avoid unsupported specifics; still produce a useful explanatory article rather than an error. Language: ${langName(language)}. Do not tell the reader to visit another site. Explain the event, logistics/customs implications, key terms, practical takeaways and a short "what to watch next" section. Make it useful for someone learning international logistics. 700-1000 words. Return ONLY JSON with keys title, subtitle, content, podcast. content must be markdown text with headings; podcast is a natural spoken script under 3500 characters. Preserve factual uncertainty and never invent numbers not supported by the source. News title: ${title}. Source: ${String(req.body?.source||'')}. Description: ${String(req.body?.description||'')}. Source page text (may be empty): ${sourceText}`;
   try{
-    const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify({model,input:[{role:'user',content:prompt}],max_output_tokens:2200})});
-    const d=await r.json();if(!r.ok)return res.status(r.status).json({ok:false,error:d?.error?.message||'Article generation failed'});
-    const out=d.output_text||((d.output||[]).flatMap(o=>o.content||[]).map(c=>c.text||c.value||'').filter(Boolean).join('\\n'));
+    const out=await AI_CHAIN.run([{role:'user',content:prompt}],{maxTokens:2200,model});
     const a=parseLooseJson(out); a.source=String(req.body?.source||''); a.image=String(req.body?.image||''); res.json({ok:true,article:a});
   }catch(e){res.status(502).json({ok:false,error:e.message||'Article unavailable'});}
 });
@@ -846,8 +841,6 @@ app.post('/api/agents/import', auth, async (req,res) => {
   const system=`Ты извлекаешь данные экспедиторов из текста КП, писем, прайс-листов и контактных листов. Верни ТОЛЬКО валидный JSON-массив объектов без markdown. Поля каждого объекта: company, contact, phone, email, site, modes, transport, notes. modes допускаются только rail, road, air, sea, multimodal. transport — массив строк на языке исходного текста. Не придумывай данные. Если один и тот же человек/компания встречается несколько раз, объедини очевидные дубли. Если данных нет, оставь пустую строку/массив.`;
   try{
     let raw='';
-    if(key){ const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},body:JSON.stringify({model:openAIModel(process.env.OPENAI_MODEL),input:[{role:'system',content:system},{role:'user',content:text.slice(0,140000)}],max_output_tokens:1400})});
-      const d=await r.json().catch(()=>({})); if(r.ok){ raw=d.output_text||''; if(!raw&&Array.isArray(d.output))raw=d.output.flatMap(o=>o.content||[]).map(c=>c.text||'').join(''); } }
     if(!raw) raw=await anyAI([{role:'system',content:system},{role:'user',content:text.slice(0,60000)}],{maxTokens:3000});
     raw=raw.replace(/^```json\s*/,'').replace(/\s*```$/,'').trim(); const parsed=parseJsonLoose(raw); const incoming=Array.isArray(parsed)?parsed:[];
     const file=path.join(DATA_DIR,'agents.json'); let existing=[]; try{existing=JSON.parse(fs.readFileSync(file,'utf8'))}catch{}
@@ -864,24 +857,23 @@ app.post('/api/rates/import-local', auth, (req,res) => {
 });
 
 app.post('/api/rates/import', upload.single('file'), async (req,res) => {
-  const key=process.env.OPENAI_API_KEY;
-  if(!key){ if(!req.file?.buffer && !String(req.body?.text||'').trim()) return res.status(400).json({ok:false,error:'Нужен файл или текст'});
-    try{ const records=await extractRatesWithAI({key:null,text:req.body?.text,file:req.file,note:req.body?.note}); if(!records.filter(Boolean).length) return res.status(422).json({ok:false,error:'В документе не нашлось ставок — проверьте, что это КП или прайс со ценами.'}); const result=mergeRateRecords(records,req.file?.originalname||'manual'); return res.json({ok:true,added:result.added,records:result.db.records.slice(-result.added)}); }
-    catch(e){ return res.status(e.status||502).json({ok:false,error:e.message||'Не удалось обработать ставку'}); } }
   if(!req.file?.buffer && !String(req.body?.text||'').trim()) return res.status(400).json({ok:false,error:'Нужен файл или текст'});
-  let fileId=null;
-  try {
-    if(req.file?.buffer) fileId=await openAIFileUpload(req.file.buffer,req.file.originalname,req.file.mimetype,key);
-    const records=await extractRatesWithAI({key,text:req.body?.text,fileId,filename:req.file?.originalname,note:req.body?.note});
-    const result=mergeRateRecords(records,req.file?.originalname||'manual');
-    res.json({ok:true,added:result.added,records:result.db.records.slice(-result.added)});
-  } catch(e) { res.status(502).json({ok:false,error:e.message||'Не удалось обработать ставку'}); }
+  const key=process.env.OPENAI_API_KEY; let records=null, err=null;
+  // каскад: сначала бесплатные (Gemini → Groq → DeepSeek …), OpenAI — только резерв
+  try{ records=(await extractRatesWithAI({key:null,text:req.body?.text,file:req.file,note:req.body?.note})).filter(Boolean); }catch(e){ err=e; }
+  if((!records||!records.length)&&key){ try{
+    const fileId=req.file?.buffer?await openAIFileUpload(req.file.buffer,req.file.originalname,req.file.mimetype,key):null;
+    records=(await extractRatesWithAI({key,text:req.body?.text,fileId,filename:req.file?.originalname,note:req.body?.note})).filter(Boolean); err=null;
+  }catch(e){ err=e; } }
+  if(!records||!records.length) return res.status(err?(err.status||502):422).json({ok:false,error:err?(err.message||'Не удалось обработать ставку'):'В документе не найдено ставок'});
+  try{ const result=mergeRateRecords(records,req.file?.originalname||'manual'); res.json({ok:true,added:result.added,records:result.db.records.slice(-result.added)}); }
+  catch(e){ res.status(500).json({ok:false,error:e.message||'Не удалось сохранить ставки'}); }
 });
 app.post('/api/rates/import-text', async (req,res) => {
   const key=process.env.OPENAI_API_KEY||null;
   if(!key && !AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Не подключён ни один ИИ-ключ'});
   const text=String(req.body?.text||'').trim(); if(!text) return res.status(400).json({ok:false,error:'Пустой текст'});
-  try { const records=await extractRatesWithAI({key,text,note:req.body?.note}); const result=mergeRateRecords(records,'chat-text'); res.json({ok:true,added:result.added,records:result.db.records.slice(-result.added)}); }
+  try { let records; try{ records=(await extractRatesWithAI({key:null,text,note:req.body?.note})).filter(Boolean); }catch(e){ if(!key) throw e; } if((!records||!records.length)&&key) records=await extractRatesWithAI({key,text,note:req.body?.note}); const result=mergeRateRecords(records,'chat-text'); res.json({ok:true,added:result.added,records:result.db.records.slice(-result.added)}); }
   catch(e){res.status(502).json({ok:false,error:e.message||'Не удалось обработать текст'});}
 });
 
@@ -935,7 +927,7 @@ async function fetchAltaTnved(code){
 app.post('/api/customs/check', async (req,res) => {
   const code=String(req.body?.code||'').replace(/\D/g,'').slice(0,10);
   if(code.length!==10) return res.status(400).json({ok:false,error:'Введите полный 10-значный код ТН ВЭД ЕАЭС'});
-  const key=process.env.OPENAI_API_KEY;
+  const key=AI_CHAIN.enabled(); // бесплатные модели (Gemini → Groq → DeepSeek), OpenAI — только в резерве
   // Сначала — собственный справочник ТН ВЭД (без внешних сервисов). Если код в нём есть, сторонние страницы не запрашиваем.
   let local=null; try{ local=portal.tnved.get(code); }catch{}
   const localFacts=local?`Собственный справочник компании${local.exact?'':' (ближайшая позиция '+local.code+')'}: наименование=${local.name||'—'}; пошлина=${local.duty||'—'}; НДС=${local.vat||'—'}; акциз=${local.excise||'—'}; разрешительные документы=${local.cert||'—'}; техрегламенты=${local.reglament||'—'}; маркировка «Честный знак»=${local.marking||'—'}; единица=${local.unit||'—'}${local.radio?'; товар из Приложения №1 к ПП №1637 — сбор 73 860 ₽':''}.`:'';
@@ -947,13 +939,13 @@ app.post('/api/customs/check', async (req,res) => {
   if(!(local&&local.exact)){ try{ alta=await fetchAltaTnved(code); }catch{} }
   const baseFacts=(localFacts?localFacts+' ':'')+(alta?`Публичная справочная страница Альта-Софт для кода ${code}: название=${alta.title}; импортная пошлина=${alta.duty}; НДС=${alta.vat}; акциз=${alta.excise}; источник=${alta.url}.`:'Публичную страницу Альта-Софт получить не удалось.');
   if(!key){
-    if(!alta) return res.status(503).json({ok:false,error:'OPENAI_API_KEY не настроен на сервере и справочная страница ТН ВЭД недоступна'});
+    if(!alta) return res.status(503).json({ok:false,error:'Нейросеть не подключена на сервере и справочная страница ТН ВЭД недоступна'});
     return res.json({ok:true,code,title:alta.title,analysis:`КОД: ${code}\nОПИСАНИЕ: ${alta.title}\nИМПОРТНАЯ ПОШЛИНА: ${alta.duty}\nНДС: ${alta.vat}\nАКЦИЗ: ${alta.excise}\nТАМОЖЕННЫЙ СБОР: требуется рассчитать по таможенной стоимости; ставка зависит от вида декларации и действующих правил\nЧЕСТНЫЙ ЗНАК: зависит от конкретного товара и его характеристик — требуется отдельная проверка\nРАЗРЕШИТЕЛЬНЫЕ ДОКУМЕНТЫ: зависят от товара\nЗАПРЕТЫ И ОГРАНИЧЕНИЯ: требуется отдельная проверка\nЕДИНИЦА ИЗМЕРЕНИЯ: требуется уточнение по полной тарифной позиции\nДОПОЛНИТЕЛЬНАЯ ИНФОРМАЦИЯ: ${baseFacts}\nИСТОЧНИКИ: ${alta.url}\nПРИМЕЧАНИЕ: окончательная классификация и применяемые меры зависят от точных характеристик товара и документов.`,apiCloudConfigured:Boolean(process.env.API_CLOUD_FTS_TOKEN)});
   }
   const prompt=`Ты — специалист по ВЭД и таможенному оформлению РФ/ЕАЭС. Проверь РОВНО код ТН ВЭД ${code}. Не заменяй его похожим кодом. Пользователь специально просит проверить код через официальный сайт ФТС России customs.gov.ru.
 
 ПОРЯДОК ПРОВЕРКИ:
-1) Сначала используй web search с разрешённым доменом customs.gov.ru и ищи сведения именно по коду ${code}. Это главный источник для ответа. Ищи ставки/меры таможенно-тарифного и нетарифного регулирования, платежи, ограничения и связанные материалы ФТС.
+1) Опирайся на найденные страницы customs.gov.ru, ЕЭК и Альта-Софт (список ниже) — ищи сведения именно по коду ${code}. Это главный источник для ответа. Ищи ставки/меры таможенно-тарифного и нетарифного регулирования, платежи, ограничения и связанные материалы ФТС.
 2) Затем проверь ЕЭК и официальные нормативные акты ЕАЭС/РФ, если на customs.gov.ru недостаточно данных или требуется подтвердить актуальность ставки.
 3) Альта-Софт используй только как дополнительный справочный источник, а не вместо ФТС.
 4) Не выдумывай данные. Если официальный сайт не содержит конкретной ставки или она зависит от условий, так и напиши.
@@ -977,14 +969,14 @@ ${baseFacts}
 ИСТОЧНИКИ: ...
 ПРИМЕЧАНИЕ: окончательная классификация и применяемые меры зависят от точных характеристик товара и документов.`;
   try{
-    let out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL||'gpt-4o',input:prompt,tools:[{type:'web_search',filters:{allowed_domains:['customs.gov.ru']}}],max_output_tokens:3500});
-    if(out.error) out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL||'gpt-4o',input:prompt,tools:[{type:'web_search',filters:{allowed_domains:['customs.gov.ru','eec.eaeunion.org','pravo.gov.ru']}}],max_output_tokens:3500});
-    if(out.error) out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL||'gpt-4o',input:prompt,tools:[{type:'web_search'}],max_output_tokens:3500});
-    if(out.error){
+    // поиск по ФТС, ЕЭК и Альта-Софт — Tavily (бесплатно), без встроенного поиска OpenAI
+    const TV=require('./tavily'); const found=await TV.search(`ТН ВЭД ${code} пошлина НДС маркировка разрешительные документы`,{domains:TV.VED_DOMAINS,max:6});
+    const input=[{role:'user',content:prompt+(found.length?'\n\nНАЙДЕННЫЕ СТРАНИЦЫ (используй как источники, ссылки укажи в ИСТОЧНИКИ):\n'+TV.asContext(found):'\n\nПоиск по официальным сайтам ничего не дал — опирайся на справочники выше и прямо напиши, чего не хватает.')}];
+    let text=''; try{ text=String(await AI_CHAIN.run(input,{maxTokens:3000,timeoutMs:60000})).trim(); }catch(e){ text=''; }
+    if(!text){
       if(alta) return res.json({ok:true,code,title:alta.title,analysis:`КОД: ${code}\nОПИСАНИЕ: ${alta.title}\nИМПОРТНАЯ ПОШЛИНА: ${alta.duty}\nНДС: ${alta.vat}\nАКЦИЗ: ${alta.excise}\nТАМОЖЕННЫЙ СБОР: требуется рассчитать по таможенной стоимости и виду декларации\nЧЕСТНЫЙ ЗНАК: требуется отдельная проверка по характеристикам товара\nРАЗРЕШИТЕЛЬНЫЕ ДОКУМЕНТЫ: требуется отдельная проверка\nЗАПРЕТЫ И ОГРАНИЧЕНИЯ: требуется отдельная проверка\nЕДИНИЦА ИЗМЕРЕНИЯ: уточнить по тарифной позиции\nДОПОЛНИТЕЛЬНАЯ ИНФОРМАЦИЯ: ${baseFacts}\nИСТОЧНИКИ: ${alta.url}\nПРИМЕЧАНИЕ: ответ сформирован из доступной справочной страницы; для юридически значимых решений проверьте первоисточник.`,apiCloudConfigured:Boolean(process.env.API_CLOUD_FTS_TOKEN)});
-      return res.status(out.error.status||502).json({ok:false,error:out.error.error||'Не удалось проверить код ТН ВЭД'});
+      return res.status(502).json({ok:false,error:'Не удалось проверить код ТН ВЭД — нейросети не ответили'});
     }
-    const text=responseText(out.d); if(!text) throw new Error('Пустой ответ от справочного сервиса');
     res.json({ok:true,code,title:local&&local.name?local.name:`ТН ВЭД ЕАЭС ${code}`,local:localCard,analysis:text,apiCloudConfigured:Boolean(process.env.API_CLOUD_FTS_TOKEN)});
   }catch(e){
     if(alta) return res.json({ok:true,code,title:alta.title,analysis:`КОД: ${code}\nОПИСАНИЕ: ${alta.title}\nИМПОРТНАЯ ПОШЛИНА: ${alta.duty}\nНДС: ${alta.vat}\nАКЦИЗ: ${alta.excise}\nТАМОЖЕННЫЙ СБОР: требуется рассчитать по таможенной стоимости и виду декларации\nЧЕСТНЫЙ ЗНАК: требуется отдельная проверка по характеристикам товара\nРАЗРЕШИТЕЛЬНЫЕ ДОКУМЕНТЫ: требуется отдельная проверка\nЗАПРЕТЫ И ОГРАНИЧЕНИЯ: требуется отдельная проверка\nЕДИНИЦА ИЗМЕРЕНИЯ: уточнить по тарифной позиции\nДОПОЛНИТЕЛЬНАЯ ИНФОРМАЦИЯ: ${baseFacts}\nИСТОЧНИКИ: ${alta.url}\nПРИМЕЧАНИЕ: ${e.message}`,apiCloudConfigured:Boolean(process.env.API_CLOUD_FTS_TOKEN)});
@@ -997,6 +989,8 @@ let SITE_K=null;
 // готовый JSON-расчёт идёт в системный промпт — цифры ассистент берёт только оттуда.
 const aiFiles=(req,res,next)=>/multipart\/form-data/i.test(req.headers['content-type']||'')?upload.array('files',6)(req,res,next):next();
 const jsonish=v=>{ if(v&&typeof v==='object') return v; try{ return JSON.parse(String(v||'')); }catch{ return null; } };
+// краткая сводка администратору в Telegram (TELEGRAM_CHAT_ID через TELEGRAM_BOT_TOKEN); тихо, если не настроено
+const notifyTg=t=>{ try{ const c=process.env.TELEGRAM_CHAT_ID; if(c&&portal.tg&&portal.tg.ready&&portal.tg.ready()) portal.tg.send(c,String(t).slice(0,3900)).catch(()=>{}); }catch{} };
 const SENIOR_LOGIST=`Ты — старший логист-практик компании iomastavka (ВЭД, Китай/Азия → Россия). Говоришь живо и уверенно, как опытный коллега: без канцелярита, без фраз «как AI-ассистент», без воды.
 Пиши короткими абзацами по 2–3 предложения и чёткими списками. Никогда не считай в уме: все цифры (вес, объём, оплачиваемый вес, сроки, ставки) бери строго из JSON-отчёта ниже; если цифры нет — так и скажи.
 Если пришли документы, отвечай по структуре:
@@ -1043,16 +1037,16 @@ app.post('/api/ai', aiFiles, async (req,res) => {
   try{ kbExtra='\n\n'+AS.persona(isAdm?'admin':who.role,isAdm?admName:'')+SITE_K.context(history.slice(-4).map(x=>String(x.content||'')).join('\n')+'\n'+message,{admin:isAdm,brainChars:isAdm?16000:0,notesChars:8000})+kbExtra; }catch{}
   const t0=Date.now();
   const input=[{role:'system',content:system+kbExtra},...history.map(x=>({role:x.role==='assistant'?'assistant':'user',content:String(x.content||'')})),{role:'user',content:message}];
-  if(!key){ try{ const text=String(await AI_CHAIN.run(input,{maxTokens:1800,timeoutMs:75000,fast:false})).replace(/\*\*/g,'').trim(); if(!text) throw new Error('Нейросеть не ответила'); try{ portal.crm2.botLog({channel:'site',username:who.name||'Гость',q:message,a:text,ms:Date.now()-t0}); }catch{} return res.json({ok:true,text}); }catch(e){ return res.status(502).json({ok:false,error:e.message||'AI unavailable'}); } }
-  try{
-    let out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL,input,tools:[{type:'web_search',search_context_size:'medium'}],max_output_tokens:1800});
-    if(out.error) out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL,input,max_output_tokens:1200});
-    if(out.error)return res.status(out.error.status||502).json({ok:false,error:out.error.error||'AI request failed'});
-    const text=responseText(out.d);
-    if(!text)return res.status(502).json({ok:false,error:'OpenAI returned an empty response'});
-    try{ portal.crm2.botLog({channel:'site',username:req.who?.name||'Администратор',visitor:String(req.get('x-ioma-visitor')||'').slice(0,40),q:message,a:text,ms:Date.now()-t0}); }catch{}
-    res.json({ok:true,text});
-  }catch(e){res.status(502).json({ok:false,error:e.message||'AI unavailable'});}
+  // свежие правила, пошлины, запреты — сначала поиск Tavily по ФТС/ЕЭК/Альте, найденное идёт в промпт
+  if(/пошлин|ндс|акциз|маркировк|честн\S* знак|запрет|санкц|правил|закон|постановлен|ФТС|ЕЭК|сертификат|декларац\S* соответств|ТН ВЭД|\b\d{10}\b/i.test(message)){
+    try{ const TV=require('./tavily'); const found=await TV.search(message.slice(0,300),{max:5}); if(found.length) input[0].content+='\n\n=== НАЙДЕНО НА customs.gov.ru / eec.eaeunion.org / alta.ru (ссылайся на источник) ===\n'+TV.asContext(found); }catch{}
+  }
+  // каскад: Gemini → Groq → DeepSeek → прочие бесплатные; OpenAI — финальный резерв
+  try{ const text=String(await AI_CHAIN.run(input,{maxTokens:1800,timeoutMs:75000,fast:false})).replace(/\*\*/g,'').trim(); if(!text) throw new Error('Нейросеть не ответила');
+    try{ portal.crm2.botLog({channel:'site',username:who.name||'Гость',visitor:String(req.get('x-ioma-visitor')||'').slice(0,40),q:message,a:text,ms:Date.now()-t0}); }catch{}
+    if(files.length) notifyTg('Расчёт по инвойсу в чате ('+(who.name||'гость')+'):\n'+files.map(f=>'📎 '+f.name).join('\n')+'\n\n'+text.slice(0,1500));
+    return res.json({ok:true,text}); }
+  catch(e){ return res.status(502).json({ok:false,error:e.message||'AI unavailable'}); }
 });
 
 app.use('/api', (req,res) => res.status(404).json({ error: 'not found' }));

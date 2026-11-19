@@ -9,7 +9,7 @@ const PROVIDERS = {
   gemini: { env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_AI_API_KEY'], files: true, label: 'Gemini' },
   openai: { env: ['OPENAI_API_KEY'], files: true, label: 'OpenAI' },
   anthropic: { env: ['ANTHROPIC_API_KEY', 'CLAUDE_API_KEY'], files: true, label: 'Claude' },
-  groq: { env: ['GROQ_API_KEY'], files: false, label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'GROQ_MODEL', def: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'], images: true, vision: 'GROQ_VISION_MODEL', visionDef: ['qwen/qwen3.8-27b', 'qwen/qwen3.6-27b', 'meta-llama/llama-4-scout-17b-16e-instruct'] },
+  groq: { env: ['GROQ_API_KEY'], files: false, label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'GROQ_MODEL', def: ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b'], images: true, vision: 'GROQ_VISION_MODEL', visionDef: ['qwen/qwen3.8-27b', 'qwen/qwen3.6-27b', 'meta-llama/llama-4-scout-17b-16e-instruct'] },
   deepseek: { env: ['DEEPSEEK_API_KEY', 'DEEPSEAK_API_KEY'], files: false, label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'DEEPSEEK_MODEL', def: 'deepseek-chat', deep: 'deepseek-reasoner' },
   // бесплатный пул OpenRouter (работает из РФ): модели «:free»; фото — бесплатные модели со зрением
   openrouter: { env: ['OPENROUTER_API_KEY'], files: false, label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'OPENROUTER_MODEL', def: ['openrouter/free', 'deepseek/deepseek-chat-v3-0324:free', 'qwen/qwen3-235b-a22b:free', 'meta-llama/llama-3.3-70b-instruct:free'], images: true, vision: 'OPENROUTER_VISION_MODEL', visionDef: ['qwen/qwen2.5-vl-72b-instruct:free', 'google/gemini-2.0-flash-exp:free', 'meta-llama/llama-4-maverick:free'] },
@@ -25,9 +25,9 @@ const PROVIDERS = {
 const breakers = {};
 const keyOf = id => { for (const e of PROVIDERS[id].env) if (process.env[e]) return process.env[e]; return ''; };
 // Порядок по умолчанию (ТЗ): сначала бесплатные, работающие из РФ без VPN; затем бесплатные зарубежные; DeepSeek — платный резерв, последним.
-const DEFAULT_ORDER = ['openrouter', 'cloudflare', 'zai', 'gemini', 'groq', 'mistral', 'cerebras', 'nvidia', 'cohere', 'yandex', 'openai', 'anthropic', 'deepseek'];
+const DEFAULT_ORDER = ['gemini', 'groq', 'deepseek', 'openrouter', 'cloudflare', 'zai', 'mistral', 'cerebras', 'nvidia', 'cohere', 'yandex', 'anthropic', 'openai']; // ТЗ 19.11.2026: Gemini → Groq → DeepSeek → прочие бесплатные; OpenAI — финальный резерв
 // Фото и сканы: модели со зрением
-const VISION_ORDER = ['gemini', 'openrouter', 'groq', 'openai', 'anthropic'];
+const VISION_ORDER = ['gemini', 'groq', 'openrouter', 'anthropic', 'openai'];
 function order() {
   const custom = String(process.env.AI_ORDER || '').split(/[,\s]+/).map(s => s.trim().toLowerCase()).filter(id => PROVIDERS[id]);
   const all = [...new Set([...custom, ...DEFAULT_ORDER, ...Object.keys(PROVIDERS)])];
@@ -72,7 +72,7 @@ const CALL = {
       return d ? { inline_data: { mime_type: d.mime, data: d.b64 } } : { text: String(c.text || '') };
     }) }));
     // бесплатный уровень Google: модели Flash; «-latest» — всегда актуальная, без ручной смены названий
-    const models = [...new Set((o.fast ? ['gemini-flash-lite-latest', process.env.GEMINI_MODEL, 'gemini-flash-latest'] : [process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest']).filter(Boolean))];
+    const models = [...new Set((o.fast ? [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'] : [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']).filter(Boolean))];
     let last;
     for (const model of models) {
       try {

@@ -95,6 +95,17 @@
   /* ---------------- 2. маршрут ---------------- */
   var CHIP2MAP = { auto: 'road', rail: 'rail', sea: 'sea', air: 'air' };
   function mode() { var c = $('.v3c-chips .chip.on'); return c ? CHIP2MAP[c.dataset.m] || 'rail' : 'rail'; }
+  // фактор объёмного веса на экране — по выбранному виду транспорта: авиа 167, авто 400, ЖД 500, море 1000 кг/м³
+  var FACTOR = { air: 167, auto: 400, rail: 500, sea: 1000 };
+  function factorShow() {
+    var c = $('.v3c-chips .chip.on'), f = c ? FACTOR[c.dataset.m] || 167 : 167, fe = document.getElementById('autoFactor'), ve = document.getElementById('autoVolume'), we = document.getElementById('autoVolumetricWeight');
+    if (fe) fe.textContent = f + ' kg/m³';
+    var v = ve ? parseFloat(String(ve.textContent).replace(/\s/g, '').replace(',', '.')) || 0 : 0;
+    if (we) we.textContent = v ? (Math.round(v * f * 100) / 100).toLocaleString('ru-RU') + ' kg' : '0 kg';
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.v3c-chips .chip')) setTimeout(factorShow, 0); });
+  document.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('.dimensions, #pieces')) setTimeout(factorShow, 0); });
+  var vo = document.getElementById('autoVolume'); if (vo && window.MutationObserver) new MutationObserver(function () { var fe = document.getElementById('autoFactor'), c = $('.v3c-chips .chip.on'); if (fe && c && fe.textContent !== (FACTOR[c.dataset.m] || 167) + ' kg/m³') factorShow(); }).observe(vo, { childList: true, characterData: true, subtree: true });
   function clean(s) { return String(s || '').split(/[,(（，]/)[0].trim(); }
   var card, lastKey = '', grid, res, hero, ADV = null, TOTAL = '';
   function legName(r, leg, i, from, to) {

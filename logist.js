@@ -494,6 +494,8 @@ function make(ctx) {
       if (facts.phone && !c.contact) c.contact = String(facts.phone).slice(0, 40);
       const fdoc = files.find(x => x.buf || x.raw); if (fdoc && !c.file && (fdoc.size || 0) <= 3 * 1024 * 1024 && fdoc.raw) c.file = { name: fdoc.name, b64: fdoc.raw.toString('base64') };
       if (JSON.stringify(c.facts) !== before) { c.variants = null; c.mode = c.mode && (c.facts.modes || []).length ? c.mode : null; }
+      // сводка в Telegram администратору — один раз на расчёт, когда робот разобрал документ клиента
+      if (files.length && !c.tgSent && ctx.tg && ctx.tg.ready && ctx.tg.ready() && process.env.TELEGRAM_CHAT_ID) { c.tgSent = 1; try { Promise.resolve(ctx.tg.send(process.env.TELEGRAM_CHAT_ID, ('Робот разобрал документ' + (who.role === 'client' && who.name ? ' клиента ' + who.name : who.role === 'admin' ? ' (администратор)' : ' гостя') + (fdoc ? ': ' + fdoc.name : '') + '\n' + summary(c.facts)).slice(0, 3900))).catch(() => {}); } catch {} }
       save(c);
       const miss = missing(c.facts), rt = route(c.facts);
       const cl = clarify(c.facts), askCur = cl.some(x => /валют/i.test(x));
