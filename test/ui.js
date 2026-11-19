@@ -238,13 +238,13 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=settings]'); await C.p.click('#hubView [data-hub=settings]');
       await C.p.waitForSelector('#settingsView.open [data-f=acc] [name=name]'); await C.p.fill('#settingsView [name=birthday]', '1990-05-17');
       await C.p.click('#settingsView [data-f=acc] [type=submit]'); await C.p.waitForSelector('#settingsView .io-msg.ok');
-      await C.p.click('#settingsView [data-set=pw]'); await C.p.fill('#settingsView [data-f=pw] [name=current]', clientPw); await C.p.fill('#settingsView [data-f=pw] [name=next]', 'ui-new-pass-1');
+      await C.p.click('#settingsView [data-set=pw]'); await C.p.fill('#settingsView [data-f=pw] [name=current]', clientPw); await C.p.fill('#settingsView [data-f=pw] [name=next]', 'ui-new-pass-1'); await C.p.fill('#settingsView [data-f=pw] [data-pwk-rep]', 'ui-new-pass-1');
       await C.p.click('#settingsView [data-f=pw] [type=submit]'); await C.p.waitForSelector('#settingsView .io-msg.ok:has-text("Пароль изменён")'); await shot(C.p, '12_client_account');
     });
     const Rg = await ctx();
     await step('Новый клиент сам создаёт кабинет и попадает в «Мои грузы»', async () => {
       await Rg.p.click('.v3-loginbtn'); await Rg.p.click('#v3regBtn'); await Rg.p.fill('#v3regForm [name=name]', 'Анна Новая'); await Rg.p.fill('#v3regForm [name=email]', 'new-ui@ci.test');
-      await Rg.p.fill('#v3regForm [name=password]', 'new-ui-pass-1'); await Rg.p.click('#v3regForm .v3p-eye'); await shot(Rg.p, '12b_register');
+      await Rg.p.fill('#v3regForm [name=password]', 'new-ui-pass-1'); await Rg.p.fill('#v3regForm [data-pwk-rep]', 'new-ui-pass-1'); await Rg.p.click('#v3regForm .v3p-eye'); await shot(Rg.p, '12b_register');
       await Rg.p.click('#v3regForm [type=submit]'); await Rg.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
       await Rg.p.waitForSelector('#cabinetView.open', { timeout: 6000 }); await shot(Rg.p, '12c_new_cabinet');
     });
