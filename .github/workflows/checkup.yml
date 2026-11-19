@@ -44,9 +44,10 @@ jobs:
       - name: Отчёт в ветку checkup-report
         if: always() && github.event_name != 'pull_request'
         run: |
+          mkdir -p test-output
           cd test-output
           git init -q && git checkout -q -b checkup-report
-          git add -A && git -c user.name=checkup -c user.email=checkup@users.noreply.github.com commit -qm "Отчёт проверки ${GITHUB_SHA::7}"
+          git add -A && git -c user.name=checkup -c user.email=checkup@users.noreply.github.com commit -q --allow-empty -m "Отчёт проверки ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" checkup-report
       - uses: actions/upload-artifact@v4
         if: always()

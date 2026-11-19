@@ -39,6 +39,16 @@ if (compression) app.use(compression());
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 let SENT = null; // «сторож»: перебор, массовый сбор, служебные файлы (sentinel.js), создаётся после portal
+// «Цифровой сторож» (watchdog.js): тревоги и ночная сводка в Telegram администратору
+const WATCH = require('./watchdog').make({
+  repo: process.env.GITHUB_REPO || 'h2hydzjwfj-arch/iomastavki',
+  send: t => { const c = process.env.TELEGRAM_CHAT_ID; if (!c || !portal.tg || !portal.tg.ready || !portal.tg.ready()) throw new Error('tg off'); return portal.tg.send(c, t); },
+  storage: () => (portal.store.kind === 'supabase' || /supa/i.test(String(portal.store.kind || ''))) ? 'Supabase' : 'локально (' + (portal.store.kind || 'файл') + ')',
+  blocked: () => (SENT && SENT.list ? (SENT.list() || []).length : 0)
+});
+app.use(WATCH.middleware);
+// Режим полной конфиденциальности: поисковики сайт не индексируют
+app.use((req, res, next) => { if (!req.path.startsWith('/api/')) res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 app.use((req, res, next) => SENT ? SENT.all(req, res, next) : next());
 // Общий лимит — только на API: статика (скрипты, стили, картинки) не считается, а работа в CRM делает много коротких запросов.
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: +process.env.API_RATE_MAX || 1500, standardHeaders: true, legacyHeaders: false }));
@@ -303,7 +313,7 @@ function renderIndex(p, req) {
   return BASE.replace('<link rel="preload"', pre + '<link rel="preload"').replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
-    .replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="${noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'}">`)
+    .replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="noindex,nofollow">`)
     .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${e(title)}">`)
     .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(site + p)}">`);
 }
@@ -328,7 +338,7 @@ const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
 app.get('/fonts/:f', (req, res) => { const f = String(req.params.f); if (!/^(tt2020-base|tt2020-e)\.woff2$|^Onest\.ttf$/.test(f)) return res.status(404).end(); res.set('Cache-Control', 'public, max-age=31536000, immutable'); res.type(/\.ttf$/.test(f) ? 'font/ttf' : 'font/woff2'); res.sendFile(path.join(ROOT, 'fonts', f), { cacheControl: false }); });
-app.get('/robots.txt', (req,res) => { res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE_URL}/sitemap.xml\n`); });
+app.get('/robots.txt', (req,res) => { res.type('text/plain').send('User-agent: *\nDisallow: /\n'); });
 app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(['/', '/raschet', '/uslugi', '/kejsy', '/tnved', '/novosti', '/gid', '/etrn', '/zayavka'].concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
 let seoPages = null;
 // Почему хранилище не подключилось — без значений ключей, только что не так (видно в проверке сайта и в «Работе»).
@@ -748,7 +758,7 @@ app.post('/api/login', loginLimiter, (req,res) => {
   const asAdmin = !login || login === 'admin' || (adminEmail && login === adminEmail);
   if (asAdmin) { if (portal.adminPasswordOk(password)) payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 }; }
   else { const u = portal.findClient(login, password); if (u) payload = { role: 'client', uid: u.id, name: u.name, sv: u.sv || 0 }; }
-  if (!payload) { portal.log(req, 'login_fail', { contact: maskLogin(login) }); if (asAdmin) GUARD.passwordFail(req); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
+  if (!payload) { portal.log(req, 'login_fail', { contact: maskLogin(login) }); WATCH.loginFail(req, maskLogin(login)); if (asAdmin) GUARD.passwordFail(req); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
   if (payload.role !== 'admin' && GUARD.locked()) return res.status(503).json({ ok: false, error: 'Сайт временно закрыт. Попробуйте позже.' });
   // Администратор: кодовое слово спрашиваем только при подозрении (новое устройство, подбор пароля, блокировка).
   let info = null;
@@ -758,7 +768,7 @@ app.post('/api/login', loginLimiter, (req,res) => {
   // «Запомнить меня»: клиент — 30 дней, администратор — 7 дней; иначе 8 часов.
   const ttl = req.body?.remember ? (payload.role === 'admin' ? 7 : 30) * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
   res.cookie('auth', signSession(payload, Date.now(), ttl), { httpOnly:true, secure:true, sameSite:'lax', maxAge:ttl, path:'/' });
-  if (info) GUARD.loggedIn(req, res, info);
+  if (info) GUARD.loggedIn(req, res, info); WATCH.loginOk(req);
   res.json({ ok:true, role: payload.role, name: payload.name });
 });
 const codeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много попыток. Попробуйте позже.' } });
@@ -1079,7 +1089,7 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
     }
   } catch (e) { console.error('Ошибка подключения хранилища:', e.message); if (cloud) cloudError = String(e.message || e).replace(/eyJ[\w.-]+/g, '***'); }
   app.use(RES.errorHandler()); // последним: любая ошибка маршрута — вменяемый ответ, процесс живёт
-  app.listen(PORT, () => { console.log(`iomastavka listening on ${PORT}`); try { const st = portal.store.load().settings || {}; console.log('Безопасность: пароль администратора — ' + (st.adminHash ? 'свой (изменён на сайте)' : process.env.ADMIN_PASSWORD_HASH ? 'свой (Render, хэш)' : 'ПО УМОЛЧАНИЮ ИЗ КОДА — смените') + (process.env.ADMIN_PASSWORD ? '; запасной ADMIN_PASSWORD задан' : '') + '; кодовое слово — ' + (st.adminCodeHash ? 'включено' : 'не задано')); } catch {} RES.startKeepAlive({ site: 'https://iomastavki.onrender.com' }); });
+  app.listen(PORT, () => { console.log(`iomastavka listening on ${PORT}`); try { WATCH.start(); } catch (e) { console.error('watchdog:', e.message); } try { const st = portal.store.load().settings || {}; console.log('Безопасность: пароль администратора — ' + (st.adminHash ? 'свой (изменён на сайте)' : process.env.ADMIN_PASSWORD_HASH ? 'свой (Render, хэш)' : 'ПО УМОЛЧАНИЮ ИЗ КОДА — смените') + (process.env.ADMIN_PASSWORD ? '; запасной ADMIN_PASSWORD задан' : '') + '; кодовое слово — ' + (st.adminCodeHash ? 'включено' : 'не задано')); } catch {} RES.startKeepAlive({ site: 'https://iomastavki.onrender.com' }); });
 })();
 // Перед остановкой сохраняем несохранённое.
 process.on('SIGTERM', async () => { try { await portal.store.flush(); } catch {} try { await portal.journal.flush(); } catch {} try { await portal.tnved.flush(); } catch {} process.exit(0); });
