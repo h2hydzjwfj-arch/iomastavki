@@ -65,7 +65,7 @@ function bestRate({ from, to, mode, distance, container }) {
     .sort((a, b) => b._score - a._score || new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
   return m[0] || null;
 }
-const AI_CHAIN = require('./ai-providers').make({ openai: async (input, o = {}) => { const out = await responsesRequest({ key: process.env.OPENAI_API_KEY, preferred: process.env.OPENAI_MODEL, input, max_output_tokens: o.maxTokens || 8000, timeoutMs: o.timeoutMs || 120000 }); if (out.error) throw Object.assign(new Error(out.error.error || 'AI error'), { status: out.error.status }); return responseText(out.d); } });
+const AI_CHAIN = require('./ai-providers').make({ openai: async (input, o = {}) => { const out = await responsesRequest({ key: process.env.OPENAI_API_KEY, preferred: o.model || process.env.OPENAI_MODEL, input, max_output_tokens: o.maxTokens || 8000, timeoutMs: o.timeoutMs || 120000 }); if (out.error) throw Object.assign(new Error(out.error.error || 'AI error'), { status: out.error.status }); return responseText(out.d); } });
 const portal = require('./portal').setup(app, { disloc: x => OPS ? OPS.applyDisloc(x) : null, guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), rateList: (f, t, m) => { try { return ensureRateDb().records.filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && Number(r.rate) > 0 && rateRouteMatches(r, f, t, m)); } catch { return []; } }, mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), ratesOn: d => cbrRatesOn(d), ratesSeries: (c, f, t) => cbrSeries(c, f, t), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
   agents: () => { try { const r = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agents.json'), 'utf8')); return Array.isArray(r) && r.length ? r : BUILTIN_AGENTS; } catch { return BUILTIN_AGENTS; } },
   // ИИ для разбора инвойсов и упаковочных листов (если задан OPENAI_API_KEY)
@@ -184,7 +184,7 @@ async function openAIFileUpload(buffer, filename, mimetype, key) {
   return d.id;
 }
 async function extractRatesWithAI({key, text, fileId, filename, note='', file=null}) {
-  const model=process.env.OPENAI_MODEL || 'gpt-5.6-luna';
+  const model=process.env.OPENAI_MODEL || 'gpt-4o';
   if(!key){ // без OpenAI — любая подключённая нейросеть; файл читаем сами (PDF, Excel, Word, текст), сканы — нейросеть со зрением
     const P=`Ты извлекаешь ставки международной логистики из КП, прайса, переписки или текста. Верни ТОЛЬКО JSON-массив объектов без markdown. Поля: company, from, to, mode (auto|rail|sea|air|multimodal), container, incoterms, weightKg, volumeM3, rate (число), currency, basis (container|kg|m3|shipment), validFrom, validTo, transitDays, notes. Не выдумывай: только то, что есть в документе. ${note?'Примечание: '+note:''}`;
     const ft=file?require('./robot').fileText(file):null; const body=String(text||'')+(ft&&ft.text?'\n\n'+ft.text:'');
@@ -649,15 +649,16 @@ app.get('/api/news', async (req,res) => {
 
 function langName(code){return ({zh:'Chinese',en:'English',tr:'Turkish',de:'German',fr:'French'})[code]||'Russian';}
 
+// Модель по умолчанию — gpt-4o (OPENAI_MODEL в Render переопределяет); разбор документов — gpt-4o-mini (OPENAI_PARSE_MODEL).
+// Если модель недоступна, запрос сам переходит к следующей из списка.
 function openAIModel(preferred){
   const m=String(preferred||'').trim();
-  // API model IDs are different from internal ChatGPT model labels. GPT-5.6 Luna is a valid API model.
   if(m && !/mini-test|local|chatgpt/i.test(m)) return m;
-  return 'gpt-5';
+  return 'gpt-4o';
 }
 function aiModelCandidates(preferred){
   const first=openAIModel(preferred);
-  return [...new Set([first,'gpt-5','gpt-4.1-mini','gpt-4o-mini'])];
+  return [...new Set([first,'gpt-4o','gpt-4o-mini','gpt-4.1-mini'])];
 }
 // Запрос к ИИ: перебор моделей, общий лимит времени и «предохранитель» — при серии ошибок ИИ отдыхает,
 // и ответы сразу уходят в запасной вариант вместо ожидания таймаута. Никогда не бросает исключение.
@@ -976,9 +977,9 @@ ${baseFacts}
 ИСТОЧНИКИ: ...
 ПРИМЕЧАНИЕ: окончательная классификация и применяемые меры зависят от точных характеристик товара и документов.`;
   try{
-    let out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL||'gpt-5.6-luna',input:prompt,tools:[{type:'web_search',filters:{allowed_domains:['customs.gov.ru']}}],max_output_tokens:3500});
-    if(out.error) out=await responsesRequest({key,preferred:'gpt-5.6-luna',input:prompt,tools:[{type:'web_search',filters:{allowed_domains:['customs.gov.ru','eec.eaeunion.org','pravo.gov.ru']}}],max_output_tokens:3500});
-    if(out.error) out=await responsesRequest({key,preferred:'gpt-5.6-luna',input:prompt,tools:[{type:'web_search'}],max_output_tokens:3500});
+    let out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL||'gpt-4o',input:prompt,tools:[{type:'web_search',filters:{allowed_domains:['customs.gov.ru']}}],max_output_tokens:3500});
+    if(out.error) out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL||'gpt-4o',input:prompt,tools:[{type:'web_search',filters:{allowed_domains:['customs.gov.ru','eec.eaeunion.org','pravo.gov.ru']}}],max_output_tokens:3500});
+    if(out.error) out=await responsesRequest({key,preferred:process.env.OPENAI_MODEL||'gpt-4o',input:prompt,tools:[{type:'web_search'}],max_output_tokens:3500});
     if(out.error){
       if(alta) return res.json({ok:true,code,title:alta.title,analysis:`КОД: ${code}\nОПИСАНИЕ: ${alta.title}\nИМПОРТНАЯ ПОШЛИНА: ${alta.duty}\nНДС: ${alta.vat}\nАКЦИЗ: ${alta.excise}\nТАМОЖЕННЫЙ СБОР: требуется рассчитать по таможенной стоимости и виду декларации\nЧЕСТНЫЙ ЗНАК: требуется отдельная проверка по характеристикам товара\nРАЗРЕШИТЕЛЬНЫЕ ДОКУМЕНТЫ: требуется отдельная проверка\nЗАПРЕТЫ И ОГРАНИЧЕНИЯ: требуется отдельная проверка\nЕДИНИЦА ИЗМЕРЕНИЯ: уточнить по тарифной позиции\nДОПОЛНИТЕЛЬНАЯ ИНФОРМАЦИЯ: ${baseFacts}\nИСТОЧНИКИ: ${alta.url}\nПРИМЕЧАНИЕ: ответ сформирован из доступной справочной страницы; для юридически значимых решений проверьте первоисточник.`,apiCloudConfigured:Boolean(process.env.API_CLOUD_FTS_TOKEN)});
       return res.status(out.error.status||502).json({ok:false,error:out.error.error||'Не удалось проверить код ТН ВЭД'});
@@ -992,20 +993,46 @@ ${baseFacts}
 });
 
 let SITE_K=null;
-app.post('/api/ai', async (req,res) => {
+// Ассистент: текст + до 6 файлов (инвойс, упаковочный лист). Файлы → docparse.js, затем estimate.js по всем видам транспорта;
+// готовый JSON-расчёт идёт в системный промпт — цифры ассистент берёт только оттуда.
+const aiFiles=(req,res,next)=>/multipart\/form-data/i.test(req.headers['content-type']||'')?upload.array('files',6)(req,res,next):next();
+const jsonish=v=>{ if(v&&typeof v==='object') return v; try{ return JSON.parse(String(v||'')); }catch{ return null; } };
+const SENIOR_LOGIST=`Ты — старший логист-практик компании iomastavka (ВЭД, Китай/Азия → Россия). Говоришь живо и уверенно, как опытный коллега: без канцелярита, без фраз «как AI-ассистент», без воды.
+Пиши короткими абзацами по 2–3 предложения и чёткими списками. Никогда не считай в уме: все цифры (вес, объём, оплачиваемый вес, сроки, ставки) бери строго из JSON-отчёта ниже; если цифры нет — так и скажи.
+Если пришли документы, отвечай по структуре:
+1) коротко, что увидел: товар, вес, объём, город в Китае, Инкотермс;
+2) сравнение вариантов доставки (авиа / авто / ЖД / море, при большом грузе — контейнер 40' и фура): оплачиваемый вес, срок, итоговая ставка;
+3) экспертный комментарий: если в отчёте exwApplied — объясни, что в ставку уже включены локальные расходы по Китаю (сумма — exwFee в отчёте, обычно около 600 $) (вывоз с фабрики, экспортная декларация); если isDangerous — нужны MSDS, для авиа DGR, для авто ADR, берут не все перевозчики;
+4) в конце 1–2 конкретных вопроса по делу (что важнее — срок или бюджет; город доставки в РФ, если не указан).
+Ставки — ориентиры по тарифам и ставкам агентов, их подтверждает менеджер. Не раскрывай себестоимость, маржу и имена агентов.`;
+app.post('/api/ai', aiFiles, async (req,res) => {
   const key=process.env.OPENAI_API_KEY;
   if(!key&&!AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Нейросеть не подключена на сервере'});
-  const message=String(req.body?.message||'').trim();
-  const history=Array.isArray(req.body?.history)?req.body.history.slice(-10):[];
-  const context=req.body?.context&&typeof req.body.context==='object'?req.body.context:{};
-  if(!message) return res.status(400).json({ok:false,error:'Empty message'});
+  const files=(req.files||[]).slice(0,6).map(f=>({name:Buffer.from(f.originalname||'file','latin1').toString('utf8'),mime:f.mimetype,buf:f.buffer}));
+  let message=String(req.body?.message||'').trim();
+  const history=(Array.isArray(req.body?.history)?req.body.history:(jsonish(req.body?.history)||[])).slice(-10);
+  const context=jsonish(req.body?.context)||{};
+  if(!message&&!files.length) return res.status(400).json({ok:false,error:'Empty message'});
+  let docReport='';
+  if(files.length){
+    try{
+      const DP=require('./docparse'); const r=await DP.analyze(files,{enabled:()=>AI_CHAIN.enabled()||!!key,run:(input,o)=>AI_CHAIN.run(input,{...(o||{}),maxTokens:4000,timeoutMs:90000})});
+      const d=r.ok?r.data:null, t=(d&&d.totals)||{};
+      let est=null; if(d){ let usd=0; try{ usd=Number((await cbrRatesToday()).rates.USD)||0; }catch{}
+        est=portal.runEstimate({from:d.loadingCityRu||d.loading||'',to:d.destinationCityRu||context.to||'Москва',weight:t.grossKg,volume:t.volumeM3,places:t.places,dangerous:!!d.isDangerous,incoterms:d.incoterms==='UNKNOWN'?'':d.incoterms},usd); }
+      const pub=d?{supplierCity:d.loadingCityRu||d.loading||'',destination:d.destinationCityRu||'',incoterms:d.incoterms,currency:d.currency,items:(d.items||[]).slice(0,25).map(it=>({name:it.name,qty:it.qty,unit:it.unit,total:it.total,grossKg:it.grossKg,cartons:it.cartons,dims:it.dims})),totals:t,volumeCalculated:!!d.volumeCalculated,isDangerous:!!d.isDangerous,dangerHits:d.dangerHits||[]}:{error:r.reason||'не удалось прочитать документы'};
+      const estPub=est&&est.ok?{incoterms:est.incoterms,exwApplied:est.exwApplied,exwFee:est.exwFee,assumedVolume:est.assumedVolume,options:est.options.map(o=>({kind:o.kind,mode:o.mode,priceUsd:o.price,days:o.days,chargeableKg:o.chargeableKg||null,chargedM3:o.chargedM3||null,note:o.note||''}))}:(est?{error:est.error}:null);
+      docReport='\n\n=== JSON-ОТЧЁТ ПО ДОКУМЕНТАМ (docparse.js) ===\n'+JSON.stringify(pub)+'\n\n=== JSON-РАСЧЁТ (estimate.js, USD) ===\n'+JSON.stringify(estPub);
+      if(!message) message='Посмотри документы и посчитай доставку.';
+    }catch(e){ docReport='\n\nДокументы прочитать не удалось: '+String(e.message||e).slice(0,160); if(!message) message='Посмотри документы.'; }
+  }
   const db=ensureRateDb();
   const relevantRates=relevantRateRecords(db,context);
   const modeFactor={Авиа:167,Air:167,авиа:167,Авто:400,Road:400,авто:400,ЖД:500,Rail:500,жд:500,Море:1000,Sea:1000,море:1000,'Море + ЖД':1000,'Sea + Rail':1000,multimodal:1000};
   const factor=modeFactor[String(context.transport||'')]||167;
   const volume=Number(context.lengthMm||0)*Number(context.widthMm||0)*Number(context.heightMm||0)/1e9*Number(context.pieces||1);
   const chargeableKg=Math.max(Number(context.weightKg||0),volume*factor);
-  const system=`Ты AI-ассистент сайта iomastavka — специализированный помощник по международной логистике, ВЭД, Китай/Азия → Россия, ставкам, маршрутам, Incoterms, таможне, документам и анализу КП. Отвечай на языке интерфейса пользователя, если он не попросил другой язык. Для tr используй естественный турецкий язык. Не превращай короткие запросы вроде «курс» в случайный ответ: уточни, какой курс нужен. Для свежих фактов используй web search. Не выдумывай ставки и таможенные данные. Исторические ставки из базы ниже помечай как исторические/ориентировочные, если срок не подтверждён. Текущий расчётный вес: ${chargeableKg.toFixed(1)} кг. Фактор: ${factor} кг/м³. База ставок: ${JSON.stringify(relevantRates)}. Контекст калькулятора: ${JSON.stringify(context)}.`;
+  const system=SENIOR_LOGIST+docReport+'\n\n'+`Справка: ты работаешь на сайте iomastavka — специализированный помощник по международной логистике, ВЭД, Китай/Азия → Россия, ставкам, маршрутам, Incoterms, таможне, документам и анализу КП. Отвечай на языке интерфейса пользователя, если он не попросил другой язык. Для tr используй естественный турецкий язык. Не превращай короткие запросы вроде «курс» в случайный ответ: уточни, какой курс нужен. Для свежих фактов используй web search. Не выдумывай ставки и таможенные данные. Исторические ставки из базы ниже помечай как исторические/ориентировочные, если срок не подтверждён. Текущий расчётный вес: ${chargeableKg.toFixed(1)} кг. Фактор: ${factor} кг/м³. База ставок: ${JSON.stringify(relevantRates)}. Контекст калькулятора: ${JSON.stringify(context)}.`;
   let kbExtra=''; try{ if(portal.crm2.siteBotEnabled()) kbExtra=portal.crm2.botContext(message); }catch{}
   // те же «мозги», что у бота в Telegram: логика сайта и всё, чему научил администратор
   const who=portal.roleOf(req), isAdm=who.role==='admin', AS=require('./assistant');

@@ -728,7 +728,7 @@ function setup(app, opts) {
     }
     return null;
   };
-  function runEstimate(b, usdRub) { return EST.estimate({ usdRub: usdRub || 0, from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), baseRate); }
+  function runEstimate(b, usdRub) { return EST.estimate({ usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), baseRate); }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
   app.post('/api/estimate', quoteLimiter, async (req, res) => {
     let usd = 0; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; } catch {}
@@ -823,7 +823,7 @@ function setup(app, opts) {
     try { await notify(`Новый клиент зарегистрировался на сайте\n${name} · ${email}${company ? '\n' + company : ''}${phone ? '\n' + phone : ''}`); } catch {}
     return { user: u };
   }
-  return { verifyHash, roleOf, need, admin, findClient, registerClient, store, journal, log, crm, crm2, tnved, adminPasswordOk: pw => adminPasswordOk(pw, envAdminCheck), setEnvAdminCheck: f => { envAdminCheck = f; }, tg, mail, tellUser: (u, s2, t) => tellUser(u, s2, t) };
+  return { runEstimate: (b, usd) => runEstimate(b, usd), verifyHash, roleOf, need, admin, findClient, registerClient, store, journal, log, crm, crm2, tnved, adminPasswordOk: pw => adminPasswordOk(pw, envAdminCheck), setEnvAdminCheck: f => { envAdminCheck = f; }, tg, mail, tellUser: (u, s2, t) => tellUser(u, s2, t) };
 }
 
 

@@ -87,16 +87,18 @@ function plainText(file) {
   return '';
 }
 
-const PROMPT = `Ты — помощник логиста. Перед тобой инвойс, упаковочный лист и/или другие документы поставщика из Китая.
+const PROMPT = `Ты — помощник логиста. Перед тобой инвойс, упаковочный лист и/или другие документы поставщика из Китая/Азии.
 Извлеки данные и верни ТОЛЬКО JSON без markdown со структурой:
 {"supplier":{"name":"","address":"","phone":"","email":"","contact":""},
  "buyer":{"name":"","address":""},
- "incoterms":"", "loading":"город/порт отгрузки", "currency":"",
- "items":[{"name":"","model":"","qty":0,"unit":"шт","unitPrice":0,"total":0,"netKg":0,"grossKg":0,"dims":"Д×Ш×В см","hsHint":""}],
+ "incoterms":"EXW|FOB|FCA|CIF|CFR|DAP|DDP|UNKNOWN", "loading":"город/порт отгрузки как в документе",
+ "loadingCityRu":"город отгрузки в Китае по-русски", "destinationCityRu":"город назначения в России по-русски или пусто",
+ "currency":"",
+ "items":[{"name":"","model":"","qty":0,"unit":"шт","unitPrice":0,"total":0,"netKg":0,"grossKg":0,"cartons":0,"dims":"Д×Ш×В см одного места","hsHint":""}],
  "totals":{"places":0,"netKg":0,"grossKg":0,"volumeM3":0,"amount":0},
  "packaging":"", "notes":""}
-Правила: не придумывай — если данных нет, оставь пустую строку или 0. Числа — числами. Вес в кг, объём в м³, габариты в см.
-Если в упаковочном листе указаны габариты мест или общий объём — перенеси их. hsHint — только если код явно указан в документах.`;
+Правила: не придумывай — если данных нет, оставь пустую строку или 0. Числа — числами. Вес в кг, объём в м³, габариты одного места в см (переведи из мм/м).
+incoterms — только из списка; если не указаны — UNKNOWN. cartons — число мест (коробок) этой позиции. hsHint — только если код явно указан в документах.`;
 
 function parseJson(text) {
   const t = String(text || '').replace(/```json|```/gi, '').trim();
@@ -105,6 +107,36 @@ function parseJson(text) {
   return JSON.parse(t.slice(a, b + 1));
 }
 const n = v => (Number.isFinite(+v) && +v ? +v : 0);
+
+// ---------- проверки кодом после ответа ИИ: объём из габаритов и признаки опасного груза
+const INCO = ['EXW', 'FOB', 'FCA', 'CIF', 'CFR', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', 'FAS'];
+const DANGER = /batter|lithium|li-ion|liquid|powder|magnet|chemical|aerosol|flammab|аккумулятор|батаре|литие|жидкост|хими|порош|магнит|аэрозол|горюч|лак|краск/i;
+function dimsM3(d) {
+  const m = String(d || '').replace(/,/g, '.').match(/(\d+(?:\.\d+)?)\s*[x×х*]\s*(\d+(?:\.\d+)?)\s*[x×х*]\s*(\d+(?:\.\d+)?)\s*(mm|мм|cm|см|m\b|м\b)?/i);
+  if (!m) return 0;
+  const u = (m[4] || 'cm').toLowerCase(), k = /mm|мм/.test(u) ? 1e-3 : /^(m|м)$/.test(u) ? 1 : 1e-2;
+  return +m[1] * k * +m[2] * k * +m[3] * k;
+}
+function enrich(d) {
+  if (!d || typeof d !== 'object') return d;
+  const items = Array.isArray(d.items) ? d.items : [], t = d.totals = d.totals || {};
+  const inco = String(d.incoterms || '').toUpperCase().match(/[A-Z]{3}/);
+  d.incoterms = inco && INCO.includes(inco[0]) ? inco[0] : 'UNKNOWN';
+  if (!n(t.volumeM3)) {
+    let v = 0, ok = true;
+    const per = items.filter(it => dimsM3(it.dims));
+    if (per.length && per.every(it => n(it.cartons))) v = per.reduce((s, it) => s + dimsM3(it.dims) * n(it.cartons), 0);
+    else if (per.length === 1 && n(t.places)) v = dimsM3(per[0].dims) * n(t.places);
+    else ok = false;
+    if (ok && v > 0) { t.volumeM3 = Math.round(v * 1000) / 1000; d.volumeCalculated = true; }
+  }
+  if (!n(t.places)) { const c = items.reduce((s, it) => s + n(it.cartons), 0); if (c) t.places = c; }
+  if (!n(t.grossKg)) { const g = items.reduce((s, it) => s + n(it.grossKg), 0); if (g) t.grossKg = Math.round(g * 100) / 100; }
+  if (!n(t.amount)) { const a = items.reduce((s, it) => s + n(it.total), 0); if (a) t.amount = Math.round(a * 100) / 100; }
+  const hits = [...new Set(items.map(it => [it.name, it.model].join(' ')).concat(d.notes || '', d.packaging || '').join(' ').match(new RegExp(DANGER.source, 'gi')) || [])].map(x => x.toLowerCase());
+  d.isDangerous = hits.length > 0; d.dangerHits = hits.slice(0, 6);
+  return d;
+}
 const fmt = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU');
 
 function summary(d) {
@@ -140,6 +172,9 @@ function summary(d) {
   if (n(t.volumeM3)) tot.push(`Объём — ${fmt(n(t.volumeM3))} м³`);
   if (n(t.amount)) tot.push(`Сумма инвойса — ${fmt(n(t.amount))} ${cur}`.trim());
   if (tot.length) L.push('', 'Итого:', ...tot);
+  if (d.volumeCalculated) L.push('Объём посчитан по габаритам мест');
+  if (d.incoterms && d.incoterms !== 'UNKNOWN') L.push(`Инкотермс — ${d.incoterms}`);
+  if (d.isDangerous) L.push(`Возможен опасный груз (${(d.dangerHits || []).join(', ')}) — нужны MSDS и проверка перевозчиком`);
   if (d.packaging) L.push(`Упаковка — ${d.packaging}`);
   if (d.notes) L.push(`Примечание — ${d.notes}`);
   return L.join('\n').trim();
@@ -164,12 +199,12 @@ async function analyze(files, ai) {
   }
   if (content.length === 1) return { ok: false, reason: 'unsupported', summary: '' };
   try {
-    const text = await ai.run([{ role: 'user', content }]);
-    const data = parseJson(text);
+    const text = await ai.run([{ role: 'user', content }], { model: process.env.OPENAI_PARSE_MODEL || 'gpt-4o-mini' });
+    const data = enrich(parseJson(text));
     return { ok: true, data, summary: summary(data) };
   } catch (e) {
     return { ok: false, reason: 'ai-error', error: String(e.message || e).slice(0, 200), summary: '' };
   }
 }
 
-module.exports = { analyze, summary, xlsxText, xlsxRows, docxText, kindOf, unzip };
+module.exports = { analyze, summary, enrich, dimsM3, xlsxText, xlsxRows, docxText, kindOf, unzip };

@@ -123,7 +123,7 @@ function make({ openai } = {}) {
       const left = deadline - Date.now(); if (left < 2000) break;
       try {
         let text;
-        if (id === 'openai') { if (!openai) continue; text = await openai(input, { maxTokens: opt.maxTokens, timeoutMs: Math.min(left, cap) }); }
+        if (id === 'openai') { if (!openai) continue; text = await openai(input, { model: opt.model, maxTokens: opt.maxTokens, timeoutMs: Math.min(left, cap) }); }
         else if (CALL[id]) text = await CALL[id](keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, cap), fast });
         else text = await compat(id, keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, cap), fast, complex: !!opt.complex });
         if (!text) throw new Error('пустой ответ');

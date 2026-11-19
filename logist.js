@@ -243,7 +243,7 @@ function make(ctx) {
     const f = c.facts, rt = route(f);
     let rates = null; try { rates = await ctx.rates(); } catch {}
     const R = (rates && rates.rates) || {};
-    const est = ctx.estimate({ from: f.from, to: rt.direct ? f.to : 'Москва', weight: f.gross, volume: f.volume, places: f.places, dangerous: !!((f.risks || {}).dangerous || (f.risks || {}).batteries) }, +R.USD || 0);
+    const est = ctx.estimate({ incoterms: f.incoterms || '', from: f.from, to: rt.direct ? f.to : 'Москва', weight: f.gross, volume: f.volume, places: f.places, dangerous: !!((f.risks || {}).dangerous || (f.risks || {}).batteries) }, +R.USD || 0);
     let opts = est && est.ok ? est.options.filter(o => !rt.avoid.includes(o.kind)) : [];
     // только те виды доставки, о которых просил клиент
     const want = (f.modes || []).filter(x => x !== 'any');
@@ -508,9 +508,10 @@ function make(ctx) {
         return reply({ answer: ans + '\n\n' + (ask.length === 1 ? 'Чтобы посчитать, подскажите: ' + ask[0] + '.' : 'Чтобы посчитать, подскажите:\n' + ask.map((x, i) => (i + 1) + '. ' + x.replace(/[.?]$/, '') + (/\?/.test(x) ? '?' : '')).join('\n')) + '\n\nЕсли что-то понял неверно — поправьте. Передумали — «отмена».', buttons: [{ label: 'Отменить расчёт', send: 'отмена' }] });
       }
       // всё для доставки есть: предварительные варианты по выбранным видам доставки
-      let vars = [];
-      try { const est = ctx.estimate({ from: c.facts.from, to: rt.direct ? c.facts.to : 'Москва', weight: c.facts.gross, volume: c.facts.volume, places: c.facts.places, dangerous: !!((c.facts.risks || {}).dangerous || (c.facts.risks || {}).batteries) }, 0);
+      let vars = [], exwNote = '';
+      try { const est = ctx.estimate({ incoterms: c.facts.incoterms || '', from: c.facts.from, to: rt.direct ? c.facts.to : 'Москва', weight: c.facts.gross, volume: c.facts.volume, places: c.facts.places, dangerous: !!((c.facts.risks || {}).dangerous || (c.facts.risks || {}).batteries) }, 0);
         const want = (c.facts.modes || []).filter(x => x !== 'any');
+        if (est && est.exwApplied) exwNote = 'В цены по тарифу включены ~' + est.exwFee + ' $ локальных расходов в Китае: условия ' + (c.facts.incoterms ? c.facts.incoterms.toUpperCase() : 'поставки не указаны — считаю как EXW') + ' (вывоз с фабрики, экспортная декларация). Если поставщик довезёт до порта (FOB) — эта сумма уходит.';
         vars = (est && est.ok ? est.options : []).filter(o => !rt.avoid.includes(o.kind)).filter(o => !want.length || want.some(m => (m === 'air' && o.kind === 'air') || (m === 'auto' && /auto/.test(o.kind)) || (m === 'rail' && /rail/.test(o.kind)) || (m === 'sea' && /sea/.test(o.kind))))
           .slice(0, 4).map(o => ({ kind: o.kind, label: KIND_RU[o.kind] || o.kind, price: o.price, currency: o.currency || 'USD', days: (o.days || []).join('–') + ' дн.' }));
       } catch {}
@@ -531,6 +532,7 @@ function make(ctx) {
       c.variants = vars; if (vars.length === 1) c.mode = vars[0].kind; save(c);
       const tariffOnly = vars.filter(v => !v.base).length, farTo = !rt.direct && toCity && !/москв/i.test(toCity);
       ans += '\n\nПредварительно, только доставка' + (farTo && !fromBase ? ' (ориентир до Москвы)' : rt.direct || fromBase ? ' до ' + toCity : ' до Москвы') + ':\n' + vars.map((v, i) => (vars.length > 1 ? (i + 1) + '. ' : '') + v.label + ' — ' + money(v.price, v.currency) + ', ' + v.days).join('\n');
+      if (exwNote && tariffOnly) ans += '\n\n' + exwNote;
       if (tariffOnly) ans += '\n\n' + (fromBase ? 'Варианты без пометки — ' : 'Это ') + 'ориентир по нашим тарифам' + (farTo ? ' до Москвы: ставок агентов до ' + toCity + ' в базе нет, до ' + toCity + ' цена может отличаться' : '') + '. Если вариант подходит — менеджер подтвердит актуальную ставку у перевозчика.';
       if (qs.length) ans += '\n\nУточните, пожалуйста:\n' + qs.map((x, i) => (i + 1) + '. ' + x).join('\n');
       if (vars.length > 1 && !c.mode) return reply({ answer: ans + '\n\nКакой вариант оформить в КП?', buttons: vars.map((v, i) => ({ label: (i + 1) + '. ' + v.label, send: 'Вариант ' + (i + 1) })).concat([{ label: 'Отменить расчёт', send: 'отмена' }]) });
