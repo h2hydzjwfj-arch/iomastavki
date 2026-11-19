@@ -273,7 +273,7 @@ function setup(app, ctx) {
     const d = db(); let items = [], ai = 'none', aiError = '';
     // обычный вопрос (не команда сайту) — сразу отвечаем, без лишнего шага разбора: так быстрее
     const QUESTION = !file && text.length < 400 && /\?\s*$|^(как|что|почему|зачем|сколько|какой|какая|какие|каков|где|когда|кто|можно ли|есть ли|объясни|расскажи|подскажи|чем|в чём|в чем)/i.test(text) && !/(добав|замени|поменяй|сделай акцент|цвет сайта|удали|скрой|кп агента|ставки агента)/i.test(text);
-    if (QUESTION && aiOn()) { let a = ''; try { a = await ask(text, null, req.body && req.body.history, true); } catch (e) { aiError = String(e.message || e).slice(0, 160); } if (a) return res.json({ ok: true, items: [], answer: a, ai: 'ok' }); }
+    if (QUESTION && aiOn()) { let a = ''; try { a = await ask(text, null, req.body && req.body.history, true, pageOf(req)); } catch (e) { aiError = String(e.message || e).slice(0, 160); } if (a) return res.json({ ok: true, items: [], answer: a, ai: 'ok' }); }
     if (aiOn()) { try { items = await aiParse(ctx.ai, text, file); ai = 'ok'; } catch (e) { ai = 'failed'; aiError = String(e.message || e).slice(0, 160); } }
     // правила — если ИИ нет, ошибся или ничего не нашёл; список агентов из Excel правила читают точнее
     const ruleItems = rules(all, file, d.settings.siteTheme);
@@ -281,7 +281,7 @@ function setup(app, ctx) {
     if (file && !file.text && !items.length) return res.json({ ok: true, items: [], ai, aiError, note: file.kind === 'pdf' || file.kind === 'image' ? 'PDF и фото робот читает только с подключённым ИИ. Скопируйте текст в сообщение или подключите ИИ (OPENAI_API_KEY в Render).' : 'Этот файл робот не читает: пришлите Excel, Word или текст.' });
     // вопрос — отвечаем со всей логикой сайта
     let answer = '';
-    if (aiOn() && (items.some(x => x.kind === 'answer') || (!items.length && text))) { try { answer = await ask(text, file, req.body && req.body.history); } catch (e) { aiError = aiError || String(e.message || e).slice(0, 160); } }
+    if (aiOn() && (items.some(x => x.kind === 'answer') || (!items.length && text))) { try { answer = await ask(text, file, req.body && req.body.history, false, pageOf(req)); } catch (e) { aiError = aiError || String(e.message || e).slice(0, 160); } }
     items = items.filter(x => x.kind !== 'answer');
     items.forEach(x => { if (x.kind === 'cargo') x.data.summary = cargoSummary(x.data); });
     if (answer && !items.length) return res.json({ ok: true, items: [], answer, ai });
@@ -298,13 +298,15 @@ function setup(app, ctx) {
     try { if (ctx.ratesCount) o.ставок = ctx.ratesCount(); } catch {}
     return JSON.stringify(o).slice(0, 4000);
   }
-  async function ask(text, file, history, quick) {
+  // где админ сейчас: страница, вкладка, заголовок — присылает окно робота (только текст, без данных со страницы)
+  function pageOf(req) { return String((req.body || {}).page || '').replace(/[\u0000-\u001f]+/g, ' ').slice(0, 400); }
+  async function ask(text, file, history, quick, page) {
     const content = [{ type: 'input_text', text: (text || 'Разбери файл и коротко расскажи, что в нём важно для логиста.') }];
     if (file && file.text) content.push({ type: 'input_text', text: 'Файл «' + file.name + '»:\n' + file.text.slice(0, 30000) });
     else if (file && file.kind === 'pdf') content.push({ type: 'input_file', filename: file.name, file_data: 'data:application/pdf;base64,' + file.buf.toString('base64') });
     else if (file && file.kind === 'image') content.push({ type: 'input_image', image_url: 'data:' + (file.mime || 'image/jpeg') + ';base64,' + file.buf.toString('base64') });
     let hist = []; try { hist = (typeof history === 'string' ? JSON.parse(history) : history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: [{ type: m.role === 'user' ? 'input_text' : 'output_text', text: String(m.text).slice(0, 3000) }] })); } catch {}
-    const input = [{ role: 'system', content: [{ type: 'input_text', text: require('./assistant').persona('admin', (db().settings || {}).adminName || 'Рома') + ASK_PROMPT + '\n\n' + K().context(text || (file && file.name) || '', { admin: true, brainChars: 9000 }) + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() }] }, ...hist, { role: 'user', content }];
+    const input = [{ role: 'system', content: [{ type: 'input_text', text: require('./assistant').persona('admin', (db().settings || {}).adminName || 'Рома') + ASK_PROMPT + '\n\n' + K().context(text || (file && file.name) || '', { admin: true, brainChars: 9000 }) + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() + (page ? '\n\n=== ГДЕ РОМА СЕЙЧАС НА САЙТЕ ===\n' + page + '\nЭто ты видишь: если спрашивает, где он или что на экране, — отвечай по этим данным.' : '') + '\n\nЕсли Рома просит изменить сам сайт (таблицы, страницы, кнопки, поведение) — НЕ давай инструкций по программированию, SQL, LIMIT, библиотекам. Ответь коротко: это доработка сайта, её делает Claude; предложи записать пожеланием — пусть напишет «Для Claude: …» — или нажать кнопку экспорта чата рядом с крестиком и переслать Claude.' }] }, ...hist, { role: 'user', content }];
     return String(await ctx.ai.run(input, { maxTokens: quick ? 1200 : 2500, timeoutMs: quick ? 30000 : 90000, fast: !!quick })).replace(/\*\*/g, '').trim();
   }
 

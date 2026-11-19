@@ -425,6 +425,9 @@
   /* ======================= СТАВКИ АГЕНТОВ: кто, какую ставку и когда дал; что действует сейчас ======================= */
   var ARM = { air: 'Авиа', road: 'Авто', auto: 'Авто', rail: 'ЖД', sea: 'Море', multimodal: 'Море + ЖД' };
   var ARS = { valid: ['действует', 'green'], expired: ['истекла', 'red'], unknown: ['срок не указан', ''] };
+  // одна таблица на все строки: прокручивается внутри своего блока, страница остаётся на одном экране, шапка таблицы закреплена
+  function fitAr() { $$('#cxAgentRates .cx-ar-sc').forEach(function (w) { if (!w.offsetParent) return; var top = w.getBoundingClientRect().top; w.style.maxHeight = Math.max(240, window.innerHeight - top - 40) + 'px'; var over = document.documentElement.scrollHeight - window.innerHeight; if (over > 0) w.style.maxHeight = Math.max(240, parseFloat(w.style.maxHeight) - over - 2) + 'px'; }); }
+  window.addEventListener('resize', fitAr);
   function loadAgentRates() {
     var box = $('#cxAgentRates'); if (!box) return;
     box.innerHTML = '<p class="cx-load">Загружаю ставки агентов…</p>';
@@ -438,7 +441,7 @@
       live.forEach(function (x) { var k = [x.from, x.to, x.mode, x.container, x.currency].join('|'); if (!best[k] || x.rate < best[k].rate) best[k] = Object.assign({ n: 0 }, x); best[k].n++; });
       var last = all.reduce(function (m, x) { return x.at && x.at > m ? x.at : m; }, '');
       var market = Object.keys(best).map(function (k) { return best[k]; });
-      var mHtml = market.length ? '<table class="cx-ar-t"><thead><tr><th>Направление</th><th>Вид</th><th>Контейнер</th><th>Лучшая ставка</th><th>Агент</th><th>Действует до</th><th>Ставок</th></tr></thead><tbody data-io-page>' + market.map(function (x) { return '<tr><td>' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + '</td><td>' + esc(ARM[x.mode] || x.mode || '—') + '</td><td>' + esc(x.container || '—') + '</td><td><b>' + money(x) + '</b></td><td>' + esc(x.agent) + '</td><td>' + dd(x.validUntil) + '</td><td>' + x.n + '</td></tr>'; }).join('') + '</tbody></table>'
+      var mHtml = market.length ? '<div class="cx-ar-sc"><table class="cx-ar-t"><thead><tr><th>Направление</th><th>Вид</th><th>Контейнер</th><th>Лучшая ставка</th><th>Агент</th><th>Действует до</th><th>Ставок</th></tr></thead><tbody data-no-page>' + market.map(function (x) { return '<tr><td>' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + '</td><td>' + esc(ARM[x.mode] || x.mode || '—') + '</td><td>' + esc(x.container || '—') + '</td><td><b>' + money(x) + '</b></td><td>' + esc(x.agent) + '</td><td>' + dd(x.validUntil) + '</td><td>' + x.n + '</td></tr>'; }).join('') + '</tbody></table></div>'
         : '<p class="cx-ar-empty">Действующих ставок сейчас нет: у всех записей срок истёк или не указан' + (last ? ' (последняя получена ' + dd(last) + ')' : '') + '. Рыночный уровень по ним оценивать нельзя — запросите свежие ставки у агентов.</p>';
       function rows() {
         var q = F.q.toLowerCase();
@@ -447,10 +450,10 @@
       function list() {
         var L = rows(), el = $('[data-arl]', box);
         $('[data-arn]', box).textContent = L.length + ' из ' + all.length;
-        el.innerHTML = L.length ? '<table class="cx-ar-t"><thead><tr><th>Агент</th><th>Направление</th><th>Вид</th><th>Контейнер / ед.</th><th>Ставка</th><th>Транзит</th><th>Действует до</th><th>Получена</th><th>Источник</th></tr></thead><tbody data-io-page>' + L.map(function (x) { var st = ARS[x.state] || ARS.unknown;
-          return '<tr><td><b>' + esc(x.agent) + '</b></td><td>' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + '</td><td>' + esc(ARM[x.mode] || x.mode || '—') + '</td><td>' + esc(x.container || x.basis || '—') + '</td><td><b>' + money(x) + '</b></td><td>' + esc(x.transit || '—') + '</td><td><span class="cx-ar-st ' + st[1] + '">' + (x.validUntil ? dd(x.validUntil) : st[0]) + '</span></td><td>' + dd(x.at) + '</td><td class="cx-ar-src" title="' + esc(x.source) + '">' + esc(x.src === 'rq' ? x.source : 'КП агента') + '</td></tr>'; }).join('') + '</tbody></table>'
+        el.innerHTML = L.length ? '<div class="cx-ar-sc"><table class="cx-ar-t"><thead><tr><th>Агент</th><th>Направление</th><th>Вид</th><th>Контейнер / ед.</th><th>Ставка</th><th>Транзит</th><th>Действует до</th><th>Получена</th><th>Источник</th></tr></thead><tbody data-no-page>' + L.map(function (x) { var st = ARS[x.state] || ARS.unknown;
+          return '<tr><td><b>' + esc(x.agent) + '</b></td><td>' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + '</td><td>' + esc(ARM[x.mode] || x.mode || '—') + '</td><td>' + esc(x.container || x.basis || '—') + '</td><td><b>' + money(x) + '</b></td><td>' + esc(x.transit || '—') + '</td><td><span class="cx-ar-st ' + st[1] + '">' + (x.validUntil ? dd(x.validUntil) : st[0]) + '</span></td><td>' + dd(x.at) + '</td><td class="cx-ar-src" title="' + esc(x.source) + '">' + esc(x.src === 'rq' ? x.source : 'КП агента') + '</td></tr>'; }).join('') + '</tbody></table></div>'
           : '<p class="cx-ar-empty">По этим условиям ставок нет.</p>';
-        if (window.IOMA_PAGER) window.IOMA_PAGER.run();
+        fitAr();
       }
       var modes = Object.keys(all.reduce(function (m, x) { if (x.mode) m[x.mode] = 1; return m; }, {}));
       box.innerHTML = '<div class="cx-subnav cx-ar-sw" role="tablist"><button type="button" data-arv="all" class="on">Все ставки</button><button type="button" data-arv="market">Рынок сейчас</button></div>'
@@ -460,7 +463,7 @@
         + '<select data-f="mode" aria-label="Вид перевозки"><option value="">Все виды</option>' + modes.map(function (m) { return '<option value="' + esc(m) + '">' + esc(ARM[m] || m) + '</option>'; }).join('') + '</select>'
         + '<select data-f="state" aria-label="Срок"><option value="">Любой срок</option><option value="valid">Действуют</option><option value="expired">Истекли</option><option value="unknown">Срок не указан</option></select>'
         + '<select data-f="src" aria-label="Источник"><option value="">Все источники</option><option value="base">КП агентов</option><option value="rq">Ответы на запросы</option></select></div><div data-arl></div></section>';
-      $$('[data-arv]', box).forEach(function (b) { b.addEventListener('click', function () { $$('[data-arv]', box).forEach(function (x) { x.classList.toggle('on', x === b); }); $$('[data-arp]', box).forEach(function (x) { x.hidden = x.dataset.arp !== b.dataset.arv; }); if (window.IOMA_PAGER) window.IOMA_PAGER.run(); }); });
+      $$('[data-arv]', box).forEach(function (b) { b.addEventListener('click', function () { $$('[data-arv]', box).forEach(function (x) { x.classList.toggle('on', x === b); }); $$('[data-arp]', box).forEach(function (x) { x.hidden = x.dataset.arp !== b.dataset.arv; }); fitAr(); }); });
       $$('[data-f]', box).forEach(function (i) { i.addEventListener(i.tagName === 'INPUT' ? 'input' : 'change', function () { F[i.dataset.f] = i.value; list(); }); });
       list();
     }).catch(function (x) { box.innerHTML = '<p class="v3p-err">' + esc(x.message) + '</p>'; });

@@ -276,7 +276,7 @@
    На экране остаётся столько карточек, сколько влезает; остальное — на следующих страницах. */
 (function () {
   'use strict';
-  var SEL = '.news-list, .kb-news, .kb-cross, .kb-times, .kb-docs, .tl-hist, #directoryGrid, #workView tbody, #cabinetView tbody, [data-io-page]';
+  var SEL = '.news-list, .kb-news, .kb-cross, .kb-times, .kb-docs, .tl-hist, #directoryGrid, #workView tbody:not([data-no-page]), #cabinetView tbody:not([data-no-page]), [data-io-page]';
   var busy = false, T = 0;
   function over(v) { return document.documentElement.scrollHeight - innerHeight > 1 || (v && v.scrollHeight - v.clientHeight > 1); }
   function kids(c) { return Array.prototype.filter.call(c.children, function (x) { return !x.classList.contains('io-pager'); }); }

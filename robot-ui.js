@@ -86,6 +86,12 @@
     document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
   }
   // экспорт переписки (только администратору): файл .txt и копия в буфер — удобно переслать Claude
+  // где пользователь сейчас: адрес, раздел, открытая вкладка
+  function where() {
+    var v = document.querySelector('.view-layer.open'), h = v && v.querySelector('h1,h2'), tab = v && v.querySelector('[role=tab].on,[role=tab][aria-selected=true],.chip.on'), sub = v && v.querySelector('[data-arv].on,.cx-subnav button.on');
+    var pg = v && v.querySelector('.io-pager span');
+    return ['Адрес: ' + location.pathname, h ? 'Раздел: ' + h.textContent.trim() : '', tab ? 'Вкладка: ' + tab.textContent.trim() : '', sub ? 'Подраздел: ' + sub.textContent.trim() : '', pg ? 'Список разбит на страницы: ' + pg.textContent.trim() : ''].filter(Boolean).join('; ').slice(0, 400);
+  }
   function exportChat() {
     var L = ['Переписка с роботом-помощником IOMASTAVKA', 'Страница: ' + location.pathname, 'Время: ' + new Date().toLocaleString('ru-RU'), ''];
     $$('.rb-m', log).forEach(function (m) { if (m.querySelector('.rb-typing')) return; var t = (m.innerText || '').trim(); if (!t) return; L.push((m.classList.contains('me') ? 'Я' : 'Робот') + ':'); L.push(t); L.push(''); });
@@ -138,7 +144,7 @@
     if (isAdmin() && !file && /^(для claude|список для claude|очередь для claude|пожелания)[.!?]?$/i.test(text)) { ta.value = ''; grow(); say(esc(text), 'me'); wishes(); return; }
     say(esc(text || '').replace(/\n/g, '<br>') + (file ? '<span class="rb-fchip">' + CLIP + esc(file.name) + '</span>' : ''), 'me');
     var sent = { text: text, file: file };
-    var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6))); fd.append('lang', document.documentElement.lang || 'ru');
+    var fd = new FormData(); fd.append('text', text); if (file) fd.append('file', file); fd.append('history', JSON.stringify(hist.slice(-6))); fd.append('page', where()); fd.append('lang', document.documentElement.lang || 'ru');
     hist.push({ role: 'user', text: text || (file ? 'Файл: ' + file.name : '') });
     ta.value = ''; grow(); var fb = $('.rb-file', panel); fb.hidden = true; fb.innerHTML = ''; file = null;
     var wait = progress(sent.file, isAdmin() && !sent.file);
@@ -159,7 +165,7 @@
   }
   var logistOn = false;
   function logist(sent, wait) {
-    var fd = new FormData(); fd.append('text', sent.text); if (sent.file) fd.append('file', sent.file); fd.append('history', JSON.stringify(hist.slice(-6))); fd.append('lang', document.documentElement.lang || 'ru');
+    var fd = new FormData(); fd.append('text', sent.text); if (sent.file) fd.append('file', sent.file); fd.append('history', JSON.stringify(hist.slice(-6))); fd.append('page', where()); fd.append('lang', document.documentElement.lang || 'ru');
     var cid = ''; try { cid = sessionStorage.getItem('iomaCalc') || ''; } catch (x) {}
     fd.append('calcId', cid);
     api('/api/logist', { method: 'POST', form: fd }).then(function (d) {
