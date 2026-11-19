@@ -170,7 +170,7 @@
     draw();
     root.addEventListener('input', function (e) { if (e.target.closest('.tl-item')) calc(); });
     root.addEventListener('click', function (e) {
-      var ub = e.target.closest('[data-u]'); if (ub) { read(); unit = ub.dataset.u; $$('[data-u]', root).forEach(function (x) { x.classList.toggle('on', x === ub); }); draw(); }
+      var ub = e.target.closest('[data-u]'); if (ub) { read(); var nu = ub.dataset.u, kf = UNIT[unit] / UNIT[nu]; if (nu !== unit && kf) rows = rows.map(function (r) { var o = Object.assign({}, r); ['l', 'w', 'h'].forEach(function (k) { var n = num(o[k]); if (n) o[k] = String(+(n * kf).toFixed(4)); }); return o; }); /* размеры пересчитываются: 120 см → 1200 мм → 1,2 м */ unit = nu; $$('[data-u]', root).forEach(function (x) { x.classList.toggle('on', x === ub); }); draw(); }
       if (e.target.closest('.tl-add')) { read(); rows.push({ l: '', w: '', h: '', q: 1, kg: '' }); draw(); }
       var d = e.target.closest('[data-del]'); if (d) { read(); rows.splice(+d.dataset.del, 1); draw(); }
       if (e.target.closest('.tl-tofit')) { var k = UNIT[unit] * 100; openTool('fitView', function (r) { r._fill && r._fill(rows.filter(function (x) { return num(x.l) && num(x.w) && num(x.h); }).map(function (x) { return { l: Math.round(num(x.l) * k * 10) / 10, w: Math.round(num(x.w) * k * 10) / 10, h: Math.round(num(x.h) * k * 10) / 10, kg: num(x.kg), q: Math.max(1, Math.round(num(x.q))) }; })); }); }

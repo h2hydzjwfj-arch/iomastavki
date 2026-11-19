@@ -25,9 +25,9 @@
   var btn, panel, log, ta, fileIn, file = null, aiOn = null, suppress = false, drag = null;
 
   function pos() { try { var p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p && isFinite(p.x) && isFinite(p.y)) return p; } catch (e) {} return null; }
-  function clamp(x, y) { return { x: Math.max(8, Math.min(window.innerWidth - SIZE - 8, x)), y: Math.max(8, Math.min(window.innerHeight - SIZE - 8, y)) }; }
+  function clamp(x, y) { var z = (btn && btn.offsetWidth) || SIZE; return { x: Math.max(8, Math.min(window.innerWidth - z - 8, x)), y: Math.max(8, Math.min(window.innerHeight - z - 8, y)) }; }
   function setPos(x, y) { var p = clamp(x, y); btn.style.left = p.x + 'px'; btn.style.top = p.y + 'px'; btn.style.right = 'auto'; btn.style.bottom = 'auto'; return p; }
-  function placeDefault() { var p = pos(); if (p) setPos(p.rx != null ? window.innerWidth * p.rx : p.x, p.ry != null ? window.innerHeight * p.ry : p.y); else setPos(window.innerWidth - SIZE - 24, window.innerHeight - SIZE - 24); }
+  function placeDefault() { var p = pos(); if (p) setPos(p.rx != null ? window.innerWidth * p.rx : p.x, p.ry != null ? window.innerHeight * p.ry : p.y); else { var mob = window.innerWidth < 640, sz = mob ? 46 : (btn.offsetWidth || SIZE), m = mob ? 14 : 24; setPos(window.innerWidth - sz - m, window.innerHeight - sz - m); } }
   function save() { var r = btn.getBoundingClientRect(); try { localStorage.setItem(KEY, JSON.stringify({ x: r.left, y: r.top, rx: r.left / window.innerWidth, ry: r.top / window.innerHeight })); } catch (e) {} }
 
   function build() {

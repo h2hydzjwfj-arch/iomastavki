@@ -317,6 +317,7 @@ function renderIndex(p, req) {
     .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${e(title)}">`)
     .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(site + p)}">`);
 }
+app.get('/oformlenie', (req, res) => res.redirect(301, '/tnved')); // старый адрес раздела оформления → ТН ВЭД
 app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex('/', req)); });
 // Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
 const PAGE_PATHS = ['/raschet', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn'];

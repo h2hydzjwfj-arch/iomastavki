@@ -25,7 +25,7 @@ const PROVIDERS = {
 const breakers = {};
 const keyOf = id => { for (const e of PROVIDERS[id].env) if (process.env[e]) return process.env[e]; return ''; };
 // Порядок по умолчанию (ТЗ): сначала бесплатные, работающие из РФ без VPN; затем бесплатные зарубежные; DeepSeek — платный резерв, последним.
-const DEFAULT_ORDER = ['gemini', 'groq', 'deepseek', 'openrouter', 'cloudflare', 'zai', 'mistral', 'cerebras', 'nvidia', 'cohere', 'yandex', 'anthropic', 'openai']; // ТЗ 19.11.2026: Gemini → Groq → DeepSeek → прочие бесплатные; OpenAI — финальный резерв
+const DEFAULT_ORDER = ['gemini', 'groq', 'openai', 'deepseek', 'openrouter', 'cloudflare', 'zai', 'mistral', 'cerebras', 'nvidia', 'cohere', 'yandex', 'anthropic']; // ТЗ 19.11.2026: Gemini → Groq → DeepSeek → прочие бесплатные; OpenAI — финальный резерв
 // Фото и сканы: модели со зрением
 const VISION_ORDER = ['gemini', 'groq', 'openrouter', 'anthropic', 'openai'];
 function order() {
@@ -34,8 +34,9 @@ function order() {
   return all.filter(id => keyOf(id) && !(id === 'yandex' && !process.env.YANDEX_FOLDER_ID) && !(id === 'cloudflare' && !process.env.CLOUDFLARE_ACCOUNT_ID) && id !== 'gigachat');
 }
 // быстрый режим (бот в Telegram): сначала самые быстрые, без «размышлений», короткие таймауты на каждую
-const FAST = ['groq', 'cerebras', 'zai', 'mistral', 'cloudflare', 'gemini', 'openrouter', 'nvidia', 'cohere', 'deepseek', 'openai', 'anthropic', 'yandex'];
+const FAST = ['groq', 'cerebras', 'zai', 'mistral', 'cloudflare', 'gemini', 'openrouter', 'nvidia', 'cohere', 'openai', 'deepseek', 'anthropic', 'yandex'];
 const FAST_MODELS = { groq: ['llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'], cerebras: ['llama-3.3-70b', 'gpt-oss-120b'], mistral: ['mistral-small-latest'], zai: ['glm-4.5-flash', 'glm-4.7-flash'] };
+const PARKED = {}, NO_MONEY = /insufficient[ _]balance|insufficient_quota|billing|payment required|exceeded your current quota|credit balance/i;
 const br = id => breakers[id] || (breakers[id] = RES.breaker({ limit: 3, coolMs: 120000 }));
 
 // ---- перевод входа в форматы разных API
@@ -116,8 +117,9 @@ function make({ openai } = {}) {
     let ids = fast ? order().slice().sort((a, b) => (FAST.indexOf(a) + 1 || 99) - (FAST.indexOf(b) + 1 || 99)) : order();
     if (bin && !hasPdf(input)) { const v = String(process.env.AI_VISION_ORDER || '').split(/[,\s]+/).filter(id => PROVIDERS[id]); const vo = v.length ? v : VISION_ORDER; ids = ids.slice().sort((a, b) => (vo.indexOf(a) + 1 || 99) - (vo.indexOf(b) + 1 || 99)); }
     // сложный многостраничный документ — сразу платному резерву (если ключ вставлен), затем остальным
-    if (opt.complex && ids.includes('deepseek') && !bin) ids = ['deepseek'].concat(ids.filter(x => x !== 'deepseek'));
+    if (opt.complex && ids.includes('deepseek') && !bin && !((PARKED.deepseek || 0) > Date.now()) && !keyOf('gemini') && !keyOf('groq')) ids = ['deepseek'].concat(ids.filter(x => x !== 'deepseek')); // DeepSeek первым — только если нет бесплатных ключей
     for (const id of ids) {
+      if ((PARKED[id] || 0) > Date.now()) { tried.push(PROVIDERS[id].label + ': нет баланса или лимита, пропускаю'); continue; }
       const b = br(id); if (!b.allow()) { tried.push(PROVIDERS[id].label + ': отдыхает после ошибок'); continue; }
       if (bin && !PROVIDERS[id].files && !(PROVIDERS[id].images && !hasPdf(input))) { tried.push(PROVIDERS[id].label + ': не читает ' + (hasPdf(input) ? 'PDF' : 'файлы')); continue; }
       const left = deadline - Date.now(); if (left < 2000) break;
@@ -128,7 +130,7 @@ function make({ openai } = {}) {
         else text = await compat(id, keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, cap), fast, complex: !!opt.complex });
         if (!text) throw new Error('пустой ответ');
         b.success(); run.last = PROVIDERS[id].label; return text;
-      } catch (e) { b.failure({ status: e.status, error: String(e.message || e).slice(0, 200) }); tried.push(PROVIDERS[id].label + ': ' + String(e.message || e).slice(0, 120)); }
+      } catch (e) { if (NO_MONEY.test(String(e.message || e)) || e.status === 402) PARKED[id] = Date.now() + 6 * 3600 * 1000; /* нулевой баланс — сразу к следующему, повтор через 6 часов */ b.failure({ status: e.status, error: String(e.message || e).slice(0, 200) }); tried.push(PROVIDERS[id].label + ': ' + String(e.message || e).slice(0, 120)); }
     }
     throw Object.assign(new Error(tried.length ? 'Ни одна нейросеть не ответила — ' + tried.join('; ') : 'Нет ключей ИИ в Render'), { status: 503 });
   }

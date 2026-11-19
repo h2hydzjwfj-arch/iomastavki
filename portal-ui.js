@@ -301,14 +301,15 @@
       api('/api/account/telegram/claim',{method:'POST',body:{code:k}}).then(function(){try{sessionStorage.removeItem('iomaTg')}catch(e){}toast('Telegram подключён — бот уже написал вам')}).catch(function(x){try{sessionStorage.removeItem('iomaTg')}catch(e){}toast(x.message)})},800);setTimeout(function(){clearInterval(c)},60000)})();
   function goIn(r){try{history.replaceState(null,'',r==='admin'?'/rabota':'/kabinet')}catch(e){}location.reload()} // после входа — сразу на страницу «Работа» или «Мои грузы»
   var rf2=$('#v3regForm');
-  $('#v3regBtn')&&$('#v3regBtn').addEventListener('click',function(){lf.hidden=true;rf2.hidden=false;if(lf.login.value.indexOf('@')>0)rf2.email.value=lf.login.value;rf2.name.focus()});
-  $('#v3regBack')&&$('#v3regBack').addEventListener('click',function(){rf2.hidden=true;lf.hidden=false;if(rf2.email.value)lf.login.value=rf2.email.value;lf.password.focus()});
+  function lvTitle(t){var h=document.querySelector('#loginView h1');if(h)h.textContent=t}
+  $('#v3regBtn')&&$('#v3regBtn').addEventListener('click',function(){lf.hidden=true;rf2.hidden=false;lvTitle('Регистрация');if(lf.login.value.indexOf('@')>0)rf2.email.value=lf.login.value;rf2.name.focus()});
+  $('#v3regBack')&&$('#v3regBack').addEventListener('click',function(){rf2.hidden=true;lf.hidden=false;lvTitle('Вход');if(rf2.email.value)lf.login.value=rf2.email.value;lf.password.focus()});
   rf2&&rf2.addEventListener('submit',function(e){e.preventDefault();var err=$('#v3regErr');err.textContent='';var b=$('button[type=submit]',rf2);b.disabled=true;
     var body={};['name','company','email','phone','password','website'].forEach(function(k){body[k]=rf2[k].value});
     api('/api/register',{method:'POST',body:body}).then(function(d){rf2.dataset.dirty='';if(d.role==='client')goIn('client');else b.disabled=false}).catch(function(x){err.textContent=x.message;b.disabled=false})});
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.v3p-eye');if(!b)return;var i=b.parentNode.querySelector('input');var show=i.type==='password';i.type=show?'text':'password';b.classList.toggle('on',show);b.setAttribute('aria-label',show?'Скрыть пароль':'Показать пароль')});
   // при открытии окна входа — всегда форма входа
-  var _ov=openView;openView=function(id){if(id==='loginView'&&rf2){rf2.hidden=true;lf.hidden=false;var ff3=$('#v3forgotForm');if(ff3)ff3.hidden=true}_ov(id)};window.__v3open=openView;
+  var _ov=openView;openView=function(id){if(id==='loginView'&&rf2){rf2.hidden=true;lf.hidden=false;lvTitle('Вход');var ff3=$('#v3forgotForm');if(ff3)ff3.hidden=true}_ov(id)};window.__v3open=openView;
 
   /* ---------- «Сохранить или выйти?» при закрытии окна с несохранёнными данными ---------- */
   var DK='iomaLeadDraft';

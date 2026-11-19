@@ -94,7 +94,7 @@
 
   /* ---------------- 2. маршрут ---------------- */
   var CHIP2MAP = { auto: 'road', rail: 'rail', sea: 'sea', air: 'air' };
-  function mode() { var c = $('.v3c-chips .chip.on'); return c ? CHIP2MAP[c.dataset.m] || 'rail' : 'rail'; }
+  function mode() { var c = $('.v3c-chips .chip.on'); return c ? CHIP2MAP[c.dataset.m] || 'road' : 'road'; } // по умолчанию — Авто
   // фактор объёмного веса на экране — по выбранному виду транспорта: авиа 167, авто 400, ЖД 500, море 1000 кг/м³
   var FACTOR = { air: 167, auto: 400, rail: 500, sea: 1000 };
   function factorShow() {
@@ -104,7 +104,8 @@
     if (we) we.textContent = v ? (Math.round(v * f * 100) / 100).toLocaleString('ru-RU') + ' kg' : '0 kg';
   }
   // при открытии — фактор для «Авто» (400); дальше меняется по кнопкам транспорта
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', factorShow); else factorShow();
+  function autoDefault() { if (!$('.v3c-chips .chip.on')) { var a = $('.v3c-chips .chip[data-m="auto"]'); if (a) { a.classList.add('on'); a.setAttribute('aria-pressed', 'true'); } } factorShow(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoDefault); else autoDefault();
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.v3c-chips .chip')) setTimeout(factorShow, 0); });
   document.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('.dimensions, #pieces')) setTimeout(factorShow, 0); });
   var vo = document.getElementById('autoVolume'); if (vo && window.MutationObserver) new MutationObserver(function () { var fe = document.getElementById('autoFactor'), c = $('.v3c-chips .chip.on'); if (fe && c && fe.textContent !== (FACTOR[c.dataset.m] || 400) + ' kg/m³') factorShow(); }).observe(vo, { childList: true, characterData: true, subtree: true });
