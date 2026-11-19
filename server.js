@@ -61,7 +61,7 @@ const cloud = require('./cloud').createCloud();
 function bestRate({ from, to, mode, distance, container }) {
   const db = ensureRateDb();
   const m = db.records.map(r => ({ ...r, _score: routeScore(r, from, to, mode, Number.isFinite(distance) ? distance : null) }))
-    .filter(r => (!container || String(r.container || '').includes(container)) && rateRouteMatches(r, from, to, mode) && r.rate != null && Number.isFinite(Number(r.rate)) && Number(r.rate) > 0)
+    .filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && (!container || String(r.container || '').includes(container)) && rateRouteMatches(r, from, to, mode) && r.rate != null && Number.isFinite(Number(r.rate)) && Number(r.rate) > 0)
     .sort((a, b) => b._score - a._score || new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
   return m[0] || null;
 }
@@ -204,9 +204,11 @@ async function extractRatesWithAI({key, text, fileId, filename, note='', file=nu
 function mergeRateRecords(records, sourceLabel='manual') {
   const db=ensureRateDb(); const now=new Date().toISOString();
   const incoming=(records||[]).filter(x=>x&&typeof x==='object').map(x=>({...x, source:x.source||sourceLabel, updatedAt:now}));
+  // новая выгрузка из CRM заменяет прежнюю целиком (иначе старые сводные записи остаются рядом с новыми)
+  if(incoming.length&&incoming.every(x=>x.sourceType==='crm_export')) db.records=db.records.filter(x=>x.sourceType!=='crm_export');
   for(const rec of incoming){
-    const key=[normalizeText(rec.company),normalizeText(rec.from),normalizeText(rec.to),normalizeText(rec.mode),normalizeText(rec.incoterms),String(rec.weightKg||''),String(rec.volumeM3||''),normalizeText(rec.container)].join('|');
-    const idx=db.records.findIndex(old=>[normalizeText(old.company),normalizeText(old.from),normalizeText(old.to),normalizeText(old.mode),normalizeText(old.incoterms),String(old.weightKg||''),String(old.volumeM3||''),normalizeText(old.container)].join('|')===key);
+    const key=[normalizeText(rec.kind),normalizeText(rec.company),normalizeText(rec.from),normalizeText(rec.to),normalizeText(rec.mode),normalizeText(rec.incoterms),String(rec.weightKg||''),String(rec.volumeM3||''),normalizeText(rec.container)].join('|');
+    const idx=db.records.findIndex(old=>[normalizeText(old.kind),normalizeText(old.company),normalizeText(old.from),normalizeText(old.to),normalizeText(old.mode),normalizeText(old.incoterms),String(old.weightKg||''),String(old.volumeM3||''),normalizeText(old.container)].join('|')===key);
     if(idx>=0) db.records[idx]={...db.records[idx],...rec,updatedAt:now}; else db.records.push(rec);
   }
   db.records=db.records.slice(-MAX_RATE_RECORDS); db.updatedAt=now; saveRates(db); return {db, added:incoming.length};
@@ -800,7 +802,7 @@ app.get('/api/agent-rates', portal.admin, (req,res) => {
   const UNIT = { container: '', m3: 'за м³', kg: 'за кг', shipment: 'за отправку' };
   for (const r of (ensureRateDb().records||[])) { const rate = Number(r.rate); if (!(rate > 0)) continue;
     const crm = r.sourceType === 'crm_export' || /^Сводка агентов/.test(String(r.company||''));
-    const notes = String(r.notes||''), pre = notes.split(/:\s*лучшая/)[0], kind = crm ? (/,/.test(pre) && /\d|кг|фур|конт/i.test(pre.split(',').pop()) ? pre.replace(/,[^,]*$/, '') : pre).trim() : '';
+    const notes = String(r.notes||''), pre = notes.split(/:\s*лучшая/)[0], kind = r.kind ? String(r.kind) : crm ? (/,/.test(pre) && /\d|кг|фур|конт/i.test(pre.split(',').pop()) ? pre.replace(/,[^,]*$/, '') : pre).trim() : '';
     const base = { from: String(r.from||''), to: String(r.to||''), mode: String(r.mode||''), container: String(r.container||'') + (r.weightKg ? ' +' + r.weightKg + ' кг' : ''), unit: UNIT[r.basis] != null ? UNIT[r.basis] : String(r.basis||''), kind, currency: String(r.currency||'USD').toUpperCase(),
       transit: r.transitDays ? String(r.transitDays) : '', validUntil: iso(r.validUntil), at: iso(r.updatedAt||r.validFrom), source: String(r.source||'') };
     if (crm) {

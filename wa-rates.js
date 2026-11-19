@@ -29,6 +29,15 @@ const container = col => {
 const cityName = s => { const t = String(s || '').replace(/^🆕\s*/, '').trim(); const m = t.match(/^([^()]+?)\s*\(([^)]+)\)/); return m ? m[1].trim() : t; };
 const fmt = n => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 
+// имя агента в строке выгрузки: поле с «agent / агент / company / компания / forwarder / экспедитор / sender / от кого» или массив агентов
+const AGENT_KEY = /agent|агент|compan|компан|forward|экспедит|sender|отправ|кто|supplier|vendor|перевозчик|carrier/i;
+function agentOf(r) {
+  for (const k of Object.keys(r || {})) { if (!AGENT_KEY.test(k)) continue; const v = r[k];
+    if (typeof v === 'string' && v.trim()) return v.trim().slice(0, 120);
+    if (Array.isArray(v) && v.length) return v.map(x => typeof x === 'string' ? x : (x && (x.name || x.agent || x.company)) || '').filter(Boolean).join(', ').slice(0, 160);
+    if (v && typeof v === 'object' && (v.name || v.company)) return String(v.name || v.company).slice(0, 120); }
+  return '';
+}
 function convert(pack, opt = {}) {
   const rows = Array.isArray(pack && pack.rows) ? pack.rows : [];
   const day = String((pack && pack.exportedAt) || new Date().toISOString()).slice(0, 10);
@@ -50,7 +59,7 @@ function convert(pack, opt = {}) {
     if (!from || !to) continue;
     const key = [from, to, S.mode, cont, weightKg || '', basis, cur, S.note].join('|');
     const g = groups.get(key) || { from, to, mode: S.mode, container: cont, weightKg, basis, currency: cur, note: S.note, col, prices: [] };
-    g.prices.push({ price, offers: Number(r.offers) || 1, agent: String(r.agent || r.company || r.forwarder || r.agentName || '').trim().slice(0, 120) });
+    g.prices.push({ price, offers: Number(r.offers) || 1, agent: agentOf(r) });
     groups.set(key, g);
   }
   const records = [];
@@ -59,12 +68,12 @@ function convert(pack, opt = {}) {
     const offers = g.prices.reduce((s, p) => s + p.offers, 0);
     const list = g.prices.slice().sort((a, b) => a.price - b.price).map(p => fmt(p.price) + (p.offers > 1 ? ' ×' + p.offers : '')).join(', ');
     records.push({
-      company: 'Сводка агентов (CRM)', from: g.from, to: g.to, mode: g.mode, container: g.container || undefined, weightKg: g.weightKg || undefined,
+      company: 'Сводка агентов (CRM)', kind: g.note[0].toUpperCase() + g.note.slice(1), from: g.from, to: g.to, mode: g.mode, container: g.container || undefined, weightKg: g.weightKg || undefined,
       rate: best.price, currency: g.currency, basis: g.basis, validFrom: day, source: src, sourceType: 'crm_export', approximateAfterValidity: true,
       offers, byAgent: g.prices.some(p => p.agent) ? g.prices.map(p => ({ agent: p.agent || 'агент не указан', price: p.price, offers: p.offers })) : undefined, notes: `${g.note[0].toUpperCase() + g.note.slice(1)}${g.col ? ', ' + g.col : ''}: лучшая ${fmt(best.price)} ${g.currency}; все предложения: ${list} ${g.currency}. ${src}.`,
     });
   }
-  return { records, stats: { rows: rows.length, records: records.length, routes: new Set(records.map(r => r.from + '→' + r.to)).size, destinations: new Set(records.map(r => r.to)).size } };
+  return { records, stats: { fields: rows[0] ? Object.keys(rows[0]).slice(0, 30) : [], named: records.filter(r => r.byAgent).length, rows: rows.length, records: records.length, routes: new Set(records.map(r => r.from + '→' + r.to)).size, destinations: new Set(records.map(r => r.to)).size } };
 }
 const looksLikeExport = j => !!(j && Array.isArray(j.rows) && j.rows.length && j.rows[0] && 'section' in j.rows[0] && 'origin' in j.rows[0] && 'column' in j.rows[0]);
 module.exports = { convert, looksLikeExport, cityName, container };
