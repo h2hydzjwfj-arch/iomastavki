@@ -134,7 +134,25 @@ function make({ openai } = {}) {
     }
     throw Object.assign(new Error(tried.length ? 'Ни одна нейросеть не ответила — ' + tried.join('; ') : 'Нет ключей ИИ в Render'), { status: 503 });
   }
-  return { enabled, providers, run, state: () => ({ providers: providers() }) };
+  // самопроверка ключей: крошечный запрос к каждой нейросети с ключом; в ответе только «ок» или причина, без ключей
+  async function probe(ids = ['gemini', 'groq', 'openai', 'deepseek']) {
+    const out = [];
+    for (const id of ids) {
+      const P = PROVIDERS[id]; if (!P) continue;
+      if (id === 'openai' ? !process.env.OPENAI_API_KEY : !keyOf(id)) { out.push({ id, label: P.label, ok: false, info: 'ключ не задан' }); continue; }
+      const t0 = Date.now();
+      try {
+        const input = [{ role: 'user', content: 'Ответь одним словом: ок' }];
+        let text;
+        if (id === 'openai') text = openai ? await openai(input, { maxTokens: 16, timeoutMs: 20000 }) : '';
+        else if (CALL[id]) text = await CALL[id](keyOf(id), input, { maxTokens: 16, ms: 20000 });
+        else text = await compat(id, keyOf(id), input, { maxTokens: 16, ms: 20000 });
+        out.push({ id, label: P.label, ok: !!text, info: text ? 'отвечает, ' + (Date.now() - t0) + ' мс' : 'пустой ответ' });
+      } catch (e) { const m = String(e.message || e).replace(/(key|token)=[^&\s]+/gi, '$1=***').replace(/AIza[\w-]{10,}|gsk_[\w]{10,}|sk-[\w-]{10,}/g, '***').slice(0, 160); if (NO_MONEY.test(m) || e.status === 402) PARKED[id] = Date.now() + 6 * 3600 * 1000; out.push({ id, label: P.label, ok: false, info: (e.status ? 'HTTP ' + e.status + ': ' : '') + m }); }
+    }
+    return out;
+  }
+  return { enabled, providers, run, probe, state: () => ({ providers: providers() }) };
 }
 
 module.exports = { make, PROVIDERS, order, hasBinary, DEFAULT_ORDER, VISION_ORDER };
