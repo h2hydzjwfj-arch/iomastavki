@@ -46,7 +46,7 @@
   /* ---------- личный кабинет: плитки ---------- */
   function tiles() {
     if (role() === 'admin') return [
-      ['work', 'work', 'Работа', 'Заявки, сделки, грузы, клиенты'], ['settings', 'gear', 'Настройки', 'Пароль и оформление сайта'],
+      ['work', 'work', 'Работа', 'Заявки, сделки, грузы, клиенты'], ['settings', 'gear', 'Настройки', 'Пароль и безопасность'],
       ['company', 'company', 'Настройки компании', 'Реквизиты, подпись, контакты'], ['wallet', 'wallet', 'Мои средства', 'Доходы и расходы'],
       ['edit', 'pen', 'Редактировать сайт', 'Тексты и вид страниц'], ['robot', 'bot', 'Робот-помощник', 'Расчёты, правки, ставки'], ['out', 'out', 'Выйти', '']];
     return [
@@ -109,8 +109,10 @@
   function drawSettings(tab) {
     var v = section('settingsView', '<header class="pg-h"><h1></h1></header><div class="io-set"><nav class="io-set-nav"></nav><div class="io-set-body"></div></div>');
     $('h1', v).textContent = T('Настройки');
-    var client = role() === 'client', tabs = (client ? [['acc', 'user', 'Профиль']] : []).concat([['pw', 'lock', 'Безопасность'], ['look', 'palette', 'Внешний вид']]);
-    if (client) tabs.push(['notify', 'bell', 'Уведомления']);
+    var client = role() === 'client';
+    var tabs = client
+      ? [['acc', 'user', 'Профиль'], ['pw', 'lock', 'Безопасность'], ['look', 'palette', 'Внешний вид'], ['notify', 'bell', 'Уведомления']]
+      : [['pw', 'lock', 'Безопасность']];
     tab = tab || v.dataset.tab || tabs[0][0]; if (!tabs.some(function (t) { return t[0] === tab; })) tab = tabs[0][0]; v.dataset.tab = tab;
     $('.io-set-nav', v).innerHTML = tabs.map(function (t) { return '<button type="button" class="' + (t[0] === tab ? 'on' : '') + '" data-set="' + t[0] + '">' + ic(t[1]) + '<span>' + esc(T(t[2])) + '</span></button>'; }).join('');
     var a = me || {}, b = $('.io-set-body', v), h = '';
