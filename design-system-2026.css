@@ -1449,3 +1449,16 @@ html:root body.night:not(.manual-dark):not(.manual-light) .am-i,
 html:root body.night.manual-light .am-i{color:var(--ioma-ink)!important}
 html:root body.night:not(.manual-dark):not(.manual-light) :is(.io-hint,.io-hub-h p,.io-tile small,.am-who small),
 html:root body.night.manual-light :is(.io-hint,.io-hub-h p,.io-tile small,.am-who small){color:#687386!important}
+
+
+/* The shell is viewport-locked for layered pages; on the homepage the content
+   itself becomes the scroll container when a small screen needs extra height. */
+html:root body.night #homeView{
+  height:calc(100svh - var(--hdr,78px))!important;
+  min-height:0!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior-y:contain;
+  scrollbar-gutter:stable;
+}
+html:root body.night #hx.hx{min-height:100%;height:auto!important}
