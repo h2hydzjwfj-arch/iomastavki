@@ -129,7 +129,6 @@
       h = '<form class="io-form" data-f="pw" novalidate><div class="io-grid">'
         + '<label><span>' + T('Текущий пароль') + '</span><input name="current" type="password" autocomplete="current-password"></label>'
         + '<label><span>' + T('Новый пароль — от 8 символов') + '</span><input name="next" type="password" autocomplete="new-password" minlength="8" required></label>'
-        + '<label><span>' + T('Повторите новый пароль') + '</span><input name="repeat" type="password" data-pwk-rep autocomplete="new-password" minlength="8" required></label>'
         + '</div><p class="io-msg" role="status"></p><button type="submit" class="io-save">' + T('Сменить пароль') + '</button></form>';
     } else if (tab === 'look') {
       var dark = document.body.classList.contains('manual-dark');
@@ -158,7 +157,6 @@
     if (f && f.dataset.f === 'pw') {
       f.addEventListener('submit', function (e) {
         e.preventDefault(); var m = $('.io-msg', f); m.className = 'io-msg'; m.textContent = '';
-        if (f.next.value !== f.repeat.value) { m.className = 'io-msg err'; m.textContent = T('Новые пароли не совпадают'); return; }
         api('/api/account/password', { method: 'POST', body: { current: f.current.value, next: f.next.value } }).then(function () { f.reset(); m.className = 'io-msg ok'; m.textContent = T('Пароль изменён'); })
           .catch(function (x) { m.className = 'io-msg err'; m.textContent = x.message; });
       });
