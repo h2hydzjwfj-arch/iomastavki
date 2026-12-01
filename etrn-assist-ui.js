@@ -44,7 +44,7 @@
           var p = c.progress || { done: 0, total: 1 };
           return '<button type="button" class="ea-row" data-open="' + esc(c.id) + '"><span class="ea-n">' + esc(c.number) + '</span><span class="ea-t"><b>' + esc(c.title) + '</b><small>' + esc([c.org, (WE.find(function (w) { return w[0] === (c.answers || {}).we; }) || [0, ''])[1].toLowerCase(), [c.from, c.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ') || 'маршрут не указан') + '</small></span>'
             + '<span class="ea-p"><i><b style="width:' + Math.round(p.done / p.total * 100) + '%"></b></i><small>' + p.done + ' из ' + p.total + '</small></span><span class="ea-nx">' + (c.status === 'done' ? 'Завершено' : esc(c.next || 'Итоговая проверка')) + '</span><span class="ea-d">' + esc(K.d(c.updatedAt)) + '</span></button>';
-        }).join('') + '</div>' : '<div class="ea-empty"><b>' + (filter === 'done' ? 'Завершённых оформлений пока нет' : 'Нет перевозок в работе') + '</b><span>Создайте перевозку и приложите договор, заявку, инвойс или упаковочный лист.</span></div>')
+        }).join('') + '</div>' : '<div class="ea-empty"><b>' + (filter === 'done' ? 'Завершённых оформлений пока нет' : 'Нет перевозок в работе') + '</b><span>Создайте карточку, вставьте входящее сообщение или приложите ПЭ клиента. Именно ПЭ — первый обязательный документ.</span></div>')
         + '</div>';
     }).catch(function (e) { root.innerHTML = '<p class="cx-mut">' + esc(e.message) + '</p>'; });
   }
