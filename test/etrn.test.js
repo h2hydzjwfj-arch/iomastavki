@@ -45,7 +45,7 @@ test('ЭТрН: перевозка → документы → сведения �
   assert.strictEqual(r.current, 'docs');
   // договор ТЭО
   r = (await h.call('POST', '/api/etrn/cases/' + id + '/files', {}, file('Договор ТЭО.txt', 'ДОГОВОР ТРАНСПОРТНОЙ ЭКСПЕДИЦИИ № 15/11-2026 от 10.11.2026\nООО «Клиент Трейд», ИНН 7709876543, именуемое в дальнейшем Клиент, и ООО «Иомаставка», ИНН 7701234567, именуемое Экспедитор.'))).out;
-  assert.strictEqual(r.case.files[0].type, 'teo');
+  assert.strictEqual(r.case.files.at(-1).type, 'teo');
   assert.strictEqual(r.case.facts.client_inn.value, '7709876543');
   assert.strictEqual(r.case.facts.client_inn.source.file, 'Договор ТЭО.txt');
   assert.strictEqual(r.case.facts.teo_contract.value, '№ 15/11-2026 от 10.11.2026');

@@ -469,6 +469,7 @@ function setup(app, opts) {
     if (r.role !== 'client') return res.status(401).json({ ok: false, error: 'Войдите' });
     const db = store.load(); const u = db.users.find(x => x.id === r.uid);
     if (b.name != null) u.name = str(b.name, 80) || u.name;
+    if (b.company != null) u.company = str(b.company, 120);
     if (b.skin != null) u.skin = String(b.skin);
     if (b.birthday != null) {
       const bd = String(b.birthday).trim();

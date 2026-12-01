@@ -118,6 +118,24 @@ async function clientWith(app, admin) {
   return { id: c.out.item.id, pw: c.out.password, sess: signSession({ role: 'client', uid: c.out.item.id }) };
 }
 
+test('профиль клиента: имя, компания, телефон и дата рождения сохраняются', async () => {
+  const { app, admin, portal } = make();
+  const c = await clientWith(app, admin);
+  const saved = await app.call('PATCH', '/api/account', { cookie: c.sess, body: {
+    name: 'Кира Тестова', company: 'ООО Тест', phone: '+7 900 000-00-00', birthday: '2004-08-21'
+  } });
+  assert.strictEqual(saved.code, 200);
+  assert.strictEqual(saved.out.item.name, 'Кира Тестова');
+  assert.strictEqual(saved.out.item.company, 'ООО Тест');
+  assert.strictEqual(saved.out.item.phone, '+7 900 000-00-00');
+  assert.strictEqual(saved.out.item.birthday, '2004-08-21');
+  const refreshed = await app.call('GET', '/api/account', { cookie: c.sess });
+  assert.strictEqual(refreshed.out.company, 'ООО Тест');
+  assert.strictEqual(portal.store.load().users.find(u => u.id === c.id).birthday, '2004-08-21');
+  const invalid = await app.call('PATCH', '/api/account', { cookie: c.sess, body: { birthday: '2004-02-31' } });
+  assert.strictEqual(invalid.code, 400);
+});
+
 test('смена пароля клиента и администратора', async () => {
   const { app, portal, admin } = make();
   const c = await clientWith(app, admin);

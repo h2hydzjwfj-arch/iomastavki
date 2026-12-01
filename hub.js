@@ -46,7 +46,7 @@
   /* ---------- личный кабинет: плитки ---------- */
   function tiles() {
     if (role() === 'admin') return [
-      ['work', 'work', 'Работа', 'Заявки, сделки, грузы, клиенты'], ['settings', 'gear', 'Настройки', 'Пароль и оформление сайта'],
+      ['work', 'work', 'Работа', 'Заявки, сделки, грузы, клиенты'], ['settings', 'gear', 'Настройки', 'Пароль и безопасность'],
       ['company', 'company', 'Настройки компании', 'Реквизиты, подпись, контакты'], ['wallet', 'wallet', 'Мои средства', 'Доходы и расходы'],
       ['edit', 'pen', 'Редактировать сайт', 'Тексты и вид страниц'], ['robot', 'bot', 'Робот-помощник', 'Расчёты, правки, ставки'], ['out', 'out', 'Выйти', '']];
     return [
@@ -55,9 +55,11 @@
       ['settings', 'gear', 'Настройки', 'Аккаунт, пароль, оформление'], ['notify', 'bell', 'Уведомления', 'Telegram и почта'], ['out', 'out', 'Выйти', '']];
   }
   function drawHub() {
-    var v = section('hubView', '<header class="pg-h io-hub-h"><h1></h1><p></p></header><div class="io-bday" hidden></div><div class="io-tiles"></div>');
+    var v = section('hubView', '<header class="pg-h io-hub-h"><div class="io-hub-user"><span class="io-hub-avatar" aria-hidden="true"></span><div><h1></h1><p></p></div></div><button type="button" class="io-hub-edit" data-hub="profile">Редактировать профиль</button></header><div class="io-bday" hidden></div><div class="io-tiles"></div>');
     var r = role(), nm = me ? (r === 'admin' ? (me.name || 'Администратор') : (me.name || '')) : '';
-    $('h1', v).textContent = T('Личный кабинет'); $('.io-hub-h p', v).textContent = r === 'admin' ? (nm && nm !== 'Администратор' ? T('Администратор') + ' · ' + nm : T('Администратор')) : (nm + (me && me.email ? ' · ' + me.email : ''));
+    $('h1', v).textContent = T('Личный кабинет');
+    $('.io-hub-h p', v).textContent = r === 'admin' ? (nm && nm !== 'Администратор' ? T('Администратор') + ' · ' + nm : T('Администратор')) : [me && me.company, me && me.email].filter(Boolean).join(' · ');
+    var avatar = $('.io-hub-avatar', v); if (avatar) avatar.textContent = (String(nm || 'К').trim()[0] || 'К').toUpperCase();
     $('.io-tiles', v).innerHTML = tiles().map(function (t) { return '<button type="button" class="io-tile' + (t[0] === 'out' ? ' io-tile-out' : '') + '" data-hub="' + t[0] + '">' + ic(t[1]) + '<b>' + esc(T(t[2])) + '</b>' + (t[3] ? '<small>' + esc(T(t[3])) + '</small>' : '') + '</button>'; }).join('');
     bday(v);
     return v;
@@ -79,6 +81,7 @@
   }
   function hubPick(k) {
     if (k === 'out') { var lo = document.getElementById('logoutButton'); if (lo) lo.click(); else fetch('/api/logout', { method: 'POST' }).finally(function () { location.href = '/'; }); return; }
+    if (k === 'profile') return openSettings('acc');
     if (k === 'settings') return openSettings();
     if (k === 'ships' || k === 'kp') return go('cabinetView', k === 'kp' ? function () { var t = $('#v3cabTabs [data-ctab=quotes]'); t && t.click(); } : null);
     if (k === 'calc') return go('calculatorView');
@@ -106,7 +109,10 @@
   function drawSettings(tab) {
     var v = section('settingsView', '<header class="pg-h"><h1></h1></header><div class="io-set"><nav class="io-set-nav"></nav><div class="io-set-body"></div></div>');
     $('h1', v).textContent = T('Настройки');
-    var client = role() === 'client', tabs = (client ? [['acc', 'user', 'Аккаунт']] : []).concat([['pw', 'lock', 'Пароль']]); // оформление одно — «Неон»; светлый/тёмный — кнопкой в шапке
+    var client = role() === 'client';
+    var tabs = client
+      ? [['acc', 'user', 'Профиль'], ['pw', 'lock', 'Безопасность'], ['look', 'palette', 'Внешний вид'], ['notify', 'bell', 'Уведомления']]
+      : [['pw', 'lock', 'Безопасность']];
     tab = tab || v.dataset.tab || tabs[0][0]; if (!tabs.some(function (t) { return t[0] === tab; })) tab = tabs[0][0]; v.dataset.tab = tab;
     $('.io-set-nav', v).innerHTML = tabs.map(function (t) { return '<button type="button" class="' + (t[0] === tab ? 'on' : '') + '" data-set="' + t[0] + '">' + ic(t[1]) + '<span>' + esc(T(t[2])) + '</span></button>'; }).join('');
     var a = me || {}, b = $('.io-set-body', v), h = '';
@@ -114,6 +120,7 @@
       h = '<form class="io-form" data-f="acc" novalidate><div class="io-grid">'
         + '<label><span>' + T('Имя и фамилия') + '</span><input name="name" autocomplete="name" value="' + esc(a.name || '') + '"></label>'
         + '<label><span>' + T('Дата рождения') + '</span><input name="birthday" type="date" value="' + esc(a.birthday || '') + '"><em>' + T('Поздравим вас в этот день') + '</em></label>'
+        + '<label><span>' + T('Компания') + '</span><input name="company" autocomplete="organization" maxlength="120" value="' + esc(a.company || '') + '"></label>'
         + '<label><span>' + T('Телефон') + '</span><input name="phone" type="tel" autocomplete="tel" value="' + esc(a.phone || '') + '"></label>'
         + '<label><span>' + T('Почта — логин для входа') + '</span><input name="email" type="email" autocomplete="email" value="' + esc(a.email || '') + '"></label>'
         + '<label class="io-cur" hidden><span>' + T('Текущий пароль — нужен для смены почты') + '</span><input name="currentPassword" type="password" autocomplete="current-password"></label>'
@@ -121,12 +128,18 @@
     } else if (tab === 'pw') {
       h = '<form class="io-form" data-f="pw" novalidate><div class="io-grid">'
         + '<label><span>' + T('Текущий пароль') + '</span><input name="current" type="password" autocomplete="current-password"></label>'
-        + '<label><span>' + T('Новый пароль — от 8 символов') + '</span><input name="next" type="password" autocomplete="new-password"></label>'
+        + '<label><span>' + T('Новый пароль — от 8 символов') + '</span><input name="next" type="password" autocomplete="new-password" minlength="8" required></label>'
         + '</div><p class="io-msg" role="status"></p><button type="submit" class="io-save">' + T('Сменить пароль') + '</button></form>';
-    } else {
-      var cur = curSkin();
-      h = '<p class="io-hint">' + T('Выберите, как будет выглядеть сайт для вас. Видно только вам, на всех ваших устройствах.') + '</p><div class="io-skins">'
-        + SK.map(function (s) { return '<button type="button" class="io-skin' + (s[0] === cur ? ' on' : '') + '" data-skin="' + s[0] + '"><i style="background:linear-gradient(120deg,' + s[3][0] + ',' + s[3][1] + ')"><u style="background:' + s[3][2] + '"></u></i><b>' + esc(T(s[1])) + '</b><small>' + esc(T(s[2])) + '</small></button>'; }).join('') + '</div>';
+    } else if (tab === 'look') {
+      var dark = document.body.classList.contains('manual-dark');
+      h = '<p class="io-hint">' + T('Выберите светлую или тёмную тему. Настройка применяется сразу на этом устройстве.') + '</p>'
+        + '<div class="io-theme-options" role="group" aria-label="Тема сайта">'
+        + '<button type="button" class="io-theme-option' + (!dark ? ' on' : '') + '" data-theme-mode="light" aria-pressed="' + (!dark ? 'true' : 'false') + '"><span class="io-theme-preview io-theme-light"></span><b>Светлая</b><small>Светлые поверхности</small></button>'
+        + '<button type="button" class="io-theme-option' + (dark ? ' on' : '') + '" data-theme-mode="dark" aria-pressed="' + (dark ? 'true' : 'false') + '"><span class="io-theme-preview io-theme-dark"></span><b>Тёмная</b><small>Глубокие синие оттенки</small></button></div>';
+    } else if (tab === 'notify') {
+      h = '<p class="io-hint">' + T('Параметры связи и уведомлений о ваших перевозках.') + '</p>'
+        + '<div class="io-notify-card"><span class="io-notify-icon">' + ic('bell') + '</span><div><b>Уведомления и связь</b><small>' + T('Настройте Telegram и электронную почту в разделе уведомлений.') + '</small></div>'
+        + '<button type="button" class="io-save" data-hub="notify">Открыть настройки</button></div>';
     }
     b.innerHTML = h;
     var f = $('form', b);
@@ -135,7 +148,7 @@
       f.email.addEventListener('input', function () { $('.io-cur', f).hidden = f.email.value.trim().toLowerCase() === orig; });
       f.addEventListener('submit', function (e) {
         e.preventDefault(); var m = $('.io-msg', f); m.className = 'io-msg'; m.textContent = '';
-        var body = { name: f.name.value, phone: f.phone.value, birthday: f.birthday.value };
+        var body = { name: f.name.value, company: f.company.value, phone: f.phone.value, birthday: f.birthday.value };
         if (f.email.value.trim().toLowerCase() !== orig) { body.email = f.email.value; body.currentPassword = f.currentPassword.value; }
         api('/api/account', { method: 'PATCH', body: body }).then(function (d) { me = Object.assign(me || {}, d.item); orig = String(d.item.email || '').toLowerCase(); $('.io-cur', f).hidden = true; f.currentPassword.value = ''; m.className = 'io-msg ok'; m.textContent = T('Сохранено'); })
           .catch(function (x) { m.className = 'io-msg err'; m.textContent = x.message; });
@@ -159,7 +172,14 @@
   function syncSkin() { if (me && me.skin && window.IOMA_SITE && window.IOMA_SITE.skin && me.skin !== curSkin()) window.IOMA_SITE.skin(me.skin); }
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-hub],[data-set],[data-skin],[data-open-view="hubView"],[data-open-view="settingsView"]'); if (!t) return;
+    var t = e.target.closest && e.target.closest('[data-hub],[data-set],[data-skin],[data-theme-mode],[data-open-view="hubView"],[data-open-view="settingsView"]'); if (!t) return;
+    if (t.hasAttribute('data-theme-mode')) {
+      e.preventDefault();
+      var desired = t.getAttribute('data-theme-mode'), current = document.body.classList.contains('manual-dark') ? 'dark' : 'light';
+      if (desired !== current) { var themeButton = document.getElementById('themeToggleButton'); if (themeButton) themeButton.click(); }
+      drawSettings('look');
+      return;
+    }
     if (t.hasAttribute('data-hub')) { e.preventDefault(); hubPick(t.getAttribute('data-hub')); return; }
     if (t.hasAttribute('data-set')) { e.preventDefault(); drawSettings(t.getAttribute('data-set')); return; }
     if (t.hasAttribute('data-skin')) {
