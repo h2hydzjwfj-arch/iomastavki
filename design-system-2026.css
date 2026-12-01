@@ -1329,3 +1329,15 @@ html:root body.night.manual-dark :is(.nbtn:not(.pri),.hx-btn-g,.btn-ghost,.v3p-b
     transition-duration:.01ms!important;
   }
 }
+
+
+/* Final viewport fit: header height is measured by home.js; content may grow naturally. */
+html:root body.night .app-shell{
+  height:auto!important;
+  min-height:calc(100svh - var(--hdr,78px));
+  overflow:visible!important;
+}
+html:root body.night #homeView{
+  height:auto!important;
+  min-height:calc(100svh - var(--hdr,78px));
+}
