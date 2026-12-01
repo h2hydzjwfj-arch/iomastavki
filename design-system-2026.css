@@ -1577,3 +1577,92 @@ html:root body.night.manual-dark #casesBody .cs-c small,
 html:root body.night.manual-dark #casesBody .cs-f{color:var(--ioma-muted)!important}
 html:root body.night.manual-dark #casesBody .cs-frame{background:var(--ioma-surface-soft)!important}
 html:root body.night.manual-dark .cx-ov .cs-m-hero{background:var(--ioma-surface-soft)!important;border-color:var(--ioma-line)!important}
+
+
+/* Remove the legacy neon atmosphere and harmonize legacy CRM / news highlights. */
+html:root.skin-neon,
+html:root.skin-neon body.night:not(.manual-dark){background:var(--ioma-bg)!important}
+html:root.skin-neon body.night .io-bg{display:none!important;animation:none!important}
+html:root.skin-neon body.night :is(.hx-panel,.hs,.v3c-params,.cx-route,.v3c-hero,.v3c-opts,.v3p-form,.io-tile,.io-set-body,.io-pager button){
+  box-shadow:var(--ioma-shadow)!important;
+}
+html:root.skin-neon body.night :is(.calculate,.hx-btn-o,#calculate){box-shadow:none!important}
+html:root body.night:not(.manual-dark) :is(.nw-box,.news-item,.nw-lead,.kb-pulse,.service-main){
+  border:1px solid var(--ioma-line)!important;
+  border-radius:16px!important;
+  background:#FFFFFF!important;
+  background-image:none!important;
+  color:var(--ioma-ink)!important;
+  box-shadow:var(--ioma-shadow)!important;
+}
+html:root body.night:not(.manual-dark) :is(.news-item,.nw-lead,.kb-pulse) :is(h1,h2,h3,h4,p,small,b,strong,span){
+  color:inherit;
+}
+html:root body.night:not(.manual-dark) :is(.news-item,.nw-lead,.kb-pulse) :is(p,small,.muted){
+  color:var(--ioma-muted)!important;
+}
+html:root body.night:not(.manual-dark) .nt-box{
+  border:1px solid rgba(0,203,177,.22)!important;
+  border-radius:16px!important;
+  background:var(--ioma-accent-soft)!important;
+  background-image:none!important;
+  color:#155C54!important;
+}
+html:root body.night:not(.manual-dark) #workView .cx-dh,
+html:root body.night:not(.manual-dark) #crmDeal .cx-dh{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:15px!important;
+  border:1px solid var(--ioma-line)!important;
+  border-radius:15px!important;
+  background:#FFFFFF!important;
+  background-image:none!important;
+  color:var(--ioma-ink)!important;
+  box-shadow:none!important;
+}
+html:root body.night:not(.manual-dark) #workView .cx-dh .cx-dname,
+html:root body.night:not(.manual-dark) #crmDeal .cx-dh .cx-dname{
+  color:var(--ioma-ink)!important;
+  -webkit-text-fill-color:var(--ioma-ink)!important;
+  border-bottom-color:var(--ioma-line-strong)!important;
+}
+html:root body.night:not(.manual-dark) #workView .cx-dh :is(small,.cx-age-l,label,span),
+html:root body.night:not(.manual-dark) #crmDeal .cx-dh :is(small,.cx-age-l,label,span){
+  color:var(--ioma-muted)!important;
+}
+html:root body.night:not(.manual-dark) #workView .cx-dh .crm-src,
+html:root body.night:not(.manual-dark) #crmDeal .cx-dh .crm-src{
+  border:1px solid var(--ioma-line)!important;
+  background:var(--ioma-bg-soft)!important;
+  color:#536173!important;
+}
+html:root body.night:not(.manual-dark) #workView .cv-total,
+html:root body.night:not(.manual-dark) #cxVed .cv-total{
+  border:1px solid rgba(0,203,177,.18)!important;
+  border-radius:13px!important;
+  background:var(--ioma-accent-soft)!important;
+  background-image:none!important;
+  color:#155C54!important;
+  box-shadow:none!important;
+}
+html:root body.night:not(.manual-dark) #workView .cv-total small,
+html:root body.night:not(.manual-dark) #cxVed .cv-total small{color:#47766F!important}
+html:root body.night:not(.manual-dark) .cv-miss{
+  background:#F1F8F6!important;
+  border:1px solid rgba(0,169,145,.22)!important;
+  border-radius:12px!important;
+  color:#155C54!important;
+}
+html:root body.night.manual-dark :is(.nw-box,.news-item,.nw-lead,.kb-pulse,.service-main,#workView .cx-dh,#crmDeal .cx-dh){
+  background:var(--ioma-surface)!important;
+  color:var(--ioma-ink)!important;
+  border-color:var(--ioma-line)!important;
+  background-image:none!important;
+}
+html:root body.night.manual-dark #workView .cv-total,
+html:root body.night.manual-dark #cxVed .cv-total{
+  background:var(--ioma-accent-soft)!important;
+  color:var(--ioma-ink)!important;
+  border-color:var(--ioma-line)!important;
+}
