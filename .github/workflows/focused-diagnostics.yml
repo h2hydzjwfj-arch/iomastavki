@@ -1,5 +1,7 @@
 name: focused diagnostics
 on:
+  push:
+    branches: ['feature/design-account-2026-20261201']
   pull_request:
     paths:
       - 'portal.js'
