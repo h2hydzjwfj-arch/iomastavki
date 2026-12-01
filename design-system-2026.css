@@ -1341,3 +1341,21 @@ html:root body.night #homeView{
   height:auto!important;
   min-height:calc(100svh - var(--hdr,78px));
 }
+
+
+/* Contrast pass: secondary text remains legible on white and cool-grey surfaces. */
+html:root body.night:not(.manual-dark){
+  --ioma-muted:#687386;
+  --ioma-accent-strong:#087F70;
+  --v-mut:#687386;
+  --v-acc:#087F70;
+  --v-accd:#087F70;
+}
+html:root body.night:not(.manual-dark) :is(.v3-nav :is(button,.sg-btn),#hx .hx-pick3 button){color:#687386!important}
+html:root body.night:not(.manual-dark) :is(input,textarea,select)::placeholder{
+  color:#687386!important;
+  -webkit-text-fill-color:#687386!important;
+  opacity:1!important;
+}
+html:root body.night:not(.manual-dark) .io-tile small{color:#687386!important}
+html:root body.night:not(.manual-dark) #hx .hx-drop small{color:#586578!important}
