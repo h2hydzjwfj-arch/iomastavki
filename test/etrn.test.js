@@ -33,10 +33,18 @@ test('ЭТрН: гость не видит перевозки', async () => {
 test('ЭТрН: перевозка → документы → сведения с источником → решения с основанием → шаги по одному', async () => {
   const h = harness();
   const c = (await h.call('POST', '/api/etrn/cases', { title: 'Мешки Иу — Москва', from: 'Забайкальск', to: 'Москва', mode: 'auto', org: 'ООО «Иомаставка»', we: 'forwarder' })).out;
-  assert.strictEqual(c.current, 'docs');
+  assert.strictEqual(c.current, 'client_epe');
   const id = c.case.id;
+  // До получения и проверки ПЭ нельзя перейти к следующему этапу.
+  let blockedEpe = await h.call('POST', '/api/etrn/cases/' + id + '/steps/client_epe', { action: 'done' });
+  assert.strictEqual(blockedEpe.code, 409);
+  let epe = (await h.call('POST', '/api/etrn/cases/' + id + '/files', {}, file('Поручение экспедитору.txt', 'ПОРУЧЕНИЕ ЭКСПЕДИТОРУ\nКлиент поручает ООО «Иомаставка» организовать перевозку.'))).out;
+  assert.strictEqual(epe.case.files[0].type, 'epe');
+  await h.call('PATCH', '/api/etrn/cases/' + id + '/files/' + epe.case.files[0].id, { checked: true });
+  let r = (await h.call('POST', '/api/etrn/cases/' + id + '/steps/client_epe', { action: 'done' })).out;
+  assert.strictEqual(r.current, 'docs');
   // договор ТЭО
-  let r = (await h.call('POST', '/api/etrn/cases/' + id + '/files', {}, file('Договор ТЭО.txt', 'ДОГОВОР ТРАНСПОРТНОЙ ЭКСПЕДИЦИИ № 15/11-2026 от 10.11.2026\nООО «Клиент Трейд», ИНН 7709876543, именуемое в дальнейшем Клиент, и ООО «Иомаставка», ИНН 7701234567, именуемое Экспедитор.'))).out;
+  r = (await h.call('POST', '/api/etrn/cases/' + id + '/files', {}, file('Договор ТЭО.txt', 'ДОГОВОР ТРАНСПОРТНОЙ ЭКСПЕДИЦИИ № 15/11-2026 от 10.11.2026\nООО «Клиент Трейд», ИНН 7709876543, именуемое в дальнейшем Клиент, и ООО «Иомаставка», ИНН 7701234567, именуемое Экспедитор.'))).out;
   assert.strictEqual(r.case.files[0].type, 'teo');
   assert.strictEqual(r.case.facts.client_inn.value, '7709876543');
   assert.strictEqual(r.case.facts.client_inn.source.file, 'Договор ТЭО.txt');
