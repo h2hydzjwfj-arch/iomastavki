@@ -201,6 +201,6 @@ html:root body.night .io-notify-icon svg{width:20px;height:20px;stroke:currentCo
 }
 @media(prefers-reduced-motion:reduce){
  html:root body.night *,html:root body.night *::before,html:root body.night *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
-}\n/* Override legacy neon shadow on the calculator action; buttons stay flat and readable. */
+}/* Override legacy neon shadow on the calculator action; buttons stay flat and readable. */
 html.skin-neon body #calculate{box-shadow:none!important;background:var(--c-clayd)!important;color:#fff!important}
 html.skin-neon body :is(.hx-btn-o,.calculate,.io-save,.am-go){box-shadow:none!important}
