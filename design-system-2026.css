@@ -1,0 +1,204 @@
+/* IOMASTAVKA / 2026 — midnight-blue, cool glass, consistent components */
+:root{
+ --ioma-bg:#0B1228;--ioma-bg2:#111C39;--ioma-panel:#162342;--ioma-line:rgba(194,207,242,.14);
+ --ioma-text:#F4F6FD;--ioma-muted:#AAB5D0;--ioma-accent:#91A8F5;--ioma-accent2:#7089DE;
+ --ioma-radius:16px;--ioma-radius-lg:22px;--ioma-shadow:none;--ioma-ease:cubic-bezier(.22,1,.36,1)
+}
+html:root body.night{
+ --c-mid:#0B1228;--c-mid2:#111C39;--c-mid3:#1B2A4D;--c-deep:#070D1E;
+ --c-clay:#91A8F5;--c-clayd:#7089DE;--c-claydd:#596FBF;--c-clayl:#C7D3FF;--c-sand:#E8EDFF;
+ --c-paper:#F4F6FB;--c-warm:#F4F6FD;--c-mutd:#AAB5D0;--c-line:var(--ioma-line);
+ --v-acc:#91A8F5;--v-accd:#7089DE;--v-mint:rgba(145,168,245,.12);--v-amber:#91A8F5;--v-amberd:#7089DE;
+ --v-shadow:none;--v-shadow-h:none;--n-btn:#7089DE;--n-btn-fg:#fff;--n-btn-h:#596FBF
+}
+html:root body.night.manual-dark{
+ --v-bg:#0B1228;--v-ink:#F4F6FD;--v-mut:#AAB5D0;--v-card:#111C39;--v-bd:var(--ioma-line);--v-field:#111D3B;
+ --v-acc:#91A8F5;--v-accd:#7089DE;--v-mint:rgba(145,168,245,.12);--v-shadow:none;--v-shadow-h:none;
+ color-scheme:dark
+}
+html:root body.night.manual-light{
+ --v-bg:#F3F5FA;--v-ink:#16213B;--v-mut:#68738B;--v-card:#fff;--v-bd:rgba(24,43,82,.10);--v-field:#F5F7FC;
+ --v-acc:#647FD0;--v-accd:#4F69B8;--v-mint:#EAF0FF;--v-shadow:none;--v-shadow-h:none;
+ --c-mid:#16213B;--c-mid2:#1E2D4F;--c-mid3:#2B3C62;--c-deep:#101A31;
+ --c-clay:#647FD0;--c-clayd:#4F69B8;--c-claydd:#3F5699;--c-clayl:#B9C8F8;--c-warm:#F7F9FF;--c-mutd:#6D7891;
+ --n-btn:#647FD0;--n-btn-fg:#fff;--n-btn-h:#4F69B8;color-scheme:light
+}
+html.skin-neon,html.skin-neon body{background-color:var(--v-bg)!important}
+html.skin-neon body.night{--io-acc:#718BE1!important}
+html:root body.night,html:root body.night button,html:root body.night input,html:root body.night select,html:root body.night textarea{
+ font-family:'Inter Tight','Onest',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif!important;-webkit-font-smoothing:antialiased
+}
+html:root body.night{letter-spacing:-.012em}
+html:root body.night :is(button,input,select,textarea){border-radius:11px}
+html:root body.night :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--c-clay)!important;outline-offset:2px}
+html:root body.night ::selection{background:rgba(145,168,245,.32);color:inherit}
+
+/* Header and primary navigation */
+html:root body.night .topbar{
+ min-height:68px;background:rgba(11,18,40,.88)!important;border-bottom:1px solid var(--c-line)!important;
+ -webkit-backdrop-filter:blur(22px) saturate(1.25);backdrop-filter:blur(22px) saturate(1.25);box-shadow:none!important
+}
+html:root body.night .brand,html:root body.night .brand span{
+ color:var(--c-warm)!important;-webkit-text-fill-color:var(--c-warm)!important;font-weight:500!important;
+ letter-spacing:-.045em!important;text-shadow:none!important
+}
+html:root body.night .brand{font-size:23px!important}
+html:root body.night .brand::before{background:linear-gradient(145deg,#D8E2FF,#718BE1)!important;box-shadow:none!important}
+html:root body.night .v3-nav{
+ padding:5px!important;border-radius:999px!important;border:1px solid var(--c-line)!important;
+ background:rgba(255,255,255,.055)!important;box-shadow:none!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)
+}
+html:root body.night .v3-nav button,html:root body.night .v3-nav .sg-btn{
+ border-radius:999px!important;font-weight:450!important;color:rgba(244,246,253,.76)!important
+}
+html:root body.night .v3-nav button:hover,html:root body.night .v3-nav button.on{color:#fff!important}
+html:root body.night .v3-pill{background:rgba(145,168,245,.20)!important;border:1px solid rgba(184,199,255,.24);border-radius:999px!important;box-shadow:none!important}
+html:root body.night .v3-theme,html:root body.night .v3-acc{
+ border:1px solid var(--c-line)!important;border-radius:999px!important;background:rgba(255,255,255,.055)!important;
+ color:var(--c-warm)!important;box-shadow:none!important
+}
+html:root body.night .v3-theme:hover,html:root body.night .v3-acc:hover{background:rgba(255,255,255,.10)!important;border-color:rgba(199,211,255,.32)!important}
+html:root body.night .v3-loginbtn{border:0!important;border-radius:13px!important;background:#F3F5FC!important;color:#111A31!important;box-shadow:none!important;font-weight:600!important;padding:0 18px!important;min-height:42px}
+html:root body.night .v3-loginbtn:hover{background:#DDE4F9!important}
+html:root body.night.manual-light .topbar{background:rgba(248,250,255,.88)!important;border-bottom-color:rgba(24,43,82,.09)!important}
+html:root body.night.manual-light .brand,html:root body.night.manual-light .brand span{-webkit-text-fill-color:#17223E!important;color:#17223E!important}
+html:root body.night.manual-light .v3-nav{background:rgba(23,40,74,.045)!important;border-color:rgba(24,43,82,.10)!important}
+html:root body.night.manual-light .v3-nav button,html:root body.night.manual-light .v3-nav .sg-btn{color:#596681!important}
+html:root body.night.manual-light .v3-nav button.on{color:#17223E!important}
+html:root body.night.manual-light .v3-pill{background:rgba(100,127,208,.13)!important;border-color:rgba(100,127,208,.18)}
+html:root body.night.manual-light .v3-theme,html:root body.night.manual-light .v3-acc{background:rgba(23,40,74,.045)!important;color:#17223E!important;border-color:rgba(24,43,82,.10)!important}
+html:root body.night.manual-light .v3-loginbtn{background:#17223E!important;color:#fff!important}
+
+/* Unified surfaces, controls and spacing */
+html:root body.night :is(.k,.card,.v3-card,.v3c-card,.v3p-card,.v3p-form,.cx-form,.cx-route,.customs-shell,.service-card,.calculator-card,.directory-panel,.assistant-shell,.v3c-hero,.v3c-params,.v3c-opts,.v3c-morecard,.v3c-mapbox,.hx-panel,.hs,.io-tile,.io-set-nav,.io-set-body,.am-menu,.sg-menu,.lx-menu){
+ border-radius:var(--ioma-radius)!important;box-shadow:none!important
+}
+html:root body.night :is(.k,.v3p-form,.v3p-card,.cx-form,.cx-route,.customs-shell,.service-card,.calculator-card,.directory-panel,.assistant-shell,.v3c-hero,.v3c-params,.v3c-opts,.v3c-morecard,.v3c-mapbox,.hx-panel,.hs,.io-tile,.io-set-nav,.io-set-body){
+ border:1px solid var(--v-bd)!important
+}
+html:root body.night.manual-dark :is(.k,.card,.v3-card,.v3c-card,.v3p-card,.v3p-form,.cx-form,.cx-route,.customs-shell,.service-card,.calculator-card,.directory-panel,.assistant-shell,.v3c-hero,.v3c-params,.v3c-opts,.v3c-morecard,.v3c-mapbox,.hx-panel,.hs,.io-tile,.io-set-nav,.io-set-body){
+ background:rgba(22,35,66,.82)!important;color:var(--v-ink)!important
+}
+html:root body.night.manual-light :is(.k,.card,.v3-card,.v3c-card,.v3p-card,.v3p-form,.cx-form,.cx-route,.customs-shell,.service-card,.calculator-card,.directory-panel,.assistant-shell,.v3c-hero,.v3c-params,.v3c-opts,.v3c-morecard,.v3c-mapbox,.hx-panel,.hs,.io-tile,.io-set-nav,.io-set-body){
+ background:rgba(255,255,255,.94)!important;color:var(--v-ink)!important
+}
+html:root body.night :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,.fake-select){
+ min-height:42px;border:1px solid var(--v-bd)!important;border-radius:12px!important;background:var(--v-field)!important;color:var(--v-ink)!important;box-shadow:none!important
+}
+html:root body.night :is(input,select,textarea):focus{border-color:var(--c-clay)!important;box-shadow:0 0 0 3px rgba(145,168,245,.15)!important}
+html:root body.night :is(.calculate,.assistant-save,.v3-grid .go,.io-save,.am-go,.nbtn-w,.hx-btn-o,.v3p-btn,.btn-primary){
+ min-height:42px;border-radius:13px!important;box-shadow:none!important;font-weight:550!important;
+ transition:background-color .2s var(--ioma-ease),border-color .2s var(--ioma-ease),transform .2s var(--ioma-ease)!important;
+ background:var(--c-clayd)!important;color:#fff!important;border:1px solid transparent!important
+}
+html:root body.night :is(.calculate,.assistant-save,.v3-grid .go,.io-save,.am-go,.nbtn-w,.hx-btn-o,.v3p-btn,.btn-primary):hover{
+ background:var(--c-claydd)!important;transform:translateY(-1px);box-shadow:none!important
+}
+html:root body.night :is(.nbtn-b,.hx-btn-l){background:rgba(255,255,255,.08)!important;border:1px solid var(--c-line)!important;color:var(--c-warm)!important}
+html:root body.night.manual-light :is(.nbtn-b,.hx-btn-l){background:#fff!important;color:#1B2947!important;border-color:rgba(24,43,82,.12)!important}
+html:root body.night :is(.chip,.cx-chip,.v3-chip,.mode-chip,.tl-chip,.ea-chip,.kp-chip,.unit-choice,.v3-pill){border-radius:999px!important;box-shadow:none!important}
+html:root body.night :is(.chip.on,.cx-chip.on,.v3-chip.on,.mode-chip.on,.tl-chip.on,.ea-chip.on,.kp-chip.on,.unit-choice.active){
+ background:rgba(145,168,245,.13)!important;color:var(--v-acc)!important;border-color:rgba(145,168,245,.30)!important;box-shadow:none!important
+}
+html:root body.night .view-layer{padding:clamp(16px,3vw,32px)!important}
+html:root body.night .pg-shell,html:root body.night .v3p-wide,html:root body.night .v3p-narrow,html:root body.night .cx-wide{border-radius:var(--ioma-radius-lg)!important}
+html:root body.night .view-close,html:root body.night .close-button{width:38px;height:38px;border-radius:12px!important;box-shadow:none!important}
+
+/* Homepage — original midnight atmosphere and subtle vertical folds */
+html:root body.night .hx{
+ --hx-ink:#F3F6FF;--hx-mut:rgba(235,240,255,.68);--hx-line:rgba(223,230,255,.16);
+ --hx-soft:rgba(230,236,255,.06);--hx-soft2:rgba(230,236,255,.10);--hx-say:rgba(243,246,255,.84);
+ --hx-chip:#C7D3FF;--hx-pop:#111C39;
+ --hx-bgimg:radial-gradient(560px 420px at 84% 26%,rgba(143,164,235,.18),transparent 66%),repeating-linear-gradient(90deg,rgba(183,197,244,.055) 0 2px,rgba(7,13,30,.025) 2px 7px,transparent 7px 52px),linear-gradient(125deg,#25345F 0%,#172546 38%,#0D1732 72%,#090F23 100%);
+ background:var(--hx-bgimg)!important
+}
+html:root body.night .hx-glow{width:480px;height:480px;right:-120px;top:-180px;bottom:auto;background:radial-gradient(circle,rgba(165,184,255,.22),transparent 68%);filter:blur(18px)}
+html:root body.night .hx-badge{letter-spacing:.02em;text-transform:none;border-radius:999px;background:rgba(255,255,255,.055)}
+html:root body.night .hx-btn{border-radius:14px!important;font-weight:550}
+html:root body.night .hx-btn-o{background:#F4F6FC!important;color:#111A31!important}
+html:root body.night .hx-btn-o span{background:#172342!important;color:#fff!important}
+html:root body.night .hx-btn-g{background:rgba(255,255,255,.08)!important;border:1px solid var(--hx-line)!important}
+
+/* Account menu and complete client workspace */
+html:root body.night .am-menu{width:304px;padding:10px;background:var(--v-card)!important;border:1px solid var(--v-bd)!important;border-radius:18px!important;box-shadow:0 18px 48px rgba(4,10,28,.18)!important}
+html:root body.night .am-h{padding:12px 10px 14px;border-bottom:1px solid var(--v-bd)}
+html:root body.night .am-ava{width:42px;height:42px;border-radius:14px!important;background:var(--c-clayd)!important;box-shadow:none!important}
+html:root body.night .am-i{min-height:42px;border-radius:11px!important}
+html:root body.night .am-i:hover,html:root body.night .am-i:focus-visible{background:rgba(145,168,245,.13)!important}
+html:root body.night .am-sep{background:var(--v-bd)}
+html:root body.night .io-pg-in{max-width:1040px;padding:clamp(12px,2vw,24px) 0!important}
+html:root body.night .io-hub-h{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 22px;padding:0 0 18px;border-bottom:1px solid var(--v-bd)}
+html:root body.night .io-hub-user{display:flex;align-items:center;gap:16px;min-width:0}
+html:root body.night .io-hub-avatar{flex:none;width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:rgba(145,168,245,.13);border:1px solid rgba(145,168,245,.22);color:var(--v-acc);font-size:22px;font-weight:600}
+html:root body.night .io-hub-h h1{margin:0 0 4px;font-size:clamp(26px,3vw,34px);font-weight:520;letter-spacing:-.045em}
+html:root body.night .io-hub-h p{margin:0;color:var(--v-mut);font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+html:root body.night .io-hub-edit{flex:none;min-height:40px;padding:0 15px;border:1px solid var(--v-bd)!important;background:transparent!important;color:var(--v-ink)!important;border-radius:12px!important;font:inherit;font-size:13px;cursor:pointer}
+html:root body.night .io-hub-edit:hover{background:rgba(145,168,245,.13)!important}
+html:root body.night .io-tiles{gap:12px!important}
+html:root body.night .io-tile{min-height:132px;padding:20px!important;border-radius:16px!important;background:var(--v-card)!important;border:1px solid var(--v-bd)!important;color:var(--v-ink)!important;transition:transform .2s var(--ioma-ease),border-color .2s var(--ioma-ease)!important}
+html:root body.night .io-tile:hover{transform:translateY(-2px);border-color:rgba(145,168,245,.42)!important;box-shadow:none!important}
+html:root body.night .io-tile svg{color:var(--v-acc);stroke:var(--v-acc);margin-bottom:8px}
+html:root body.night .io-tile small{color:var(--v-mut);opacity:1}
+html:root body.night .io-bday{padding:18px 20px;border:1px solid rgba(145,168,245,.32)!important;border-radius:16px!important;background:linear-gradient(110deg,rgba(145,168,245,.14),rgba(255,255,255,.035))!important;color:var(--v-ink)}
+html:root body.night .io-bday span{color:var(--v-mut)}
+html:root body.night .io-set{grid-template-columns:200px minmax(0,1fr);gap:14px}
+html:root body.night .io-set-nav{padding:7px;border-radius:16px!important;background:var(--v-card)!important;border-color:var(--v-bd)!important}
+html:root body.night .io-set-nav button{height:42px;padding:0 12px;border-radius:11px!important;border-color:transparent!important;color:var(--v-mut);font:inherit;font-size:13px}
+html:root body.night .io-set-nav button.on{background:rgba(145,168,245,.13)!important;color:var(--v-acc)!important;border-color:rgba(145,168,245,.18)!important}
+html:root body.night .io-set-body{min-width:0;padding:22px!important;border-radius:16px!important;background:var(--v-card)!important;border-color:var(--v-bd)!important}
+html:root body.night .io-grid{gap:16px}
+html:root body.night .io-grid label{gap:7px;font-size:12.5px;color:var(--v-mut)}
+html:root body.night .io-grid label span{opacity:1}
+html:root body.night .io-grid label em{color:var(--v-mut);opacity:.82}
+html:root body.night .io-grid input{width:100%;min-width:0;height:44px!important;padding:0 13px!important;border-radius:11px!important;background:var(--v-field)!important;color:var(--v-ink)!important;border:1px solid var(--v-bd)!important}
+html:root body.night .io-msg{margin:12px 0 8px;min-height:18px}
+html:root body.night .io-save{min-height:42px;padding:0 18px!important;border-radius:12px!important}
+html:root body.night .io-hint{color:var(--v-mut);opacity:1;line-height:1.5}
+html:root body.night .io-theme-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:560px}
+html:root body.night .io-theme-option{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:12px;border:1px solid var(--v-bd)!important;background:transparent!important;color:var(--v-ink)!important;border-radius:14px!important;text-align:left;cursor:pointer}
+html:root body.night .io-theme-option.on{border-color:var(--v-acc)!important;background:rgba(145,168,245,.13)!important}
+html:root body.night .io-theme-preview{width:100%;height:72px;border-radius:10px;border:1px solid var(--v-bd);display:block}
+html:root body.night .io-theme-light{background:linear-gradient(135deg,#F8FAFF 0 55%,#E8EEFC 55% 100%)}
+html:root body.night .io-theme-dark{background:linear-gradient(135deg,#111C39 0 55%,#26375E 55% 100%)}
+html:root body.night .io-theme-option b{font-size:14px;font-weight:600}
+html:root body.night .io-theme-option small{color:var(--v-mut);font-size:12px}
+html:root body.night .io-notify-card{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--v-bd);border-radius:14px}
+html:root body.night .io-notify-card>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+html:root body.night .io-notify-card small{color:var(--v-mut);line-height:1.4}
+html:root body.night .io-notify-icon{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:12px;background:rgba(145,168,245,.13);color:var(--v-acc)}
+html:root body.night .io-notify-icon svg{width:20px;height:20px;stroke:currentColor;fill:none}
+@media(max-width:900px){
+ html:root body.night .io-set{grid-template-columns:1fr}
+ html:root body.night .io-set-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+}
+@media(max-width:700px){
+ html:root body.night .topbar{min-height:60px;padding-inline:12px}
+ html:root body.night .io-pg-in{padding:14px 0!important}
+ html:root body.night .io-hub-h{align-items:flex-start;flex-direction:column;gap:12px;margin-bottom:16px;padding-bottom:16px}
+ html:root body.night .io-hub-user{gap:12px}
+ html:root body.night .io-hub-avatar{width:46px;height:46px;border-radius:15px}
+ html:root body.night .io-hub-edit{align-self:flex-start}
+ html:root body.night .io-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ html:root body.night .io-tile{min-height:116px;padding:14px!important}
+ html:root body.night .io-tile b{font-size:14px}
+ html:root body.night .io-tile small{font-size:11.5px}
+ html:root body.night .io-set-body{padding:16px!important}
+ html:root body.night .io-grid{grid-template-columns:1fr!important}
+ html:root body.night .io-theme-options{gap:8px}
+ html:root body.night .io-theme-preview{height:58px}
+ html:root body.night .io-notify-card{align-items:flex-start;flex-wrap:wrap}
+ html:root body.night .io-notify-card .io-save{width:100%}
+ html:root body.night .hx-in{grid-template-columns:1fr!important;grid-template-rows:auto auto!important;align-content:center;height:auto;min-height:100%;padding-top:28px;padding-bottom:28px;gap:24px}
+ html:root body.night .hx{height:auto!important;min-height:calc(100svh - var(--hdr,60px))!important;overflow:visible!important}
+ html:root body.night .hx-l{gap:clamp(12px,2.5vh,20px)}
+ html:root body.night .hx-r{width:100%}
+ html:root body.night .hx-panel{max-width:none}
+ html:root body.night .hx-h1{font-size:clamp(38px,11vw,60px)!important;line-height:1.02!important}
+}
+@media(max-width:420px){
+ html:root body.night .io-tiles{grid-template-columns:1fr!important}
+ html:root body.night .io-tile{min-height:98px}
+}
+@media(prefers-reduced-motion:reduce){
+ html:root body.night *,html:root body.night *::before,html:root body.night *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
