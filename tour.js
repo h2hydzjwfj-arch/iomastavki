@@ -3,11 +3,11 @@
 (function () {
   'use strict';
   var $ = function (s, r) { return (r || document).querySelector(s); };
-  function lang() { try { return localStorage.getItem('iomastavka_lang') || 'ru'; } catch (e) { return 'ru'; } }
+  function lang() { return window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru'; }
   var LI = { ru: 0, en: 1, zh: 2, tr: 3 };
   function T(a) { return a[LI[lang()]] || a[0]; }
-  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function get(k) { return window.safeGetStorage?window.safeGetStorage(k,null):null; }
+  function set(k, v) { if(window.safeSetStorage)window.safeSetStorage(k,v); }
 
   var GUEST = [
     { t: ['Добро пожаловать в iomastavka', 'Welcome to iomastavka', '欢迎来到 iomastavka', 'iomastavka’ya hoş geldiniz'],

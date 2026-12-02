@@ -10,7 +10,7 @@
   function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0; }
   function fmt(n, d) { return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: d == null ? 2 : d, minimumFractionDigits: 0 }).format(n); }
   function rub(n) { return new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' ₽'; }
-  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('ioma_tl_' + k) || 'null'); localStorage.setItem('ioma_tl_' + k, JSON.stringify(v)); } catch (e) { return null; } }
+  function store(k, v) { try { if (v === undefined) return JSON.parse((window.safeGetStorage?window.safeGetStorage('ioma_tl_' + k,'null'):'null') || 'null'); if(window.safeSetStorage)window.safeSetStorage('ioma_tl_' + k,JSON.stringify(v)); } catch (e) { return null; } }
   function api(url, body) {
     return fetch(url, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Сервер ответил не так, как ожидалось (' + r.status + ')' }; }); })

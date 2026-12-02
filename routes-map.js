@@ -70,7 +70,7 @@
   var UI = { km: ['км', 'km', '公里'], via: ['погранпереход', 'border crossing', '口岸'], calc: ['Рассчитать', 'Get a rate', '计算运费'], direct: ['прямой рейс', 'direct flight', '直飞'], toMsk: ['до Москвы', 'to Moscow', '至莫斯科'], seaThen: ['морем до Владивостока, дальше ЖД', 'by sea to Vladivostok, then rail', '海运至符拉迪沃斯托克，再铁路'],
     china: ['по Китаю', 'in China', '中国境内'], ru: ['по России', 'in Russia', '俄罗斯境内'], transit: ['транзит', 'transit', '过境'], seaLeg: ['морем', 'by sea', '海运'], railLeg: ['по ЖД', 'by rail', '铁路'], air: ['перелёт', 'flight', '航程'] };
   var LI = { ru: 0, en: 1, zh: 2 };
-  function lang() { var l; try { l = localStorage.getItem('iomastavka_lang'); } catch (e) {} return ['ru', 'en', 'zh', 'de', 'fr', 'tr'].indexOf(l) >= 0 ? l : 'ru'; }
+  function lang() { var l; l=window.safeGetStorage?window.safeGetStorage('iomastavka_lang',''):'' return ['ru', 'en', 'zh', 'de', 'fr', 'tr'].indexOf(l) >= 0 ? l : 'ru'; }
   function li(l) { return LI.hasOwnProperty(l) ? LI[l] : 0; } // нет своих текстов на языке — русский, его переводит общий словарь
   function pa(arr, l) { l = l || lang(); if (LI.hasOwnProperty(l)) return arr[LI[l]] || arr[0]; return window.IOMA_T ? window.IOMA_T(arr[0], l) : arr[0]; } // сразу на нужном языке, без мигания русского
   // названия городов на немецком, французском и турецком там, где они отличаются от английских
@@ -80,7 +80,7 @@
     tr: { msk: 'Moskova', spb: 'Sankt-Peterburg', nnov: 'Nijniy Novgorod', chel: 'Çelyabinsk', irk: 'İrkutsk', chita: 'Çita', khb: 'Habarovsk', rnd: 'Rostov-na-Donu', zab: 'Zabaykalsk', mzl: 'Mançuli', nau: 'Nauşki', kya: 'Kyahta', pog: 'Pograniçnıy', blg: 'Blagoveşçensk', bj: 'Pekin', sel: 'Seul', icn: 'İncheon', uba: 'Ulan Batur', urc: 'Urumçi', hor: 'Horgos', hh: 'Heihe', ala: 'Alaşankou' }
   };
   function nm(k, l) { var c = C[k]; l = l || siteLang(); if (!c) return k; if (LOC[l]) return LOC[l][k] || c[1] || c[0]; return c[LI.hasOwnProperty(l) ? li(l) : 1] || c[0]; }
-  function siteLang() { var l; try { l = localStorage.getItem('iomastavka_lang'); } catch (e) {} return l || 'ru'; }
+  function siteLang() { var l; l=window.safeGetStorage?window.safeGetStorage('iomastavka_lang',''):'' return l || 'ru'; }
   function ui(k, l) { return pa(UI[k], l); }
   function ll(k) { return C[k] ? [C[k][3], C[k][4]] : SEA[k]; }
   // расстояние по дуге, км
