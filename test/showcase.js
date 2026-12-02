@@ -46,7 +46,7 @@ const tgServer = http.createServer((req, res) => {
     await step('Гость открывает сайт', async () => { await G.p.waitForSelector('.hx'); await slow(G.p); await shot(G.p, 'guest_home'); });
     await step('Гость считает ставку Шанхай → Москва', async () => {
       await navTo(G.p, 'calculator'); await slow(G.p);
-      await G.p.fill('#fromCity', 'Shanghai'); await G.p.fill('#toCity', 'Москва'); await G.p.fill('#weight', '1200');
+      await G.p.fill('#fromCity', 'Shanghai'); await G.p.fill('#toCity', 'Москва'); await G.p.fill('#weight', '1200'); await G.p.fill('#length', '1200'); await G.p.fill('#width', '800'); await G.p.fill('#height', '1000');
       await G.p.waitForTimeout(1200); await G.p.keyboard.press('Escape'); await G.p.click('.v3c-chips [data-m=rail]'); await G.p.click('#calculate');
       await G.p.waitForSelector('#result .result-price:not(.muted)'); await slow(G.p); await shot(G.p, 'guest_rate');
     });
@@ -112,7 +112,7 @@ const tgServer = http.createServer((req, res) => {
     });
     await step('Клиент видит свой груз', async () => { await navTo(C.p, 'hubView'); await C.p.click('#hubView [data-hub=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await slow(C.p); await shot(C.p, 'client_cabinet'); });
     await step('Клиент считает ставку → КП сохраняется и приходит ему в Telegram', async () => {
-      await navTo(C.p, 'calculator'); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '800');
+      await navTo(C.p, 'calculator'); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '800'); await C.p.fill('#length', '1200'); await C.p.fill('#width', '800'); await C.p.fill('#height', '1000');
       await C.p.waitForTimeout(1200); await C.p.keyboard.press('Escape'); await C.p.click('.v3c-chips [data-m=rail]'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved:has-text("Telegram")'); await slow(C.p); await shot(C.p, 'client_kp_saved');
       await waitMsg(/КП-\d{6}-[A-F0-9]{4}[\s\S]*Ставка/, CLIENT_CHAT); await waitMsg(/посчитал КП/, ADMIN_CHAT);
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await slow(C.p); await shot(C.p, 'client_my_kp');
@@ -139,8 +139,12 @@ const tgServer = http.createServer((req, res) => {
       await C.p.click('.v3-loginbtn'); await C.p.click('#v3forgotBtn'); await C.p.fill('#v3forgotForm [name=email]', clientEmail); await C.p.click('#v3forgotForm [type=submit]');
       await C.p.waitForSelector('#v3forgotOk:not(:empty)'); await slow(C.p); await shot(C.p, 'client_forgot');
       const m = await waitMsg(/#reset=/, CLIENT_CHAT); const link = m.text.match(/https?:\/\/\S+#reset=\S+/)[0];
-      await C.p.goto(link); await C.p.waitForSelector('#resetView.open'); await C.p.fill('#v3resetForm [name=password]', 'новый-пароль-2026'); await C.p.click('#v3resetForm [type=submit]');
-      await C.p.waitForSelector('#v3resetOk:not(:empty)'); await slow(C.p); await shot(C.p, 'client_reset_done');
+      await C.p.goto(link); await C.p.waitForSelector('#resetView.open', { timeout: 12000 }).catch(async () => { throw new Error('ссылка не открыла форму сброса пароля; hash=' + await C.p.evaluate(() => location.hash)); });
+      await shot(C.p, 'client_reset_form');
+      await C.p.fill('#v3resetForm [name=password]', 'новый-пароль-2026'); await C.p.click('#v3resetForm [type=submit]');
+      await C.p.waitForFunction(() => { const ok = document.querySelector('#v3resetOk'), err = document.querySelector('#v3resetErr'); return !!((ok && ok.textContent.trim()) || (err && err.textContent.trim())); }, null, { timeout: 15000 });
+      const resetError = await C.p.textContent('#v3resetErr'); if (resetError.trim()) throw new Error('сервер отклонил смену пароля: ' + resetError.trim());
+      await slow(C.p); await shot(C.p, 'client_reset_done');
       const r = await fetch(B + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: clientEmail, password: 'новый-пароль-2026' }) }); ok(r.ok, 'новый пароль не подошёл');
     });
     await step('Телефон: главная и расчёт', async () => {
