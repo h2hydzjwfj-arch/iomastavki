@@ -98,7 +98,7 @@ function make(store) {
     const role = opt.role || 'guest', limit = Math.max(0, Math.min(Number(opt.limit) || 8, 30));
     const charBudget = Math.max(0, Math.min(Number(opt.maxChars) || 7000, 20000));
     const found = list({ role }).map(r => ({ r, score: score(query, r) }))
-      .filter(x => x.score > 0 || !String(query || '').trim())
+      .filter(() => true) // Важные предпочтения действуют и на вопросах без совпадающих слов
       .sort((a, b) => b.score - a.score || String(b.r.updatedAt).localeCompare(String(a.r.updatedAt)));
     let out = '', count = 0;
     for (const x of found) {

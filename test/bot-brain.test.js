@@ -47,8 +47,11 @@ test('курс — в виде, который задал администрат
 test('указание без «Запомни» сохраняется в память, вопрос «Как это?» идёт с историей и «Думаю…»', async () => {
   const b = bot((msgs, o) => /Реши: это постоянное указание/.test(msgs[0].content) ? '{"teach":true,"rule":"В ответах о пересчёте валют внизу показывай курсы ЦБ на сегодня"}' : 'ТП — таможенные платежи: пошлина + НДС + сбор.');
   const t = await b.say('Снизу хочу видеть курсы на сегодняшнюю дату');
-  assert.match(t.text, /Запомнил, Рома/);
-  assert.ok(b.db.settings.aiNotes.some(n => /курсы ЦБ на сегодня/.test(n.text)));
+  assert.match(t.text, /Предложил новое правило/);
+  const pending = b.db.settings.assistantMemory.find(n => /курсы ЦБ на сегодня/.test(n.content));
+  assert.ok(pending, 'правило появилось в новой памяти');
+  assert.equal(pending.status, 'draft', 'новое правило не применяется до подтверждения');
+  b.knowledge.approve(pending.id, 'Рома');
   await b.say('Что такое ТП');
   const last = b.calls[b.calls.length - 1];
   assert.strictEqual(last.o.fast, false);
