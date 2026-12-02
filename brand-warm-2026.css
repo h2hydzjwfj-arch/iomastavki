@@ -937,3 +937,16 @@ html:root body.night.manual-light #hx .hx-track .hx-btn:not(#_):not(#_):not(#_):
   background:#B96F45!important;border-color:#B96F45!important;
   color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;
 }
+
+
+/* Explicit calculator CTA override: fixes.css has ten ID-equivalent not(#_) guards. */
+html:root body.night.manual-light #calculate:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+  background:#B96F45!important;background-image:none!important;
+  border:1px solid #B96F45!important;color:#FFFFFF!important;
+  -webkit-text-fill-color:#FFFFFF!important;box-shadow:none!important;
+}
+html:root body.night.manual-light .calculate:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+  background:#B96F45!important;background-image:none!important;
+  border:1px solid #B96F45!important;color:#FFFFFF!important;
+  -webkit-text-fill-color:#FFFFFF!important;box-shadow:none!important;
+}
