@@ -2276,3 +2276,21 @@ html:root body.night:not(.manual-dark) {
   --n-btn: #D97743;
   --n-btn-h: #B85E31;
 }
+
+
+/* Targeted table safety: preserve full fact values and confine narrow-screen scrolling to the widget. */
+@media(max-width:900px){
+  html:root body.night .fx-xl{
+    display:flex!important;flex-direction:column!important;max-width:100%;min-width:0;
+    overflow-x:auto!important;-webkit-overflow-scrolling:touch;
+  }
+  html:root body.night .fx-xl>table{
+    width:max-content!important;min-width:560px!important;max-width:none;
+    table-layout:auto!important;
+  }
+  html:root body.night .fx-xl td{
+    overflow:visible!important;text-overflow:clip!important;white-space:normal!important;
+    overflow-wrap:anywhere;
+  }
+  html:root body.night .fx-xl td.n{white-space:nowrap!important}
+}

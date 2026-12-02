@@ -11,10 +11,10 @@
   function lang() { return document.documentElement.lang || 'ru'; }
   function cache(l) {
     if (mem[l]) return mem[l];
-    try { mem[l] = JSON.parse(localStorage.getItem('ioma_tr_' + l) || '{}') || {}; } catch (e) { mem[l] = {}; }
+    try { mem[l] = JSON.parse((window.safeGetStorage?window.safeGetStorage('ioma_tr_' + l,'{}'):'{}') || '{}') || {}; } catch (e) { mem[l] = {}; }
     return mem[l];
   }
-  function store(l) { try { var c = mem[l], k = Object.keys(c); if (k.length > 6000) { var n = {}; k.slice(-5000).forEach(function (x) { n[x] = c[x]; }); mem[l] = c = n; } localStorage.setItem('ioma_tr_' + l, JSON.stringify(c)); } catch (e) {} }
+  function store(l) { try { var c = mem[l], k = Object.keys(c); if (k.length > 6000) { var n = {}; k.slice(-5000).forEach(function (x) { n[x] = c[x]; }); mem[l] = c = n; } if(window.safeSetStorage)window.safeSetStorage('ioma_tr_' + l, JSON.stringify(c)); } catch (e) {} }
   var SKIP = 'script,style,noscript,textarea,code,pre,svg,[contenteditable="true"],[data-no-tr],.rb-m.me,.io-toast';
   function skip(el) { return !el || (el.closest && el.closest(SKIP)); }
 
