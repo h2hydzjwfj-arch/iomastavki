@@ -20,6 +20,36 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
   const shot = (p, n) => p.screenshot({ path: path.join(OUT, n + '.png') });
   try {
     const { p } = await ctx();
+    await step('Гость: оформление главной загружено из референса', async () => {
+      const v = await p.evaluate(async () => {
+        const response = await fetch('/design-system-2026.css?v=3', { cache: 'no-store' });
+        const css = await response.text();
+        const root = getComputedStyle(document.documentElement);
+        const home = document.querySelector('#homeView');
+        return {
+          status: response.status,
+          referenceMarker: css.includes('based on the owner\'s reference'),
+          backgroundToken: root.getPropertyValue('--ioma-bg').trim().toLowerCase(),
+          accentToken: root.getPropertyValue('--ioma-accent').trim().toLowerCase(),
+          primaryToken: root.getPropertyValue('--ioma-primary').trim().toLowerCase(),
+          homeBackground: getComputedStyle(home).backgroundImage,
+          panelBackground: getComputedStyle(document.querySelector('#hx .hx-panel')).backgroundColor,
+          bodyClass: document.body.className,
+          loginButton: getComputedStyle(document.querySelector('.v3-loginbtn')).backgroundColor,
+          trackingButton: getComputedStyle(document.querySelector('#hx .hx-track .hx-btn')).backgroundColor,
+          calculatorButton: getComputedStyle(document.querySelector('#calculate')).backgroundColor
+        };
+      });
+      if (v.status !== 200 || !v.referenceMarker) throw new Error('design-system-2026.css не загружен: ' + JSON.stringify(v));
+      if (v.backgroundToken !== '#eaf0f6') throw new Error('Неверный фоновый токен: ' + JSON.stringify(v));
+      if (v.accentToken !== '#00cbb1') throw new Error('Неверный бирюзовый акцент: ' + JSON.stringify(v));
+      if (v.primaryToken !== '#11182d') throw new Error('Неверная тёмная основа кнопок: ' + JSON.stringify(v));
+      if (!v.homeBackground.includes('237, 242, 247')) throw new Error('Голубовато-серый фон главной не применён: ' + JSON.stringify(v));
+      if (v.panelBackground !== 'rgb(255, 255, 255)') throw new Error('Карточка справа не белая: ' + JSON.stringify(v));
+      if (v.loginButton !== 'rgb(17, 24, 45)') throw new Error('Кнопка входа не тёмно-синяя: ' + JSON.stringify(v));
+      if (v.trackingButton !== 'rgb(17, 24, 45)') throw new Error('Кнопка отслеживания не тёмно-синяя: ' + JSON.stringify(v));
+      if (v.calculatorButton !== 'rgb(17, 24, 45)') throw new Error('Кнопка калькулятора не тёмно-синяя: ' + JSON.stringify(v));
+    });
     await step('Гость: главная и меню без закрытых разделов', async () => {
       await p.waitForSelector('.hx'); await shot(p, '01_guest_home');
       if (await p.isVisible('.v3-nav [data-open-view=workView]')) throw new Error('видно «Работа»');
