@@ -295,7 +295,17 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await Rg.p.waitForSelector('#cabinetView.open', { timeout: 6000 }); await shot(Rg.p, '12c_new_cabinet');
     });
     const M = await ctx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await step('Телефон: главная', async () => { await M.p.waitForSelector('.hx'); await shot(M.p, '13_mobile_home'); });
+    await step('Телефон: главная — меню не обрезано при первом открытии', async () => {
+      await M.p.waitForSelector('.hx');
+      const nav = await M.p.evaluate(() => {
+        const n = document.querySelector('.v3-nav'), first = n && n.querySelector(':scope > button');
+        if (!n || !first) return null;
+        const a = n.getBoundingClientRect(), b = first.getBoundingClientRect();
+        return { left: a.left, right: a.right, firstLeft: b.left, firstRight: b.right, scrollLeft: n.scrollLeft, viewport: innerWidth };
+      });
+      if (nav && (nav.scrollLeft > 1 || nav.firstLeft < nav.left - 1 || nav.firstRight > nav.right + 1)) throw new Error('мобильная навигация смещена: ' + JSON.stringify(nav));
+      await shot(M.p, '13_mobile_home');
+    });
     await step('Телефон: новости и гид', async () => { await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await shot(M.p, '14_mobile_news'); await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await shot(M.p, '15_mobile_kb'); });
     await step('Нет ошибок JavaScript и недоступных CSS/JS-файлов', async () => { if (errors.length || assetErrors.length) throw new Error([...errors.slice(0, 3), ...assetErrors.slice(0, 3)].join(' | ')); });
   } finally {
