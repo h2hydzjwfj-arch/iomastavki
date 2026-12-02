@@ -141,6 +141,7 @@ const tgServer = http.createServer((req, res) => {
       const m = await waitMsg(/#reset=/, CLIENT_CHAT); const link = m.text.match(/https?:\/\/\S+#reset=\S+/)[0];
       await C.p.goto(link); await C.p.waitForSelector('#resetView.open', { timeout: 12000 }).catch(async () => { throw new Error('ссылка не открыла форму сброса пароля; hash=' + await C.p.evaluate(() => location.hash)); });
       await shot(C.p, 'client_reset_form');
+      await C.p.waitForSelector('#v3resetForm [data-pwk-rep]', { timeout: 5000 });
       await C.p.fill('#v3resetForm [name=password]', 'новый-пароль-2026'); await C.p.fill('#v3resetForm [data-pwk-rep]', 'новый-пароль-2026'); await C.p.click('#v3resetForm [type=submit]');
       await C.p.waitForFunction(() => { const ok = document.querySelector('#v3resetOk'), err = document.querySelector('#v3resetErr'); return !!((ok && ok.textContent.trim()) || (err && err.textContent.trim())); }, null, { timeout: 15000 });
       const resetError = await C.p.textContent('#v3resetErr'); if (resetError.trim()) throw new Error('сервер отклонил смену пароля: ' + resetError.trim());
