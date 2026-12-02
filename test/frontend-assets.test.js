@@ -1,0 +1,41 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+function localAsset(raw) {
+  const clean = String(raw || '').split(/[?#]/, 1)[0];
+  if (!clean || /^(?:[a-z]+:)?\/\//i.test(clean) || clean.startsWith('data:')) return null;
+  return path.join(root, clean.replace(/^\//, ''));
+}
+
+test('локальные JS и CSS ресурсы из index.html существуют', () => {
+  const refs = [];
+  for (const m of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)) refs.push(['script', m[1]]);
+  for (const m of html.matchAll(/<link\b[^>]*\bhref=["']([^"']+\.css(?:\?[^"']*)?)["'][^>]*>/gi)) refs.push(['stylesheet', m[1]]);
+
+  const missing = refs
+    .map(([kind, raw]) => ({ kind, raw, file: localAsset(raw) }))
+    .filter(x => x.file && !fs.existsSync(x.file))
+    .map(x => x.kind + ': ' + x.raw);
+
+  assert.deepStrictEqual(missing, [], 'index.html ссылается на отсутствующие локальные ресурсы');
+  assert.ok(refs.some(x => x[0] === 'script'), 'в index.html должны быть JS-ресурсы');
+});
+
+test('локальные JS-файлы не подключены повторно под разными query-параметрами', () => {
+  const refs = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["'][^>]*>/gi)]
+    .map(m => m[1].split(/[?#]/, 1)[0])
+    .filter(x => x.startsWith('/') && !x.startsWith('//'));
+  const seen = new Set();
+  const duplicates = [];
+  for (const ref of refs) {
+    if (seen.has(ref)) duplicates.push(ref);
+    seen.add(ref);
+  }
+  assert.deepStrictEqual(duplicates, [], 'один и тот же JS-файл подключён более одного раза');
+});
