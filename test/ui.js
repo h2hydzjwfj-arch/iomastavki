@@ -21,6 +21,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
   try {
     const { p } = await ctx();
     await step('Гость: главная использует тёплую минималистичную палитру', async () => {
+      // Проверяем эталонную светлую палитру независимо от сохранённого предпочтения темы в окружении.
+      await p.evaluate(() => window.IOMA_THEME && window.IOMA_THEME.set('light'));
+      await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const v = await p.evaluate(async () => {
         const response = await fetch('/design-system-2026.css?v=7', { cache: 'no-store' });
         const css = await response.text();
@@ -32,7 +35,10 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
           backgroundToken: theme.getPropertyValue('--ioma-bg').trim().toLowerCase(),
           accentToken: theme.getPropertyValue('--ioma-accent').trim().toLowerCase(),
           primaryToken: theme.getPropertyValue('--ioma-primary').trim().toLowerCase(),
+          bodyClass: document.body.className,
+          themeMode: window.IOMA_THEME ? window.IOMA_THEME.current() : 'unavailable',
           heroBackground: getComputedStyle(hero).backgroundImage,
+          heroBackgroundToken: getComputedStyle(hero).getPropertyValue('--hx-bgimg').trim(),
           panelBackground: getComputedStyle(document.querySelector('#hx .hx-panel')).backgroundColor,
           loginButton: getComputedStyle(document.querySelector('.v3-loginbtn')).backgroundColor,
           trackingButton: getComputedStyle(document.querySelector('#hx .hx-track .hx-btn')).backgroundColor,
