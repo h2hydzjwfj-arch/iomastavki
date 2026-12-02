@@ -50,11 +50,19 @@ test('критические producer-скрипты загружаются ра
     ['crm-kit.js', 'crm-ui.js'],
     ['crm-kit.js', 'crm-calc-ui.js'],
     ['crm-kit.js', 'crm-fact-ui.js'],
+    ['crm-kit.js', 'crm-tasks-ui.js'],
+    ['crm-kit.js', 'crm-clients-ui.js'],
+    ['crm-kit.js', 'crm-rates-ui.js'],
     ['ved.js', 'crm-calc-ui.js'],
     ['contract.js', 'crm-calc-ui.js'],
     ['fact.js', 'crm-fact-ui.js'],
+    ['track.js', 'portal-ui.js'],
+    ['kb.js', 'portal-ui.js'],
     ['etrn-assist-ui.js', 'portal-ui.js'],
+    ['ops-ui.js', 'portal-ui.js'],
+    ['site-custom.js', 'hub.js'],
     ['pages-ui.js', 'hub.js'],
+    ['robot-ui.js', 'hub.js'],
     ['portal-ui.js', 'hub.js']
   ];
   for (const [producer, consumer] of pairs) {
