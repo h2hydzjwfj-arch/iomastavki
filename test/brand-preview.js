@@ -15,11 +15,13 @@ const { startServer } = require('./helpers');
     await desktop.waitForFunction(() => /role-/.test(document.body.className));
     await desktop.waitForSelector('#hx .hx-panel');
     await desktop.waitForTimeout(350);
+    const assetChecks = await desktop.evaluate(async () => Promise.all(['/design-system-2026.css?v=2','/brand-warm-2026.css?v=1'].map(async u => { const r = await fetch(u); const t = await r.text(); return { url:u, status:r.status, bytes:t.length, hasWarmToken:t.includes('--brand-accent') }; })));
     const metrics = await desktop.evaluate(() => {
       const get = s => getComputedStyle(document.querySelector(s));
       return {
         bodyClass: document.body.className,
         stylesheet: [...document.querySelectorAll('link[rel="stylesheet"]')].some(x => x.href.includes('brand-warm-2026.css')),
+        bodyClass: document.body.className,
         accent: getComputedStyle(document.body).getPropertyValue('--brand-accent').trim(),
         paper: getComputedStyle(document.body).getPropertyValue('--brand-paper').trim(),
         heroBackground: get('#hx').backgroundImage,
@@ -32,9 +34,13 @@ const { startServer } = require('./helpers');
       };
     });
     if (!metrics.stylesheet) throw new Error('brand-warm-2026.css не подключён');
+    if (assetChecks.some(x => x.status !== 200 || x.bytes < 1000) || !assetChecks[1].hasWarmToken) throw new Error('CSS не отдаётся сервером: ' + JSON.stringify(assetChecks));
+    console.log('CSS ASSETS', JSON.stringify(assetChecks));
+    console.log('COMPUTED', JSON.stringify(metrics));
     if (metrics.accent.toLowerCase() !== '#b96f45') throw new Error('Фирменный акцент не применён: ' + metrics.accent);
     if (!metrics.heroBackground.includes('251, 250, 247')) throw new Error('Тёплый фон главной не применён: ' + metrics.heroBackground);
     await desktop.screenshot({ path: path.join(out, 'warm-home-desktop.png'), fullPage: true });
+    fs.writeFileSync(path.join(out, 'desktop-styles.json'), JSON.stringify({ assets: assetChecks, desktop: metrics }, null, 2));
     fs.writeFileSync(path.join(out, 'desktop-styles.json'), JSON.stringify(metrics, null, 2));
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
