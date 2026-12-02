@@ -52,6 +52,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     await step('Гость: главная и меню без закрытых разделов', async () => {
       await p.waitForSelector('.hx'); await shot(p, '01_guest_home');
+      if (await p.locator('script[src*="geo-asia.js"]').count()) throw new Error('неиспользуемый geo-asia.js загружается на главной');
       if (await p.isVisible('.v3-nav [data-open-view=workView]')) throw new Error('видно «Работа»');
       if (await p.isVisible('.v3-nav [data-open-view=forwarders]')) throw new Error('видно «Экспедиторы»');
     });
