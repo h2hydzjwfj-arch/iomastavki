@@ -62,8 +62,11 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
       await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
-      const actionWidths = await p.locator('#result .result-price-window :is(.v3p-cta,.v3p-savebtn)').evaluateAll(es => es.map(e => ({ text: e.textContent.trim(), client: e.clientWidth, scroll: e.scrollWidth, whiteSpace: getComputedStyle(e).whiteSpace })));
-      if (actionWidths.length < 2 || actionWidths.some(x => x.scroll > x.client + 1)) throw new Error('кнопки результата обрезают текст: ' + JSON.stringify(actionWidths));
+      const actionWidths = await p.locator('#result .result-price-window :is(.v3p-cta,.v3p-savebtn)').evaluateAll(es => es.map(e => {
+        const r = e.getBoundingClientRect(), p = e.closest('.v3c-main'), pr = p && p.getBoundingClientRect(), s = getComputedStyle(e);
+        return { text: e.textContent.trim(), client: e.clientWidth, scroll: e.scrollWidth, left: r.left, right: r.right, parentLeft: pr && pr.left, parentRight: pr && pr.right, whiteSpace: s.whiteSpace, width: s.width };
+      }));
+      if (actionWidths.length < 2 || actionWidths.some(x => x.scroll > x.client + 1 || x.right > x.parentRight + 1 || x.left < x.parentLeft - 1 || x.whiteSpace !== 'normal')) throw new Error('кнопки результата обрезают текст или выходят за карточку: ' + JSON.stringify(actionWidths));
       await shot(p, '02_guest_calc');
     });
     await step('Гость: при закрытии несохранённого расчёта сайт спрашивает «сохранить или выйти»', async () => {
