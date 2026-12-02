@@ -1,5 +1,8 @@
 # Проверяем main. Render получает точный проверенный commit только после тестов.
 name: checkup
+concurrency:
+  group: checkup-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [main]
@@ -36,7 +39,7 @@ jobs:
           npx playwright install --with-deps chromium
           node test/ui.js
       - name: Наглядная проверка (видео + переписка бота)
-        if: always()
+        if: github.event_name == 'pull_request'
         continue-on-error: true
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.48.2
