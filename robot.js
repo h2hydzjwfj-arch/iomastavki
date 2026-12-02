@@ -306,7 +306,7 @@ function setup(app, ctx) {
     // правила — если ИИ нет, ошибся или ничего не нашёл; список агентов из Excel правила читают точнее
     const ruleItems = rules(all, file, d.settings.siteTheme);
     if (!items.length || ruleItems.some(x => x.kind === 'agents' || x.kind === 'disloc')) items = ruleItems.length ? ruleItems : items;
-    if (file && !file.text && !items.length) return res.json({ ok: true, items: [], ai, aiError, note: file.kind === 'pdf' || file.kind === 'image' ? 'PDF и фото требуют доступной бесплатной модели с поддержкой файлов. Проверьте подключение Gemini Free; платные API не используются.' : 'Этот файл робот не читает: пришлите Excel, Word или текст.' });
+    if (file && !file.text && !items.length) return res.json({ ok: true, items: [], ai, aiError, note: file.kind === 'pdf' || file.kind === 'image' ? 'PDF и фото робот читает только с подключённым ИИ-провайдером на бесплатном тарифе с поддержкой файлов. Для PDF нужен активный Gemini Free; платные API не используются.' : 'Этот файл робот не читает: пришлите Excel, Word или текст.' });
     // вопрос — отвечаем со всей логикой сайта
     let answer = '';
     if (aiOn() && (items.some(x => x.kind === 'answer') || (!items.length && text))) { try { answer = await ask(text, file, req.body && req.body.history, false, pageOf(req)); } catch (e) { aiError = aiError || String(e.message || e).slice(0, 160); } }
