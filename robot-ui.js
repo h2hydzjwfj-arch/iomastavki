@@ -28,18 +28,36 @@
   function clamp(x, y) { var z = (btn && btn.offsetWidth) || SIZE; return { x: Math.max(8, Math.min(window.innerWidth - z - 8, x)), y: Math.max(8, Math.min(window.innerHeight - z - 8, y)) }; }
   function setPos(x, y) { var p = clamp(x, y); btn.style.left = p.x + 'px'; btn.style.top = p.y + 'px'; btn.style.right = 'auto'; btn.style.bottom = 'auto'; return p; }
   function placeDefault() { var p = pos(); if (p) setPos(p.rx != null ? window.innerWidth * p.rx : p.x, p.ry != null ? window.innerHeight * p.ry : p.y); else { var mob = window.innerWidth < 640, sz = mob ? 46 : (btn.offsetWidth || SIZE), m = mob ? 14 : 24; setPos(window.innerWidth - sz - m, window.innerHeight - sz - m); } }
+  function avoidCalculatorActions() {
+    if (!btn) return;
+    var view = document.getElementById('calculatorView');
+    if (window.innerWidth >= 640 || !view || !view.classList.contains('open')) { btn.classList.remove('rb-obscured'); return; }
+    var b = btn.getBoundingClientRect();
+    var actions = view.querySelectorAll('.result-price-window .v3p-savebtn,.result-price-window .v3p-cta');
+    var overlap = Array.prototype.some.call(actions, function (el) {
+      var r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+    });
+    btn.classList.toggle('rb-obscured', overlap);
+  }
   function save() { var r = btn.getBoundingClientRect(); try { localStorage.setItem(KEY, JSON.stringify({ x: r.left, y: r.top, rx: r.left / window.innerWidth, ry: r.top / window.innerHeight })); } catch (e) {} }
 
   function build() {
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rb-btn'; btn.setAttribute('aria-label', 'Робот-помощник'); btn.title = 'Робот-помощник — перетащите, куда удобно';
     btn.innerHTML = ROBOT + '<i class="rb-dot" aria-hidden="true"></i>';
     document.body.appendChild(btn); placeDefault();
+    window.addEventListener('scroll', avoidCalculatorActions, { passive: true });
+    if (window.MutationObserver) {
+      var calcView = document.getElementById('calculatorView');
+      if (calcView) new MutationObserver(avoidCalculatorActions).observe(calcView, { attributes: true, childList: true, subtree: true, attributeFilter: ['class'] });
+    }
+    requestAnimationFrame(avoidCalculatorActions);
     btn.addEventListener('pointerdown', function (e) { if (e.button !== 0) return; var r = btn.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, bx: r.left, by: r.top, moved: false }; try { btn.setPointerCapture(e.pointerId); } catch (er) {} });
     btn.addEventListener('pointermove', function (e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) > 6) { drag.moved = true; btn.classList.add('drag'); } if (drag.moved) { setPos(drag.bx + dx, drag.by + dy); if (panel && !panel.hidden) placePanel(); } });
-    btn.addEventListener('pointerup', function () { if (!drag) return; if (drag.moved) { suppress = true; save(); btn.classList.remove('drag'); } drag = null; });
+    btn.addEventListener('pointerup', function () { if (!drag) return; if (drag.moved) { suppress = true; save(); btn.classList.remove('drag'); } drag = null; avoidCalculatorActions(); });
     btn.addEventListener('pointercancel', function () { if (drag && drag.moved) save(); btn.classList.remove('drag'); drag = null; });
     btn.addEventListener('click', function () { if (suppress) { suppress = false; return; } toggle(); });
-    window.addEventListener('resize', function () { placeDefault(); if (panel && !panel.hidden) placePanel(); });
+    window.addEventListener('resize', function () { placeDefault(); avoidCalculatorActions(); if (panel && !panel.hidden) placePanel(); });
   }
 
   var UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>';
