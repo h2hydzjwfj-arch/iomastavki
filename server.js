@@ -647,7 +647,7 @@ function langName(code){return ({zh:'Chinese',en:'English',tr:'Turkish',de:'Germ
 
 // Модель по умолчанию — gpt-4o (OPENAI_MODEL в Render переопределяет); разбор документов — gpt-4o-mini (OPENAI_PARSE_MODEL).
 // Если модель недоступна, запрос сам переходит к следующей из списка.
-async function anyAI(async function anyAI(messages, o={}){
+async function anyAI(messages, o={}){
   if(!AI_CHAIN.enabled()) throw Object.assign(new Error('Не подключена бесплатная нейросеть. Платные API не используются; проверьте настройки бесплатного провайдера в Render.'),{status:503});
   return String(await AI_CHAIN.run(messages,{maxTokens:o.maxTokens||2500,timeoutMs:o.timeoutMs||90000})||'').replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'').trim();
 }
@@ -668,7 +668,7 @@ async function fetchArticleSource(url){
 }
 function parseLooseJson(text){try{return JSON.parse(text)}catch{const a=text.indexOf('{'),b=text.lastIndexOf('}');if(a>=0&&b>a)return JSON.parse(text.slice(a,b+1));throw new Error('Invalid article JSON')}}
 app.post('/api/news/article', async(req,res)=>{
-  if(!AI_CHAIN.enabled())return res.status(503).json({ok:false,error:'AI key not configured'});
+  if(!AI_CHAIN.enabled())return res.status(503).json({ok:false,error:'Не подключена бесплатная нейросеть'});
   const title=String(req.body?.title||'').trim(); if(!title)return res.status(400).json({ok:false,error:'Article title required'});
   const language=String(req.body?.language||'ru'); const sourceText=await fetchArticleSource(String(req.body?.link||''));
   const prompt=`Create a beautiful, self-contained study article from the supplied news item. If the source page text is empty or inaccessible, use the supplied title and description only and clearly avoid unsupported specifics; still produce a useful explanatory article rather than an error. Language: ${langName(language)}. Do not tell the reader to visit another site. Explain the event, logistics/customs implications, key terms, practical takeaways and a short "what to watch next" section. Make it useful for someone learning international logistics. 700-1000 words. Return ONLY JSON with keys title, subtitle, content, podcast. content must be markdown text with headings; podcast is a natural spoken script under 3500 characters. Preserve factual uncertainty and never invent numbers not supported by the source. News title: ${title}. Source: ${String(req.body?.source||'')}. Description: ${String(req.body?.description||'')}. Source page text (may be empty): ${sourceText}`;
@@ -681,7 +681,7 @@ app.post('/api/news/article/audio', (req, res) => {
   res.status(503).json({ ok: false, error: 'Озвучка статей пока недоступна в режиме только бесплатных нейросетей.' });
 });
 
-// в журнал неудачных входов// в журнал неудачных входов — замаскированный логин; если это не почта и не телефон (например, пароль ввели не в то поле) — не пишем его вовсе
+// в журнал неудачных входов — замаскированный логин; если это не почта и не телефон (например, пароль ввели не в то поле) — не пишем его вовсе
 function maskLogin(l) {
   l = String(l || '').trim(); if (!l || l === 'admin') return l;
   const m = l.match(/^([^@\s]{1,64})@([^@\s]{1,120})$/); if (m) return m[1].slice(0, 2) + '***@' + m[2];
