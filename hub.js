@@ -27,10 +27,20 @@
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (I[n] || '') + '</svg>'; }
   var me = null;
-  var pending = null, loadedRole = '';
-  function load() { // один запрос за раз; повторно — только после смены роли (вход/выход)
-    if (pending) return pending;
-    pending = api('/api/account').then(function (a) { me = a; loadedRole = role(); pending = null; return a; }, function (x) { pending = null; throw x; });
+  var pending = null, pendingRole = '', loadedRole = '', loadVersion = 0;
+  function load() {
+    var r = role();
+    if (me && loadedRole === r) return Promise.resolve(me);
+    if (pending && pendingRole === r) return pending;
+    var version = ++loadVersion;
+    pendingRole = r;
+    pending = api('/api/account').then(function (a) {
+      // Не позволяем позднему ответу предыдущей сессии перезаписать профиль нового пользователя.
+      if (version === loadVersion && role() === r) { me = a; loadedRole = r; }
+      return a;
+    }).finally(function () {
+      if (version === loadVersion) { pending = null; pendingRole = ''; }
+    });
     return pending;
   }
 
@@ -196,7 +206,14 @@
   window.IOMA_HUB = { open: openHub, settings: openSettings };
   function init() {
     if (role() !== 'guest') load().then(function () { syncSkin(); if (me && me.role === 'client') { var v = drawHub(); bday(v); } }).catch(function () {});
-    new MutationObserver(function () { var r = role(); if (r === loadedRole) return; if (r === 'guest') { me = null; loadedRole = 'guest'; return; } loadedRole = r; load().then(syncSkin).catch(function () {}); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () {
+      var r = role();
+      if (r === loadedRole && (r === 'guest' || me)) return;
+      // Смена роли означает новую сессию: сбрасываем кэш и инвалидируем старый запрос.
+      loadVersion++; pending = null; pendingRole = ''; me = null; loadedRole = '';
+      if (r === 'guest') { loadedRole = 'guest'; return; }
+      load().then(syncSkin).catch(function () {});
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
