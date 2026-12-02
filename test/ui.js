@@ -4,7 +4,7 @@ const fs = require('fs'); const path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const { startServer, ADMIN_PASS, navTo } = require('./helpers');
 const OUT = path.join(__dirname, '..', 'test-output'); fs.mkdirSync(OUT, { recursive: true });
-const results = []; let failed = 0;
+const results = []; let failed = 0; const assetErrors = [];
 async function step(name, fn) { try { await fn(); results.push('✅ ' + name); } catch (e) { failed++; results.push('❌ ' + name + ' — ' + String(e.message).split('\n').slice(0, 3).join(' | ')); try { for (const pg of (global.__pages || [])) await pg.screenshot({ path: require('path').join('test-output', 'FAIL_' + (++global.__fc || (global.__fc = 1)) + '.png') }); } catch {} } }
 
 (async () => {
@@ -13,7 +13,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
   const errors = [];
   async function ctx(opts = {}) {
     const c = await browser.newContext({ viewport: { width: 1350, height: 860 }, bypassCSP: true, ...opts }) // CSP проверяется отдельно (security-a); здесь — функции, а проверки Playwright по строке требуют eval;
-    const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
+    const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('response', r => { const type = r.request().resourceType(); if ((type === 'script' || type === 'stylesheet') && r.status() >= 400) assetErrors.push(r.status() + ' ' + r.url()); });
     await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /role-/.test(document.body.className));
     global.__pages = [p]; return { c, p };
   }
@@ -52,6 +52,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     await step('Гость: главная и меню без закрытых разделов', async () => {
       await p.waitForSelector('.hx'); await shot(p, '01_guest_home');
+      if (await p.locator('script[src*="geo-asia.js"]').count()) throw new Error('неиспользуемый geo-asia.js загружается на главной');
       if (await p.isVisible('.v3-nav [data-open-view=workView]')) throw new Error('видно «Работа»');
       if (await p.isVisible('.v3-nav [data-open-view=forwarders]')) throw new Error('видно «Экспедиторы»');
     });
@@ -60,7 +61,13 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
-      await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 }); await shot(p, '02_guest_calc');
+      await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
+      const actionWidths = await p.locator('#result .result-price-window :is(.v3p-cta,.v3p-savebtn)').evaluateAll(es => es.map(e => {
+        const r = e.getBoundingClientRect(), p = e.closest('.v3c-main'), pr = p && p.getBoundingClientRect(), s = getComputedStyle(e);
+        return { text: e.textContent.trim(), client: e.clientWidth, scroll: e.scrollWidth, left: r.left, right: r.right, parentLeft: pr && pr.left, parentRight: pr && pr.right, whiteSpace: s.whiteSpace, width: s.width };
+      }));
+      if (actionWidths.length < 2 || actionWidths.some(x => x.scroll > x.client + 1 || x.right > x.parentRight + 1 || x.left < x.parentLeft - 1 || x.whiteSpace !== 'normal')) throw new Error('кнопки результата обрезают текст или выходят за карточку: ' + JSON.stringify(actionWidths));
+      await shot(p, '02_guest_calc');
     });
     await step('Гость: при закрытии несохранённого расчёта сайт спрашивает «сохранить или выйти»', async () => {
       await p.click('#calculatorView .pg-back'); await p.waitForSelector('#v3ask:not([hidden])'); await shot(p, '02b_ask');
@@ -143,7 +150,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     const A = await ctx();
     await step('Админ: вход через форму', async () => {
       await A.p.click('.v3-loginbtn'); await A.p.fill('#v3loginForm [name=login]', 'admin'); await A.p.fill('#v3loginForm [name=password]', ADMIN_PASS);
-      await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body.classList.contains('role-admin'), null, { timeout: 8000 });
+      await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body && document.body.classList.contains('role-admin'), null, { timeout: 8000 });
     });
     await step('Админ: раздел «Работа» — заявки гостя стали сделками', async () => {
       await navTo(A.p, 'workView'); await A.p.waitForSelector('#crmInbox [data-x=open]'); await shot(A.p, '06_admin_inbox');
@@ -254,9 +261,24 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
 
     const C = await ctx();
+    let accountReads = 0;
+    await C.p.route('**/api/account', async route => {
+      if (route.request().method() === 'GET') accountReads++;
+      await route.continue();
+    });
     await step('Клиент: вход', async () => {
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', 'ui@ci.test'); await C.p.fill('#v3loginForm [name=password]', clientPw);
-      await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
+      await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body && document.body.classList.contains('role-client'), null, { timeout: 8000 });
+    });
+    await step('Клиент: профиль кэшируется между страницами кабинета', async () => {
+      await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=settings]');
+      await C.p.click('#hubView [data-hub=settings]'); await C.p.waitForSelector('#settingsView.open [data-f=acc]');
+      await C.p.waitForTimeout(120);
+      const before = accountReads;
+      await C.p.evaluate(() => window.IOMA_HUB.open());
+      await C.p.waitForSelector('#hubView.open');
+      await C.p.waitForTimeout(120);
+      if (accountReads !== before) throw new Error('повторный GET /api/account: было ' + before + ', стало ' + accountReads);
     });
     await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'hubView'); await C.p.click('#hubView [data-hub=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
     await step('Клиент: расчёт сохраняется как КП автоматически', async () => {
@@ -276,13 +298,64 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Новый клиент сам создаёт кабинет и попадает в «Мои грузы»', async () => {
       await Rg.p.click('.v3-loginbtn'); await Rg.p.click('#v3regBtn'); await Rg.p.fill('#v3regForm [name=name]', 'Анна Новая'); await Rg.p.fill('#v3regForm [name=email]', 'new-ui@ci.test');
       await Rg.p.fill('#v3regForm [name=password]', 'new-ui-pass-1'); await Rg.p.fill('#v3regForm [data-pwk-rep]', 'new-ui-pass-1'); await Rg.p.click('#v3regForm .v3p-eye'); await shot(Rg.p, '12b_register');
-      await Rg.p.click('#v3regForm [type=submit]'); await Rg.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
+      await Rg.p.click('#v3regForm [type=submit]'); await Rg.p.waitForFunction(() => document.body && document.body.classList.contains('role-client'), null, { timeout: 8000 });
       await Rg.p.waitForSelector('#cabinetView.open', { timeout: 6000 }); await shot(Rg.p, '12c_new_cabinet');
     });
     const M = await ctx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await step('Телефон: главная', async () => { await M.p.waitForSelector('.hx'); await shot(M.p, '13_mobile_home'); });
-    await step('Телефон: новости и гид', async () => { await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await shot(M.p, '14_mobile_news'); await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await shot(M.p, '15_mobile_kb'); });
-    await step('Нет ошибок JavaScript на страницах', async () => { if (errors.length) throw new Error(errors.slice(0, 3).join(' | ')); });
+    await step('Телефон: главная — меню не обрезано при первом открытии', async () => {
+      await M.p.waitForSelector('.hx'); await M.p.evaluate(() => document.fonts && document.fonts.ready);
+      await M.p.waitForTimeout(1200);
+      const nav = await M.p.evaluate(() => {
+        const n = document.querySelector('.v3-nav');
+        if (!n) return null;
+        const a = n.getBoundingClientRect();
+        const visible = Array.from(n.querySelectorAll(':scope > button, :scope > .sg > .sg-btn'))
+          .filter(b => {
+            const s = getComputedStyle(b), r = b.getBoundingClientRect();
+            return b.getClientRects().length && s.visibility !== 'hidden' && Number(s.opacity) > 0.05 && r.width > 0 && r.height > 0;
+          })
+          .map(b => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), left: r.left, right: r.right, width: r.width }; });
+        return { left: a.left, right: a.right, width: a.width, scrollLeft: n.scrollLeft, viewport: innerWidth, first: visible[0] || null, visibleCount: visible.length };
+      });
+      console.log('[MOBILE_NAV]', JSON.stringify(nav));
+      if (nav && (nav.left < -1 || nav.right > nav.viewport + 1 || nav.scrollLeft > 1 || !nav.first || !nav.first.text.startsWith('Услуги') || nav.first.left < nav.left - 1 || nav.first.left < -1 || nav.first.right > nav.right + 1)) throw new Error('мобильная навигация смещена или первый пункт скрыт: ' + JSON.stringify(nav));
+      const homeWidth = await M.p.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+      if (homeWidth.document > homeWidth.viewport + 1 || homeWidth.body > homeWidth.viewport + 1) throw new Error('горизонтальное переполнение главной: ' + JSON.stringify(homeWidth));
+      await shot(M.p, '13_mobile_home');
+    });
+    await step('Телефон: новости и гид без горизонтального переполнения', async () => {
+      const checkWidth = async label => {
+        const w = await M.p.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+        if (w.document > w.viewport + 1 || w.body > w.viewport + 1) throw new Error(label + ': ' + JSON.stringify(w));
+      };
+      await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await checkWidth('Новости'); await shot(M.p, '14_mobile_news');
+      await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await checkWidth('Гид'); await shot(M.p, '15_mobile_kb');
+      // Дополнительная ширина 440 CSS px — профильная проверка iPhone Pro Max.
+      await M.p.setViewportSize({ width: 440, height: 956 }); await M.p.waitForTimeout(500);
+      const proMax = await M.p.evaluate(() => {
+        const n = document.querySelector('.v3-nav'), first = n && Array.from(n.querySelectorAll(':scope > button, :scope > .sg > .sg-btn')).find(b => b.getClientRects().length && Number(getComputedStyle(b).opacity) > 0.05);
+        const a = n && n.getBoundingClientRect(), b = first && first.getBoundingClientRect();
+        return { viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth, navLeft: a && a.left, navRight: a && a.right, firstText: first && first.textContent.trim(), firstLeft: b && b.left, scrollLeft: n && n.scrollLeft };
+      });
+      if (proMax.document > proMax.viewport + 1 || proMax.body > proMax.viewport + 1 || proMax.navLeft < -1 || proMax.navRight > proMax.viewport + 1 || proMax.scrollLeft > 1 || !String(proMax.firstText || '').startsWith('Услуги') || proMax.firstLeft < -1) throw new Error('iPhone Pro Max 440px: ' + JSON.stringify(proMax));
+      await M.p.evaluate(() => window.__iomaOpenView('calculator'));
+      await M.p.waitForSelector('#fromCity'); await M.p.fill('#fromCity', 'Shanghai'); await M.p.fill('#toCity', 'Москва'); await M.p.fill('#weight', '300');
+      await M.p.fill('#length', '600'); await M.p.fill('#width', '400'); await M.p.fill('#height', '400');
+      await M.p.waitForTimeout(1200); await M.p.keyboard.press('Escape'); await M.p.click('.v3c-chips [data-m=rail]'); await M.p.click('#calculate');
+      await M.p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
+      const mobileCalcWidth = await M.p.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+      if (mobileCalcWidth.document > mobileCalcWidth.viewport + 1 || mobileCalcWidth.body > mobileCalcWidth.viewport + 1) throw new Error('Калькулятор на iPhone Pro Max: ' + JSON.stringify(mobileCalcWidth));
+      await M.p.waitForTimeout(120);
+      const fabState = await M.p.evaluate(() => {
+        const fab = document.querySelector('.rb-btn'), actions = Array.from(document.querySelectorAll('#calculatorView.open .result-price-window .v3p-savebtn, #calculatorView.open .result-price-window .v3p-cta'));
+        if (!fab) return { exists: false };
+        const b = fab.getBoundingClientRect(), overlap = actions.some(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top; });
+        return { exists: true, overlap, obscured: fab.classList.contains('rb-obscured'), opacity: getComputedStyle(fab).opacity };
+      });
+      if (fabState.overlap && (!fabState.obscured || Number(fabState.opacity) > 0.05)) throw new Error('робот-помощник перекрывает кнопку калькулятора: ' + JSON.stringify(fabState));
+      await shot(M.p, '16_mobile_calculator');
+    });
+    await step('Нет ошибок JavaScript и недоступных CSS/JS-файлов', async () => { if (errors.length || assetErrors.length) throw new Error([...errors.slice(0, 3), ...assetErrors.slice(0, 3)].join(' | ')); });
   } finally {
     await browser.close(); srv.proc.kill();
     console.log('\nПроверка в браузере:\n' + results.join('\n') + `\n\nИтого: ${results.length - failed} ок, ${failed} ошибок. Скриншоты: test-output/`);

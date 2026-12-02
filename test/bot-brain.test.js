@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const AS = require('../assistant');
+const KNOWLEDGE = require('../knowledge');
 
 function bot(aiReply) {
   const db = { settings: {}, users: [], shipments: [], deals: [] }, calls = [], api = [];
@@ -123,4 +124,17 @@ test('меню кнопками: администратору — всё, кли
   assert.doesNotMatch((await cb(200, 'm:sum')).text, /Сводка/); // клиенту сводка администратора недоступна
   assert.match((await cb(300, 'm:signup')).text, /Создать аккаунт/);
   assert.match((await B.handle({ chat: { id: 200 }, text: 'меню' })).text, /Что сделать/);
+});
+
+
+test('служебные заметки администратора не попадают клиенту; публичные заметки доступны', () => {
+  const db = { settings: {} };
+  const k = KNOWLEDGE.make({ load: () => db, save: () => {} });
+  const privateNote = k.remember('Служебное правило LILY-PRIVATE-987654: внутренний коэффициент 175', 'Рома', 'telegram');
+  assert.strictEqual(privateNote.pub, false);
+  assert.match(k.context('LILY-PRIVATE-987654', { admin: true }), /LILY-PRIVATE-987654/);
+  assert.doesNotMatch(k.context('LILY-PRIVATE-987654', { admin: false }), /LILY-PRIVATE-987654/);
+  const publicNote = k.remember('Для клиентов: сборное рассчитываем после проверки маршрута', 'Рома', 'telegram');
+  assert.strictEqual(publicNote.pub, true);
+  assert.match(k.context('сборное', { admin: false }), /рассчитываем после проверки маршрута/);
 });

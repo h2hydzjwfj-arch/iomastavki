@@ -46,8 +46,8 @@ const tgServer = http.createServer((req, res) => {
     await step('Гость открывает сайт', async () => { await G.p.waitForSelector('.hx'); await slow(G.p); await shot(G.p, 'guest_home'); });
     await step('Гость считает ставку Шанхай → Москва', async () => {
       await navTo(G.p, 'calculator'); await slow(G.p);
-      await G.p.fill('#fromCity', 'Shanghai'); await G.p.fill('#toCity', 'Москва'); await G.p.fill('#weight', '1200');
-      await G.p.waitForTimeout(1200); await G.p.click('.v3c-params .v3c-title'); await G.p.click('.v3c-chips [data-m=rail]'); await G.p.click('#calculate');
+      await G.p.fill('#fromCity', 'Shanghai'); await G.p.fill('#toCity', 'Москва'); await G.p.fill('#weight', '1200'); await G.p.fill('#length', '1200'); await G.p.fill('#width', '800'); await G.p.fill('#height', '1000');
+      await G.p.waitForTimeout(1200); await G.p.keyboard.press('Escape'); await G.p.click('.v3c-chips [data-m=rail]'); await G.p.click('#calculate');
       await G.p.waitForSelector('#result .result-price:not(.muted)'); await slow(G.p); await shot(G.p, 'guest_rate');
     });
     let kpLink = '';
@@ -70,7 +70,7 @@ const tgServer = http.createServer((req, res) => {
     const A = await ctx('2_admin');
     await step('Вы входите как администратор', async () => {
       await A.p.click('.v3-loginbtn'); await slow(A.p); await A.p.fill('#v3loginForm [name=login]', 'admin'); await A.p.fill('#v3loginForm [name=password]', ADMIN_PASS);
-      await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body.classList.contains('role-admin')); await slow(A.p);
+      await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body && document.body.classList.contains('role-admin')); await slow(A.p);
     });
     await step('Кнопка «Проверить уведомления» → сообщение пришло вам', async () => {
       await A.p.evaluate(() => window.__v3open('accountView')); await A.p.waitForSelector('#v3testBtn'); await A.p.click('#v3testBtn');
@@ -97,7 +97,7 @@ const tgServer = http.createServer((req, res) => {
     const C = await ctx('3_client');
     await step('Клиент входит по логину и паролю', async () => {
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', clientEmail); await C.p.fill('#v3loginForm [name=password]', clientPw);
-      await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client')); await slow(C.p);
+      await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body && document.body.classList.contains('role-client')); await slow(C.p);
     });
     await step('Клиент подключает Telegram-бота', async () => {
       await C.p.evaluate(() => window.__v3open('accountView')); await C.p.waitForSelector('#v3tgOn');
@@ -110,10 +110,10 @@ const tgServer = http.createServer((req, res) => {
       ok(r.ok); await waitMsg(/Готово, Анна Петрова/, CLIENT_CHAT);
       await C.p.evaluate(() => window.__v3open('accountView')); await C.p.waitForSelector('.v3p-notif .v3p-on:has-text("подключён")'); await slow(C.p); await shot(C.p, 'client_telegram_linked');
     });
-    await step('Клиент видит свой груз', async () => { await navTo(C.p, 'cabinetView'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await slow(C.p); await shot(C.p, 'client_cabinet'); });
+    await step('Клиент видит свой груз', async () => { await navTo(C.p, 'hubView'); await C.p.click('#hubView [data-hub=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await slow(C.p); await shot(C.p, 'client_cabinet'); });
     await step('Клиент считает ставку → КП сохраняется и приходит ему в Telegram', async () => {
-      await navTo(C.p, 'calculator'); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '800');
-      await C.p.waitForTimeout(1200); await C.p.click('.v3c-params .v3c-title'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved:has-text("Telegram")'); await slow(C.p); await shot(C.p, 'client_kp_saved');
+      await navTo(C.p, 'calculator'); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '800'); await C.p.fill('#length', '1200'); await C.p.fill('#width', '800'); await C.p.fill('#height', '1000');
+      await C.p.waitForTimeout(1200); await C.p.keyboard.press('Escape'); await C.p.click('.v3c-chips [data-m=rail]'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved:has-text("Telegram")'); await slow(C.p); await shot(C.p, 'client_kp_saved');
       await waitMsg(/КП-\d{6}-[A-F0-9]{4}[\s\S]*Ставка/, CLIENT_CHAT); await waitMsg(/посчитал КП/, ADMIN_CHAT);
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await slow(C.p); await shot(C.p, 'client_my_kp');
     });
@@ -135,12 +135,17 @@ const tgServer = http.createServer((req, res) => {
       await C.p.waitForSelector('#v3cabList .v3p-docs a'); await slow(C.p); await shot(C.p, 'client_status_doc');
     });
     await step('Клиент забыл пароль → ссылка приходит в Telegram → новый пароль работает', async () => {
-      await C.p.click('.v3-acc'); await C.p.click('.am-menu [data-am=out]'); await C.p.waitForFunction(() => document.body.classList.contains('role-guest'));
+      await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=out]'); await C.p.click('#hubView [data-hub=out]'); await C.p.waitForFunction(() => document.body && document.body.classList.contains('role-guest'));
       await C.p.click('.v3-loginbtn'); await C.p.click('#v3forgotBtn'); await C.p.fill('#v3forgotForm [name=email]', clientEmail); await C.p.click('#v3forgotForm [type=submit]');
       await C.p.waitForSelector('#v3forgotOk:not(:empty)'); await slow(C.p); await shot(C.p, 'client_forgot');
       const m = await waitMsg(/#reset=/, CLIENT_CHAT); const link = m.text.match(/https?:\/\/\S+#reset=\S+/)[0];
-      await C.p.goto(link); await C.p.waitForSelector('#resetView.open'); await C.p.fill('#v3resetForm [name=password]', 'новый-пароль-2026'); await C.p.click('#v3resetForm [type=submit]');
-      await C.p.waitForSelector('#v3resetOk:not(:empty)'); await slow(C.p); await shot(C.p, 'client_reset_done');
+      await C.p.goto(link); await C.p.waitForSelector('#resetView.open', { timeout: 12000 }).catch(async () => { throw new Error('ссылка не открыла форму сброса пароля; hash=' + await C.p.evaluate(() => location.hash)); });
+      await shot(C.p, 'client_reset_form');
+      await C.p.waitForSelector('#v3resetForm [data-pwk-rep]', { timeout: 5000 });
+      await C.p.fill('#v3resetForm [name=password]', 'новый-пароль-2026'); await C.p.fill('#v3resetForm [data-pwk-rep]', 'новый-пароль-2026'); await C.p.click('#v3resetForm [type=submit]');
+      await C.p.waitForFunction(() => { const ok = document.querySelector('#v3resetOk'), err = document.querySelector('#v3resetErr'); return !!((ok && ok.textContent.trim()) || (err && err.textContent.trim())); }, null, { timeout: 15000 });
+      const resetError = await C.p.textContent('#v3resetErr'); if (resetError.trim()) throw new Error('сервер отклонил смену пароля: ' + resetError.trim());
+      await slow(C.p); await shot(C.p, 'client_reset_done');
       const r = await fetch(B + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: clientEmail, password: 'новый-пароль-2026' }) }); ok(r.ok, 'новый пароль не подошёл');
     });
     await step('Телефон: главная и расчёт', async () => {

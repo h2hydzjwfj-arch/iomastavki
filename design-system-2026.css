@@ -1795,3 +1795,54 @@ html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track 
   background:var(--ioma-primary-hover)!important;
   border-color:var(--ioma-primary-hover)!important;
 }
+
+/* Mobile navigation: keep the first item anchored inside the horizontal scroller.
+   The desktop reference rule above has higher specificity than theme-v3.css mobile rules. */
+@media (max-width:700px){
+  html:root body.night .topbar .v3-nav{
+    justify-content:flex-start!important;
+    flex:0 0 100%!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    margin:0!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    -webkit-overflow-scrolling:touch;
+  }
+}
+
+
+/* Calculator: constrain the legacy two-column result grid to its content column. */
+@media (min-width:901px){
+  html body #calculatorView .cx-res .result-price-window:not(#_):not(#_):not(#_):not(#_):not(#_){
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+}
+/* Calculator: keep the complete action labels readable on desktop.
+   A legacy rule forced one-line ellipsis inside two narrow result actions. */
+@media (min-width:901px){
+  html body #calculatorView .cx-res .result-price-window>:is(.v3p-cta,.v3p-savebtn):not(#_):not(#_):not(#_):not(#_):not(#_){
+    display:flex!important;
+    align-self:stretch!important;
+    justify-self:stretch!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:44px!important;
+    padding:8px 10px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow:visible!important;
+    overflow-wrap:anywhere!important;
+    text-overflow:clip!important;
+    text-align:center!important;
+    align-items:center!important;
+    justify-content:center!important;
+  }
+}

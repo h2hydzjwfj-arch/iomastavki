@@ -165,3 +165,11 @@ html:root body .rb-in .rb-row textarea:not(#_):focus,html:root body .rb-in .rb-r
 .rb-q:hover{border-color:#C96442}.rb-q.on{border-color:#C96442;background:#FBF3EF}.rb-q:disabled{opacity:.55;cursor:default}
 .rb-q.rb-q-link{background:#C96442;border-color:#C96442;color:#fff;font-weight:600}
 .rb-q:focus-visible{outline:2px solid #111;outline-offset:2px}
+
+
+/* Keep the floating assistant from covering the calculator's primary actions on phones. */
+.rb-btn.rb-obscured{
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
