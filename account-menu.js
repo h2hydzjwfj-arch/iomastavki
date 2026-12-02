@@ -41,7 +41,7 @@
   function close() { if (!menu || menu.hidden) return; menu.classList.remove('on'); menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open'); }
   function refresh() {
     var r = role(); if (loaded === r) return; loaded = r;
-    api('/api/account').then(function (a) { me.name = a.role === 'admin' ? (a.name || 'Администратор') : a.name || ''; me.email = a.email || ''; me.acc = a; label(); if (menu && !menu.hidden) draw(); }).catch(function () { loaded = ''; });
+    (window.IOMA_HUB && window.IOMA_HUB.profile ? window.IOMA_HUB.profile() : api('/api/account')).then(function (a) { me.name = a.role === 'admin' ? (a.name || 'Администратор') : a.name || ''; me.email = a.email || ''; me.acc = a; label(); if (menu && !menu.hidden) draw(); }).catch(function () { loaded = ''; });
   }
   function label() { var n = $('.am-name', btn); if (n) n.textContent = role() === 'admin' ? T('Администратор') : (me.name || T('Кабинет')).split(' ')[0]; }
 
