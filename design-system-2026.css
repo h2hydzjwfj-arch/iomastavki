@@ -1811,3 +1811,19 @@ html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track 
     -webkit-overflow-scrolling:touch;
   }
 }
+
+
+/* Calculator: keep the complete action labels readable on desktop.
+   A legacy rule forced one-line ellipsis inside two narrow result actions. */
+@media (min-width:901px){
+  html:root body.night #calculatorView .cx-res .result-price-window>:is(.v3p-cta,.v3p-savebtn){
+    height:auto!important;
+    min-height:44px!important;
+    padding:8px 10px!important;
+    line-height:1.25!important;
+    white-space:normal!important;
+    overflow:visible!important;
+    text-overflow:clip!important;
+    text-align:center!important;
+  }
+}
