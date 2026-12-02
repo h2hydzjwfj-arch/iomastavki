@@ -51,7 +51,7 @@ test('Groq не включается без явного подтвержден�
   try {
     assert.deepEqual(AIP.order(), ['groq']);
     const ai = AIP.make(); assert.equal(await ai.run('тест'), 'ответ Groq Free');
-    assert.equal(seen[0].model, 'llama-3.3-70b-versatile'); assert.notEqual(seen[0].model, process.env.GROQ_MODEL);
+    assert.equal(seen[0].model, 'qwen/qwen3.8-27b'); assert.notEqual(seen[0].model, process.env.GROQ_MODEL);
   } finally { global.fetch = oldFetch; restore(); }
 });
 test('OpenRouter Free поддерживает изображения, а PDF направляется только к Gemini Free', async () => {

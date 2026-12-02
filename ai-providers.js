@@ -5,12 +5,12 @@ const RES = require('./resilience');
 // случайно остались в Environment, полностью исключены из allowlist.
 const PROVIDERS = {
   openrouter: { env: ['OPENROUTER_API_KEY'], label: 'OpenRouter Free', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', files: false, images: true },
-  groq: { env: ['GROQ_API_KEY'], label: 'Groq Free', freeFlag: 'GROQ_FREE_TIER_CONFIRMED', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', files: false, images: false },
+  groq: { env: ['GROQ_API_KEY'], label: 'Groq Free', freeFlag: 'GROQ_FREE_TIER_CONFIRMED', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'qwen/qwen3.8-27b', files: false, images: true },
   gemini: { env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_AI_API_KEY'], label: 'Gemini Free', freeFlag: 'GEMINI_FREE_TIER_CONFIRMED', model: 'gemini-2.5-flash', files: true, images: true },
   cloudflare: { env: ['CLOUDFLARE_API_TOKEN'], label: 'Cloudflare Workers AI Free', freeFlag: 'CLOUDFLARE_WORKERS_FREE_CONFIRMED', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', files: false, images: false }
 };
 const DEFAULT_ORDER = ['openrouter', 'groq', 'gemini', 'cloudflare'];
-const VISION_ORDER = ['openrouter', 'gemini'];
+const VISION_ORDER = ['openrouter', 'groq', 'gemini'];
 const breakers = Object.create(null), PARKED = Object.create(null);
 const br = id => breakers[id] || (breakers[id] = RES.breaker({ limit: 3, coolMs: 120000 }));
 const keyOf = id => { const p = PROVIDERS[id]; if (!p) return ''; for (const e of p.env) if (process.env[e]) return process.env[e]; return ''; };
