@@ -645,8 +645,6 @@ app.get('/api/news', async (req,res) => {
 
 function langName(code){return ({zh:'Chinese',en:'English',tr:'Turkish',de:'German',fr:'French'})[code]||'Russian';}
 
-// Модель по умолчанию — gpt-4o (OPENAI_MODEL в Render переопределяет); разбор документов — gpt-4o-mini (OPENAI_PARSE_MODEL).
-// Если модель недоступна, запрос сам переходит к следующей из списка.
 async function anyAI(messages, o={}){
   if(!AI_CHAIN.enabled()) throw Object.assign(new Error('Не подключена бесплатная нейросеть. Платные API не используются; проверьте настройки бесплатного провайдера в Render.'),{status:503});
   return String(await AI_CHAIN.run(messages,{maxTokens:o.maxTokens||2500,timeoutMs:o.timeoutMs||90000})||'').replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'').trim();
