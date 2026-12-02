@@ -2,10 +2,14 @@
 name: checkup
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: checkup-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   checkup:
     runs-on: ubuntu-latest
@@ -36,11 +40,7 @@ jobs:
           node test/ui.js
       - name: Наглядная проверка (видео + переписка бота)
         if: always()
-        continue-on-error: true  # демонстрационная запись: старые шаги под прежний интерфейс не валят всю проверку
-        run: |
-          npm install --no-save --no-audit --no-fund playwright@1.48.2
-          npx playwright install --with-deps chromium
-          node test/showcase.js
+        run: node test/showcase.js
       - name: Отчёт в ветку checkup-report
         if: always() && github.event_name != 'pull_request'
         run: |
