@@ -130,10 +130,10 @@ test('меню кнопками: администратору — всё, кли
 test('служебные заметки администратора не попадают клиенту; публичные заметки доступны', () => {
   const db = { settings: {} };
   const k = KNOWLEDGE.make({ load: () => db, save: () => {} });
-  const privateNote = k.remember('по Lily сборное считаем объём × 175 $ + 150', 'Рома', 'telegram');
+  const privateNote = k.remember('Служебное правило LILY-PRIVATE-987654: внутренний коэффициент 175', 'Рома', 'telegram');
   assert.strictEqual(privateNote.pub, false);
-  assert.match(k.context('Lily сборное', { admin: true }), /175/);
-  assert.doesNotMatch(k.context('Lily сборное', { admin: false }), /175/);
+  assert.match(k.context('LILY-PRIVATE-987654', { admin: true }), /LILY-PRIVATE-987654/);
+  assert.doesNotMatch(k.context('LILY-PRIVATE-987654', { admin: false }), /LILY-PRIVATE-987654/);
   const publicNote = k.remember('Для клиентов: сборное рассчитываем после проверки маршрута', 'Рома', 'telegram');
   assert.strictEqual(publicNote.pub, true);
   assert.match(k.context('сборное', { admin: false }), /рассчитываем после проверки маршрута/);
