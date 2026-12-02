@@ -211,6 +211,24 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await A.p.waitForSelector('.rb-btn:not([hidden])'); await A.p.click('.rb-btn'); await A.p.waitForSelector('.rb-panel:not([hidden])');
       await A.p.fill('.rb-in textarea', 'Замени «Под ключ.» на «Под ключ, с документами.»'); await A.p.click('.rb-send');
       await A.p.waitForSelector('.rb-card[data-kind=text] [data-go]', { timeout: 8000 }); await A.p.click('.rb-card[data-kind=text] [data-go]'); await A.p.waitForSelector('.rb-card[data-kind=text].done', { timeout: 8000 }); await shot(A.p, '08b_admin_robot');
+
+      await A.p.click('.rb-memory-open'); await A.p.waitForSelector('.rb-memory .rb-mem-ai');
+      const memTitle = 'CI memory ' + Date.now(), memContent = 'Проверка сохранения, утверждения, редакции и истории версий.';
+      await A.p.fill('[data-mem-title]', memTitle); await A.p.fill('[data-mem-content]', memContent);
+      await A.p.selectOption('[data-mem-type]', 'template'); await A.p.selectOption('[data-mem-visibility]', 'owner');
+      await A.p.click('[data-memory-create]'); await A.p.waitForSelector('.rb-mem-item:has-text("' + memTitle + '")');
+      let memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
+      await memCard.locator('[data-memory-action=approve]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.approved');
+      memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
+      await memCard.locator('[data-memory-action=edit]').click(); await memCard.locator('[data-mem-edit-content]').fill('Обновлённый текст, применяется только после повторного утверждения.');
+      await memCard.locator('[data-memory-action=revise]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.draft');
+      memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
+      await memCard.locator('[data-memory-action=approve]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.approved');
+      memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
+      if (!(await memCard.locator('.rb-mem-history').count())) throw new Error('нет истории версий');
+      await memCard.locator('[data-memory-action=archive]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.archived');
+      await A.p.click('[data-memory-refresh]');
+
       await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /Под ключ, с документами/.test(document.querySelector('.hx-h1').innerText), null, { timeout: 8000 });
       // робот теперь есть и у гостей (ИИ-логист: расчёт по инвойсу) — правки сайта ему недоступны (проверяется в e2e)
       const t = await A.p.evaluate(() => fetch('/api/robot').then(r => r.json())); for (const x of t.texts) await A.p.evaluate(id => fetch('/api/robot/texts/' + id, { method: 'DELETE' }), x.id);

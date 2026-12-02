@@ -221,7 +221,7 @@ function setup(app, ctx) {
 
   // Долговременная память помощника — отдельные маршруты, все только для администратора.
   app.get('/api/robot/memory', admin, (req, res) => {
-    try { res.set('Cache-Control', 'no-store'); res.json({ ok: true, items: K().records() }); }
+    try { res.set('Cache-Control', 'no-store'); res.json({ ok: true, items: K().records(), aiProviders: ctx.ai && ctx.ai.providers ? ctx.ai.providers() : [] }); }
     catch (e) { bad(res, 'Не удалось загрузить память: ' + e.message, 500); }
   });
   app.post('/api/robot/memory', admin, (req, res) => {

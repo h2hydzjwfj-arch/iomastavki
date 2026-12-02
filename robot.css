@@ -198,3 +198,27 @@ body.manual-dark .rb-memory .rb-mem-create,body.manual-dark .rb-memory .rb-mem-i
 body.manual-dark .rb-memory input,body.manual-dark .rb-memory select,body.manual-dark .rb-memory textarea{background:#111B35;color:#fff;border-color:rgba(255,255,255,.16)}
 body.manual-dark .rb-memory .rb-mem-item>b,body.manual-dark .rb-memory .rb-mem-create>b{color:#fff}
 @media(max-width:560px){.rb-memory-open{padding:7px 8px;font-size:11px}.rb-memory .rb-mem-grid{grid-template-columns:1fr}}
+
+
+/* Статус бесплатных AI-маршрутов и управление версиями памяти */
+.rb-memory .rb-mem-ai{padding:11px 12px;border:1px solid var(--v-bd,#E7E2DE);border-radius:12px;margin-bottom:12px;background:#FBF9F7}
+.rb-memory .rb-mem-ai-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rb-memory .rb-mem-ai-head b{font-size:12.5px;color:var(--v-ink,#171717)}
+.rb-memory .rb-mem-ai-head span{font-size:11px;font-weight:700}
+.rb-memory .rb-mem-ai-head .ok,.rb-memory .rb-mem-provider .ok{color:#237449}
+.rb-memory .rb-mem-ai-head .off,.rb-memory .rb-mem-provider .off{color:#A45B35}
+.rb-memory .rb-mem-ai>p{font-size:11.5px;line-height:1.45;color:var(--v-mut,#777);margin:6px 0}
+.rb-memory .rb-mem-ai details>summary,.rb-memory .rb-mem-history>summary{cursor:pointer;color:var(--v-mut,#777);font-size:11px;font-weight:650}
+.rb-memory .rb-mem-providers{display:grid;gap:5px;margin-top:8px}
+.rb-memory .rb-mem-provider{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--v-bd,#E7E2DE)}
+.rb-memory .rb-mem-provider>span{font-size:11.5px;color:var(--v-ink,#333)}
+.rb-memory .rb-mem-provider>small{font-size:10.5px;text-align:right}
+.rb-memory .rb-mem-edit{display:flex;flex-direction:column;gap:8px}
+.rb-memory .rb-mem-edit>b{font-size:13px}
+.rb-memory .rb-mem-history{margin-top:8px;padding-top:7px;border-top:1px solid var(--v-bd,#E7E2DE)}
+.rb-memory .rb-mem-version{margin-top:8px;padding:8px;border-radius:9px;background:#F7F6F4}
+.rb-memory .rb-mem-version>b{display:block;font-size:11.5px}
+.rb-memory .rb-mem-version>small{display:block;margin-top:3px}
+.rb-memory .rb-mem-version>p{font-size:11px;line-height:1.45;margin:5px 0 0;color:var(--v-ink,#555)}
+body.manual-dark .rb-memory .rb-mem-ai,body.manual-dark .rb-memory .rb-mem-version{background:#182044;border-color:rgba(255,255,255,.12)}
+body.manual-dark .rb-memory .rb-mem-ai-head b{color:#fff}

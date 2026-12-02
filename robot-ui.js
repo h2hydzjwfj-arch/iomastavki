@@ -246,23 +246,46 @@
   function memoryPanel(target) {
     var m = target || say('<p>Открываю память IOMASTAVKA…</p>');
     m.classList.add('rb-memory');
-    m.innerHTML = '<p class="rb-mem-loading">Загружаю знания и черновики…</p>';
+    m.innerHTML = '<p class="rb-mem-loading">Загружаю знания, версии и статус бесплатного ИИ…</p>';
     api('/api/robot/memory').then(function (d) {
-      var items = Array.isArray(d.items) ? d.items : [];
+      var items = Array.isArray(d.items) ? d.items : [], providers = Array.isArray(d.aiProviders) ? d.aiProviders : [];
       var typeNames = { preference: 'Предпочтение', rule: 'Правило', workflow: 'Процесс', template: 'Шаблон', reference: 'Справка' };
+      var ready = providers.filter(function (p) { return p.available; });
+      var aiRows = providers.map(function (p) {
+        var state = p.available ? 'Доступна · бесплатный маршрут' : p.state === 'quota_wait' ? 'Квота временно исчерпана' : p.info ? 'Не активна: ' + p.info : 'Временно недоступна';
+        return '<div class="rb-mem-provider"><span>' + esc(p.label) + '</span><small class="' + (p.available ? 'ok' : 'off') + '">' + esc(state) + '</small></div>';
+      }).join('');
+      var aiPanel = '<div class="rb-mem-ai"><div class="rb-mem-ai-head"><b>ИИ · только бесплатные модели</b><span class="' + (ready.length ? 'ok' : 'off') + '">' +
+        (ready.length ? ready.length + ' доступно' : 'сейчас не подключён') + '</span></div><p>' +
+        (ready.length ? 'При исчерпании квоты помощник попробует следующий доступный бесплатный маршрут.' : 'Платные API отключены. Перед включением Groq или Gemini нужно подтвердить, что в аккаунте действует тариф Free без списаний.') +
+        '</p><details><summary>Состояние провайдеров</summary><div class="rb-mem-providers">' + (aiRows || '<small>Статусы не получены</small>') + '</div></details></div>';
+      var typeOptions = '<option value="rule">Правило</option><option value="preference">Предпочтение</option><option value="workflow">Рабочий процесс</option><option value="template">Шаблон</option><option value="reference">Справочная информация</option>';
+      var visibilityOptions = '<option value="owner">Только мне</option><option value="team">Команде</option><option value="client">Клиентам</option>';
+      var form = '<div class="rb-mem-create"><b>Добавить знание</b><div class="rb-mem-grid"><select data-mem-type aria-label="Тип знания">' + typeOptions + '</select><select data-mem-visibility aria-label="Кому доступно">' + visibilityOptions + '</select></div><input data-mem-title maxlength="180" placeholder="Название правила или шаблона"><textarea data-mem-content maxlength="12000" rows="4" placeholder="Содержание. Новая запись сохранится черновиком."></textarea><button type="button" class="rb-mem-primary" data-memory-create>Сохранить черновик</button></div>';
       var statusNames = { draft: 'Черновик', approved: 'Утверждено', archived: 'Архив' };
-      var visibilityNames = { owner: 'Личное', team: 'Команда', client: 'Для клиентов' };
-      var form = '<div class="rb-mem-create"><b>Добавить знание</b><div class="rb-mem-grid"><select data-mem-type aria-label="Тип знания"><option value="rule">Правило</option><option value="preference">Предпочтение</option><option value="workflow">Рабочий процесс</option><option value="template">Шаблон</option><option value="reference">Справочная информация</option></select><select data-mem-visibility aria-label="Кому доступно"><option value="owner">Только мне</option><option value="team">Команде</option><option value="client">Клиентам</option></select></div><input data-mem-title maxlength="180" placeholder="Название правила или шаблона"><textarea data-mem-content maxlength="12000" rows="4" placeholder="Содержание. Новая запись сохранится черновиком."></textarea><button type="button" class="rb-mem-primary" data-memory-create>Сохранить черновик</button></div>';
+      var visibilityNames = { owner: 'Личное', team: 'Команде', client: 'Клиентам' };
       var list = items.length ? items.map(function (x) {
-        var status = statusNames[x.status] || x.status || '—';
-        var controls = x.status === 'draft' ? '<button type="button" data-memory-action="approve" data-memory-id="' + esc(x.id) + '">Утвердить</button>' :
-          x.status === 'approved' ? '<button type="button" data-memory-action="archive" data-memory-id="' + esc(x.id) + '">В архив</button>' : '';
-        return '<article class="rb-mem-item"><div class="rb-mem-meta"><span>' + esc(typeNames[x.type] || x.type) + '</span><span>' + esc(visibilityNames[x.visibility] || x.visibility) + '</span><span class="rb-mem-status ' + esc(x.status) + '">' + esc(status) + '</span></div><b>' + esc(x.title || 'Без названия') + '</b><p>' + esc(x.content || x.text || '').replace(/\n/g, '<br>') + '</p><small>Версия ' + esc(x.revision || 1) + ' · ' + esc(x.by || 'Администратор') + ' · ' + esc(x.at ? new Date(x.at).toLocaleDateString('ru-RU') : '') + '</small><div class="rb-mem-actions">' + controls + '</div></article>';
+        var controls = x.status === 'archived' ? '' : (x.status === 'draft' ? '<button type="button" data-memory-action="approve" data-memory-id="' + esc(x.id) + '">Утвердить</button>' : '<button type="button" data-memory-action="archive" data-memory-id="' + esc(x.id) + '">В архив</button>') +
+          '<button type="button" data-memory-action="edit" data-memory-id="' + esc(x.id) + '">Изменить</button>';
+        var versions = Array.isArray(x.history) ? x.history.slice(-10).reverse() : [];
+        var history = versions.length ? '<details class="rb-mem-history"><summary>История · ' + versions.length + ' верс.</summary>' +
+          versions.map(function (v) { return '<div class="rb-mem-version"><b>Версия ' + esc(v.revision || 1) + ' · ' + esc(statusNames[v.status] || v.status || '') + '</b><small>' + esc(v.changedBy || 'Администратор') +
+            ' · ' + esc(v.changedAt ? new Date(v.changedAt).toLocaleString('ru-RU') : '') + '</small><p>' + esc(v.content || '').replace(/\n/g, '<br>') + '</p></div>'; }).join('') + '</details>' : '';
+        return '<article class="rb-mem-item" data-memory-card data-memory-id="' + esc(x.id) + '" data-memory-type="' + esc(x.type) + '" data-memory-visibility="' + esc(x.visibility) + '">' +
+          '<div class="rb-mem-meta"><span>' + esc(typeNames[x.type] || x.type) + '</span><span>' + esc(visibilityNames[x.visibility] || x.visibility) +
+          '</span><span class="rb-mem-status ' + esc(x.status) + '">' + esc(statusNames[x.status] || x.status || '—') +
+          '</span></div><b data-memory-title-view>' + esc(x.title || 'Без названия') + '</b><p data-memory-content-view>' + esc(x.content || x.text || '').replace(/\n/g, '<br>') +
+          '</p><small>Версия ' + esc(x.revision || 1) + ' · ' + esc(x.by || 'Администратор') + ' · ' + esc(x.at ? new Date(x.at).toLocaleDateString('ru-RU') : '') +
+          '</small>' + history + '<div class="rb-mem-actions">' + controls + '</div></article>';
       }).join('') : '<p class="rb-mem-empty">Память пока пуста. Добавь первое правило, рабочий процесс или шаблон.</p>';
-      var approved = items.filter(function (x) { return x.status === 'approved'; }).length;
-      var drafts = items.filter(function (x) { return x.status === 'draft'; }).length;
-      m.innerHTML = '<div class="rb-mem-head"><div><b>Память IOMASTAVKA</b><small>' + approved + ' активных знаний · ' + drafts + ' черновиков</small></div><button type="button" data-memory-refresh>Обновить</button></div>' + form + '<div class="rb-mem-list">' + list + '</div><p class="rb-mem-foot">Черновики не влияют на ответы. После утверждения помощник начнёт учитывать их на сайте и в Telegram.</p>';
+      var approved = items.filter(function (x) { return x.status === 'approved'; }).length, drafts = items.filter(function (x) { return x.status === 'draft'; }).length;
+      m.innerHTML = '<div class="rb-mem-head"><div><b>Память IOMASTAVKA</b><small>' + approved + ' активных знаний · ' + drafts +
+        ' черновиков</small></div><button type="button" data-memory-refresh>Обновить</button></div>' + aiPanel + form +
+        '<div class="rb-mem-list">' + list + '</div><p class="rb-mem-foot">Черновики не влияют на ответы. После утверждения помощник начнёт учитывать их на сайте и в Telegram. Изменённое утверждённое знание становится черновиком до повторного утверждения.</p>';
     }).catch(function (e) { m.innerHTML = '<p class="rb-err">' + esc(e.message) + '</p>'; });
+  }
+  function typeOptionsForEdit() {
+    return '<option value="rule">Правило</option><option value="preference">Предпочтение</option><option value="workflow">Рабочий процесс</option><option value="template">Шаблон</option><option value="reference">Справочная информация</option>';
   }
   function memoryAction(e) {
     var refresh = e.target.closest('[data-memory-refresh]');
@@ -272,20 +295,39 @@
       var root = create.closest('.rb-m'), title = $('[data-mem-title]', root), content = $('[data-mem-content]', root);
       if (!title.value.trim() || !content.value.trim()) { say('<p class="rb-err">Заполни название и содержание знания.</p>'); return true; }
       create.disabled = true; create.textContent = 'Сохраняю…';
-      api('/api/robot/memory', { method: 'POST', body: {
-        type: $('[data-mem-type]', root).value, visibility: $('[data-mem-visibility]', root).value,
-        title: title.value, content: content.value
-      } }).then(function () { memoryPanel(root); }).catch(function (er) {
-        create.disabled = false; create.textContent = 'Сохранить черновик'; say('<p class="rb-err">' + esc(er.message) + '</p>');
-      });
+      api('/api/robot/memory', { method: 'POST', body: { type: $('[data-mem-type]', root).value, visibility: $('[data-mem-visibility]', root).value, title: title.value, content: content.value } })
+        .then(function () { memoryPanel(root); }).catch(function (er) { create.disabled = false; create.textContent = 'Сохранить черновик'; say('<p class="rb-err">' + esc(er.message) + '</p>'); });
       return true;
     }
     var action = e.target.closest('[data-memory-action]');
-    if (action) {
-      var root = action.closest('.rb-m'); action.disabled = true;
+    if (!action) return false;
+    var root = action.closest('.rb-m'), card = action.closest('[data-memory-card]');
+    if (action.dataset.memoryAction === 'edit') {
+      if (!card) return false;
+      var id = action.dataset.memoryId, titleText = $('[data-memory-title-view]', card).textContent;
+      var contentText = $('[data-memory-content-view]', card).innerText, kind = card.dataset.memoryType, visibility = card.dataset.memoryVisibility;
+      card.innerHTML = '<div class="rb-mem-edit"><b>Редактирование знания</b><input data-mem-edit-title maxlength="180" aria-label="Название"><div class="rb-mem-grid"><select data-mem-edit-type aria-label="Тип знания">' +
+        typeOptionsForEdit() + '</select><select data-mem-edit-visibility aria-label="Кому доступно"><option value="owner">Только мне</option><option value="team">Команде</option><option value="client">Клиентам</option></select></div>' +
+        '<textarea data-mem-edit-content maxlength="12000" rows="5" aria-label="Содержание"></textarea><div class="rb-mem-actions"><button type="button" data-memory-action="revise" data-memory-id="' + esc(id) +
+        '">Сохранить как черновик</button><button type="button" data-memory-action="cancel">Отмена</button></div></div>';
+      $('[data-mem-edit-title]', card).value = titleText; $('[data-mem-edit-content]', card).value = contentText;
+      $('[data-mem-edit-type]', card).value = kind; $('[data-mem-edit-visibility]', card).value = visibility;
+      return true;
+    }
+    if (action.dataset.memoryAction === 'cancel') { memoryPanel(root); return true; }
+    if (action.dataset.memoryAction === 'revise') {
+      var title = $('[data-mem-edit-title]', card), content = $('[data-mem-edit-content]', card);
+      if (!title || !content || !title.value.trim() || !content.value.trim()) { say('<p class="rb-err">Название и содержание не могут быть пустыми.</p>'); return true; }
+      action.disabled = true; action.textContent = 'Сохраняю…';
+      api('/api/robot/memory/' + encodeURIComponent(action.dataset.memoryId), { method: 'PATCH', body: {
+        action: 'revise', title: title.value, content: content.value, type: $('[data-mem-edit-type]', card).value, visibility: $('[data-mem-edit-visibility]', card).value
+      } }).then(function () { memoryPanel(root); }).catch(function (er) { action.disabled = false; action.textContent = 'Сохранить как черновик'; say('<p class="rb-err">' + esc(er.message) + '</p>'); });
+      return true;
+    }
+    if (action.dataset.memoryAction === 'approve' || action.dataset.memoryAction === 'archive') {
+      action.disabled = true;
       api('/api/robot/memory/' + encodeURIComponent(action.dataset.memoryId), { method: 'PATCH', body: { action: action.dataset.memoryAction } })
-        .then(function () { memoryPanel(root); })
-        .catch(function (er) { action.disabled = false; say('<p class="rb-err">' + esc(er.message) + '</p>'); });
+        .then(function () { memoryPanel(root); }).catch(function (er) { action.disabled = false; say('<p class="rb-err">' + esc(er.message) + '</p>'); });
       return true;
     }
     return false;
