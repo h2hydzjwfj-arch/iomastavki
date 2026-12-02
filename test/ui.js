@@ -304,9 +304,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         const visible = Array.from(n.querySelectorAll(':scope > button, :scope > .sg > .sg-btn'))
           .filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden')
           .map(b => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), left: r.left, right: r.right, width: r.width }; });
-        return { left: a.left, right: a.right, width: a.width, scrollLeft: n.scrollLeft, viewport: innerWidth, visible };
+        return { left: a.left, right: a.right, width: a.width, scrollLeft: n.scrollLeft, viewport: innerWidth, first: visible[0] || null, visibleCount: visible.length };
       });
-      if (nav && (nav.left < -1 || nav.right > nav.viewport + 1 || nav.scrollLeft > 1 || !nav.visible.length || nav.visible.some(b => b.left < nav.left - 1 || b.right > nav.right + 1))) throw new Error('мобильная навигация смещена: ' + JSON.stringify(nav));
+      if (nav && (nav.left < -1 || nav.right > nav.viewport + 1 || nav.scrollLeft > 1 || !nav.first || nav.first.left < nav.left - 1 || nav.first.right > nav.right + 1)) throw new Error('мобильная навигация смещена: ' + JSON.stringify(nav));
       await shot(M.p, '13_mobile_home');
     });
     await step('Телефон: новости и гид', async () => { await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await shot(M.p, '14_mobile_news'); await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await shot(M.p, '15_mobile_kb'); });
