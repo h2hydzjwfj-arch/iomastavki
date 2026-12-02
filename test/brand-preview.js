@@ -37,6 +37,7 @@ const { startServer } = require('./helpers');
         heroHeading: get('#hx .hx-h1').color,
         topbar: get('.topbar').backgroundColor,
         primaryButton: get('.v3-loginbtn').backgroundColor,
+        calculatorButton: get('#calculate').backgroundColor,
         contactAccent: get('#hx .hx-num').color,
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth
@@ -52,6 +53,7 @@ const { startServer } = require('./helpers');
     if (metrics.accent.toLowerCase() !== '#b96f45') throw new Error('Фирменный акцент не применён: ' + metrics.accent);
     if (!metrics.heroBackground.includes('251, 250, 247')) throw new Error('Тёплый фон главной не применён: ' + metrics.heroBackground);
     if (metrics.primaryButton !== 'rgb(185, 111, 69)') throw new Error('Основная кнопка не терракотовая: ' + metrics.primaryButton);
+    if (metrics.calculatorButton !== 'rgb(185, 111, 69)') throw new Error('Кнопка расчёта не терракотовая: ' + metrics.calculatorButton);
     if (metrics.contactAccent !== 'rgb(159, 89, 53)') throw new Error('Контактный акцент не тёплый: ' + metrics.contactAccent);
     if (metrics.h1Fill !== 'rgb(38, 39, 32)') throw new Error('Заголовок не графитовый: ' + metrics.h1Fill);
 
