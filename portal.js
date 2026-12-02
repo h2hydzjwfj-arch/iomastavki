@@ -248,7 +248,7 @@ function setup(app, opts) {
     const extra = an.summary ? '\nРаспознано из документов:\n' + an.summary : (an.raw ? '\nСодержимое таблиц (без ИИ):\n' + an.raw.slice(0, 3000) : '');
     let deal = null; try { deal = dealFromLead(lead, extra); for (const f of files) await crm.attach(deal, f); const d2 = store.load(); const x = d2.deals.find(v => v.id === deal.id); if (x) x.files = deal.files; const l2 = d2.leads.find(v => v.id === lead.id); if (l2) l2.dealId = deal.id; store.save(d2); } catch (e) { console.error('docs deal:', e.message); }
     const head = `Новая заявка с документами\n${lead.name} · ${lead.contact}\n${lead.from || '—'} → ${lead.to || '—'}${lead.comment ? '\n' + lead.comment : ''}`;
-    const body = head + (an.summary ? '\n\n' + an.summary : an.reason === 'ai-off' ? '\n\nАвтоматический разбор выключен (нет OPENAI_API_KEY) — файлы во вложении.' + (an.raw ? '\n\n' + an.raw.slice(0, 2500) : '') : '\n\nФайлы во вложении.');
+    const body = head + (an.summary ? '\n\n' + an.summary : an.reason === 'ai-off' ? '\n\nАвтоматический разбор выключен (нет бесплатного AI-провайдера) — файлы во вложении.' + (an.raw ? '\n\n' + an.raw.slice(0, 2500) : '') : '\n\nФайлы во вложении.');
     const sent = { telegram: false, email: false };
     try { sent.telegram = await adminTelegramDocs(body, files); } catch {}
     const adminEmail = String(process.env.ADMIN_EMAIL || '').trim();

@@ -12,7 +12,6 @@
 const ENV_SPEC = [
   { name: 'SESSION_SECRET', kind: 'required', what: 'подпись входа', check: v => v.length >= 32, hint: 'не короче 32 символов' },
   { name: 'ADMIN_PASSWORD_HASH', kind: 'optional', what: 'пароль администратора (хеш)', alt: ['ADMIN_PASSWORD'] },
-  { name: 'OPENAI_API_KEY', kind: 'optional', what: 'ИИ-ассистент и разбор документов', check: v => /^sk-[\w-]{20,}$/.test(v), hint: 'ключ OpenAI начинается с sk-' },
   { name: 'TELEGRAM_BOT_TOKEN', kind: 'optional', what: 'Telegram-бот', check: v => /^\d{5,}:[\w-]{30,}$/.test(v), hint: 'формат 123456789:AA…' },
   { name: 'TELEGRAM_WEBHOOK_SECRET', kind: 'optional', what: 'приём сообщений ботом', check: v => /^[\w-]{16,256}$/.test(v), hint: 'буквы, цифры, _ и -, от 16 символов', needs: 'TELEGRAM_BOT_TOKEN' },
   { name: 'SUPABASE_URL', kind: 'optional', what: 'постоянное хранилище', alt: ['SUPABASE_PROJECT_URL', 'SUPABASE_API_URL', 'NEXT_PUBLIC_SUPABASE_URL'], check: v => /^https:\/\/[\w.-]+$/.test(v.replace(/\/+$/, '')), hint: 'https://<проект>.supabase.co', pair: 'SUPABASE_SERVICE_KEY' },
@@ -47,7 +46,7 @@ function checkEnv(env) {
     if (s.needs && isSet(s) && !isSet(spec(s.needs))) problems.push(`${s.name} без ${s.needs} не нужна`);
   }
   const flags = {
-    ai: !!val('OPENROUTER_API_KEY') || (!!val('GROQ_API_KEY') && val('GROQ_FREE_TIER_CONFIRMED') === '1') || (!!(val('GEMINI_API_KEY') || val('GOOGLE_API_KEY') || val('GOOGLE_AI_API_KEY')) && val('GEMINI_FREE_TIER_CONFIRMED') === '1') || (!!val('CLOUDFLARE_API_TOKEN') && !!val('CLOUDFLARE_ACCOUNT_ID') && val('CLOUDFLARE_WORKERS_FREE_CONFIRMED') === '1'),
+    ai: !!val('OPENROUTER_API_KEY') || (!!val('GROQ_API_KEY') && val('GROQ_FREE_TIER_CONFIRMED') === '1') || (!!(val('GEMINI_API_KEY') || val('GOOGLE_API_KEY') || val('GOOGLE_AI_API_KEY')) && val('GEMINI_FREE_TIER_CONFIRMED') === '1'),
     telegram: !!val('TELEGRAM_BOT_TOKEN'),
     telegramWebhook: !!val('TELEGRAM_BOT_TOKEN'), // секрет выводится из токена, если не задан
     storage: !!(isSet(spec('SUPABASE_URL')) && isSet(spec('SUPABASE_SERVICE_KEY'))),

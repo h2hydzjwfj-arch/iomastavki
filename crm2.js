@@ -38,7 +38,7 @@ function expandCn(list) {
 const SECRETS = [
   ['SESSION_SECRET', 'Ключ подписи сессий (входа)', 'auto'], ['TELEGRAM_WEBHOOK_SECRET', 'Секрет вебхука Telegram', 'auto'],
   ['ADMIN_PASSWORD_HASH', 'Пароль администратора (хеш)', 'manual'], ['ADMIN_EMAIL', 'Почта администратора', 'manual'],
-  ['OPENAI_API_KEY', 'Ключ ИИ (OpenAI)', 'manual'], ['TELEGRAM_BOT_TOKEN', 'Токен Telegram-бота (@BotFather)', 'manual'], ['TELEGRAM_CHAT_ID', 'Чат для уведомлений', 'manual'],
+  ['OPENROUTER_API_KEY', 'Ключ OpenRouter Free', 'manual'], ['GROQ_API_KEY', 'Ключ Groq Free', 'manual'], ['GROQ_FREE_TIER_CONFIRMED', 'Подтверждение Groq Free (1 только на бесплатном тарифе)', 'manual'], ['GEMINI_API_KEY', 'Ключ Gemini Free', 'manual'], ['GEMINI_FREE_TIER_CONFIRMED', 'Подтверждение Gemini Free (1 только на бесплатном тарифе)', 'manual'], ['TELEGRAM_BOT_TOKEN', 'Токен Telegram-бота (@BotFather)', 'manual'], ['TELEGRAM_CHAT_ID', 'Чат для уведомлений', 'manual'],
   ['RESEND_API_KEY', 'Отправка писем (Resend)', 'manual'], ['SMTP_URL', 'Отправка писем (SMTP)', 'manual'],
   ['SUPABASE_URL', 'Хранилище Supabase: адрес', 'manual'], ['SUPABASE_SERVICE_KEY', 'Хранилище Supabase: ключ', 'manual'],
   ['IMAP_HOST', 'Входящая почта: сервер IMAP', 'manual'], ['IMAP_USER', 'Входящая почта: логин', 'manual'], ['IMAP_PASSWORD', 'Входящая почта: пароль', 'manual'],
@@ -493,7 +493,7 @@ function setup(app, ctx) {
         const out = await ctx.ai.run([{ role: 'user', content }]); const j = JSON.parse(String(out).replace(/^```(?:json)?|```$/g, '').trim());
         for (const key of ENTITY_F) if (j[key] && !data[key]) data[key] = String(j[key]).slice(0, 300);
       } catch (e) { warnings.push('ИИ не смог разобрать файл: ' + e.message); }
-    } else if (!text) warnings.push('PDF и фото разбираются только с подключённым ИИ (OPENAI_API_KEY) — заполните поля вручную');
+    } else if (!text) warnings.push('PDF и фото требуют подключённой бесплатной модели с поддержкой файлов — иначе заполните поля вручную');
     if (data.inn && !/^(\d{10}|\d{12})$/.test(data.inn)) warnings.push('ИНН выглядит неполным');
     res.json({ ok: Object.keys(data).length > 0 || !warnings.length, data, warnings, error: Object.keys(data).length ? '' : 'Реквизиты не найдены' });
   });
@@ -673,7 +673,7 @@ function setup(app, ctx) {
   app.get('/api/bot/prompt', admin, (req, res) => { const b = bot(db()); res.json({ ok: true, enabled: b.enabled !== false, answerSite: b.answerSite !== false, prompt: b.prompt || '', base: 'Ты AI-ассистент сайта iomastavka — помощник по международной логистике, ВЭД, Китай/Азия → Россия, ставкам, маршрутам, Incoterms, таможне, документам. Отвечает на языке пользователя, не выдумывает ставки и таможенные данные, для свежих фактов ищет в интернете. Ниже к нему добавляются ваши указания и подходящие записи базы знаний.' }); });
   app.put('/api/bot/prompt', admin, (req, res) => { const d = db(); const b = bot(d); const body = req.body || {}; if (body.prompt != null) b.prompt = str(body.prompt, 6000); if (body.enabled != null) b.enabled = !!body.enabled; if (body.answerSite != null) b.answerSite = !!body.answerSite; store.save(d); res.json({ ok: true }); });
   app.post('/api/bot/ai_suggest', admin, async (req, res) => {
-    if (!ctx.ai || !ctx.ai.enabled()) return bad(res, 'ИИ не подключён: добавьте OPENAI_API_KEY в Render', 503);
+    if (!ctx.ai || !ctx.ai.enabled()) return bad(res, 'Не подключена бесплатная нейросеть: добавьте ключ бесплатного провайдера в Render', 503);
     const b = req.body || {};
     try {
       const out = await ctx.ai.run([{ role: 'user', content: `Пользователь спросил: «${str(b.user_msg, 3000)}». Бот ответил: «${str(b.bot_msg, 4000)}». Замечание менеджера: «${str(b.comment, 1000)}». Напиши улучшенный ответ и запись для базы знаний. Верни ТОЛЬКО JSON: {"improved_answer":"","kb_topic":"","kb_content":""}` }]);

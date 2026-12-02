@@ -7,4 +7,4 @@ IOMASTAVKA FILE 24
 Запуск: node server.js
 
 ## Render environment
-OPENAI_API_KEY must remain configured in Render. Optional API_CLOUD_FTS_TOKEN can be configured server-side; it is not exposed to the browser. The TN VED checker uses official web sources and AI analysis because the supplied API-CLOUD FTS v2 endpoint is VIN/vehicle-oriented, not a TN VED tariff lookup.
+AI is strictly free-only. Use OpenRouter Free, or activate Groq/Gemini only while the account is on a confirmed Free plan. Paid AI APIs are not called even if old keys remain in Render. The TN VED checker uses official web sources and free AI analysis; API-CLOUD FTS v2 is for vehicle/VIN tasks, not tariff lookup.
