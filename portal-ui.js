@@ -295,10 +295,10 @@
 
   /* ---------- регистрация, показ пароля, вход сразу в кабинет ---------- */
   // ссылка «Создать аккаунт» из Telegram-бота: ?tg=код — после регистрации кабинет сам подключится к чату
-  (function(){var q=(location.search.match(/[?&]tg=([a-f0-9]{24})/)||[])[1];if(q){if(window.safeSetSession)window.safeSetSession('iomaTg',q)try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+  (function(){var q=(location.search.match(/[?&]tg=([a-f0-9]{24})/)||[])[1];if(q){if(window.safeSetSession)window.safeSetSession('iomaTg',q);try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
     var t=setInterval(function(){var b=document.body;if(!/role-(guest|client|admin)/.test(b.className))return;clearInterval(t);if(b.classList.contains('role-guest')&&window.__v3open){window.__v3open('loginView');setTimeout(function(){var r=document.getElementById('v3regBtn');r&&r.click()},300)}},300);setTimeout(function(){clearInterval(t)},10000)}
-    var c=setInterval(function(){var b=document.body,k=null;k=window.safeGetSession?window.safeGetSession('iomaTg',''):''if(!k){clearInterval(c);return}if(!b.classList.contains('role-client'))return;clearInterval(c);
-      api('/api/account/telegram/claim',{method:'POST',body:{code:k}}).then(function(){if(window.safeRemoveSession)window.safeRemoveSession('iomaTg')toast('Telegram подключён — бот уже написал вам')}).catch(function(x){if(window.safeRemoveSession)window.safeRemoveSession('iomaTg')toast(x.message)})},800);setTimeout(function(){clearInterval(c)},60000)})();
+    var c=setInterval(function(){var b=document.body,k=window.safeGetSession?window.safeGetSession('iomaTg',''):'';if(!k){clearInterval(c);return}if(!b.classList.contains('role-client'))return;clearInterval(c);
+      api('/api/account/telegram/claim',{method:'POST',body:{code:k}}).then(function(){if(window.safeRemoveSession)window.safeRemoveSession('iomaTg');toast('Telegram подключён — бот уже написал вам')}).catch(function(x){if(window.safeRemoveSession)window.safeRemoveSession('iomaTg');toast(x.message)})},800);setTimeout(function(){clearInterval(c)},60000)})();
   function goIn(r){try{history.replaceState(null,'',r==='admin'?'/rabota':'/kabinet')}catch(e){}location.reload()} // после входа — сразу на страницу «Работа» или «Мои грузы»
   var rf2=$('#v3regForm');
   function lvTitle(t){var h=document.querySelector('#loginView h1');if(h)h.textContent=t}
@@ -325,7 +325,7 @@
   document.addEventListener('input',function(e){var f=e.target.closest&&e.target.closest('#v3profForm,#v3regForm');if(f)f.dataset.dirty='1'},true);
   // «Не сохранять» — осознанный выбор: всё введённое стирается, при возврате форма чистая
   function discard(id){
-    if(id==='calculatorView'){if(window.safeRemoveSession)window.safeRemoveSession(CK)CF.forEach(function(k){var e=document.getElementById(k);if(e&&e.value){e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}});
+    if(id==='calculatorView'){if(window.safeRemoveSession)window.safeRemoveSession(CK);CF.forEach(function(k){var e=document.getElementById(k);if(e&&e.value){e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}});
       var r=$('#result');if(r){r.innerHTML='';r.classList.add('hidden')}$$('#calculatorView .suggestions.open').forEach(function(x){x.classList.remove('open')});setTimeout(function(){CF.forEach(function(k){var e=document.getElementById(k);if(e)e.value=''});if(window.safeRemoveSession)window.safeRemoveSession(CK)},60)}
     if(id==='leadView'){lsSet(DK,null);var f=$('#v3leadForm');if(f)f.reset()}
     if(id==='accountView'){var pf=$('#v3profForm');if(pf){pf.reset();pf.dataset.dirty=''}}

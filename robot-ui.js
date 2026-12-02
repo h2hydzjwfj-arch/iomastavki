@@ -174,12 +174,12 @@
   var logistOn = false;
   function logist(sent, wait) {
     var fd = new FormData(); fd.append('text', sent.text); if (sent.file) fd.append('file', sent.file); fd.append('history', JSON.stringify(hist.slice(-6))); fd.append('page', where()); fd.append('lang', document.documentElement.lang || 'ru');
-    var cid=window.safeGetSession?window.safeGetSession('iomaCalc',''):''
+    var cid=window.safeGetSession?window.safeGetSession('iomaCalc',''):'';
     fd.append('calcId', cid);
     api('/api/logist', { method: 'POST', form: fd }).then(function (d) {
       wait.remove();
-      if (d.calcId && window.safeSetSession) window.safeSetSession('iomaCalc',d.calcId)
-      if (d.reset && window.safeRemoveSession) window.safeRemoveSession('iomaCalc')
+      if (d.calcId && window.safeSetSession) window.safeSetSession('iomaCalc',d.calcId);
+      if (d.reset && window.safeRemoveSession) window.safeRemoveSession('iomaCalc');
       logistOn = !d.reset && (!!(d.buttons && d.buttons.some(function (b) { return !b.href; })) || /уточните:/.test(d.answer || ''));
       if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); var m = say(fmt(d.answer)); if (d.buttons && d.buttons.length) m.appendChild(quick(d.buttons)); }
     }).catch(function (e) { wait.remove(); logistOn = false; say('<p class="rb-err">' + esc(e.message) + '</p>'); });
