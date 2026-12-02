@@ -25,7 +25,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.evaluate(() => window.IOMA_THEME && window.IOMA_THEME.set('light'));
       await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const v = await p.evaluate(async () => {
-        const response = await fetch('/design-system-2026.css?v=9', { cache: 'no-store' });
+        const response = await fetch('/design-system-2026.css?v=10', { cache: 'no-store' });
         const css = await response.text();
         const theme = getComputedStyle(document.body);
         const hero = document.querySelector('#hx');
@@ -135,6 +135,33 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     await step('Гость: расчёт ставки', async () => {
       await navTo(p, 'calculator');
+      const controlStyles = await p.evaluate(() => {
+        const get = selector => {
+          const el = document.querySelector(selector);
+          if (!el) return null;
+          const cs = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          return { background: cs.backgroundColor, color: cs.color, radius: cs.borderTopLeftRadius, height: Math.round(rect.height), fontSize: cs.fontSize };
+        };
+        return {
+          field: get('#calculatorView .v3c-params .field'),
+          input: get('#fromCity'),
+          primary: get('#calculate'),
+          selectedTransport: get('.v3c-chips [data-m=auto]')
+        };
+      });
+      if (!controlStyles.field || controlStyles.field.radius !== '12px' || controlStyles.field.height < 64) {
+        throw new Error('Поле калькулятора не использует новый контейнер: ' + JSON.stringify(controlStyles));
+      }
+      if (!controlStyles.input || controlStyles.input.height < 24 || controlStyles.input.fontSize !== '16px') {
+        throw new Error('Текст в поле калькулятора имеет неверный размер: ' + JSON.stringify(controlStyles));
+      }
+      if (!controlStyles.primary || controlStyles.primary.background !== 'rgb(217, 119, 67)' || controlStyles.primary.height < 44) {
+        throw new Error('Главная кнопка не использует единый стиль: ' + JSON.stringify(controlStyles));
+      }
+      if (!controlStyles.selectedTransport || controlStyles.selectedTransport.background !== 'rgb(248, 238, 231)') {
+        throw new Error('Выбор транспорта не использует тёплое состояние: ' + JSON.stringify(controlStyles));
+      }
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
