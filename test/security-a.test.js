@@ -6,13 +6,20 @@ test('этап A на живом сервере', async () => {
   const s = await startServer(8931);
   try {
     const B = s.base;
-    for (const f of ['crm-ui.js', 'crm-calc-ui.js', 'fact.js', 'contract.js', 'journal-ui.js']) assert.strictEqual((await fetch(B + '/' + f)).status, 404, 'гостю открыт ' + f);
+    const protectedScripts = ['crm-ui.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'crm-rates-ui.js', 'crm-fact-ui.js', 'crm-format.js', 'fact.js', 'contract.js', 'tnved-ui.js', 'etrn-assist-ui.js', 'ops-ui.js', 'reminders-ui.js', 'journal-ui.js', 'site-edit.js', 'site-dev.js'];
+    for (const file of protectedScripts) assert.strictEqual((await fetch(B + '/' + file)).status, 404, 'гостю открыт ' + file);
     assert.strictEqual((await fetch(B + '/crm-kit.js')).status, 200);
-    const h = await (await fetch(B + '/')).text(); assert.ok(!/crm-calc-ui\.js|fact\.js/.test(h), 'в разметке гостя служебные скрипты');
+    const h = await (await fetch(B + '/')).text();
+    for (const file of protectedScripts) assert.ok(!h.includes('src="/' + file), 'в разметке гостя подключён ' + file);
     const r = await fetch(B + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'admin', password: 'ci-admin-pass-123' }) });
     assert.strictEqual(r.status, 200); const ck = r.headers.get('set-cookie').split(';')[0];
-    const a = await fetch(B + '/crm-calc-ui.js', { headers: { cookie: ck } }); assert.strictEqual(a.status, 200); assert.match(a.headers.get('cache-control'), /private/);
-    const ha = await (await fetch(B + '/', { headers: { cookie: ck } })).text(); assert.ok(ha.includes('crm-calc-ui.js'));
+    for (const file of protectedScripts) {
+      const a = await fetch(B + '/' + file, { headers: { cookie: ck } });
+      assert.strictEqual(a.status, 200, 'администратор не получил ' + file);
+      assert.match(a.headers.get('cache-control'), /private/, 'не private cache для ' + file);
+    }
+    const ha = await (await fetch(B + '/', { headers: { cookie: ck } })).text();
+    for (const file of protectedScripts) assert.ok(ha.includes('src="/' + file), 'в разметке администратора отсутствует ' + file);
     const hg = await (await fetch(B + '/api/health')).json(); assert.ok(hg.ok && !('storageIssue' in hg));
     assert.strictEqual((await fetch(B + '/api/tools/sources')).status, 401);
   } finally { s.proc.kill(); }
