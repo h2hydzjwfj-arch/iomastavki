@@ -45,10 +45,10 @@
   }
   // цвет: из одного акцента — светлый и тёмный оттенки, во все переменные темы
   function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
-  var BRAND = '#B96F45'; // фирменный тёплый терракотовый акцент IOMASTAVKA 2026
+  var BRAND = '#2563EB'; // фирменный цвет по умолчанию (19.11: единый стиль по ЭТрН) — королевский синий: всё оранжевое и старое синее приводим к нему
   // оформление, выбранное пользователем в настройках (поверх цвета сайта): классика, синий, оранжевый, фиолетовый, неон, аврора
-  var SKINS = { warm: '#B96F45' }; // единая тёплая фирменная тема IOMASTAVKA 2026
-  function skinName() { return 'warm'; }
+  var SKINS = { neon: '#00C9A7' }; // единственное оформление сайта — «Неон», светлый и тёмный режим (19.11.2026)
+  function skinName() { return 'neon'; }
   function skinClasses() {
     var n = skinName(), h = document.documentElement;
     Object.keys(SKINS).forEach(function (k) { h.classList.toggle('skin-' + k, k === n); });
@@ -74,7 +74,7 @@
     CHANGED = [];
     if (!accent) return;
     var n = parseInt(accent.slice(1), 16), A = hsl(n >> 16, (n >> 8) & 255, n & 255);
-    var isBrand = ['#C96442', '#B96F45'].indexOf(accent.toUpperCase()) >= 0; // свой оранжевый не трогаем, только старые синие; кремовые фоны — никогда
+    var isBrand = accent.toUpperCase() === '#C96442'; // свой оранжевый не трогаем, только старые синие; кремовые фоны — никогда
     var conv = function (r, g, b, al) {
       var c = hsl(r, g, b); /* голубые подложки и прозрачные пятна не трогаем — фон остаётся белым */ if (!((!isBrand && c[0] >= 11 && c[0] <= 32 && c[1] >= .4 && c[2] < .92) || (c[0] >= 198 && c[0] <= 242 && c[1] >= .45 && c[2] > .2 && (c[2] < .8 || (TINT && c[2] < .96)) && (al == null || +al >= .5 || TINT)))) return null; // оранжевые и старые синие — в один фирменный цвет
       var t = rgbOf(A[0], Math.min(1, A[1] * Math.min(1.25, c[1] / .55)), c[2]);
