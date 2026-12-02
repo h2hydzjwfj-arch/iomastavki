@@ -2242,3 +2242,37 @@ html:root body.night:not(.manual-dark) #hx .hx-acts :is(a,button):hover{backgrou
  html:root body.night:not(.manual-dark) #hx .hx-h1{font-size:clamp(42px,4.2vw,58px)!important}
  html:root body.night:not(.manual-dark) #hx .hx-drop{min-height:184px!important}
 }
+
+
+/* Warm palette compatibility: update legacy variables consumed by older pages. */
+html:root body.night:not(.manual-dark) {
+  --ioma-bg: #F8F7F3;
+  --ioma-bg-soft: #F1EEE8;
+  --ioma-surface: #FFFFFF;
+  --ioma-surface-soft: #FBFAF7;
+  --ioma-ink: #222923;
+  --ioma-muted: #747C75;
+  --ioma-line: rgba(35, 42, 36, .10);
+  --ioma-line-strong: rgba(35, 42, 36, .16);
+  --ioma-accent: #D97743;
+  --ioma-accent-strong: #B85E31;
+  --ioma-accent-soft: #F8EEE7;
+  --ioma-primary: #D97743;
+  --ioma-primary-hover: #B85E31;
+  --ioma-shadow: 0 12px 34px rgba(34, 41, 35, .055);
+  --ioma-shadow-pop: 0 18px 42px rgba(34, 41, 35, .11);
+
+  --io-acc: #D97743;
+  --io-acc-d: #B85E31;
+  --io-ink: #222923;
+  --io-line: rgba(35, 42, 36, .10);
+
+  --ink: #222923;
+  --muted: #747C75;
+  --line: rgba(35, 42, 36, .10);
+  --blue: #D97743;
+  --blue2: #E28C55;
+  --ice: #F8EEE7;
+  --n-btn: #D97743;
+  --n-btn-h: #B85E31;
+}
