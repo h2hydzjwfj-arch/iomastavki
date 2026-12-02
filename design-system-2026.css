@@ -1817,13 +1817,22 @@ html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track 
    A legacy rule forced one-line ellipsis inside two narrow result actions. */
 @media (min-width:901px){
   html body #calculatorView .cx-res .result-price-window>:is(.v3p-cta,.v3p-savebtn):not(#_):not(#_):not(#_):not(#_):not(#_){
+    display:flex!important;
+    align-self:stretch!important;
+    justify-self:stretch!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
     height:auto!important;
     min-height:44px!important;
     padding:8px 10px!important;
     line-height:1.25!important;
     white-space:normal!important;
     overflow:visible!important;
+    overflow-wrap:anywhere!important;
     text-overflow:clip!important;
     text-align:center!important;
+    align-items:center!important;
+    justify-content:center!important;
   }
 }
