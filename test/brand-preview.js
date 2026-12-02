@@ -18,6 +18,7 @@ const { startServer } = require('./helpers');
     const metrics = await desktop.evaluate(() => {
       const get = s => getComputedStyle(document.querySelector(s));
       return {
+        bodyClass: document.body.className,
         stylesheet: [...document.querySelectorAll('link[rel="stylesheet"]')].some(x => x.href.includes('brand-warm-2026.css')),
         accent: getComputedStyle(document.body).getPropertyValue('--brand-accent').trim(),
         paper: getComputedStyle(document.body).getPropertyValue('--brand-paper').trim(),
@@ -34,6 +35,7 @@ const { startServer } = require('./helpers');
     if (metrics.accent.toLowerCase() !== '#b96f45') throw new Error('Фирменный акцент не применён: ' + metrics.accent);
     if (!metrics.heroBackground.includes('251, 250, 247')) throw new Error('Тёплый фон главной не применён: ' + metrics.heroBackground);
     await desktop.screenshot({ path: path.join(out, 'warm-home-desktop.png'), fullPage: true });
+    fs.writeFileSync(path.join(out, 'desktop-styles.json'), JSON.stringify(metrics, null, 2));
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await mobile.goto(srv.base + '/', { waitUntil: 'domcontentloaded' });
