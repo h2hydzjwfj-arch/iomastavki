@@ -29,3 +29,9 @@ test('бесплатные провайдеры включаются тольк�
   assert.equal(R.checkEnv({ GEMINI_API_KEY: 'free-key' }).flags.ai, false);
   assert.equal(R.checkEnv({ GEMINI_API_KEY: 'free-key', GEMINI_FREE_TIER_CONFIRMED: '1' }).flags.ai, true);
 });
+
+test('Tavily search is disabled unless the free Researcher plan is explicitly confirmed', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'tavily.js'), 'utf8');
+  assert.match(source, /TAVILY_FREE_TIER_CONFIRMED === '1'/);
+  assert.match(source, /if \(!enabled\(\)/);
+});
