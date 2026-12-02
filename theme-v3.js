@@ -179,8 +179,7 @@
     $$('.chip',bar).forEach(function(c){c.addEventListener('click',function(){cur=c.dataset.c;$$('.chip',bar).forEach(function(x){x.classList.toggle('on',x===c)});apply()})});
     new MutationObserver(apply).observe(list,{childList:true});
   });
-  /* 12. theme button in the header -> the existing theme toggle */
-  safe(function(){var b=$('#v3theme');b&&b.addEventListener('click',function(){var t=document.getElementById('themeToggleButton');t&&t.click()})});
+  /* Header theme buttons are owned by the single controller in app.js. */
 
   /* 14. calculator result -> big price, ruble estimate, delivery ring, breakdown */
   safe(function(){
