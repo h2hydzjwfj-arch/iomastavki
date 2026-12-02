@@ -41,8 +41,8 @@ test('локальные JS-файлы не подключены повторн�
 });
 
 test('критические producer-скрипты загружаются раньше потребителей', () => {
-  const order = [...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+\\.js(?:\\?[^"']*)?)["'][^>]*>/gi)]
-    .map(m => m[1].split(/[?#]/, 1)[0].replace(/^\\//, ''));
+  const order = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["'][^>]*>/gi)]
+    .map(m => m[1].split(/[?#]/, 1)[0].replace(/^\//, ''));
   const position = name => order.indexOf(name);
   const pairs = [
     ['i18n-more.js', 'i18n-v3.js'],
