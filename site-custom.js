@@ -47,8 +47,8 @@
   function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
   var BRAND = '#D97743'; // базовый терракотовый акцент тёплой дизайн-системы
   // оформление, выбранное пользователем в настройках (поверх цвета сайта): классика, синий, оранжевый, фиолетовый, неон, аврора
-  var SKINS = { warm: '#D97743' }; // единое оформление — тёплый минимализм
-  function skinName() { return 'warm'; }
+  var SKINS = { neon: '#D97743' }; // сохраняем прежний системный ключ оформления, базовый вид — тёплый минимализм
+  function skinName() { return 'neon'; }
   function skinClasses() {
     var n = skinName(), h = document.documentElement;
     Object.keys(SKINS).forEach(function (k) { h.classList.toggle('skin-' + k, k === n); });
@@ -134,7 +134,7 @@
     return n;
   }
   window.IOMA_SITE = { reload: load, count: count, get state() { return S; },
-    skins: Object.keys(SKINS), skin: function (n) { if (n != null) { if(window.safeSetStorage)window.safeSetStorage('ioma_skin','warm'); skinClasses(); theme(); } return skinName(); } };
+    skins: Object.keys(SKINS), skin: function (n) { if (n != null) { if(window.safeSetStorage)window.safeSetStorage('ioma_skin','neon'); skinClasses(); theme(); } return skinName(); } };
   // без смайликов в интерфейсе: цветные эмодзи убираем из текста страниц (простые знаки ✓ ✕ ✎ → остаются)
   var EMO = /(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?![✓✕✎→←↗↑↓©®™•№])\p{Extended_Pictographic})[️‍]*(?:[\u{1F3FB}-\u{1F3FF}])?\s?/gu;
   var NOEMO = 'textarea,input,script,style,code,pre,[contenteditable],svg';
@@ -154,7 +154,7 @@
     var srv = window.__IOMA_ACCENT, last = null; last=window.safeGetStorage?window.safeGetStorage('iomaAccent',null):null;
     if (typeof srv === 'string') last = srv || null;
     try { skinClasses(); if (srv) S.theme = { accent: srv }; if (srv || SKINS[skinName()]) theme(); else recolor(/^#[0-9a-f]{6}$/i.test(last || '') ? last : BRAND); } catch (e) {}
-    if (skinName() === 'warm') { var un = function () { skinClasses(); document.documentElement.classList.remove('io-pre'); }; if (document.body) un(); else document.addEventListener('DOMContentLoaded', un); }
+    if (skinName() === 'neon') { var un = function () { skinClasses(); document.documentElement.classList.remove('io-pre'); }; if (document.body) un(); else document.addEventListener('DOMContentLoaded', un); }
     else document.documentElement.classList.remove('io-pre');
   })();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', emoWatch); else emoWatch();
