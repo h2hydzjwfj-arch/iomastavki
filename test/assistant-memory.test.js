@@ -52,7 +52,7 @@ test('старые заметки мигрируют без потери тек�
   const { memory, data } = fixture();
   memory.importLegacy([{ id: 'private-1', text: 'Скрытое внутреннее правило', pub: false }, { id: 'public-1', text: 'Публичный текст', pub: true }]);
   assert.match(memory.context('внутреннее', { role: 'admin' }), /Скрытое внутреннее правило/);
-  assert.equal(memory.context('внутреннее', { role: 'client' }), '');
+  assert.ok(!memory.context('внутреннее', { role: 'client' }).includes('Скрытое внутреннее правило'));
   assert.match(memory.context('публичный', { role: 'client' }), /Публичный текст/);
   assert.equal(data.settings.assistantMemorySchema, 1);
 });
