@@ -2343,3 +2343,217 @@ html:root body.night.manual-light #hx.hx .hx-track .hx-btn.hx-btn-l:not(#_):not(
   border-color:#D97743 !important;
   background:#FBF2EB !important;
 }
+
+
+/* IOMASTAVKA 2026.3 — coherent controls, labels and action hierarchy.
+   This layer intentionally loads after legacy CSS; it changes presentation only. */
+html:root.skin-neon body.night:not(.manual-dark) {
+ --ioma-control-bg:#FFFFFF;--ioma-control-soft:#FBFAF7;--ioma-control-text:#252D27;
+ --ioma-control-muted:#737C74;--ioma-control-border:#DDDCD4;--ioma-control-border-hover:#C9B9A9;
+ --ioma-control-focus:rgba(217,119,67,.18);--ioma-control-selected:#F8EEE7;
+ --ioma-control-selected-border:#D97743;--ioma-control-disabled:#F0EFEA;
+ --ioma-control-primary:#D97743;--ioma-control-primary-hover:#BD6436;
+}
+html:root.skin-neon body.night.manual-dark {
+ --ioma-control-bg:#202A24;--ioma-control-soft:#242F28;--ioma-control-text:#F1F2EC;
+ --ioma-control-muted:#AAB2A8;--ioma-control-border:#465148;--ioma-control-border-hover:#6B786C;
+ --ioma-control-focus:rgba(226,140,85,.22);--ioma-control-selected:rgba(217,119,67,.16);
+ --ioma-control-selected-border:#E28C55;--ioma-control-disabled:#313B34;
+ --ioma-control-primary:#D97743;--ioma-control-primary-hover:#E28C55;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(.calculator-card,.v3c-params,.v3c-hero,.v3c-morecard,.v3c-map,.v3c-break,.v3c-opts,.v3p-card,.v3p-form,.cx-form,.cx-route,.customs-shell,.assistant-shell,.tl-card,.tl-form,.dt-out,.io-set-body) {
+ border:1px solid var(--ioma-control-border)!important;border-radius:16px!important;
+ box-shadow:0 3px 14px rgba(35,42,36,.045)!important;
+}
+
+/* Shared inputs: predictable height, contrast, padding and focus ring. */
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),
+ select,textarea,.fake-select
+) {
+ box-sizing:border-box!important;width:100%;min-width:0!important;min-height:44px!important;
+ padding:10px 13px!important;border:1px solid var(--ioma-control-border)!important;
+ border-radius:11px!important;background:var(--ioma-control-soft)!important;
+ color:var(--ioma-control-text)!important;-webkit-text-fill-color:var(--ioma-control-text)!important;
+ box-shadow:none!important;font:400 14px/1.35 'Onest','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;
+ letter-spacing:0!important;outline:none!important;
+ transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) textarea{min-height:104px!important;height:auto!important;resize:vertical}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(input,textarea)::placeholder{
+ color:var(--ioma-control-muted)!important;-webkit-text-fill-color:var(--ioma-control-muted)!important;opacity:.78;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),select,textarea,.fake-select):focus,
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(.field,.dt-f,.v3p-f,.cx-f,.tl-f):focus-within{
+ border-color:var(--ioma-control-selected-border)!important;box-shadow:0 0 0 3px var(--ioma-control-focus)!important;outline:none!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) select{padding-right:34px!important;cursor:pointer}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(input:disabled,select:disabled,textarea:disabled,input[readonly]){
+ background:var(--ioma-control-disabled)!important;color:var(--ioma-control-muted)!important;-webkit-text-fill-color:var(--ioma-control-muted)!important;cursor:not-allowed;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--ioma-control-primary)!important}
+
+/* Rate calculator fields: a clear label above a soft field surface. */
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field{
+ display:flex!important;flex-direction:column!important;justify-content:center!important;gap:4px!important;
+ min-width:0!important;min-height:68px!important;height:auto!important;padding:9px 12px!important;
+ border:1px solid var(--ioma-control-border)!important;border-radius:12px!important;
+ background:var(--ioma-control-soft)!important;box-shadow:none!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field:focus-within{
+ border-color:var(--ioma-control-selected-border)!important;background:var(--ioma-control-bg)!important;
+ box-shadow:0 0 0 3px var(--ioma-control-focus)!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field label{
+ display:block!important;margin:0!important;color:var(--ioma-control-muted)!important;
+ font:500 11.5px/1.25 'Onest','Inter',sans-serif!important;letter-spacing:0!important;text-transform:none!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field label:before{display:none!important;content:none!important}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field input,
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field select,
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field .fake-select{
+ display:block!important;width:100%!important;min-width:0!important;min-height:26px!important;height:26px!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+ color:var(--ioma-control-text)!important;-webkit-text-fill-color:var(--ioma-control-text)!important;
+ box-shadow:none!important;font:550 16px/1.35 'Onest','Inter',sans-serif!important;letter-spacing:0!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field input:focus,
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field .fake-select:focus{border:0!important;box-shadow:none!important;outline:none!important}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3c-params .route,
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3c-params .v3c-two{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin:0 0 10px!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .dimensions{
+ padding:13px!important;border:1px solid var(--ioma-control-border)!important;border-radius:14px!important;
+ background:var(--ioma-control-soft)!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .dimensions-head{
+ margin:0 0 10px!important;color:var(--ioma-control-muted)!important;
+ font:550 12px/1.35 'Onest','Inter',sans-serif!important;letter-spacing:0!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .dimensions .grid.three{gap:8px!important}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .dimensions .field{
+ min-height:60px!important;padding:7px 9px!important;background:var(--ioma-control-bg)!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .dimensions .field label{font-size:10.5px!important}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .dimensions .field input{min-height:24px!important;height:24px!important;font-size:15px!important}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3c-params>.v3c-title{
+ margin-bottom:12px!important;color:var(--ioma-control-text)!important;
+ font:650 15px/1.3 'Onest','Inter',sans-serif!important;letter-spacing:0!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3c-params .v3c-chips{
+ display:flex!important;flex-wrap:wrap!important;gap:7px!important;margin:8px 0 12px!important;padding:0!important;
+ border:0!important;background:transparent!important;
+}
+
+/* Consistent button typography. Keep special navigation/close controls compact. */
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) button:not([role=switch]){
+ font-family:'Onest','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;
+ letter-spacing:0!important;transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(
+ .calculate,#calculate,.hx-btn-o,.cx-btn.primary,.btn-primary,.nbtn.pri,.v3p-btn,
+ .tl-go,.nw-go,.am-go,.go,.rb-send,.assistant-save,.io-save,.v3-loginbtn,button[type=submit].primary
+){
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;
+ min-height:44px!important;height:auto!important;padding:0 18px!important;
+ border:1px solid var(--ioma-control-primary)!important;border-radius:11px!important;
+ background:var(--ioma-control-primary)!important;background-image:none!important;
+ color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;
+ box-shadow:0 2px 5px rgba(146,78,42,.12)!important;
+ font:600 14px/1.2 'Onest','Inter',sans-serif!important;text-decoration:none!important;text-align:center!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(
+ .calculate,#calculate,.hx-btn-o,.cx-btn.primary,.btn-primary,.nbtn.pri,.v3p-btn,
+ .tl-go,.nw-go,.am-go,.go,.rb-send,.assistant-save,.io-save,.v3-loginbtn,button[type=submit].primary
+):hover{
+ border-color:var(--ioma-control-primary-hover)!important;background:var(--ioma-control-primary-hover)!important;
+ color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;
+ box-shadow:0 3px 9px rgba(146,78,42,.16)!important;transform:translateY(-1px);
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(
+ .hx-btn-l,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-ghost,.tl-ghost,.tl-copy,
+ .nbtn:not(.pri),.cx-btn:not(.primary):not(.ok):not(.danger)
+){
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;
+ min-height:40px!important;height:auto!important;padding:0 14px!important;
+ border:1px solid var(--ioma-control-border)!important;border-radius:10px!important;
+ background:var(--ioma-control-bg)!important;background-image:none!important;
+ color:var(--ioma-control-text)!important;-webkit-text-fill-color:var(--ioma-control-text)!important;
+ box-shadow:none!important;font:550 13px/1.25 'Onest','Inter',sans-serif!important;text-decoration:none!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(
+ .hx-btn-l,.hx-btn-g,.btn-ghost,.v3p-btn2,.v3p-ghost,.tl-ghost,.tl-copy,
+ .nbtn:not(.pri),.cx-btn:not(.primary):not(.ok):not(.danger)
+):hover{
+ border-color:var(--ioma-control-border-hover)!important;background:var(--ioma-control-soft)!important;
+ color:var(--ioma-control-text)!important;-webkit-text-fill-color:var(--ioma-control-text)!important;
+ box-shadow:none!important;transform:none!important;
+}
+
+/* Chips, transport choices and unit selectors: no heavy navy fill. */
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(
+ .v3c-chips .chip,.chip,.cx-chip,.v3-chip,.mode-chip,.tl-chip,.ea-chip,.kp-chip,
+ .unit-choice,.unit-btn,.unit-switch button,.tl-seg button,.cx-seg button,
+ .sd-seg button,.seg button,.hx-pick button
+){
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ min-width:0!important;min-height:38px!important;height:auto!important;padding:7px 13px!important;
+ border:1px solid var(--ioma-control-border)!important;border-radius:10px!important;
+ background:var(--ioma-control-bg)!important;color:var(--ioma-control-text)!important;
+ -webkit-text-fill-color:var(--ioma-control-text)!important;box-shadow:none!important;
+ font:550 13px/1.2 'Onest','Inter',sans-serif!important;text-decoration:none!important;
+ white-space:nowrap!important;transform:none!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(
+ .v3c-chips .chip,.chip,.cx-chip,.v3-chip,.mode-chip,.tl-chip,.ea-chip,.kp-chip,
+ .unit-choice,.unit-btn,.unit-switch button,.tl-seg button,.cx-seg button,
+ .sd-seg button,.seg button,.hx-pick button
+):is(.on,.active,.selected,[aria-pressed=true],[aria-selected=true],[aria-checked=true]){
+ border-color:var(--ioma-control-selected-border)!important;background:var(--ioma-control-selected)!important;
+ color:#8F4826!important;-webkit-text-fill-color:#8F4826!important;
+ box-shadow:inset 0 0 0 1px rgba(217,119,67,.08)!important;font-weight:650!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .v3c-params .v3c-chips .chip{min-height:40px!important;padding:0 15px!important}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #v3dg{
+ display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;min-height:44px!important;height:auto!important;
+ padding:9px 12px!important;border:1px solid var(--ioma-control-border)!important;border-radius:11px!important;
+ background:var(--ioma-control-soft)!important;color:var(--ioma-control-text)!important;
+ -webkit-text-fill-color:var(--ioma-control-text)!important;box-shadow:none!important;text-align:left!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #v3dg[aria-pressed=true]{
+ border-color:var(--ioma-control-selected-border)!important;background:var(--ioma-control-selected)!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #v3dg i{
+ flex:0 0 34px!important;width:34px!important;height:20px!important;margin-left:auto!important;
+ border-radius:999px!important;background:var(--ioma-control-border)!important;position:relative!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #v3dg i:after{
+ content:""!important;position:absolute!important;top:3px!important;left:3px!important;width:14px!important;height:14px!important;
+ border-radius:50%!important;background:#FFFFFF!important;box-shadow:0 1px 2px rgba(0,0,0,.16)!important;
+ transition:transform .16s ease!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #v3dg[aria-pressed=true] i{background:var(--ioma-control-primary)!important}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #v3dg[aria-pressed=true] i:after{transform:translateX(14px)!important}
+
+/* Small utility controls remain compact; disabled states are unmistakable. */
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(.view-close,.close-button,.pg-x){
+ width:38px!important;min-width:38px!important;height:38px!important;min-height:38px!important;padding:0!important;
+ border:1px solid var(--ioma-control-border)!important;border-radius:10px!important;background:var(--ioma-control-bg)!important;
+ color:var(--ioma-control-muted)!important;-webkit-text-fill-color:var(--ioma-control-muted)!important;
+ box-shadow:none!important;font-size:22px!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(button:disabled,[aria-disabled=true],.disabled){
+ opacity:.52!important;cursor:not-allowed!important;transform:none!important;box-shadow:none!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(button,a,input,select,textarea,[tabindex]):focus-visible{
+ outline:2px solid var(--ioma-control-selected-border)!important;outline-offset:2px!important;
+}
+html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(button,a,input,select,textarea,[tabindex]):active{transform:translateY(0)!important}
+@media(max-width:560px){
+ html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3-calc .field{min-height:64px!important;padding:8px 10px!important}
+ html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3c-params .route,
+ html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .v3c-params .v3c-two{gap:8px!important}
+ html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #calculatorView .dimensions{padding:10px!important}
+ html:root.skin-neon body.night #main:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(.calculate,#calculate,.hx-btn-o,.cx-btn.primary,.btn-primary,.nbtn.pri,.v3p-btn,button[type=submit].primary){min-height:44px!important;width:100%}
+}
