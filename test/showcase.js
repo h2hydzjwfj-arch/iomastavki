@@ -70,7 +70,7 @@ const tgServer = http.createServer((req, res) => {
     const A = await ctx('2_admin');
     await step('Вы входите как администратор', async () => {
       await A.p.click('.v3-loginbtn'); await slow(A.p); await A.p.fill('#v3loginForm [name=login]', 'admin'); await A.p.fill('#v3loginForm [name=password]', ADMIN_PASS);
-      await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body.classList.contains('role-admin')); await slow(A.p);
+      await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body && document.body.classList.contains('role-admin')); await slow(A.p);
     });
     await step('Кнопка «Проверить уведомления» → сообщение пришло вам', async () => {
       await A.p.evaluate(() => window.__v3open('accountView')); await A.p.waitForSelector('#v3testBtn'); await A.p.click('#v3testBtn');
@@ -97,7 +97,7 @@ const tgServer = http.createServer((req, res) => {
     const C = await ctx('3_client');
     await step('Клиент входит по логину и паролю', async () => {
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', clientEmail); await C.p.fill('#v3loginForm [name=password]', clientPw);
-      await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client')); await slow(C.p);
+      await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body && document.body.classList.contains('role-client')); await slow(C.p);
     });
     await step('Клиент подключает Telegram-бота', async () => {
       await C.p.evaluate(() => window.__v3open('accountView')); await C.p.waitForSelector('#v3tgOn');
@@ -135,7 +135,7 @@ const tgServer = http.createServer((req, res) => {
       await C.p.waitForSelector('#v3cabList .v3p-docs a'); await slow(C.p); await shot(C.p, 'client_status_doc');
     });
     await step('Клиент забыл пароль → ссылка приходит в Telegram → новый пароль работает', async () => {
-      await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=out]'); await C.p.click('#hubView [data-hub=out]'); await C.p.waitForFunction(() => document.body.classList.contains('role-guest'));
+      await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=out]'); await C.p.click('#hubView [data-hub=out]'); await C.p.waitForFunction(() => document.body && document.body.classList.contains('role-guest'));
       await C.p.click('.v3-loginbtn'); await C.p.click('#v3forgotBtn'); await C.p.fill('#v3forgotForm [name=email]', clientEmail); await C.p.click('#v3forgotForm [type=submit]');
       await C.p.waitForSelector('#v3forgotOk:not(:empty)'); await slow(C.p); await shot(C.p, 'client_forgot');
       const m = await waitMsg(/#reset=/, CLIENT_CHAT); const link = m.text.match(/https?:\/\/\S+#reset=\S+/)[0];
