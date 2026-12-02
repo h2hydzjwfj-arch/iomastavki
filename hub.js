@@ -203,7 +203,7 @@
     if (id === 'hubView') openHub(); else openSettings();
   }, true);
 
-  window.IOMA_HUB = { open: openHub, settings: openSettings };
+  window.IOMA_HUB = { open: openHub, settings: openSettings, profile: load };
   function init() {
     if (role() !== 'guest') load().then(function () { syncSkin(); if (me && me.role === 'client') { var v = drawHub(); bday(v); } }).catch(function () {});
     new MutationObserver(function () {
