@@ -20,6 +20,15 @@ const { startServer } = require('./helpers');
       const get = s => getComputedStyle(document.querySelector(s));
       return {
         bodyClass: document.body.className,
+        bodyStyle: document.body.getAttribute('style'),
+        rootStyle: document.documentElement.getAttribute('style'),
+        rootAccent: getComputedStyle(document.documentElement).getPropertyValue('--brand-accent').trim(),
+        bodyAccent: getComputedStyle(document.body).getPropertyValue('--brand-accent').trim(),
+        ioAccent: getComputedStyle(document.body).getPropertyValue('--io-acc').trim(),
+        h1Fill: get('#hx .hx-h1').webkitTextFillColor,
+        h1Background: get('#hx .hx-h1').backgroundImage,
+        hxInline: document.querySelector('#hx').getAttribute('style'),
+        styleTags: [...document.querySelectorAll('style')].map(x=>({id:x.id,chars:x.textContent.length,brand:x.textContent.includes('--brand-accent'),hx:x.textContent.includes('.hx-h1')})),
         stylesheet: [...document.querySelectorAll('link[rel="stylesheet"]')].some(x => x.href.includes('brand-warm-2026.css')),
         bodyClass: document.body.className,
         accent: getComputedStyle(document.body).getPropertyValue('--brand-accent').trim(),
@@ -33,15 +42,16 @@ const { startServer } = require('./helpers');
         innerWidth
       };
     });
+    await desktop.screenshot({ path: path.join(out, 'warm-home-desktop.png'), fullPage: true });
+    fs.writeFileSync(path.join(out, 'desktop-styles.json'), JSON.stringify({ assets: assetChecks, desktop: metrics }, null, 2));
+    console.log('PREASSERT', JSON.stringify({assets:assetChecks,desktop:metrics}));
     if (!metrics.stylesheet) throw new Error('brand-warm-2026.css не подключён');
     if (assetChecks.some(x => x.status !== 200 || x.bytes < 1000) || !assetChecks[1].hasWarmToken) throw new Error('CSS не отдаётся сервером: ' + JSON.stringify(assetChecks));
     console.log('CSS ASSETS', JSON.stringify(assetChecks));
     console.log('COMPUTED', JSON.stringify(metrics));
     if (metrics.accent.toLowerCase() !== '#b96f45') throw new Error('Фирменный акцент не применён: ' + metrics.accent);
     if (!metrics.heroBackground.includes('251, 250, 247')) throw new Error('Тёплый фон главной не применён: ' + metrics.heroBackground);
-    await desktop.screenshot({ path: path.join(out, 'warm-home-desktop.png'), fullPage: true });
-    fs.writeFileSync(path.join(out, 'desktop-styles.json'), JSON.stringify({ assets: assetChecks, desktop: metrics }, null, 2));
-    fs.writeFileSync(path.join(out, 'desktop-styles.json'), JSON.stringify(metrics, null, 2));
+
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await mobile.goto(srv.base + '/', { waitUntil: 'domcontentloaded' });
