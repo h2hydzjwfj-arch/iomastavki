@@ -9,14 +9,25 @@ test('окружение: что задано, чего нет и что с ош
   const r = R.checkEnv(env);
   const st = n => r.items.find(i => i.name === n).state;
   assert.strictEqual(st('SESSION_SECRET'), 'set');
-  assert.strictEqual(st('OPENAI_API_KEY'), 'invalid');
+  assert.strictEqual(st('OPENAI_API_KEY'), 'set', 'платный ключ не считается ошибкой, но не включает ИИ');
   assert.strictEqual(st('TELEGRAM_BOT_TOKEN'), 'set');
   assert.strictEqual(st('TELEGRAM_WEBHOOK_SECRET'), 'missing');
-  assert.deepStrictEqual(r.flags, { ai: true, telegram: true, telegramWebhook: true, storage: false, mail: false });
-  assert.ok(r.problems.some(p => /OPENAI_API_KEY: похоже на ошибку/.test(p)));
+  assert.deepStrictEqual(r.flags, { ai: false, telegram: true, telegramWebhook: true, storage: false, mail: false });
   assert.ok(r.problems.some(p => /SUPABASE_URL задана, а SUPABASE_SERVICE_KEY — нет/.test(p)));
   assert.ok(!JSON.stringify(r).includes('not-a-key'), 'значение ключа не попадает в сводку');
   assert.ok(R.checkEnv({}).problems.some(p => /SESSION_SECRET/.test(p)));
+});
+
+
+test('платные ключи не включают ИИ; бесплатные маршруты требуют явного подтверждения там, где тариф зависит от аккаунта', () => {
+  const base = { SESSION_SECRET: 'x'.repeat(40), OPENAI_API_KEY: 'sk-' + 'x'.repeat(30), DEEPSEEK_API_KEY: 'paid' };
+  assert.strictEqual(R.checkEnv(base).flags.ai, false, 'платные ключи игнорируются');
+  assert.strictEqual(R.checkEnv({ ...base, GROQ_API_KEY: 'groq-key' }).flags.ai, false, 'Groq без Free-флага отключён');
+  assert.strictEqual(R.checkEnv({ ...base, GEMINI_API_KEY: 'gemini-key' }).flags.ai, false, 'Gemini без Free-флага отключён');
+  assert.strictEqual(R.checkEnv({ ...base, GROQ_API_KEY: 'groq-key', GROQ_FREE_TIER_CONFIRMED: '1' }).flags.ai, true);
+  assert.strictEqual(R.checkEnv({ ...base, GEMINI_API_KEY: 'gemini-key', GEMINI_FREE_TIER_CONFIRMED: '1' }).flags.ai, true);
+  assert.strictEqual(R.checkEnv({ ...base, OPENROUTER_API_KEY: 'openrouter-key' }).flags.ai, true, 'фиксированный OpenRouter Free разрешён');
+  assert.strictEqual(R.checkEnv({ ...base, CLOUDFLARE_API_TOKEN: 'token', CLOUDFLARE_ACCOUNT_ID: 'account' }).flags.ai, false, 'Cloudflare без Free-флага отключён');
 });
 
 test('окружение: альтернативные имена Supabase распознаются как включённое хранилище', () => {
