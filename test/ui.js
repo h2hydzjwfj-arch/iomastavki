@@ -22,7 +22,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     const { p } = await ctx();
     await step('Гость: главная использует тёплую минималистичную палитру', async () => {
       const v = await p.evaluate(async () => {
-        const response = await fetch('/design-system-2026.css?v=5', { cache: 'no-store' });
+        const response = await fetch('/design-system-2026.css?v=7', { cache: 'no-store' });
         const css = await response.text();
         const theme = getComputedStyle(document.body);
         const hero = document.querySelector('#hx');
