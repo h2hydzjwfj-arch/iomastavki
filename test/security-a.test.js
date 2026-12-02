@@ -11,6 +11,14 @@ test('этап A на живом сервере', async () => {
     assert.strictEqual((await fetch(B + '/crm-kit.js')).status, 200);
     const h = await (await fetch(B + '/')).text();
     for (const file of protectedScripts) assert.ok(!h.includes('src="/' + file), 'в разметке гостя подключён ' + file);
+    const reg = await fetch(B + '/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Тестовый клиент', email: 'asset-guard@ci.test', password: 'client-pass-123' }) });
+    assert.strictEqual(reg.status, 200, 'не удалось создать тестового клиента');
+    const clientCookie = reg.headers.get('set-cookie').split(';')[0];
+    const clientHtml = await (await fetch(B + '/', { headers: { cookie: clientCookie } })).text();
+    for (const file of protectedScripts) {
+      assert.strictEqual((await fetch(B + '/' + file, { headers: { cookie: clientCookie } })).status, 404, 'клиент получил служебный скрипт ' + file);
+      assert.ok(!clientHtml.includes('src="/' + file), 'в разметке клиента подключён ' + file);
+    }
     const r = await fetch(B + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'admin', password: 'ci-admin-pass-123' }) });
     assert.strictEqual(r.status, 200); const ck = r.headers.get('set-cookie').split(';')[0];
     for (const file of protectedScripts) {
