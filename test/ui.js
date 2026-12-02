@@ -310,6 +310,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
           .map(b => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), left: r.left, right: r.right, width: r.width }; });
         return { left: a.left, right: a.right, width: a.width, scrollLeft: n.scrollLeft, viewport: innerWidth, first: visible[0] || null, visibleCount: visible.length };
       });
+      console.log('[MOBILE_NAV]', JSON.stringify(nav));
       if (nav && (nav.left < -1 || nav.right > nav.viewport + 1 || nav.scrollLeft > 1 || !nav.first || !nav.first.text.startsWith('Услуги') || nav.first.left < nav.left - 1 || nav.first.left < -1 || nav.first.right > nav.right + 1)) throw new Error('мобильная навигация смещена или первый пункт скрыт: ' + JSON.stringify(nav));
       await shot(M.p, '13_mobile_home');
     });
