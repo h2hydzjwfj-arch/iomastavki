@@ -90,6 +90,38 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         await blocked.close();
       }
     });
+    await step('Адаптивность главной на 360/390/430/768/1440 px в обеих темах', async () => {
+      const originalTheme = await p.evaluate(() => window.IOMA_THEME.current());
+      try {
+        for (const mode of ['light', 'dark']) {
+          await p.evaluate(value => window.IOMA_THEME.set(value), mode);
+          for (const width of [360, 390, 430, 768, 1440]) {
+            await p.setViewportSize({ width, height: 900 });
+            const metrics = await p.evaluate(() => {
+              const selectors = ['.topbar', '#hx', '#hx .hx-in', '#hx .hx-panel'];
+              return {
+                width: window.innerWidth,
+                documentWidth: document.documentElement.scrollWidth,
+                boxes: selectors.map(selector => {
+                  const element = document.querySelector(selector);
+                  if (!element) return { selector, missing: true };
+                  const rect = element.getBoundingClientRect();
+                  return { selector, left: rect.left, right: rect.right };
+                })
+              };
+            });
+            if (metrics.documentWidth > metrics.width + 2) {
+              throw new Error(mode + ' ' + width + 'px: горизонтальный выход страницы (' + metrics.documentWidth + 'px)');
+            }
+            const outside = metrics.boxes.find(box => box.missing || box.left < -2 || box.right > width + 2);
+            if (outside) throw new Error(mode + ' ' + width + 'px: элемент выходит за экран: ' + JSON.stringify(outside));
+          }
+        }
+      } finally {
+        await p.evaluate(value => window.IOMA_THEME.set(value), originalTheme);
+        await p.setViewportSize({ width: 1350, height: 860 });
+      }
+    });
     await step('Гость: главная и меню без закрытых разделов', async () => {
       await p.waitForSelector('.hx'); await shot(p, '01_guest_home');
       if (await p.isVisible('.v3-nav [data-open-view=workView]')) throw new Error('видно «Работа»');
