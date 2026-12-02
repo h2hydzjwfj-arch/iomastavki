@@ -2278,6 +2278,26 @@ html:root body.night:not(.manual-dark) {
 }
 
 
+/* Keep the legacy skin identifier for compatibility, but render it with the warm brand palette.
+   The class also disables old html:not(.skin-neon) blue overrides in legacy stylesheets. */
+html:root.skin-neon body.night:not(.manual-dark) {
+  --io-acc: #D97743 !important;
+  --io-acc-d: #B85E31 !important;
+  --io-ink: #222923 !important;
+  --io-mut: #747C75 !important;
+  --io-line: rgba(35, 42, 36, .10) !important;
+  --c-clay: #D97743 !important;
+  --c-clayd: #B85E31 !important;
+  --c-claydd: #9F4D27 !important;
+  --c-clayl: #E9B18F !important;
+  --v-acc: #B85E31 !important;
+  --v-accd: #9F4D27 !important;
+  --v-amber: #D97743 !important;
+  --v-amberd: #B85E31 !important;
+  --n-btn: #D97743 !important;
+  --n-btn-h: #B85E31 !important;
+}
+
 /* Targeted table safety: preserve full fact values and confine narrow-screen scrolling to the widget. */
 @media(max-width:900px){
   html:root body.night .fx-xl{
