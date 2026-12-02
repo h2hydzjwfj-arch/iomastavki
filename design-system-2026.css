@@ -2314,3 +2314,32 @@ html:root.skin-neon body.night:not(.manual-dark) {
   }
   html:root body.night .fx-xl td.n{white-space:nowrap!important}
 }
+
+
+
+/* Final compatibility pass: neutralize the legacy light-theme CSS resets on the new hero. */
+html:root body.night:not(.manual-dark) #hx.hx:not(#_):not(#_):not(#_):not(#_) {
+  background: var(--hx-bgimg) !important;
+  background-image: var(--hx-bgimg) !important;
+  background-color: #F8F7F3 !important;
+}
+html:root body.night.manual-light #hx.hx .hx-track .hx-btn.hx-btn-l:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) {
+  min-height:45px !important;
+  height:45px !important;
+  padding:0 17px !important;
+  border:1px solid rgba(35,42,36,.13) !important;
+  border-radius:11px !important;
+  background:#FFFFFF !important;
+  background-color:#FFFFFF !important;
+  background-image:none !important;
+  color:#343D36 !important;
+  -webkit-text-fill-color:#343D36 !important;
+  font-size:13px !important;
+  font-weight:600 !important;
+  box-shadow:none !important;
+  white-space:nowrap;
+}
+html:root body.night.manual-light #hx.hx .hx-track .hx-btn.hx-btn-l:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):hover {
+  border-color:#D97743 !important;
+  background:#FBF2EB !important;
+}
