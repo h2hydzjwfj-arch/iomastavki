@@ -577,7 +577,7 @@ html:root body.night #hx.hx{
   max-height:none!important;
   padding:clamp(28px,4vh,50px) 0;
   overflow:visible!important;
-  background:transparent!important;
+  background:var(--hx-bgimg)!important;
   color:var(--ioma-ink)!important;
 }
 html:root body.night #hx .hx-in{
