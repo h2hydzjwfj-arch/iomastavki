@@ -337,7 +337,10 @@ test('Telegram-бот по ролям, с меню кнопками: гость 
     await hook(900, 'сводка'); await wait(); assert.match(last(900)[1], /Сделок в работе/);
     await hook(900, 'Как считать сборное у Lily?'); await wait(); assert.ok(seenPrompts.some(p => /175/.test(p)), 'выученное попало в ответ админу');
     // клиенту служебные заметки не уходят
-    seenPrompts.length = 0; await hook(77, 'Сколько стоит сборное?'); await wait(); assert.ok(!seenPrompts.some(p => /175/.test(p)));
+    seenPrompts.length = 0; await hook(77, 'Сколько стоит сборное?'); await wait();
+    const clientPrompts = seenPrompts.filter(p => /Сколько стоит сборное\\?/.test(p));
+    assert.ok(clientPrompts.length, 'вопрос клиента не передан ИИ');
+    assert.ok(!clientPrompts.some(p => /175/.test(p)), 'служебная заметка администратора попала в промпт клиента: ' + clientPrompts.join('\\n'));
     // менеджер получает просьбу связаться
     await hook(77, 'Свяжите с менеджером'); await wait(); assert.ok(tgSent.some(([ch, t]) => ch === '900' && /Просит связаться/.test(t)));
     void portal;
