@@ -143,7 +143,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     const A = await ctx();
     await step('Админ: вход через форму', async () => {
       await A.p.click('.v3-loginbtn'); await A.p.fill('#v3loginForm [name=login]', 'admin'); await A.p.fill('#v3loginForm [name=password]', ADMIN_PASS);
-      await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body.classList.contains('role-admin'), null, { timeout: 8000 });
+      await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body && document.body.classList.contains('role-admin'), null, { timeout: 8000 });
     });
     await step('Админ: раздел «Работа» — заявки гостя стали сделками', async () => {
       await navTo(A.p, 'workView'); await A.p.waitForSelector('#crmInbox [data-x=open]'); await shot(A.p, '06_admin_inbox');
@@ -261,7 +261,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     await step('Клиент: вход', async () => {
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', 'ui@ci.test'); await C.p.fill('#v3loginForm [name=password]', clientPw);
-      await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
+      await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body && document.body.classList.contains('role-client'), null, { timeout: 8000 });
     });
     await step('Клиент: профиль кэшируется между страницами кабинета', async () => {
       await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=settings]');
@@ -291,7 +291,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Новый клиент сам создаёт кабинет и попадает в «Мои грузы»', async () => {
       await Rg.p.click('.v3-loginbtn'); await Rg.p.click('#v3regBtn'); await Rg.p.fill('#v3regForm [name=name]', 'Анна Новая'); await Rg.p.fill('#v3regForm [name=email]', 'new-ui@ci.test');
       await Rg.p.fill('#v3regForm [name=password]', 'new-ui-pass-1'); await Rg.p.fill('#v3regForm [data-pwk-rep]', 'new-ui-pass-1'); await Rg.p.click('#v3regForm .v3p-eye'); await shot(Rg.p, '12b_register');
-      await Rg.p.click('#v3regForm [type=submit]'); await Rg.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
+      await Rg.p.click('#v3regForm [type=submit]'); await Rg.p.waitForFunction(() => document.body && document.body.classList.contains('role-client'), null, { timeout: 8000 });
       await Rg.p.waitForSelector('#cabinetView.open', { timeout: 6000 }); await shot(Rg.p, '12c_new_cabinet');
     });
     const M = await ctx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
