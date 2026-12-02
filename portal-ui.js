@@ -257,7 +257,7 @@
   $$('#v3cabTabs .chip').forEach(function(t){t.addEventListener('click',function(){$$('#v3cabTabs .chip').forEach(function(x){x.classList.toggle('on',x===t)});var q=t.dataset.ctab==='quotes';$('#v3cabList').hidden=q;$('#v3cabQuotes').hidden=!q;if(q)loadMyQuotes()})});
 
   /* сохранение КП после расчёта */
-  var LSK='iomaQuotes';function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  var LSK='iomaQuotes';function lsGet(k,d){try{return JSON.parse(window.safeGetStorage?window.safeGetStorage(k,null):null)||d}catch(e){return d}}function lsSet(k,v){if(window.safeSetStorage)window.safeSetStorage(k,JSON.stringify(v))}
   function calcInput(){var v=function(id){var e=document.getElementById(id);return e?String(e.value||'').trim():''};var vol=((($('#autoVolume')||{}).textContent||'').match(/[\d.,]+/)||[''])[0].replace(',','.');
     var mode='';try{mode=typeof selectedMode!=='undefined'&&selectedMode?selectedMode:''}catch(e){}
     var est=window.__v3est||{};return {from:v('fromCity'),to:v('toCity'),weight:v('weight'),places:v('pieces'),volume:parseFloat(vol)>0?vol:'',distance:v('distance'),mode:mode,kind:est.kind||'',dangerous:!!est.dangerous,dealId:role==='admin'?(window.__crmDeal||''):'',incoterms:((($('#incotermBtn span')||{}).textContent)||'').trim()}}
@@ -284,8 +284,8 @@
   var CK='iomaCalc';
   var CF=['fromCity','toCity','weight','pieces','distance','length','width','height'];
   // ввод держим только в этой вкладке (sessionStorage): перезагрузка не теряет данные, а новый визит начинается с чистых полей с подсказками
-  function ssGet(k,d){try{return JSON.parse(sessionStorage.getItem(k))||d}catch(e){return d}}function ssSet(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-  try{localStorage.removeItem(CK)}catch(e){}
+  function ssGet(k,d){try{return JSON.parse(window.safeGetSession?window.safeGetSession(k,null):null)||d}catch(e){return d}}function ssSet(k,v){if(window.safeSetSession)window.safeSetSession(k,JSON.stringify(v))}
+  if(window.safeRemoveStorage)window.safeRemoveStorage(CK)
   function saveCalc(){var m={};CF.forEach(function(id){var e=document.getElementById(id);if(e&&e.value)m[id]=e.value});ssSet(CK,m)}
   CF.forEach(function(id){var e=document.getElementById(id);if(!e)return;e.addEventListener('change',saveCalc);e.addEventListener('input',function(){clearTimeout(saveCalc.t);saveCalc.t=setTimeout(saveCalc,400)})});
   // выбор города из подсказки меняет поле без события — сохраняем и после клика по подсказке, и перед расчётом
@@ -295,10 +295,10 @@
 
   /* ---------- регистрация, показ пароля, вход сразу в кабинет ---------- */
   // ссылка «Создать аккаунт» из Telegram-бота: ?tg=код — после регистрации кабинет сам подключится к чату
-  (function(){var q=(location.search.match(/[?&]tg=([a-f0-9]{24})/)||[])[1];if(q){try{sessionStorage.setItem('iomaTg',q)}catch(e){}try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+  (function(){var q=(location.search.match(/[?&]tg=([a-f0-9]{24})/)||[])[1];if(q){if(window.safeSetSession)window.safeSetSession('iomaTg',q)try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
     var t=setInterval(function(){var b=document.body;if(!/role-(guest|client|admin)/.test(b.className))return;clearInterval(t);if(b.classList.contains('role-guest')&&window.__v3open){window.__v3open('loginView');setTimeout(function(){var r=document.getElementById('v3regBtn');r&&r.click()},300)}},300);setTimeout(function(){clearInterval(t)},10000)}
-    var c=setInterval(function(){var b=document.body,k=null;try{k=sessionStorage.getItem('iomaTg')}catch(e){}if(!k){clearInterval(c);return}if(!b.classList.contains('role-client'))return;clearInterval(c);
-      api('/api/account/telegram/claim',{method:'POST',body:{code:k}}).then(function(){try{sessionStorage.removeItem('iomaTg')}catch(e){}toast('Telegram подключён — бот уже написал вам')}).catch(function(x){try{sessionStorage.removeItem('iomaTg')}catch(e){}toast(x.message)})},800);setTimeout(function(){clearInterval(c)},60000)})();
+    var c=setInterval(function(){var b=document.body,k=null;k=window.safeGetSession?window.safeGetSession('iomaTg',''):''if(!k){clearInterval(c);return}if(!b.classList.contains('role-client'))return;clearInterval(c);
+      api('/api/account/telegram/claim',{method:'POST',body:{code:k}}).then(function(){if(window.safeRemoveSession)window.safeRemoveSession('iomaTg')toast('Telegram подключён — бот уже написал вам')}).catch(function(x){if(window.safeRemoveSession)window.safeRemoveSession('iomaTg')toast(x.message)})},800);setTimeout(function(){clearInterval(c)},60000)})();
   function goIn(r){try{history.replaceState(null,'',r==='admin'?'/rabota':'/kabinet')}catch(e){}location.reload()} // после входа — сразу на страницу «Работа» или «Мои грузы»
   var rf2=$('#v3regForm');
   function lvTitle(t){var h=document.querySelector('#loginView h1');if(h)h.textContent=t}
@@ -325,8 +325,8 @@
   document.addEventListener('input',function(e){var f=e.target.closest&&e.target.closest('#v3profForm,#v3regForm');if(f)f.dataset.dirty='1'},true);
   // «Не сохранять» — осознанный выбор: всё введённое стирается, при возврате форма чистая
   function discard(id){
-    if(id==='calculatorView'){try{sessionStorage.removeItem(CK)}catch(e){}CF.forEach(function(k){var e=document.getElementById(k);if(e&&e.value){e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}});
-      var r=$('#result');if(r){r.innerHTML='';r.classList.add('hidden')}$$('#calculatorView .suggestions.open').forEach(function(x){x.classList.remove('open')});setTimeout(function(){CF.forEach(function(k){var e=document.getElementById(k);if(e)e.value=''});try{sessionStorage.removeItem(CK)}catch(e){}},60)}
+    if(id==='calculatorView'){if(window.safeRemoveSession)window.safeRemoveSession(CK)CF.forEach(function(k){var e=document.getElementById(k);if(e&&e.value){e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}});
+      var r=$('#result');if(r){r.innerHTML='';r.classList.add('hidden')}$$('#calculatorView .suggestions.open').forEach(function(x){x.classList.remove('open')});setTimeout(function(){CF.forEach(function(k){var e=document.getElementById(k);if(e)e.value=''});if(window.safeRemoveSession)window.safeRemoveSession(CK)},60)}
     if(id==='leadView'){lsSet(DK,null);var f=$('#v3leadForm');if(f)f.reset()}
     if(id==='accountView'){var pf=$('#v3profForm');if(pf){pf.reset();pf.dataset.dirty=''}}
     if(id==='loginView'&&rf2){rf2.reset();rf2.dataset.dirty=''}

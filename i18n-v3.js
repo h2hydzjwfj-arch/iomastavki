@@ -333,7 +333,7 @@
   })();
   var SKIP = '#chatMessages,#newsList,#directoryGrid,#v3leadsList .v3p-lead p,#v3clientsList small,svg,script,style,.tarot-shell,#articleContent,.result-notes,input,textarea,[data-no-i18n]';
   var orig = new WeakMap();
-  function lang() { var l; try { l = localStorage.getItem('iomastavka_lang') || 'ru'; } catch (e) { l = 'ru'; } return IDX.hasOwnProperty(l) ? l : 'ru'; }
+  function lang() { var l=window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru'; return IDX.hasOwnProperty(l)?l:'ru'; }
   function pick(t, l) { return t[IDX[l]] || t[0] || null; } // нет перевода на язык — английский понятнее русского
   var CYR = /[а-яё]/i, SEPS = [' → ', ' — ', ' – ', ': ', '; ', ', '];
   function tr(ru, l, attr) {
