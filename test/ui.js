@@ -25,7 +25,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.evaluate(() => window.IOMA_THEME && window.IOMA_THEME.set('light'));
       await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const v = await p.evaluate(async () => {
-        const response = await fetch('/design-system-2026.css?v=10', { cache: 'no-store' });
+        const response = await fetch('/design-system-2026.css?v=11', { cache: 'no-store' });
         const css = await response.text();
         const theme = getComputedStyle(document.body);
         const hero = document.querySelector('#hx');
@@ -165,7 +165,19 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
-      await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 }); await shot(p, '02_guest_calc');
+      await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
+      const quoteActions = await p.evaluate(() => ['.v3p-cta','.v3p-savebtn'].map(selector => {
+        const el = document.querySelector('#result .result-price-window ' + selector);
+        if (!el) return { selector, missing: true };
+        const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+        return { selector, width: Math.round(r.width), height: Math.round(r.height), whiteSpace: cs.whiteSpace, overflow: cs.overflow, display: cs.display };
+      }));
+      for (const action of quoteActions.filter(item => !item.missing)) {
+        if (action.width < 240 || action.height < 40 || action.whiteSpace !== 'normal' || action.overflow === 'hidden') {
+          throw new Error('Кнопка результата ставки обрезается: ' + JSON.stringify(quoteActions));
+        }
+      }
+      await shot(p, '02_guest_calc');
     });
     await step('Гость: при закрытии несохранённого расчёта сайт спрашивает «сохранить или выйти»', async () => {
       await p.click('#calculatorView .pg-back'); await p.waitForSelector('#v3ask:not([hidden])'); await shot(p, '02b_ask');
