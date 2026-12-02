@@ -334,6 +334,14 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         return { viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth, navLeft: a && a.left, navRight: a && a.right, firstText: first && first.textContent.trim(), firstLeft: b && b.left, scrollLeft: n && n.scrollLeft };
       });
       if (proMax.document > proMax.viewport + 1 || proMax.body > proMax.viewport + 1 || proMax.navLeft < -1 || proMax.navRight > proMax.viewport + 1 || proMax.scrollLeft > 1 || !String(proMax.firstText || '').startsWith('Услуги') || proMax.firstLeft < -1) throw new Error('iPhone Pro Max 440px: ' + JSON.stringify(proMax));
+      await M.p.evaluate(() => window.__iomaOpenView('calculator'));
+      await M.p.waitForSelector('#fromCity'); await M.p.fill('#fromCity', 'Shanghai'); await M.p.fill('#toCity', 'Москва'); await M.p.fill('#weight', '300');
+      await M.p.fill('#length', '600'); await M.p.fill('#width', '400'); await M.p.fill('#height', '400');
+      await M.p.waitForTimeout(1200); await M.p.keyboard.press('Escape'); await M.p.click('.v3c-chips [data-m=rail]'); await M.p.click('#calculate');
+      await M.p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
+      const mobileCalcWidth = await M.p.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+      if (mobileCalcWidth.document > mobileCalcWidth.viewport + 1 || mobileCalcWidth.body > mobileCalcWidth.viewport + 1) throw new Error('Калькулятор на iPhone Pro Max: ' + JSON.stringify(mobileCalcWidth));
+      await shot(M.p, '16_mobile_calculator');
     });
     await step('Нет ошибок JavaScript и недоступных CSS/JS-файлов', async () => { if (errors.length || assetErrors.length) throw new Error([...errors.slice(0, 3), ...assetErrors.slice(0, 3)].join(' | ')); });
   } finally {
