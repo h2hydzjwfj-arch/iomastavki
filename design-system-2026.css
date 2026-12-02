@@ -1783,7 +1783,7 @@ html:root body.night #homeView:not(#_):not(#_):not(#_):not(#_):not(#_){
   background:linear-gradient(180deg,#EDF2F7 0%,#E5ECF3 100%)!important;
   background-image:linear-gradient(180deg,#EDF2F7 0%,#E5ECF3 100%)!important;
 }
-html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track .hx-btn):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
   background:var(--ioma-primary)!important;
   background-image:none!important;
   border:1px solid var(--ioma-primary)!important;
@@ -1791,7 +1791,7 @@ html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track 
   -webkit-text-fill-color:#FFFFFF!important;
   box-shadow:none!important;
 }
-html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track .hx-btn):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):hover{
+html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):hover{
   background:var(--ioma-primary-hover)!important;
   border-color:var(--ioma-primary-hover)!important;
 }
