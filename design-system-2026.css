@@ -1795,3 +1795,19 @@ html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track 
   background:var(--ioma-primary-hover)!important;
   border-color:var(--ioma-primary-hover)!important;
 }
+
+/* Mobile navigation: keep the first item anchored inside the horizontal scroller.
+   The desktop reference rule above has higher specificity than theme-v3.css mobile rules. */
+@media (max-width:700px){
+  html:root body.night .topbar .v3-nav{
+    justify-content:flex-start!important;
+    flex:0 0 100%!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    margin:0!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    -webkit-overflow-scrolling:touch;
+  }
+}
