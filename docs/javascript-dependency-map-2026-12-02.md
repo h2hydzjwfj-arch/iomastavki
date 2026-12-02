@@ -81,3 +81,80 @@
 ## Не изменялось
 
 Сервер, API-контракты, авторизация, база данных, пользовательские записи, секреты и Render не затрагивались.
+
+
+## Полная инвентаризация всех 53 подключённых скриптов
+
+Порядок ниже совпадает с `index.html`. Экспорт — имена, присваиваемые через `window.*` / `globalThis.*` (не все локальные функции). «События» и «style» — приблизительные результаты статического поиска по исходнику.
+
+| № | Скрипт | Глобальные экспорты | Прямые API-строки | События | Runtime style |
+|---:|---|---|---|---:|---:|
+| 1 | `site-custom.js` | `IOMA_SITE` | `/api/site/custom` | 3 | 2 |
+| 2 | `app.js` | `__iomaOpenView`, `__iomaCloseViews`, `__iomaDownOn`, `__iomaBackdropClick`, `cityPlaceholderTimer`, `rateRecords` | ставки, агенты, новости, AI, ТН ВЭД, погода, валюта, health, logout | 42 | 5 |
+| 3 | `cities-db.js` | `IOMA_CITIES` | — | 0 | 0 |
+| 4 | `calc-assist.js` | `cityMatches`, `iomaCalcCheck`, `dimensionsMm`, `containerFitWarning` | `/api/tools/terminal-estimate` | 13 | 0 |
+| 5 | `site-edit.js` | `IOMA_EDIT` | общий API-helper | 6 | 6 |
+| 6 | `site-dev.js` | `IOMA_DEV` | общий API-helper | 15 | 15 |
+| 7 | `duties.js` | `checkTnvedReport`, `checkCustomsCode` | `/api/tnved/check` | 5 | 0 |
+| 8 | `mobile-nav.js` | — | — | 5 | 0 |
+| 9 | `home-quick.js` | — | `/api/estimate`, `/api/geocode` | 6 | 0 |
+| 10 | `geo-asia.js` | `IOMA_GEO` | — | 0 | 0 |
+| 11 | `route-advice.js` | — | — | 0 | 0 |
+| 12 | `routes-map.js` | `IOMA_RMAP` | — | 7 | 5 |
+| 13 | `d3-geo.min.js` | библиотечный глобал (минифицирован) | — | 0 | 0 |
+| 14 | `globe-geo.js` | `IOMA_GLOBE` | — | 0 | 0 |
+| 15 | `journey-map.js` | `IOMA_JMAP` | — | 14 | 3 |
+| 16 | `routes-kb.js` | `IOMA_ROUTES` | — | 0 | 0 |
+| 17 | `kb.js` | `IOMA_KB` | — | 4 | 0 |
+| 18 | `i18n-more.js` | `IOMA_DICT_DF`, `IOMA_DICT_TDF`, `IOMA_DICT_MORE` | — | 0 | 0 |
+| 19 | `i18n-v3.js` | `IOMA_T_ADD`, `IOMA_T`, `IOMA_LANGS` | — | 3 | 0 |
+| 20 | `theme-v3.js` | `__v3drawMode`, `__v3setMode`, `__v3est`, `__v3calc` | `/api/currency`, `/api/news`, `/api/estimate` | 24 | 9 |
+| 21 | `night.js` | — | — | 22 | 4 |
+| 22 | `pages.js` | `IOMA_PAGES` | — | 2 | 0 |
+| 23 | `pw-kit.js` | `IOMA_PW` | — | 6 | 0 |
+| 24 | `track.js` | `IOMA_TRACK` | API через helper | 2 | 0 |
+| 25 | `ved.js` | — | API через helper | 0 | 0 |
+| 26 | `contract.js` | — | API через helper | 0 | 0 |
+| 27 | `crm-kit.js` | `CX` | API через helper | 10 | 0 |
+| 28 | `crm-ui.js` | `__crmDeal`, `IOMA_CRM` | API через helper | 43 | 0 |
+| 29 | `crm-calc-ui.js` | `IOMA_KP_PRINT`, `IOMA_CALC` | API через helper | 11 | 0 |
+| 30 | `etrn-assist-ui.js` | `IOMA_ETRNA` | API через helper | 7 | 0 |
+| 31 | `ops-ui.js` | `IOMA_OPS` | API через helper | 2 | 0 |
+| 32 | `reminders-ui.js` | `IOMA_REM` | API через helper | 5 | 1 |
+| 33 | `crm-tasks-ui.js` | `IOMA_TASKS` | API через helper | 17 | 0 |
+| 34 | `crm-clients-ui.js` | `IOMA_CLIENTS`, `IOMA_CRM_CLIENTS` | API через helper | 17 | 0 |
+| 35 | `crm-sys-ui.js` | — | API через helper | 31 | 2 |
+| 36 | `tnved-ui.js` | `IOMA_TNVED` | API через helper | 12 | 0 |
+| 37 | `crm-rates-ui.js` | `IOMA_RATES` | API через helper | 12 | 0 |
+| 38 | `fact.js` | — | API через helper | 0 | 0 |
+| 39 | `crm-fact-ui.js` | `IOMA_FACT_UI`, `IOMA_ETRN` | API через helper | 7 | 0 |
+| 40 | `journal-ui.js` | `IOMA_JOURNAL` | `/api/journal` | 3 | 0 |
+| 41 | `portal-ui.js` | `__v3role`, `__v3open`, `IOMA_PORTAL`, `__v3toast`, `__v3openQuote` | `/api/health` напрямую; остальные через helper | 42 | 0 |
+| 42 | `ui.js` | `IOMA_UI` | — | 13 | 9 |
+| 43 | `home.js` | `IOMA_HOME` | `/api/cases` | 27 | 5 |
+| 44 | `calc-ux.js` | `IOMA_CALC_PH`, `IOMA_CALC_PUBLIC` | `/api/geocode` | 12 | 0 |
+| 45 | `robot-ui.js` | `IOMA_ROBOT` | API через helper | 28 | 15 |
+| 46 | `pages-ui.js` | `IOMA_ADD_BACK`, `IOMA_TOAST`, `IOMA_PAGER` | `/api/currency` | 25 | 2 |
+| 47 | `i18n-auto.js` | `IOMA_LANG` | `/api/i18n/dict`, `/api/i18n` | 1 | 0 |
+| 48 | `account-menu.js` | `IOMA_ACC` | logout; профиль через helper | 9 | 2 |
+| 49 | `hub.js` | `IOMA_HUB` | `/api/account`, `/api/account/password`, logout | 5 | 0 |
+| 50 | `map-zoom.js` | — | — | 9 | 1 |
+| 51 | `page-fit.js` | `IOMA_FIT` | — | 3 | 3 |
+| 52 | `tools.js` | `IOMA_TOOLS` | — | 18 | 2 |
+| 53 | `crm-format.js` | `IOMA_FMT` | — | 0 | 0 |
+
+## Результат полного инвентаризационного прохода
+
+- Проверены все 53 подключённых файла из `index.html`, включая минифицированную библиотеку D3.
+- Найдены глобальные точки доступа, прямые строковые API-вызовы, регистрации событий и признаки runtime-стилей.
+- Скрипты без прямого `fetch('/api/...')` не считаются не использующими API: часть модулей вызывает общий helper, а URL может собираться динамически.
+- Нулевое число найденных style-записей не доказывает отсутствие изменений DOM/CSS: анализ учитывает только несколько распространённых синтаксических форм.
+- Для библиотек и словарей отсутствие обработчиков/стилей ожидаемо и само по себе не является проблемой.
+
+## Приоритеты следующего технического прохода
+
+1. **Высокий:** граф глобальных экспортов и потребителей для навигации, темы, локализации, кабинета и CRM.
+2. **Высокий:** lifecycle/повторная инициализация при повторном открытии view; поиск обработчиков, регистрируемых больше одного раза.
+3. **Средний:** runtime CSS и дублирование стилей в редакторах, роботе, навигации и карте.
+4. **Средний:** профильный запрос `/api/account` в `hub.js` и `account-menu.js` — проверить возможность общего кеша без изменения контракта.
+5. **Низкий:** отделить библиотеки, словари и data-only модули от UI-инициализаторов в будущей структуре.
