@@ -209,6 +209,8 @@
     new MutationObserver(function () {
       var r = role();
       if (r === loadedRole && (r === 'guest' || me)) return;
+      // Другой модуль уже начал загрузку профиля для новой роли — не инвалидируем её и не создаём второй GET.
+      if (pending && pendingRole === r) return;
       // Смена роли означает новую сессию: сбрасываем кэш и инвалидируем старый запрос.
       loadVersion++; pending = null; pendingRole = ''; me = null; loadedRole = '';
       if (r === 'guest') { loadedRole = 'guest'; return; }
