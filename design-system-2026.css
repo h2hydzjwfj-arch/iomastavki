@@ -1816,7 +1816,7 @@ html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track 
 /* Calculator: keep the complete action labels readable on desktop.
    A legacy rule forced one-line ellipsis inside two narrow result actions. */
 @media (min-width:901px){
-  html:root body.night #calculatorView .cx-res .result-price-window>:is(.v3p-cta,.v3p-savebtn){
+  html body #calculatorView .cx-res .result-price-window>:is(.v3p-cta,.v3p-savebtn):not(#_):not(#_):not(#_):not(#_):not(#_){
     height:auto!important;
     min-height:44px!important;
     padding:8px 10px!important;
