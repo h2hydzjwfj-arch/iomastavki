@@ -260,7 +260,10 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       let memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
       await memCard.locator('[data-memory-action=approve]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.approved');
       memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
-      await memCard.locator('[data-memory-action=edit]').click(); await memCard.locator('[data-mem-edit-content]').fill('Обновлённый текст, применяется только после повторного утверждения.');
+      const memId = await memCard.getAttribute('data-memory-id');
+      await memCard.locator('[data-memory-action=edit]').click();
+      memCard = A.p.locator('[data-memory-card][data-memory-id="' + memId + '"]');
+      await memCard.locator('[data-mem-edit-content]').fill('Обновлённый текст, применяется только после повторного утверждения.');
       await memCard.locator('[data-memory-action=revise]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.draft');
       memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
       await memCard.locator('[data-memory-action=approve]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.approved');
