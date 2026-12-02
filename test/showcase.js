@@ -47,7 +47,7 @@ const tgServer = http.createServer((req, res) => {
     await step('Гость считает ставку Шанхай → Москва', async () => {
       await navTo(G.p, 'calculator'); await slow(G.p);
       await G.p.fill('#fromCity', 'Shanghai'); await G.p.fill('#toCity', 'Москва'); await G.p.fill('#weight', '1200');
-      await G.p.waitForTimeout(1200); await G.p.click('.v3c-params .v3c-title'); await G.p.click('.v3c-chips [data-m=rail]'); await G.p.click('#calculate');
+      await G.p.waitForTimeout(1200); await G.p.keyboard.press('Escape'); await G.p.click('.v3c-chips [data-m=rail]'); await G.p.click('#calculate');
       await G.p.waitForSelector('#result .result-price:not(.muted)'); await slow(G.p); await shot(G.p, 'guest_rate');
     });
     let kpLink = '';
@@ -110,10 +110,10 @@ const tgServer = http.createServer((req, res) => {
       ok(r.ok); await waitMsg(/Готово, Анна Петрова/, CLIENT_CHAT);
       await C.p.evaluate(() => window.__v3open('accountView')); await C.p.waitForSelector('.v3p-notif .v3p-on:has-text("подключён")'); await slow(C.p); await shot(C.p, 'client_telegram_linked');
     });
-    await step('Клиент видит свой груз', async () => { await navTo(C.p, 'cabinetView'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await slow(C.p); await shot(C.p, 'client_cabinet'); });
+    await step('Клиент видит свой груз', async () => { await navTo(C.p, 'hubView'); await C.p.click('#hubView [data-hub=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await slow(C.p); await shot(C.p, 'client_cabinet'); });
     await step('Клиент считает ставку → КП сохраняется и приходит ему в Telegram', async () => {
       await navTo(C.p, 'calculator'); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '800');
-      await C.p.waitForTimeout(1200); await C.p.click('.v3c-params .v3c-title'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved:has-text("Telegram")'); await slow(C.p); await shot(C.p, 'client_kp_saved');
+      await C.p.waitForTimeout(1200); await C.p.keyboard.press('Escape'); await C.p.click('.v3c-chips [data-m=rail]'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved:has-text("Telegram")'); await slow(C.p); await shot(C.p, 'client_kp_saved');
       await waitMsg(/КП-\d{6}-[A-F0-9]{4}[\s\S]*Ставка/, CLIENT_CHAT); await waitMsg(/посчитал КП/, ADMIN_CHAT);
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await slow(C.p); await shot(C.p, 'client_my_kp');
     });
@@ -135,7 +135,7 @@ const tgServer = http.createServer((req, res) => {
       await C.p.waitForSelector('#v3cabList .v3p-docs a'); await slow(C.p); await shot(C.p, 'client_status_doc');
     });
     await step('Клиент забыл пароль → ссылка приходит в Telegram → новый пароль работает', async () => {
-      await C.p.click('.v3-acc'); await C.p.click('.am-menu [data-am=out]'); await C.p.waitForFunction(() => document.body.classList.contains('role-guest'));
+      await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=out]'); await C.p.click('#hubView [data-hub=out]'); await C.p.waitForFunction(() => document.body.classList.contains('role-guest'));
       await C.p.click('.v3-loginbtn'); await C.p.click('#v3forgotBtn'); await C.p.fill('#v3forgotForm [name=email]', clientEmail); await C.p.click('#v3forgotForm [type=submit]');
       await C.p.waitForSelector('#v3forgotOk:not(:empty)'); await slow(C.p); await shot(C.p, 'client_forgot');
       const m = await waitMsg(/#reset=/, CLIENT_CHAT); const link = m.text.match(/https?:\/\/\S+#reset=\S+/)[0];
