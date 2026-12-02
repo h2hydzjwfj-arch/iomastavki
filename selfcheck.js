@@ -16,9 +16,7 @@ function make(ctx) {
   async function run() {
     const out = []; const add = (name, ok, note) => out.push({ name, ok: !!ok, note: note || '' });
     // ИИ
-    if (!ctx.ai || !ctx.ai.enabled()) add('ИИ', false, 'ни один ключ не подключён');
-    else { try { const a = await timed(ctx.ai.run([{ role: 'user', content: 'Ответь одним словом: ок' }], { maxTokens: 20, timeoutMs: 25000, fast: true }), 30000); add('ИИ', /ок|ok/i.test(String(a)), String(a).slice(0, 40)); } catch (e) { add('ИИ', false, String(e.message || e).slice(0, 140)); } }
-    try { const prov = (ctx.ai && ctx.ai.providers ? ctx.ai.providers() : []); const files = prov.filter(p => p.files); add('ИИ читает PDF и сканы', files.length > 0, files.length ? files.map(p => p.label).join(', ') : 'нужен ключ Gemini, OpenAI или Claude — без него сканы PDF не читаются'); } catch {}
+    try { const prov = (ctx.ai && ctx.ai.providers ? ctx.ai.providers() : []); const ready = prov.filter(p => p.configured && p.available); add('Бесплатная нейросеть', ready.length > 0, ready.length ? ready.map(p => p.label).join(', ') : 'нужно подключить бесплатный провайдер; платные API отключены'); const files = ready.filter(p => p.files); add('ИИ читает PDF и сканы', files.length > 0, files.length ? files.map(p => p.label).join(', ') : 'нужен Gemini Free с подтверждённым бесплатным тарифом'); } catch {}
     // курсы ЦБ
     try { const r = await timed(ctx.rates(), 15000); add('Курсы ЦБ', r && r.rates && r.rates.USD, r && r.date ? 'на ' + r.date : 'не получены'); } catch (e) { add('Курсы ЦБ', false, String(e.message || e).slice(0, 100)); }
     // новости

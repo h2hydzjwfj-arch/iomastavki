@@ -75,7 +75,7 @@ function bestRate({ from, to, mode, distance, container }) {
     .sort((a, b) => b._score - a._score || new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
   return m[0] || null;
 }
-const AI_CHAIN = require('./ai-providers').make({ openai: async (input, o = {}) => { const out = await responsesRequest({ key: process.env.OPENAI_API_KEY, preferred: o.model || process.env.OPENAI_MODEL, input, max_output_tokens: o.maxTokens || 8000, timeoutMs: o.timeoutMs || 120000 }); if (out.error) throw Object.assign(new Error(out.error.error || 'AI error'), { status: out.error.status }); return responseText(out.d); } });
+const AI_CHAIN = require('./ai-providers').make(); // исключительно бесплатные маршруты, без платного Responses API
 const portal = require('./portal').setup(app, { disloc: x => OPS ? OPS.applyDisloc(x) : null, guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), rateList: (f, t, m) => { try { return ensureRateDb().records.filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && Number(r.rate) > 0 && rateRouteMatches(r, f, t, m)); } catch { return []; } }, mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), ratesOn: d => cbrRatesOn(d), ratesSeries: (c, f, t) => cbrSeries(c, f, t), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
   agents: () => { try { const r = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agents.json'), 'utf8')); return Array.isArray(r) && r.length ? r : BUILTIN_AGENTS; } catch { return BUILTIN_AGENTS; } },
   // ИИ для разбора инвойсов и упаковочных листов (если задан OPENAI_API_KEY)
@@ -691,7 +691,7 @@ async function responsesRequest({key,preferred,input,tools,max_output_tokens=100
 }
 // Любая подключённая нейросеть (каскад ai-providers), если ключа OpenAI нет или он не ответил. Возвращает текст или бросает ошибку с понятным текстом.
 async function anyAI(messages, o={}){
-  if(!AI_CHAIN.enabled()) throw Object.assign(new Error('Не подключён ни один ИИ-ключ. Добавьте ключ любой нейросети в Render → Environment (см. .env.example).'),{status:503});
+  if(!AI_CHAIN.enabled()) throw Object.assign(new Error('Не подключена бесплатная нейросеть. Платные API не используются; проверьте настройки бесплатного провайдера в Render.'),{status:503});
   return String(await AI_CHAIN.run(messages,{maxTokens:o.maxTokens||2500,timeoutMs:o.timeoutMs||90000})||'').replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'').trim();
 }
 function responseText(d){
@@ -846,7 +846,7 @@ app.put('/api/rates', auth, (req,res) => {
 
 app.post('/api/agents/import', auth, async (req,res) => {
   const key=process.env.OPENAI_API_KEY;
-  if(!key && !AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Не подключён ни один ИИ-ключ. Добавьте ключ любой нейросети в Render → Environment.'});
+  if(!key && !AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Не подключена бесплатная нейросеть. Платные API не используются.'});
   const text=String(req.body?.text||'').trim();
   if(!text) return res.status(400).json({ok:false,error:'Пустой текст'});
   const system=`Ты извлекаешь данные экспедиторов из текста КП, писем, прайс-листов и контактных листов. Верни ТОЛЬКО валидный JSON-массив объектов без markdown. Поля каждого объекта: company, contact, phone, email, site, modes, transport, notes. modes допускаются только rail, road, air, sea, multimodal. transport — массив строк на языке исходного текста. Не придумывай данные. Если один и тот же человек/компания встречается несколько раз, объедини очевидные дубли. Если данных нет, оставь пустую строку/массив.`;

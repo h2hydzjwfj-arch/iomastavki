@@ -10,7 +10,7 @@ function bot(aiReply) {
   const tg = { api: async (m, b) => { api.push(m); return { result: { message_id: 7 } }; } };
   const B = require('../tgbot').make({ store: { load: () => db, save: () => {} }, ai, tg, rates: async () => ({ date: '17.11.2026', rates: { USD: 82.45, CNY: 11.4512, EUR: 95.1 } }) });
   const say = text => B.handle({ chat: { id: 100 }, text });
-  return { db, calls, api, say };
+  return { db, calls, api, say, B, knowledge: B.knowledge };
 }
 
 test('болтовня и рабочие вопросы различаются', () => {

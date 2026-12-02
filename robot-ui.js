@@ -45,7 +45,7 @@
   var UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>';
   function buildPanel() {
     panel = document.createElement('div'); panel.className = 'rb-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Робот-помощник');
-    panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b></div>' + (isAdmin() ? '<button type="button" class="rb-exp" title="Экспорт чата — скачать и скопировать переписку для Claude" aria-label="Экспорт чата"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>' : '') + '<button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
+    panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b></div>' + (isAdmin() ? '<button type="button" class="rb-memory-open" data-memory-open title="Память, правила и шаблоны">Память</button><button type="button" class="rb-exp" title="Экспорт чата — скачать и скопировать переписку" aria-label="Экспорт чата"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>' : '') + '<button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
       + '<div class="rb-log" aria-live="polite"></div>'
       // внизу одна строка: скрепка · поле · круглая кнопка ↑
       + '<form class="rb-in"><div class="rb-file" hidden></div><div class="rb-row"><label class="rb-att" title="Приложить инвойс, упаковочный лист, фото или скриншот" aria-label="Приложить файл">' + CLIP + '<input type="file" hidden accept=".xlsx,.xls,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp,.json"></label>'
@@ -55,6 +55,7 @@
     log = $('.rb-log', panel); ta = $('textarea', panel); fileIn = $('input[type=file]', panel);
     $('.rb-x', panel).addEventListener('click', function () { toggle(); });
     var ex = $('.rb-exp', panel); if (ex) ex.addEventListener('click', exportChat);
+    var mem = $('.rb-memory-open', panel); if (mem) mem.addEventListener('click', function () { memoryPanel(); });
     $$('.rb-grip', panel).forEach(function (g) { g.addEventListener('pointerdown', function (e) { startResize(e, g.classList.contains('tl')); }); });
     $('.rb-in', panel).addEventListener('submit', function (e) { e.preventDefault(); send(); });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
@@ -241,7 +242,57 @@
     });
     return w;
   }
+
+  function memoryPanel(target) {
+    var m = target || say('<p>Открываю память IOMASTAVKA…</p>');
+    m.classList.add('rb-memory');
+    m.innerHTML = '<p class="rb-mem-loading">Загружаю знания и черновики…</p>';
+    api('/api/robot/memory').then(function (d) {
+      var items = Array.isArray(d.items) ? d.items : [];
+      var typeNames = { preference: 'Предпочтение', rule: 'Правило', workflow: 'Процесс', template: 'Шаблон', reference: 'Справка' };
+      var statusNames = { draft: 'Черновик', approved: 'Утверждено', archived: 'Архив' };
+      var visibilityNames = { owner: 'Личное', team: 'Команда', client: 'Для клиентов' };
+      var form = '<div class="rb-mem-create"><b>Добавить знание</b><div class="rb-mem-grid"><select data-mem-type aria-label="Тип знания"><option value="rule">Правило</option><option value="preference">Предпочтение</option><option value="workflow">Рабочий процесс</option><option value="template">Шаблон</option><option value="reference">Справочная информация</option></select><select data-mem-visibility aria-label="Кому доступно"><option value="owner">Только мне</option><option value="team">Команде</option><option value="client">Клиентам</option></select></div><input data-mem-title maxlength="180" placeholder="Название правила или шаблона"><textarea data-mem-content maxlength="12000" rows="4" placeholder="Содержание. Новая запись сохранится черновиком."></textarea><button type="button" class="rb-mem-primary" data-memory-create>Сохранить черновик</button></div>';
+      var list = items.length ? items.map(function (x) {
+        var status = statusNames[x.status] || x.status || '—';
+        var controls = x.status === 'draft' ? '<button type="button" data-memory-action="approve" data-memory-id="' + esc(x.id) + '">Утвердить</button>' :
+          x.status === 'approved' ? '<button type="button" data-memory-action="archive" data-memory-id="' + esc(x.id) + '">В архив</button>' : '';
+        return '<article class="rb-mem-item"><div class="rb-mem-meta"><span>' + esc(typeNames[x.type] || x.type) + '</span><span>' + esc(visibilityNames[x.visibility] || x.visibility) + '</span><span class="rb-mem-status ' + esc(x.status) + '">' + esc(status) + '</span></div><b>' + esc(x.title || 'Без названия') + '</b><p>' + esc(x.content || x.text || '').replace(/\n/g, '<br>') + '</p><small>Версия ' + esc(x.revision || 1) + ' · ' + esc(x.by || 'Администратор') + ' · ' + esc(x.at ? new Date(x.at).toLocaleDateString('ru-RU') : '') + '</small><div class="rb-mem-actions">' + controls + '</div></article>';
+      }).join('') : '<p class="rb-mem-empty">Память пока пуста. Добавь первое правило, рабочий процесс или шаблон.</p>';
+      var approved = items.filter(function (x) { return x.status === 'approved'; }).length;
+      var drafts = items.filter(function (x) { return x.status === 'draft'; }).length;
+      m.innerHTML = '<div class="rb-mem-head"><div><b>Память IOMASTAVKA</b><small>' + approved + ' активных знаний · ' + drafts + ' черновиков</small></div><button type="button" data-memory-refresh>Обновить</button></div>' + form + '<div class="rb-mem-list">' + list + '</div><p class="rb-mem-foot">Черновики не влияют на ответы. После утверждения помощник начнёт учитывать их на сайте и в Telegram.</p>';
+    }).catch(function (e) { m.innerHTML = '<p class="rb-err">' + esc(e.message) + '</p>'; });
+  }
+  function memoryAction(e) {
+    var refresh = e.target.closest('[data-memory-refresh]');
+    if (refresh) { memoryPanel(refresh.closest('.rb-m')); return true; }
+    var create = e.target.closest('[data-memory-create]');
+    if (create) {
+      var root = create.closest('.rb-m'), title = $('[data-mem-title]', root), content = $('[data-mem-content]', root);
+      if (!title.value.trim() || !content.value.trim()) { say('<p class="rb-err">Заполни название и содержание знания.</p>'); return true; }
+      create.disabled = true; create.textContent = 'Сохраняю…';
+      api('/api/robot/memory', { method: 'POST', body: {
+        type: $('[data-mem-type]', root).value, visibility: $('[data-mem-visibility]', root).value,
+        title: title.value, content: content.value
+      } }).then(function () { memoryPanel(root); }).catch(function (er) {
+        create.disabled = false; create.textContent = 'Сохранить черновик'; say('<p class="rb-err">' + esc(er.message) + '</p>');
+      });
+      return true;
+    }
+    var action = e.target.closest('[data-memory-action]');
+    if (action) {
+      var root = action.closest('.rb-m'); action.disabled = true;
+      api('/api/robot/memory/' + encodeURIComponent(action.dataset.memoryId), { method: 'PATCH', body: { action: action.dataset.memoryAction } })
+        .then(function () { memoryPanel(root); })
+        .catch(function (er) { action.disabled = false; say('<p class="rb-err">' + esc(er.message) + '</p>'); });
+      return true;
+    }
+    return false;
+  }
+
   function onLog(e) {
+    if (memoryAction(e)) return;
     var qs = e.target.closest('[data-send]'); if (qs) { var box = qs.closest('.rb-quick'); if (box) box.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); qs.classList.add('on'); ta.value = qs.dataset.send; send(); return; }
     var cp = e.target.closest('[data-copy]'); if (cp) { var pre = cp.parentNode.querySelector('pre'); try { navigator.clipboard.writeText(pre.textContent); cp.textContent = 'Скопировано'; setTimeout(function () { cp.textContent = 'Скопировать'; }, 1500); } catch (er) {} return; }
     var ex = e.target.closest('[data-ex]'); if (ex) { ta.value = ex.dataset.ex; grow(); ta.focus(); return; }

@@ -325,7 +325,7 @@ function make(o) {
       if (it !== 'teach' && !file && AS.isCue(text)) {
         const j = await run([{ role: 'system', content: AS.teachPrompt(w.name) }].concat(past.slice(-6), [{ role: 'user', content: text }]), 20000, { fast: true, maxTokens: 1500 });
         const rule = AS.parseTeach(j);
-        if (rule) { K.remember(rule, w.name, 'telegram'); return R('✅ Запомнил, ' + w.name + ':\n«' + rule.slice(0, 700) + (rule.length > 700 ? '…' : '') + '»\n\nТак и буду отвечать — здесь и на сайте. Не то — напиши «Забудь» и номер из «Что ты помнишь?».'); }
+        if (rule) { K.suggest(rule, w.name, 'telegram'); return R('💡 Предложил новое правило:\n«' + rule.slice(0, 700) + (rule.length > 700 ? '…' : '') + '»\n\nСохранил как черновик. Оно начнёт действовать после утверждения в разделе «Память» на сайте.'); }
       }
       if (it === 'teach') {
         let body = text;

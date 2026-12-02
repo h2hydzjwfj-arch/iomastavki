@@ -217,7 +217,32 @@ function setup(app, ctx) {
   // на сайте — для всех: правки текстов и цвет
   app.get('/api/site/custom', (req, res) => { const c = custom(db()); res.set('Cache-Control', 'no-store'); res.json({ ok: true, texts: c.texts.map(t => ({ find: t.find, replace: t.replace, en: t.en || '', zh: t.zh || '' })), theme: c.theme ? { accent: c.theme.accent } : null, styles: c.styles.map(x => ({ id: x.id, target: x.target, selector: x.selector, css: x.css })) }); });
 
-  app.get('/api/robot', admin, (req, res) => { const d = db(), c = custom(d); res.json({ ok: true, ai: aiOn(), texts: c.texts, theme: c.theme, styles: c.styles, wishes: (d.settings.devWishes || []).filter(w => w.status !== 'done').length }); });
+  app.get('/api/robot', admin, (req, res) => { const d = db(), c = custom(d); res.json({ ok: true, ai: aiOn(), aiProviders: ctx.ai && ctx.ai.providers ? ctx.ai.providers() : [], texts: c.texts, theme: c.theme, styles: c.styles, wishes: (d.settings.devWishes || []).filter(w => w.status !== 'done').length }); });
+
+  // Долговременная память помощника — отдельные маршруты, все только для администратора.
+  app.get('/api/robot/memory', admin, (req, res) => {
+    try { res.set('Cache-Control', 'no-store'); res.json({ ok: true, items: K().records() }); }
+    catch (e) { bad(res, 'Не удалось загрузить память: ' + e.message, 500); }
+  });
+  app.post('/api/robot/memory', admin, (req, res) => {
+    try {
+      const b = req.body || {}, by = (req.who && req.who.name) || 'Администратор';
+      const item = K().createDraft({ type: b.type, title: b.title, content: b.content, visibility: b.visibility, tags: b.tags }, by);
+      res.status(201).json({ ok: true, item, message: 'Черновик добавлен. Утвердите его, чтобы помощник начал применять знание.' });
+    } catch (e) { bad(res, e.message || 'Не удалось создать запись'); }
+  });
+  app.patch('/api/robot/memory/:id', admin, (req, res) => {
+    try {
+      const b = req.body || {}, by = (req.who && req.who.name) || 'Администратор', id = String(req.params.id || '').slice(0, 40);
+      let item = null;
+      if (b.action === 'approve') item = K().approve(id, by);
+      else if (b.action === 'archive') item = K().archive(id, by);
+      else if (b.action === 'revise') item = K().revise(id, { title: b.title, content: b.content, type: b.type, visibility: b.visibility, tags: b.tags }, by);
+      else return bad(res, 'Неизвестное действие');
+      if (!item) return bad(res, 'Запись не найдена', 404);
+      res.json({ ok: true, item, message: b.action === 'approve' ? 'Знание утверждено и добавлено в контекст помощника.' : b.action === 'archive' ? 'Знание отправлено в архив.' : 'Изменения сохранены как черновик. Нуждается в повторном утверждении.' });
+    } catch (e) { bad(res, e.message || 'Не удалось изменить память'); }
+  });
 
   app.post('/api/robot/parse', admin, upload ? upload.single('file') : (q, r, nx) => nx(), async (req, res) => {
     { const lang = String((req.body || {}).lang || ''), I = require('./hooks').i18n, json = res.json.bind(res);
@@ -258,7 +283,7 @@ function setup(app, ctx) {
       const AS = require('./assistant'), nm = (db().settings || {}).adminName || 'Рома';
       let hist = []; try { hist = (typeof req.body.history === 'string' ? JSON.parse(req.body.history) : req.body.history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: String(m.text).slice(0, 2000) })); } catch {}
       let rule = null; try { rule = AS.parseTeach(await ctx.ai.run([{ role: 'system', content: AS.teachPrompt(nm) }].concat(hist, [{ role: 'user', content: text }]), { maxTokens: 1500, timeoutMs: 20000, fast: true })); } catch {}
-      if (rule) { K().remember(rule, (req.who && req.who.name) || nm, 'site'); return res.json({ ok: true, items: [], answer: '✅ Запомнил, ' + nm + ': «' + rule.slice(0, 700) + '». Так и буду отвечать — здесь и в Telegram.' }); }
+      if (rule) { K().suggest(rule, (req.who && req.who.name) || nm, 'site'); return res.json({ ok: true, items: [], answer: '💡 Предложил новое правило: «' + rule.slice(0, 700) + '». Оно пока черновик и не меняет поведение помощника. Открой «Память» в окне помощника и утверди его, чтобы правило начало действовать.' }); }
     }
     if (it === 'teach') {
       let body = text;
@@ -281,7 +306,7 @@ function setup(app, ctx) {
     // правила — если ИИ нет, ошибся или ничего не нашёл; список агентов из Excel правила читают точнее
     const ruleItems = rules(all, file, d.settings.siteTheme);
     if (!items.length || ruleItems.some(x => x.kind === 'agents' || x.kind === 'disloc')) items = ruleItems.length ? ruleItems : items;
-    if (file && !file.text && !items.length) return res.json({ ok: true, items: [], ai, aiError, note: file.kind === 'pdf' || file.kind === 'image' ? 'PDF и фото робот читает только с подключённым ИИ. Скопируйте текст в сообщение или подключите ИИ (OPENAI_API_KEY в Render).' : 'Этот файл робот не читает: пришлите Excel, Word или текст.' });
+    if (file && !file.text && !items.length) return res.json({ ok: true, items: [], ai, aiError, note: file.kind === 'pdf' || file.kind === 'image' ? 'PDF и фото требуют доступной бесплатной модели с поддержкой файлов. Проверьте подключение Gemini Free; платные API не используются.' : 'Этот файл робот не читает: пришлите Excel, Word или текст.' });
     // вопрос — отвечаем со всей логикой сайта
     let answer = '';
     if (aiOn() && (items.some(x => x.kind === 'answer') || (!items.length && text))) { try { answer = await ask(text, file, req.body && req.body.history, false, pageOf(req)); } catch (e) { aiError = aiError || String(e.message || e).slice(0, 160); } }
