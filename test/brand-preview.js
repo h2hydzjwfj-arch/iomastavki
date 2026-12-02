@@ -1,0 +1,57 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const { startServer } = require('./helpers');
+
+(async () => {
+  const out = path.join(__dirname, '..', 'brand-preview');
+  fs.mkdirSync(out, { recursive: true });
+  const srv = await startServer(3996);
+  const browser = await chromium.launch();
+  try {
+    const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await desktop.goto(srv.base + '/', { waitUntil: 'domcontentloaded' });
+    await desktop.waitForFunction(() => /role-/.test(document.body.className));
+    await desktop.waitForSelector('#hx .hx-panel');
+    await desktop.waitForTimeout(350);
+    const metrics = await desktop.evaluate(() => {
+      const get = s => getComputedStyle(document.querySelector(s));
+      return {
+        stylesheet: [...document.querySelectorAll('link[rel="stylesheet"]')].some(x => x.href.includes('brand-warm-2026.css')),
+        accent: getComputedStyle(document.body).getPropertyValue('--brand-accent').trim(),
+        paper: getComputedStyle(document.body).getPropertyValue('--brand-paper').trim(),
+        heroBackground: get('#hx').backgroundImage,
+        heroHeading: get('#hx .hx-h1').color,
+        topbar: get('.topbar').backgroundColor,
+        primaryButton: get('.v3-loginbtn').backgroundColor,
+        contactAccent: get('#hx .hx-num').color,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth
+      };
+    });
+    if (!metrics.stylesheet) throw new Error('brand-warm-2026.css не подключён');
+    if (metrics.accent.toLowerCase() !== '#b96f45') throw new Error('Фирменный акцент не применён: ' + metrics.accent);
+    if (!metrics.heroBackground.includes('251, 250, 247')) throw new Error('Тёплый фон главной не применён: ' + metrics.heroBackground);
+    await desktop.screenshot({ path: path.join(out, 'warm-home-desktop.png'), fullPage: true });
+
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await mobile.goto(srv.base + '/', { waitUntil: 'domcontentloaded' });
+    await mobile.waitForFunction(() => /role-/.test(document.body.className));
+    await mobile.waitForSelector('#hx .hx-panel');
+    await mobile.waitForTimeout(250);
+    const mobileMetrics = await mobile.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth,
+      accent: getComputedStyle(document.body).getPropertyValue('--brand-accent').trim(),
+      heroColumns: getComputedStyle(document.querySelector('#hx .hx-in')).gridTemplateColumns
+    }));
+    if (mobileMetrics.scrollWidth > mobileMetrics.innerWidth + 2) throw new Error('Горизонтальное переполнение на телефоне: ' + JSON.stringify(mobileMetrics));
+    await mobile.screenshot({ path: path.join(out, 'warm-home-mobile.png'), fullPage: true });
+    fs.writeFileSync(path.join(out, 'computed-styles.json'), JSON.stringify({ desktop: metrics, mobile: mobileMetrics }, null, 2));
+    console.log(JSON.stringify({ desktop: metrics, mobile: mobileMetrics }, null, 2));
+  } finally {
+    await browser.close();
+    srv.proc.kill();
+  }
+})().catch(e => { console.error(e); process.exit(1); });
