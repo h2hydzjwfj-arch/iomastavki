@@ -15,7 +15,7 @@ const { startServer } = require('./helpers');
     await desktop.waitForFunction(() => /role-/.test(document.body.className));
     await desktop.waitForSelector('#hx .hx-panel');
     await desktop.waitForTimeout(350);
-    const assetChecks = await desktop.evaluate(async () => Promise.all(['/design-system-2026.css?v=2','/brand-warm-2026.css?v=1'].map(async u => { const r = await fetch(u); const t = await r.text(); return { url:u, status:r.status, bytes:t.length, hasWarmToken:t.includes('--brand-accent') }; })));
+    const assetChecks = await desktop.evaluate(async () => Promise.all(['/design-system-2026.css?v=2','/brand-warm-2026.css?v=2'].map(async u => { const r = await fetch(u); const t = await r.text(); return { url:u, status:r.status, bytes:t.length, hasWarmToken:t.includes('--brand-accent') }; })));
     const metrics = await desktop.evaluate(() => {
       const get = s => getComputedStyle(document.querySelector(s));
       return {
@@ -51,6 +51,9 @@ const { startServer } = require('./helpers');
     console.log('COMPUTED', JSON.stringify(metrics));
     if (metrics.accent.toLowerCase() !== '#b96f45') throw new Error('Фирменный акцент не применён: ' + metrics.accent);
     if (!metrics.heroBackground.includes('251, 250, 247')) throw new Error('Тёплый фон главной не применён: ' + metrics.heroBackground);
+    if (metrics.primaryButton !== 'rgb(185, 111, 69)') throw new Error('Основная кнопка не терракотовая: ' + metrics.primaryButton);
+    if (metrics.contactAccent !== 'rgb(159, 89, 53)') throw new Error('Контактный акцент не тёплый: ' + metrics.contactAccent);
+    if (metrics.h1Fill !== 'rgb(38, 39, 32)') throw new Error('Заголовок не графитовый: ' + metrics.h1Fill);
 
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -65,6 +68,7 @@ const { startServer } = require('./helpers');
       heroColumns: getComputedStyle(document.querySelector('#hx .hx-in')).gridTemplateColumns
     }));
     if (mobileMetrics.scrollWidth > mobileMetrics.innerWidth + 2) throw new Error('Горизонтальное переполнение на телефоне: ' + JSON.stringify(mobileMetrics));
+    if (String(mobileMetrics.heroColumns).trim().split(/\\s+/).length !== 1) throw new Error('На телефоне hero должен быть в одну колонку: ' + JSON.stringify(mobileMetrics));
     await mobile.screenshot({ path: path.join(out, 'warm-home-mobile.png'), fullPage: true });
     fs.writeFileSync(path.join(out, 'computed-styles.json'), JSON.stringify({ desktop: metrics, mobile: mobileMetrics }, null, 2));
     console.log(JSON.stringify({ desktop: metrics, mobile: mobileMetrics }, null, 2));
