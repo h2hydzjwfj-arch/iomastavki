@@ -1,0 +1,37 @@
+name: brand-preview
+on:
+  push:
+    branches:
+      - feature/ioma-warm-identity-2026-20261202
+    paths:
+      - 'brand-warm-2026.css'
+      - 'index.html'
+      - 'test/brand-preview.js'
+      - '.github/workflows/brand-preview.yml'
+  pull_request:
+    paths:
+      - 'brand-warm-2026.css'
+      - 'index.html'
+      - 'test/brand-preview.js'
+      - '.github/workflows/brand-preview.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --no-audit --no-fund playwright@1.48.2
+      - run: npx playwright install --with-deps chromium
+      - run: node test/brand-preview.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brand-preview
+          path: brand-preview/
+          retention-days: 3
