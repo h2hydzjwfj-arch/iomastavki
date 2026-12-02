@@ -83,9 +83,9 @@
 Сервер, API-контракты, авторизация, база данных, пользовательские записи, секреты и Render не затрагивались.
 
 
-## Полная инвентаризация всех 53 подключённых скриптов
+## Полная инвентаризация всех 52 подключённых скриптов
 
-Порядок ниже совпадает с `index.html`. Экспорт — имена, присваиваемые через `window.*` / `globalThis.*` (не все локальные функции). «События» и «style» — приблизительные результаты статического поиска по исходнику.
+Порядок ниже совпадает с `index.html`. `geo-asia.js` исключён из списка: файл оставлен в репозитории, но не подключается в текущем runtime. Экспорт — имена, присваиваемые через `window.*` / `globalThis.*` (не все локальные функции). «События» и «style» — приблизительные результаты статического поиска по исходнику.
 
 | № | Скрипт | Глобальные экспорты | Прямые API-строки | События | Runtime style |
 |---:|---|---|---|---:|---:|
@@ -98,54 +98,53 @@
 | 7 | `duties.js` | `checkTnvedReport`, `checkCustomsCode` | `/api/tnved/check` | 5 | 0 |
 | 8 | `mobile-nav.js` | — | — | 5 | 0 |
 | 9 | `home-quick.js` | — | `/api/estimate`, `/api/geocode` | 6 | 0 |
-| 10 | `geo-asia.js` | `IOMA_GEO` | — | 0 | 0 |
-| 11 | `route-advice.js` | — | — | 0 | 0 |
-| 12 | `routes-map.js` | `IOMA_RMAP` | — | 7 | 5 |
-| 13 | `d3-geo.min.js` | библиотечный глобал (минифицирован) | — | 0 | 0 |
-| 14 | `globe-geo.js` | `IOMA_GLOBE` | — | 0 | 0 |
-| 15 | `journey-map.js` | `IOMA_JMAP` | — | 14 | 3 |
-| 16 | `routes-kb.js` | `IOMA_ROUTES` | — | 0 | 0 |
-| 17 | `kb.js` | `IOMA_KB` | — | 4 | 0 |
-| 18 | `i18n-more.js` | `IOMA_DICT_DF`, `IOMA_DICT_TDF`, `IOMA_DICT_MORE` | — | 0 | 0 |
-| 19 | `i18n-v3.js` | `IOMA_T_ADD`, `IOMA_T`, `IOMA_LANGS` | — | 3 | 0 |
-| 20 | `theme-v3.js` | `__v3drawMode`, `__v3setMode`, `__v3est`, `__v3calc` | `/api/currency`, `/api/news`, `/api/estimate` | 24 | 9 |
-| 21 | `night.js` | — | — | 22 | 4 |
-| 22 | `pages.js` | `IOMA_PAGES` | — | 2 | 0 |
-| 23 | `pw-kit.js` | `IOMA_PW` | — | 6 | 0 |
-| 24 | `track.js` | `IOMA_TRACK` | API через helper | 2 | 0 |
-| 25 | `ved.js` | — | API через helper | 0 | 0 |
-| 26 | `contract.js` | — | API через helper | 0 | 0 |
-| 27 | `crm-kit.js` | `CX` | API через helper | 10 | 0 |
-| 28 | `crm-ui.js` | `__crmDeal`, `IOMA_CRM` | API через helper | 43 | 0 |
-| 29 | `crm-calc-ui.js` | `IOMA_KP_PRINT`, `IOMA_CALC` | API через helper | 11 | 0 |
-| 30 | `etrn-assist-ui.js` | `IOMA_ETRNA` | API через helper | 7 | 0 |
-| 31 | `ops-ui.js` | `IOMA_OPS` | API через helper | 2 | 0 |
-| 32 | `reminders-ui.js` | `IOMA_REM` | API через helper | 5 | 1 |
-| 33 | `crm-tasks-ui.js` | `IOMA_TASKS` | API через helper | 17 | 0 |
-| 34 | `crm-clients-ui.js` | `IOMA_CLIENTS`, `IOMA_CRM_CLIENTS` | API через helper | 17 | 0 |
-| 35 | `crm-sys-ui.js` | — | API через helper | 31 | 2 |
-| 36 | `tnved-ui.js` | `IOMA_TNVED` | API через helper | 12 | 0 |
-| 37 | `crm-rates-ui.js` | `IOMA_RATES` | API через helper | 12 | 0 |
-| 38 | `fact.js` | — | API через helper | 0 | 0 |
-| 39 | `crm-fact-ui.js` | `IOMA_FACT_UI`, `IOMA_ETRN` | API через helper | 7 | 0 |
-| 40 | `journal-ui.js` | `IOMA_JOURNAL` | `/api/journal` | 3 | 0 |
-| 41 | `portal-ui.js` | `__v3role`, `__v3open`, `IOMA_PORTAL`, `__v3toast`, `__v3openQuote` | `/api/health` напрямую; остальные через helper | 42 | 0 |
-| 42 | `ui.js` | `IOMA_UI` | — | 13 | 9 |
-| 43 | `home.js` | `IOMA_HOME` | `/api/cases` | 27 | 5 |
-| 44 | `calc-ux.js` | `IOMA_CALC_PH`, `IOMA_CALC_PUBLIC` | `/api/geocode` | 12 | 0 |
-| 45 | `robot-ui.js` | `IOMA_ROBOT` | API через helper | 28 | 15 |
-| 46 | `pages-ui.js` | `IOMA_ADD_BACK`, `IOMA_TOAST`, `IOMA_PAGER` | `/api/currency` | 25 | 2 |
-| 47 | `i18n-auto.js` | `IOMA_LANG` | `/api/i18n/dict`, `/api/i18n` | 1 | 0 |
-| 48 | `account-menu.js` | `IOMA_ACC` | logout; профиль через helper | 9 | 2 |
-| 49 | `hub.js` | `IOMA_HUB` | `/api/account`, `/api/account/password`, logout | 5 | 0 |
-| 50 | `map-zoom.js` | — | — | 9 | 1 |
-| 51 | `page-fit.js` | `IOMA_FIT` | — | 3 | 3 |
-| 52 | `tools.js` | `IOMA_TOOLS` | — | 18 | 2 |
-| 53 | `crm-format.js` | `IOMA_FMT` | — | 0 | 0 |
+| 10 | `route-advice.js` | — | — | 0 | 0 |
+| 11 | `routes-map.js` | `IOMA_RMAP` | — | 7 | 5 |
+| 12 | `d3-geo.min.js` | библиотечный глобал (минифицирован) | — | 0 | 0 |
+| 13 | `globe-geo.js` | `IOMA_GLOBE` | — | 0 | 0 |
+| 14 | `journey-map.js` | `IOMA_JMAP` | — | 14 | 3 |
+| 15 | `routes-kb.js` | `IOMA_ROUTES` | — | 0 | 0 |
+| 16 | `kb.js` | `IOMA_KB` | — | 4 | 0 |
+| 17 | `i18n-more.js` | `IOMA_DICT_DF`, `IOMA_DICT_TDF`, `IOMA_DICT_MORE` | — | 0 | 0 |
+| 18 | `i18n-v3.js` | `IOMA_T_ADD`, `IOMA_T`, `IOMA_LANGS` | — | 3 | 0 |
+| 19 | `theme-v3.js` | `__v3drawMode`, `__v3setMode`, `__v3est`, `__v3calc` | `/api/currency`, `/api/news`, `/api/estimate` | 24 | 9 |
+| 20 | `night.js` | — | — | 22 | 4 |
+| 21 | `pages.js` | `IOMA_PAGES` | — | 2 | 0 |
+| 22 | `pw-kit.js` | `IOMA_PW` | — | 6 | 0 |
+| 23 | `track.js` | `IOMA_TRACK` | API через helper | 2 | 0 |
+| 24 | `ved.js` | — | API через helper | 0 | 0 |
+| 25 | `contract.js` | — | API через helper | 0 | 0 |
+| 26 | `crm-kit.js` | `CX` | API через helper | 10 | 0 |
+| 27 | `crm-ui.js` | `__crmDeal`, `IOMA_CRM` | API через helper | 43 | 0 |
+| 28 | `crm-calc-ui.js` | `IOMA_KP_PRINT`, `IOMA_CALC` | API через helper | 11 | 0 |
+| 29 | `etrn-assist-ui.js` | `IOMA_ETRNA` | API через helper | 7 | 0 |
+| 30 | `ops-ui.js` | `IOMA_OPS` | API через helper | 2 | 0 |
+| 31 | `reminders-ui.js` | `IOMA_REM` | API через helper | 5 | 1 |
+| 32 | `crm-tasks-ui.js` | `IOMA_TASKS` | API через helper | 17 | 0 |
+| 33 | `crm-clients-ui.js` | `IOMA_CLIENTS`, `IOMA_CRM_CLIENTS` | API через helper | 17 | 0 |
+| 34 | `crm-sys-ui.js` | — | API через helper | 31 | 2 |
+| 35 | `tnved-ui.js` | `IOMA_TNVED` | API через helper | 12 | 0 |
+| 36 | `crm-rates-ui.js` | `IOMA_RATES` | API через helper | 12 | 0 |
+| 37 | `fact.js` | — | API через helper | 0 | 0 |
+| 38 | `crm-fact-ui.js` | `IOMA_FACT_UI`, `IOMA_ETRN` | API через helper | 7 | 0 |
+| 39 | `journal-ui.js` | `IOMA_JOURNAL` | `/api/journal` | 3 | 0 |
+| 40 | `portal-ui.js` | `__v3role`, `__v3open`, `IOMA_PORTAL`, `__v3toast`, `__v3openQuote` | `/api/health` напрямую; остальные через helper | 42 | 0 |
+| 41 | `ui.js` | `IOMA_UI` | — | 13 | 9 |
+| 42 | `home.js` | `IOMA_HOME` | `/api/cases` | 27 | 5 |
+| 43 | `calc-ux.js` | `IOMA_CALC_PH`, `IOMA_CALC_PUBLIC` | `/api/geocode` | 12 | 0 |
+| 44 | `robot-ui.js` | `IOMA_ROBOT` | API через helper | 28 | 15 |
+| 45 | `pages-ui.js` | `IOMA_ADD_BACK`, `IOMA_TOAST`, `IOMA_PAGER` | `/api/currency` | 25 | 2 |
+| 46 | `i18n-auto.js` | `IOMA_LANG` | `/api/i18n/dict`, `/api/i18n` | 1 | 0 |
+| 47 | `account-menu.js` | `IOMA_ACC` | logout; профиль через helper | 9 | 2 |
+| 48 | `hub.js` | `IOMA_HUB` | `/api/account`, `/api/account/password`, logout | 5 | 0 |
+| 49 | `map-zoom.js` | — | — | 9 | 1 |
+| 50 | `page-fit.js` | `IOMA_FIT` | — | 3 | 3 |
+| 51 | `tools.js` | `IOMA_TOOLS` | — | 18 | 2 |
+| 52 | `crm-format.js` | `IOMA_FMT` | — | 0 | 0 |
 
 ## Результат полного инвентаризационного прохода
 
-- Проверены все 53 подключённых файла из `index.html`, включая минифицированную библиотеку D3.
+- Проверены все 52 подключённых файла из `index.html`, включая минифицированную библиотеку D3. `geo-asia.js` не загружается: его единственный найденный потребитель `map-calc.js` не подключён и не используется текущим интерфейсом.
 - Найдены глобальные точки доступа, прямые строковые API-вызовы, регистрации событий и признаки runtime-стилей.
 - Скрипты без прямого `fetch('/api/...')` не считаются не использующими API: часть модулей вызывает общий helper, а URL может собираться динамически.
 - Нулевое число найденных style-записей не доказывает отсутствие изменений DOM/CSS: анализ учитывает только несколько распространённых синтаксических форм.
@@ -212,16 +211,16 @@
 
 ## Размер фронтенд-пакета и производительность
 
-Из Git tree и фактических ссылок в `index.html`:
+Из Git tree и фактических ссылок в `index.html`, после исключения неиспользуемого `geo-asia.js` (209,169 байт):
 
 | Набор ресурсов | Файлов | Суммарный размер |
 |---|---:|---:|
-| Все JS, подключённые в `index.html` | 53 | 2,064,512 байт |
+| Все JS, подключённые в `index.html` | 52 | 1,855,343 байта |
 | Из них доступны только администратору (`ADMIN_JS`) | 17 | 561,360 байт |
-| JS, загружаемые публичной страницей/клиентом | 36 | 1,503,152 байт |
+| JS, загружаемые публичной страницей/клиентом | 35 | 1,293,983 байта |
 | CSS, подключённые в `index.html` | 19 | 927,411 байт |
-| JS + CSS для гостя/клиента, до сжатия | 55 | 2,430,563 байта |
-| JS + CSS для администратора, до сжатия | 72 | 2,991,923 байта |
+| JS + CSS для гостя/клиента, до сжатия | 54 | 2,221,394 байта |
+| JS + CSS для администратора, до сжатия | 71 | 2,782,754 байта |
 
 Это размеры исходных файлов, а не измеренный сетевой transfer size: gzip/Brotli, HTTP-кеш, CDN и поведение браузера могут уменьшать фактический трафик. Но все 36 публичных JS-файлов и 19 CSS-файлов подключаются общим HTML-шаблоном, поэтому тяжёлые модули влияют на старт даже тогда, когда пользователь не открывает соответствующую страницу.
 
@@ -229,7 +228,6 @@
 
 | Файл | Байты | Предварительная оценка |
 |---|---:|---|
-| `geo-asia.js` | 209169 | Геоданные/география |
 | `i18n-more.js` | 196552 | Словари локализации |
 | `app.js` | 123525 | Центральная логика сайта |
 | `tools.js` | 78643 | Набор инструментов |
@@ -240,6 +238,9 @@
 | `route-advice.js` | 55049 | Подсказки маршрутов |
 | `d3-geo.min.js` | 53848 | Библиотека геометрии |
 | `routes-map.js` | 48876 | Карта маршрутов |
+
+
+**Снятый с начальной загрузки ресурс:** `geo-asia.js` (209,169 байт) оставлен в репозитории, но больше не включён в `index.html`. По поиску по репозиторию его единственный runtime-потребитель — `map-calc.js`, который не подключается и не загружается текущим интерфейсом. Если этот модуль понадобится вернуть, геоданные следует загружать вместе с ним по требованию, а не для каждого посетителя.
 
 ### Что делать с производительностью
 
