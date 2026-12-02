@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   var L6 = ['ru', 'en', 'zh', 'de', 'fr', 'tr'];
-  function lang() { var l; try { l = localStorage.getItem('iomastavka_lang'); } catch (e) {} return L6.indexOf(l) >= 0 ? l : 'ru'; }
+  function lang() { var l=window.safeGetStorage?window.safeGetStorage('iomastavka_lang',''):''; return L6.indexOf(l)>=0?l:'ru'; }
   function tx(k, a, b) { var v = TX[k], s = v ? v[L6.indexOf(lang())] || v[1] || v[0] : k; return s.replace('{a}', a == null ? '' : a).replace('{b}', b == null ? '' : b); }
   var TX = {
     s1: ['Откуда', 'From', '起点', 'Von', 'Départ', 'Nereden'], s2: ['Куда', 'To', '终点', 'Nach', 'Arrivée', 'Nereye'], s3: ['Транспорт', 'Transport', '运输方式', 'Transport', 'Transport', 'Taşıma'],

@@ -44,7 +44,7 @@
     var from=v('fromCity')||'Шанхай',to=v('toCity')||'Москва';
     var hs=document.querySelector('#v3Hero .v3-map svg');
     var adv=R.render(hs,{from:from,to:to,mode:m,fromLabel:v('fromCity')||'',toLabel:v('toCity')||''});
-    var cap=document.getElementById('v3hcap'),L=(function(){try{return localStorage.getItem('iomastavka_lang')||'ru'}catch(e){return 'ru'}})();
+    var cap=document.getElementById('v3hcap'),L=(function(){try{return (window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru')}catch(e){return 'ru'}})();
     var DAYS={ru:'дн.',en:'days',zh:'天',tr:'gün'}[L]||'дн.';
     if(cap&&adv&&adv.items[0]){var c=adv.items[0];cap.textContent=(c.t[L]||c.t.ru)+' · '+c.days[0]+'–'+c.days[1]+' '+DAYS}
     var cs=document.querySelector('.v3c-mapbox svg');var adv2=R.render(cs,{from:from,to:to,mode:m,fromLabel:v('fromCity')||'',toLabel:v('toCity')||''});
@@ -87,7 +87,7 @@
     inp.addEventListener('change',function(){if(inp.value)load(inp.value)});
     // свой календарь в стиле сайта вместо системного
     var host=lbl.parentNode,card=host.closest('.v3-cur'),pop=null,vy,vm,mode='days';
-    function L(){try{return localStorage.getItem('iomastavka_lang')||'ru'}catch(e){return 'ru'}}
+    function L(){try{return (window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru')}catch(e){return 'ru'}}
     function loc(){return {ru:'ru-RU',en:'en-GB',zh:'zh-CN',tr:'tr-TR'}[L()]||'ru-RU'}
     function cap(x){return x.charAt(0).toUpperCase()+x.slice(1)}
     function sel(){return inp.value?new Date(inp.value+'T00:00:00'):new Date()}
@@ -138,21 +138,21 @@
 
   /* 7. важная новость — небольшим всплывающим окном (раздела новостей для клиентов нет) */
   safe(function(){
-    var KEY='iomaNewsSeen';function seen(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
-    try{if(sessionStorage.getItem('iomaNewsPop'))return}catch(e){}
+    var KEY='iomaNewsSeen';function seen(){try{return JSON.parse((window.safeGetStorage?window.safeGetStorage(KEY,'[]'):'[]')||'[]')}catch(e){return []}}
+    try{if((window.safeGetSession?window.safeGetSession('iomaNewsPop',''):null))return}catch(e){}
     fetch('/api/news',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
       var items=(d&&d.items)||[],s=seen();var it=items.find(function(x){return x.urgent&&x.link&&s.indexOf(x.link)<0&&Date.now()-new Date(x.date).getTime()<14*864e5});if(!it)return;
       setTimeout(function(){
         if(document.body.classList.contains('view-open')||$('.v3-pop'))return;
-        var L=(function(){try{return localStorage.getItem('iomastavka_lang')||'ru'}catch(e){return 'ru'}})();
+        var L=(function(){try{return (window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru')}catch(e){return 'ru'}})();
         var TX={ru:['Важно для импорта','Читать в источнике','Закрыть'],en:['Important for importers','Read the source','Close'],zh:['进口重要提示','阅读原文','关闭'],tr:['İthalatçılar için önemli','Kaynağı oku','Kapat']}[L]||['Важно для импорта','Читать в источнике','Закрыть'];
         var t=String(it.title||'').replace(/\s+[-–—]\s+[^-–—]{2,60}$/,''),dsc=String(it.description||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();if(dsc.indexOf(t.slice(0,40))===0)dsc='';
         var p=document.createElement('aside');p.className='v3-pop';p.setAttribute('role','status');
         var esc=function(x){return String(x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
         p.innerHTML='<button type="button" class="v3-popx" aria-label="'+TX[2]+'">×</button><span class="tag imp">'+TX[0]+'</span><b>'+esc(t)+'</b>'+(dsc?'<p>'+esc(dsc.slice(0,180))+'</p>':'')+'<a href="'+esc(it.link)+'" target="_blank" rel="noopener">'+TX[1]+' ↗</a>';
-        function done(){var s2=seen();s2.push(it.link);try{localStorage.setItem(KEY,JSON.stringify(s2.slice(-50)))}catch(e){}p.classList.remove('on');setTimeout(function(){p.remove()},350)}
+        function done(){var s2=seen();s2.push(it.link);try{if(window.safeSetStorage)window.safeSetStorage(KEY,JSON.stringify(s2.slice(-50)))}catch(e){}p.classList.remove('on');setTimeout(function(){p.remove()},350)}
         p.querySelector('.v3-popx').onclick=done;p.querySelector('a').addEventListener('click',done);
-        document.body.appendChild(p);requestAnimationFrame(function(){p.classList.add('on')});try{sessionStorage.setItem('iomaNewsPop','1')}catch(e){}
+        document.body.appendChild(p);requestAnimationFrame(function(){p.classList.add('on')});try{if(window.safeSetSession)window.safeSetSession('iomaNewsPop','1')}catch(e){}
       },5000);
     }).catch(function(){});
   });
@@ -179,8 +179,7 @@
     $$('.chip',bar).forEach(function(c){c.addEventListener('click',function(){cur=c.dataset.c;$$('.chip',bar).forEach(function(x){x.classList.toggle('on',x===c)});apply()})});
     new MutationObserver(apply).observe(list,{childList:true});
   });
-  /* 12. theme button in the header -> the existing theme toggle */
-  safe(function(){var b=$('#v3theme');b&&b.addEventListener('click',function(){var t=document.getElementById('themeToggleButton');t&&t.click()})});
+  /* Header theme buttons are owned by the single controller in app.js. */
 
   /* 14. calculator result -> big price, ruble estimate, delivery ring, breakdown */
   safe(function(){
@@ -223,13 +222,13 @@
     var NM={air:['Авиа','Air','空运','Hava yolu'],ltl_auto:['Авто, сборный груз','Truck, groupage','公路拼车','Karayolu, parsiyel'],lcl_rail:['ЖД, сборный груз','Rail, groupage','铁路拼箱','Demiryolu, parsiyel'],lcl_sea:['Море + ЖД, сборный','Sea + rail, groupage','海铁联运拼箱','Deniz + demiryolu, parsiyel'],fcl_sea:['Море, контейнер 40′','Sea, 40′ container','海运整箱40′','Deniz, 40′ konteyner'],fcl_rail:["ЖД, контейнер 40'","Rail, 40' container",'铁路40尺整箱',"Demiryolu, 40' konteyner"],ftl_auto:['Авто, машина целиком','Full truck','公路整车','Komple tır']};
     var TG={best:['Оптимально','Best value','最优','En uygun'],cheap:['Дешевле всего','Cheapest','最便宜','En ucuz'],fast:['Быстрее всего','Fastest','最快','En hızlı']};
     var IC={air:'<path d="M2 16l20-6-20-6 4 6-4 6zM6 10h8"/>',auto:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z"/>',rail:'<path d="M6 3h12a2 2 0 012 2v9a3 3 0 01-3 3H7a3 3 0 01-3-3V5a2 2 0 012-2zM4 10h16M8 21l2-4M16 21l-2-4"/>',sea:'<path d="M3 17c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M5 14l1-5h12l1 5M9 9V5h6v4"/>'};
-    function Lx(){try{return {ru:0,en:1,zh:2,tr:3}[localStorage.getItem('iomastavka_lang')||'ru']||0}catch(e){return 0}}
+    function Lx(){try{return {ru:0,en:1,zh:2,tr:3}[(window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru')]||0}catch(e){return 0}}
     function T(a){return a[Lx()]||a[0]}
     var DAYS=['дн.','days','天','gün'];
     function val(id){var e=document.getElementById(id);return e?String(e.value||'').trim():''}
     function money(n){return Math.round(n).toLocaleString('ru-RU')}
     function usd(){var e=document.getElementById('usdRate');var t=e?String(e.textContent).replace(/\s/g,'').replace(',','.'):'';return parseFloat(t)}
-    var seq=0,last=null;window.__v3est=null;
+    var seq=0,last=null,estimateController=null;window.__v3est=null;
     function volume(){try{if(typeof dimensionsMm==='function'){var d=dimensionsMm(),n=Number(val('pieces'))||1,v=d[0]*d[1]*d[2]/1e9*n;if(v>0)return Math.round(v*1000)/1000}}catch(e){}return null}
     function pick(kind){
       if(!last)return;var o=last.options.find(function(x){return x.kind===kind});if(!o)return;
@@ -256,10 +255,11 @@
     function run(){
       var w=Number(val('weight'))||0;
       if(!val('fromCity')||!val('toCity')||!w){res.classList.remove('hidden');res.innerHTML='<div class="result-price-window"><div class="result-kicker">'+T(['НУЖНО ЕЩЁ ЧУТЬ-ЧУТЬ','ALMOST THERE','还差一点','AZ KALDI'])+'</div><div class="result-price muted">—</div><p>'+T(['Укажите откуда, куда и вес груза — и мы сразу покажем цену и срок для всех подходящих видов транспорта.','Enter origin, destination and weight to see price and transit time for every suitable transport.','请填写起运地、目的地和重量，即可看到各种运输方式的价格和时效。','Fiyat ve süreyi görmek için çıkış, varış ve ağırlığı girin.'])+'</p></div>';box.hidden=true;return}
-      seq++;var my=seq;res.classList.remove('hidden');res.innerHTML='<div class="result-loading">'+T(['Считаем варианты…','Calculating options…','正在计算方案…','Seçenekler hesaplanıyor…'])+'</div>';
+      seq++;var my=seq;if(estimateController)estimateController.abort();var controller=typeof AbortController!=='undefined'?new AbortController():null;estimateController=controller;
+      res.classList.remove('hidden');res.innerHTML='<div class="result-loading">'+T(['Считаем варианты…','Calculating options…','正在计算方案…','Seçenekler hesaplanıyor…'])+'</div>';
       var dg=$('#v3dg');
       var body=JSON.stringify({from:val('fromCity'),to:val('toCity'),weight:w,volume:volume(),places:Number(val('pieces'))||1,dangerous:!!(dg&&dg.getAttribute('aria-pressed')==='true')});
-      var go=function(n){return fetch('/api/estimate',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:body}).catch(function(e){if(n>0)return new Promise(function(ok){setTimeout(ok,1800)}).then(function(){return go(n-1)});var x=new Error(T(['Сервер не ответил — проверьте интернет и нажмите «Рассчитать» ещё раз.','The server did not respond — check the connection and try again.','服务器未响应，请检查网络后重试。','Sunucu yanıt vermedi — tekrar deneyin.']));x.net=1;throw x})};
+      var go=function(n){return fetch('/api/estimate',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:body,signal:controller?controller.signal:undefined}).catch(function(e){if(e&&e.name==='AbortError')throw e;if(n>0)return new Promise(function(ok){setTimeout(ok,1800)}).then(function(){return go(n-1)});var x=new Error(T(['Сервер не ответил — проверьте интернет и нажмите «Рассчитать» ещё раз.','The server did not respond — check the connection and try again.','服务器未响应，请检查网络后重试。','Sunucu yanıt vermedi — tekrar deneyin.']));x.net=1;throw x})};
       go(2)
         .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Ошибка расчёта');return d})})
         .then(function(d){if(my!==seq)return;last=d;render();pick(d.recommended);if(window.innerWidth<1100){var h=$('.v3c-hero');h&&h.scrollIntoView({behavior:'smooth',block:'start'})}})

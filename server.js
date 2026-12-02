@@ -297,8 +297,24 @@ function renderIndex(p, req) {
   const noindex = /^\/(vhod|kabinet|rabota|akkaunt)$/.test(p);
   // акцентный цвет сайта — сразу в разметке, чтобы при загрузке не мелькал прежний оранжевый
   let acc = ''; try { const th = ((portal.store.load().settings || {}).siteTheme) || null; if (th && /^#[0-9a-f]{6}$/i.test(th.accent || '')) acc = th.accent; } catch {}
-  const pre = `<script nonce="${(req && req.cspNonce) || ''}">window.__IOMA_ACCENT=${JSON.stringify(acc)};(function(){var a=window.__IOMA_ACCENT,s='';try{s=localStorage.getItem('ioma_skin')||''}catch(e){}if((a&&a.toUpperCase()!=='#C96442')||(s&&s!=='classic')){var h=document.documentElement;h.classList.add('io-pre');setTimeout(function(){h.classList.remove('io-pre')},2500)}})()</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
-  return BASE.replace('<link rel="preload"', pre + '<link rel="preload"').replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
+  const nonce = (req && req.cspNonce) || '';
+  const pre = `<script nonce="${nonce}">window.__IOMA_ACCENT=${JSON.stringify(acc)};(function(w,d){
+    var memory=Object.create(null);
+    function getStorage(key,fallback){key=String(key);if(Object.prototype.hasOwnProperty.call(memory,key))return memory[key];try{var v=w.localStorage.getItem(key);return v===null?fallback:v}catch(e){return fallback}}
+    function setStorage(key,value){key=String(key);value=String(value);memory[key]=value;try{w.localStorage.setItem(key,value);return true}catch(e){return false}}
+    function removeStorage(key){key=String(key);delete memory[key];try{w.localStorage.removeItem(key);return true}catch(e){return false}}
+    function getSession(key,fallback){try{var v=w.sessionStorage.getItem(String(key));return v===null?fallback:v}catch(e){return fallback}}
+    function setSession(key,value){try{w.sessionStorage.setItem(String(key),String(value));return true}catch(e){return false}}
+    function removeSession(key){try{w.sessionStorage.removeItem(String(key));return true}catch(e){return false}}
+    w.safeGetStorage=getStorage;w.safeSetStorage=setStorage;w.safeRemoveStorage=removeStorage;
+    w.safeGetSession=getSession;w.safeSetSession=setSession;w.safeRemoveSession=removeSession;
+    var mode=getStorage('iomastavka_theme3','light');if(mode!=='dark')mode='light';
+    d.documentElement.setAttribute('data-ioma-theme',mode);d.documentElement.classList.toggle('ioma-theme-dark',mode==='dark');
+    var skin=getStorage('ioma_skin','');
+    if((w.__IOMA_ACCENT&&w.__IOMA_ACCENT.toUpperCase()!=='#C96442')||(skin&&skin!=='classic')){d.documentElement.classList.add('io-pre');setTimeout(function(){d.documentElement.classList.remove('io-pre')},2500)}
+  })(window,document)</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
+  const bodyBoot = `<script nonce="${nonce}">(function(){var h=document.documentElement,b=document.body,t=h.getAttribute('data-ioma-theme')||'light';b.classList.add('night');b.classList.toggle('manual-dark',t==='dark');b.classList.toggle('manual-light',t!=='dark')})()</script>`;
+  return BASE.replace('<link rel="preload"', pre + '<link rel="preload"').replace('<body class="night">', '<body class="night">' + bodyBoot).replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
     .replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="noindex,nofollow">`)

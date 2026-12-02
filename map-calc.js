@@ -9,7 +9,7 @@
   if (!G || !host || !document.getElementById('mcStage')) return;
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function lang() { try { return localStorage.getItem('iomastavka_lang') || 'ru'; } catch (e) { return 'ru'; } }
+  function lang() { return window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru'; }
   var LI = { ru: 0, en: 1, zh: 2, tr: 3 };
   function T(a) { return a[LI[lang()]] || a[0]; }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -242,7 +242,7 @@
   function syncCalc() { // те же значения — в большой калькулятор (откроется по «Подробный расчёт»)
     var map = { fromCity: sel.from ? cname(sel.from) : sel.fromText, toCity: sel.to ? cname(sel.to) : sel.toText, weight: wIn.value };
     Object.keys(map).forEach(function (id) { var e = document.getElementById(id); if (e && map[id] != null && e.value !== map[id]) { e.value = map[id]; } });
-    try { var m = JSON.parse(localStorage.getItem('iomaCalc') || '{}'); Object.keys(map).forEach(function (k) { if (map[k]) m[k] = map[k]; }); if (vIn.value) m.mcV = vIn.value; localStorage.setItem('iomaCalc', JSON.stringify(m)); } catch (e) { }
+    try { var m = JSON.parse((window.safeGetStorage?window.safeGetStorage('iomaCalc','{}'):'{}') || '{}'); Object.keys(map).forEach(function (k) { if (map[k]) m[k] = map[k]; }); if (vIn.value) m.mcV = vIn.value; if(window.safeSetStorage)window.safeSetStorage('iomaCalc',JSON.stringify(m)); } catch (e) { }
   }
   function pick(which, c, text) {
     sel[which] = c || null; sel[which + 'Text'] = c ? '' : String(text || '').trim();
@@ -391,7 +391,7 @@
 
   /* ---------- старт */
   function restore() {
-    var m = {}; try { m = JSON.parse(localStorage.getItem('iomaCalc') || '{}'); } catch (e) { }
+    var m = {}; try { m = JSON.parse((window.safeGetStorage?window.safeGetStorage('iomaCalc','{}'):'{}') || '{}'); } catch (e) { }
     var f = findCity(m.fromCity), t = findCity(m.toCity);
     sel.from = f && f.side === 'o' ? f : null; if (!sel.from && m.fromCity && !f) sel.fromText = m.fromCity;
     sel.to = t && t.side === 'd' ? t : null; if (!sel.to && m.toCity && !t) sel.toText = m.toCity;

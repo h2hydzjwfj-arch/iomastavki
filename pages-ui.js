@@ -121,7 +121,7 @@
     all(); darken();
     new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (!ms[i].target.closest || !ms[i].target.closest('[data-dk]') || ms[i].type === 'childList') { soon(); return; } })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#themeToggleButton, [data-theme], .theme-toggle')) { undo(); setTimeout(darken, 250); } }, true);
+    document.addEventListener('ioma:themechange', function () { undo(); soon(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
@@ -159,7 +159,7 @@
   var pop = null, vy, vm, chosen = '';
   function pad(n) { return ('0' + n).slice(-2); }
   function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function L() { try { return localStorage.getItem('iomastavka_lang') || 'ru'; } catch (e) { return 'ru'; } }
+  function L() { return window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru'; }
   function loc() { return { ru: 'ru-RU', en: 'en-GB', zh: 'zh-CN', tr: 'tr-TR', de: 'de-DE', fr: 'fr-FR' }[L()] || 'ru-RU'; }
   function cap(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
   function close() { if (pop) { pop.remove(); pop = null; } }

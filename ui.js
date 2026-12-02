@@ -115,7 +115,15 @@
   /* ---------- все select на странице, и те, что появятся потом ---------- */
   var queued = false;
   function scan() { queued = false; Array.prototype.forEach.call(doc.querySelectorAll('select:not(.ui-native)'), enhance); }
-  function queue() { if (!queued) { queued = true; requestAnimationFrame(scan); } }
+  function containsUnenhancedSelect(node) {
+    if (!node || node.nodeType !== 1) return false;
+    if (node.matches && node.matches('select:not(.ui-native)')) return true;
+    return !!(node.querySelector && node.querySelector('select:not(.ui-native)'));
+  }
+  function queue(records) {
+    if (records && !records.some(function (m) { return Array.prototype.some.call(m.addedNodes || [], containsUnenhancedSelect); })) return;
+    if (!queued) { queued = true; requestAnimationFrame(scan); }
+  }
   function start() { scan(); new MutationObserver(queue).observe(doc.body, { childList: true, subtree: true }); }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 

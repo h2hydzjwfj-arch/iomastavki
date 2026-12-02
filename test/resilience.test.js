@@ -9,7 +9,8 @@ test('окружение: что задано, чего нет и что с ош
   const r = R.checkEnv(env);
   const st = n => r.items.find(i => i.name === n).state;
   assert.strictEqual(st('SESSION_SECRET'), 'set');
-  assert.strictEqual(st('OPENAI_API_KEY'), 'missing', 'платный ключ не входит в конфигурацию ИИ и не используется');
+  assert.ok(!r.items.some(i => i.name === 'OPENAI_API_KEY'), 'платный ключ не публикуется в списке конфигурации');
+  assert.strictEqual(r.flags.ai, false, 'платный ключ не включает ИИ');
   assert.strictEqual(st('TELEGRAM_BOT_TOKEN'), 'set');
   assert.strictEqual(st('TELEGRAM_WEBHOOK_SECRET'), 'missing');
   assert.deepStrictEqual(r.flags, { ai: false, telegram: true, telegramWebhook: true, storage: false, mail: false });

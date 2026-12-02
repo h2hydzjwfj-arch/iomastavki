@@ -1,4 +1,4 @@
-/* IOMASTAVKA — итоговые правки выравнивания по проверке всех страниц (подключается последним) */
+/* IOMASTAVKA — совместимые точечные исправления. После этого файла подключается design-system-2026.css. */
 
 /* «Импорт из Excel» в сделках — в общей строке чипов, а не прижат к правому краю */
 html body .cx-funnels .cx-imp:not(#_){margin-left:0;align-self:center;padding:6px 4px}
@@ -1122,9 +1122,10 @@ html body .fx-xl>.fx-mg b:not(#_){font-size:22px}
 html body .fx-xl>.fx-mg .fx-mg-c:not(#_){margin:0 0 0 auto}
 html body .fx-xl td:not(#_),html body .fx-xl th:not(#_){padding:4px 7px!important}
 html body .fx-xl th:not(#_){white-space:normal}
-html body .fx-xl table:not(#_){table-layout:fixed;font-size:12.5px}
-html body .fx-xl th:first-child:not(#_){width:27%}
-html body .fx-xl td:not(#_){overflow:hidden;text-overflow:ellipsis}
+html body .fx-xl table:not(#_){table-layout:auto;font-size:12.5px}
+html body .fx-xl th:first-child:not(#_){width:auto}
+html body .fx-xl td:not(#_){overflow:visible;text-overflow:clip;overflow-wrap:anywhere;white-space:normal}
+html body .fx-xl td.n:not(#_){white-space:nowrap}
 html body .fx-xl td:first-child:not(#_){white-space:normal}
 html body .fx .fx-head:not(#_){margin-bottom:0!important}
 html body .fx .fx-sw:not(#_){margin:4px 0 8px!important}

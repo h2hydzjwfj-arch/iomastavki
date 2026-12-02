@@ -20,35 +20,113 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
   const shot = (p, n) => p.screenshot({ path: path.join(OUT, n + '.png') });
   try {
     const { p } = await ctx();
-    await step('Гость: оформление главной загружено из референса', async () => {
+    await step('Гость: главная использует тёплую минималистичную палитру', async () => {
+      // Проверяем эталонную светлую палитру независимо от сохранённого предпочтения темы в окружении.
+      await p.evaluate(() => window.IOMA_THEME && window.IOMA_THEME.set('light'));
+      await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const v = await p.evaluate(async () => {
-        const response = await fetch('/design-system-2026.css?v=3', { cache: 'no-store' });
+        const response = await fetch('/design-system-2026.css?v=9', { cache: 'no-store' });
         const css = await response.text();
-        const root = getComputedStyle(document.documentElement);
-        const home = document.querySelector('#homeView');
+        const theme = getComputedStyle(document.body);
+        const hero = document.querySelector('#hx');
         return {
           status: response.status,
-          referenceMarker: css.includes('based on the owner\'s reference'),
-          backgroundToken: root.getPropertyValue('--ioma-bg').trim().toLowerCase(),
-          accentToken: root.getPropertyValue('--ioma-accent').trim().toLowerCase(),
-          primaryToken: root.getPropertyValue('--ioma-primary').trim().toLowerCase(),
-          homeBackground: getComputedStyle(home).backgroundImage,
-          panelBackground: getComputedStyle(document.querySelector('#hx .hx-panel')).backgroundColor,
+          referenceMarker: css.includes('calm light workspace'),
+          backgroundToken: theme.getPropertyValue('--ioma-bg').trim().toLowerCase(),
+          accentToken: theme.getPropertyValue('--ioma-accent').trim().toLowerCase(),
+          primaryToken: theme.getPropertyValue('--ioma-primary').trim().toLowerCase(),
           bodyClass: document.body.className,
+          themeMode: window.IOMA_THEME ? window.IOMA_THEME.current() : 'unavailable',
+          heroBackground: getComputedStyle(hero).backgroundImage,
+          heroBackgroundToken: getComputedStyle(hero).getPropertyValue('--hx-bgimg').trim(),
+          panelBackground: getComputedStyle(document.querySelector('#hx .hx-panel')).backgroundColor,
           loginButton: getComputedStyle(document.querySelector('.v3-loginbtn')).backgroundColor,
           trackingButton: getComputedStyle(document.querySelector('#hx .hx-track .hx-btn')).backgroundColor,
           calculatorButton: getComputedStyle(document.querySelector('#calculate')).backgroundColor
         };
       });
       if (v.status !== 200 || !v.referenceMarker) throw new Error('design-system-2026.css не загружен: ' + JSON.stringify(v));
-      if (v.backgroundToken !== '#eaf0f6') throw new Error('Неверный фоновый токен: ' + JSON.stringify(v));
-      if (v.accentToken !== '#00cbb1') throw new Error('Неверный бирюзовый акцент: ' + JSON.stringify(v));
-      if (v.primaryToken !== '#11182d') throw new Error('Неверная тёмная основа кнопок: ' + JSON.stringify(v));
-      if (!v.homeBackground.includes('237, 242, 247')) throw new Error('Голубовато-серый фон главной не применён: ' + JSON.stringify(v));
+      if (v.backgroundToken !== '#f8f7f3') throw new Error('Неверный тёплый фон: ' + JSON.stringify(v));
+      if (v.accentToken !== '#d97743') throw new Error('Неверный терракотовый акцент: ' + JSON.stringify(v));
+      if (v.primaryToken !== '#d97743') throw new Error('Неверный цвет главного действия: ' + JSON.stringify(v));
+      if (!v.heroBackground.includes('251, 250, 247')) throw new Error('Тёплый фон hero не применён: ' + JSON.stringify(v));
       if (v.panelBackground !== 'rgb(255, 255, 255)') throw new Error('Карточка справа не белая: ' + JSON.stringify(v));
-      if (v.loginButton !== 'rgb(17, 24, 45)') throw new Error('Кнопка входа не тёмно-синяя: ' + JSON.stringify(v));
-      if (v.trackingButton !== 'rgb(17, 24, 45)') throw new Error('Кнопка отслеживания не тёмно-синяя: ' + JSON.stringify(v));
-      if (v.calculatorButton !== 'rgb(17, 24, 45)') throw new Error('Кнопка калькулятора не тёмно-синяя: ' + JSON.stringify(v));
+      if (v.loginButton !== 'rgb(217, 119, 67)') throw new Error('Кнопка входа не использует фирменный акцент: ' + JSON.stringify(v));
+      if (v.trackingButton !== 'rgb(255, 255, 255)') throw new Error('Вторичная кнопка трекинга не контурная: ' + JSON.stringify(v));
+      if (v.calculatorButton !== 'rgb(217, 119, 67)') throw new Error('Кнопка калькулятора не использует фирменный акцент: ' + JSON.stringify(v));
+    });
+    await step('Тема и язык работают при блокировке localStorage/sessionStorage', async () => {
+      const blocked = await browser.newContext({ viewport: { width: 1350, height: 860 }, bypassCSP: true });
+      const page = await blocked.newPage();
+      const blockedErrors = [];
+      page.on('pageerror', e => blockedErrors.push(e.message));
+      await blocked.addInitScript(() => {
+        ['getItem', 'setItem', 'removeItem'].forEach(name => {
+          Object.defineProperty(Storage.prototype, name, {
+            configurable: true,
+            writable: true,
+            value: function () { throw new Error('Storage blocked by UI test'); }
+          });
+        });
+      });
+      try {
+        await page.goto(B + '/', { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => /role-/.test(document.body.className));
+        const state = await page.evaluate(() => {
+          if (!window.safeGetStorage || !window.safeSetStorage || !window.IOMA_THEME) throw new Error('Safe storage/theme API отсутствует');
+          const langButton = document.querySelector('.lang[data-lang="en"]');
+          if (!langButton) throw new Error('Кнопка языка EN не найдена');
+          langButton.click();
+          const lang = window.safeGetStorage('iomastavka_lang', 'ru');
+          window.IOMA_THEME.set('dark');
+          const initialDark = document.body.classList.contains('manual-dark');
+          const savedDark = window.safeGetStorage('iomastavka_theme3', '');
+          document.getElementById('v3theme').click();
+          const v3Light = document.body.classList.contains('manual-light') && window.safeGetStorage('iomastavka_theme3', '') === 'light';
+          document.getElementById('themeToggleButton').click();
+          const mainDark = document.body.classList.contains('manual-dark') && window.safeGetStorage('iomastavka_theme3', '') === 'dark';
+          return { lang, initialDark, savedDark, v3Light, mainDark };
+        });
+        await page.waitForTimeout(150);
+        if (blockedErrors.length) throw new Error('Ошибки JS при недоступном storage: ' + blockedErrors.join(' | '));
+        if (state.lang !== 'en' || !state.initialDark || state.savedDark !== 'dark' || !state.v3Light || !state.mainDark) {
+          throw new Error('Fallback storage/theme работает неправильно: ' + JSON.stringify(state));
+        }
+      } finally {
+        await blocked.close();
+      }
+    });
+    await step('Адаптивность главной на 360/390/430/768/1440 px в обеих темах', async () => {
+      const originalTheme = await p.evaluate(() => window.IOMA_THEME.current());
+      try {
+        for (const mode of ['light', 'dark']) {
+          await p.evaluate(value => window.IOMA_THEME.set(value), mode);
+          for (const width of [360, 390, 430, 768, 1440]) {
+            await p.setViewportSize({ width, height: 900 });
+            const metrics = await p.evaluate(() => {
+              const selectors = ['.topbar', '#hx', '#hx .hx-in', '#hx .hx-panel'];
+              return {
+                width: window.innerWidth,
+                documentWidth: document.documentElement.scrollWidth,
+                boxes: selectors.map(selector => {
+                  const element = document.querySelector(selector);
+                  if (!element) return { selector, missing: true };
+                  const rect = element.getBoundingClientRect();
+                  return { selector, left: rect.left, right: rect.right };
+                })
+              };
+            });
+            if (metrics.documentWidth > metrics.width + 2) {
+              throw new Error(mode + ' ' + width + 'px: горизонтальный выход страницы (' + metrics.documentWidth + 'px)');
+            }
+            const outside = metrics.boxes.find(box => box.missing || box.left < -2 || box.right > width + 2);
+            if (outside) throw new Error(mode + ' ' + width + 'px: элемент выходит за экран: ' + JSON.stringify(outside));
+          }
+        }
+      } finally {
+        await p.evaluate(value => window.IOMA_THEME.set(value), originalTheme);
+        await p.setViewportSize({ width: 1350, height: 860 });
+      }
     });
     await step('Гость: главная и меню без закрытых разделов', async () => {
       await p.waitForSelector('.hx'); await shot(p, '01_guest_home');
@@ -220,7 +298,10 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       let memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
       await memCard.locator('[data-memory-action=approve]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.approved');
       memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
-      await memCard.locator('[data-memory-action=edit]').click(); await memCard.locator('[data-mem-edit-content]').fill('Обновлённый текст, применяется только после повторного утверждения.');
+      const memId = await memCard.getAttribute('data-memory-id');
+      await memCard.locator('[data-memory-action=edit]').click();
+      memCard = A.p.locator('[data-memory-card][data-memory-id="' + memId + '"]');
+      await memCard.locator('[data-mem-edit-content]').fill('Обновлённый текст, применяется только после повторного утверждения.');
       await memCard.locator('[data-memory-action=revise]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.draft');
       memCard = A.p.locator('[data-memory-card]').filter({ hasText: memTitle });
       await memCard.locator('[data-memory-action=approve]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.approved');

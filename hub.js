@@ -72,7 +72,7 @@
     var first = String(me.name || '').trim().split(/\s+/)[0];
     box.innerHTML = '<b>' + esc((first ? first + ', с' : 'С') + ' днём рождения!') + '</b><span>' + esc(T('Команда IOMASTAVKA желает здоровья, удачных сделок и чтобы все грузы приходили вовремя.')) + '</span>';
     box.hidden = false;
-    var k = 'ioma_bd_' + now.getFullYear(); try { if (!localStorage.getItem(k)) { localStorage.setItem(k, '1'); toast((first ? first + ', с' : 'С') + ' днём рождения!', 'ok'); } } catch (e) {}
+    var k = 'ioma_bd_' + now.getFullYear(); if (!(window.safeGetStorage?window.safeGetStorage(k,''):'')) { if(window.safeSetStorage)window.safeSetStorage(k,'1'); toast((first ? first + ', с' : 'С') + ' днём рождения!', 'ok'); }
   }
   function openHub() {
     if (role() === 'guest') { go('loginView'); return; }

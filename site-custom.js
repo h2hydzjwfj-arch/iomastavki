@@ -45,9 +45,9 @@
   }
   // цвет: из одного акцента — светлый и тёмный оттенки, во все переменные темы
   function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
-  var BRAND = '#2563EB'; // фирменный цвет по умолчанию (19.11: единый стиль по ЭТрН) — королевский синий: всё оранжевое и старое синее приводим к нему
+  var BRAND = '#D97743'; // базовый терракотовый акцент тёплой дизайн-системы
   // оформление, выбранное пользователем в настройках (поверх цвета сайта): классика, синий, оранжевый, фиолетовый, неон, аврора
-  var SKINS = { neon: '#00C9A7' }; // единственное оформление сайта — «Неон», светлый и тёмный режим (19.11.2026)
+  var SKINS = { neon: '#D97743' }; // сохраняем прежний системный ключ оформления, базовый вид — тёплый минимализм
   function skinName() { return 'neon'; }
   function skinClasses() {
     var n = skinName(), h = document.documentElement;
@@ -57,8 +57,8 @@
   function theme() {
     var id = 'iomaSiteTheme', st = document.getElementById(id), sk = SKINS[skinName()];
     var acc = sk || (S.theme && S.theme.accent);
-    if (!/^#[0-9a-f]{6}$/i.test(acc || '')) { if (st) st.remove(); try { localStorage.removeItem('iomaAccent'); } catch (e) {} recolor(BRAND); return; }
-    if (!sk) try { localStorage.setItem('iomaAccent', acc); } catch (e) {}
+    if (!/^#[0-9a-f]{6}$/i.test(acc || '')) { if (st) st.remove(); if(window.safeRemoveStorage)window.safeRemoveStorage('iomaAccent'); recolor(BRAND); return; }
+    if (!sk) if(window.safeSetStorage)window.safeSetStorage('iomaAccent',acc);
     var a = acc, l = shade(a, .2), d = shade(a, -.2), dd = shade(a, -.34);
     var css = ':root,html:root body{--io-acc:' + a + ';--io-acc-d:' + d + ';--ui-o1:' + l + ';--ui-o2:' + a + ';--ui-o3:' + d + ';--c-clay:' + a + ';--c-clayd:' + d + ';--c-claydd:' + dd + ';--c-clayl:' + shade(a, .38) + ';--v-acc:' + d + ';--v-accd:' + dd + ';--v-amber:' + d + ';--v-amberd:' + dd + '}';
     if (!st) { st = document.createElement('style'); st.id = id; document.head.appendChild(st); }
@@ -74,7 +74,7 @@
     CHANGED = [];
     if (!accent) return;
     var n = parseInt(accent.slice(1), 16), A = hsl(n >> 16, (n >> 8) & 255, n & 255);
-    var isBrand = accent.toUpperCase() === '#C96442'; // свой оранжевый не трогаем, только старые синие; кремовые фоны — никогда
+    var isBrand = /^(#C96442|#D97743)$/i.test(accent); // фирменные терракотовые оттенки сохраняем; перекрашиваем только прежние синие акценты
     var conv = function (r, g, b, al) {
       var c = hsl(r, g, b); /* голубые подложки и прозрачные пятна не трогаем — фон остаётся белым */ if (!((!isBrand && c[0] >= 11 && c[0] <= 32 && c[1] >= .4 && c[2] < .92) || (c[0] >= 198 && c[0] <= 242 && c[1] >= .45 && c[2] > .2 && (c[2] < .8 || (TINT && c[2] < .96)) && (al == null || +al >= .5 || TINT)))) return null; // оранжевые и старые синие — в один фирменный цвет
       var t = rgbOf(A[0], Math.min(1, A[1] * Math.min(1.25, c[1] / .55)), c[2]);
@@ -112,7 +112,7 @@
   }
   function load() {
     // сразу, до ответа сервера: последний известный цвет (без мигания старой палитры)
-    var last = null; try { last = localStorage.getItem('iomaAccent'); } catch (e) {}
+    var last = null; last=window.safeGetStorage?window.safeGetStorage('iomaAccent',null):null;
     var srv = window.__IOMA_ACCENT;
     if (typeof srv === 'string') last = srv || null; // сервер уже прислал цвет вместе со страницей
     recolor(/^#[0-9a-f]{6}$/i.test(last || '') ? last : BRAND);
@@ -134,7 +134,7 @@
     return n;
   }
   window.IOMA_SITE = { reload: load, count: count, get state() { return S; },
-    skins: Object.keys(SKINS), skin: function (n) { if (n != null) { try { localStorage.setItem('ioma_skin', 'neon'); } catch (e) {} skinClasses(); theme(); } return skinName(); } };
+    skins: Object.keys(SKINS), skin: function (n) { if (n != null) { if(window.safeSetStorage)window.safeSetStorage('ioma_skin','neon'); skinClasses(); theme(); } return skinName(); } };
   // без смайликов в интерфейсе: цветные эмодзи убираем из текста страниц (простые знаки ✓ ✕ ✎ → остаются)
   var EMO = /(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?![✓✕✎→←↗↑↓©®™•№])\p{Extended_Pictographic})[️‍]*(?:[\u{1F3FB}-\u{1F3FF}])?\s?/gu;
   var NOEMO = 'textarea,input,script,style,code,pre,[contenteditable],svg';
@@ -151,7 +151,7 @@
   }
   // скрипт подключён в <head> сразу после стилей: перекрашиваем до первой отрисовки, чтобы не мелькал чужой цвет
   (function early() {
-    var srv = window.__IOMA_ACCENT, last = null; try { last = localStorage.getItem('iomaAccent'); } catch (e) {}
+    var srv = window.__IOMA_ACCENT, last = null; last=window.safeGetStorage?window.safeGetStorage('iomaAccent',null):null;
     if (typeof srv === 'string') last = srv || null;
     try { skinClasses(); if (srv) S.theme = { accent: srv }; if (srv || SKINS[skinName()]) theme(); else recolor(/^#[0-9a-f]{6}$/i.test(last || '') ? last : BRAND); } catch (e) {}
     if (skinName() === 'neon') { var un = function () { skinClasses(); document.documentElement.classList.remove('io-pre'); }; if (document.body) un(); else document.addEventListener('DOMContentLoaded', un); }

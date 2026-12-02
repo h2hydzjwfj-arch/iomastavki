@@ -9,7 +9,7 @@
   'use strict';
   var LI = { ru: 0, en: 1, zh: 2 };
   // язык сайта; своих текстов здесь три языка — на остальных показываем русский, его переводит общий словарь (i18n-v3 + i18n-more)
-  function lang() { var l; try { l = localStorage.getItem('iomastavka_lang'); } catch (e) {} return ['ru', 'en', 'zh', 'de', 'fr', 'tr'].indexOf(l) >= 0 ? l : 'ru'; }
+  function lang() { var l=window.safeGetStorage?window.safeGetStorage('iomastavka_lang',''):''; return ['ru','en','zh','de','fr','tr'].indexOf(l)>=0?l:'ru'; }
   function T(a) { var l = lang(); if (LI.hasOwnProperty(l)) return a[LI[l]] || a[0]; return window.IOMA_T ? window.IOMA_T(a[0], l) : a[0]; }
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
