@@ -296,17 +296,21 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     const M = await ctx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await step('Телефон: главная — меню не обрезано при первом открытии', async () => {
-      await M.p.waitForSelector('.hx'); await M.p.waitForTimeout(350);
+      await M.p.waitForSelector('.hx'); await M.p.evaluate(() => document.fonts && document.fonts.ready);
+      await M.p.waitForTimeout(1200);
       const nav = await M.p.evaluate(() => {
         const n = document.querySelector('.v3-nav');
         if (!n) return null;
         const a = n.getBoundingClientRect();
         const visible = Array.from(n.querySelectorAll(':scope > button, :scope > .sg > .sg-btn'))
-          .filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden')
+          .filter(b => {
+            const s = getComputedStyle(b), r = b.getBoundingClientRect();
+            return b.getClientRects().length && s.visibility !== 'hidden' && Number(s.opacity) > 0.05 && r.width > 0 && r.height > 0;
+          })
           .map(b => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), left: r.left, right: r.right, width: r.width }; });
         return { left: a.left, right: a.right, width: a.width, scrollLeft: n.scrollLeft, viewport: innerWidth, first: visible[0] || null, visibleCount: visible.length };
       });
-      if (nav && (nav.left < -1 || nav.right > nav.viewport + 1 || nav.scrollLeft > 1 || !nav.first || nav.first.left < nav.left - 1 || nav.first.right > nav.right + 1)) throw new Error('мобильная навигация смещена: ' + JSON.stringify(nav));
+      if (nav && (nav.left < -1 || nav.right > nav.viewport + 1 || nav.scrollLeft > 1 || !nav.first || !nav.first.text.startsWith('Услуги') || nav.first.left < nav.left - 1 || nav.first.left < -1 || nav.first.right > nav.right + 1)) throw new Error('мобильная навигация смещена или первый пункт скрыт: ' + JSON.stringify(nav));
       await shot(M.p, '13_mobile_home');
     });
     await step('Телефон: новости и гид', async () => { await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await shot(M.p, '14_mobile_news'); await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await shot(M.p, '15_mobile_kb'); });
