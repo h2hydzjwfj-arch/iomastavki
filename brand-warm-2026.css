@@ -736,3 +736,136 @@ html:root body.manual-dark #hx .hx-track .hx-btn{
     transition-duration:.01ms!important;scroll-behavior:auto!important;
   }
 }
+
+
+/* Explicit override for the real production light-mode state.
+   The legacy skin.css uses html:root body.night.manual-light selectors; match
+   that state directly and add specificity so legacy skin/customizer rules win no longer. */
+html:root body.night.manual-light{
+  --brand-paper:#F8F7F3!important;
+  --brand-paper-2:#F2F0E9!important;
+  --brand-white:#FFFFFF!important;
+  --brand-ink:#262720!important;
+  --brand-muted:#706F66!important;
+  --brand-line:#E5E1D8!important;
+  --brand-line-strong:#D4CEC2!important;
+  --brand-accent:#B96F45!important;
+  --brand-accent-deep:#9F5935!important;
+  --brand-accent-soft:#F7EEE7!important;
+  --brand-olive:#78816B!important;
+  --brand-olive-soft:#EEF0E9!important;
+  --io-acc:#B96F45!important;
+  --io-acc-d:#9F5935!important;
+  --ui-o1:#D69A74!important;
+  --ui-o2:#B96F45!important;
+  --ui-o3:#9F5935!important;
+  --v-acc:#B96F45!important;
+  --v-accd:#9F5935!important;
+  --v-amber:#C28B51!important;
+  --v-amberd:#9F5935!important;
+  --c-clay:#B96F45!important;
+  --c-clayd:#9F5935!important;
+  --c-claydd:#874A2D!important;
+  --c-clayl:#E9C4AA!important;
+  --hx-ink:#262720!important;
+  --hx-mut:#706F66!important;
+  --hx-line:#E5E1D8!important;
+  --hx-soft:#F2F0E9!important;
+  --hx-soft2:#EDEAE2!important;
+  --hx-say:#57564E!important;
+  --hx-chip:#895333!important;
+  --hx-pop:#FFFFFF!important;
+  color-scheme:light!important;
+  background:#F8F7F3!important;
+  color:#262720!important;
+}
+html:root.skin-neon body.night.manual-light{
+  background:#F8F7F3!important;
+  color:#262720!important;
+}
+html:root body.night.manual-light #homeView,
+html:root body.night.manual-light #homeView:not(#_):not(#_):not(#_):not(#_){
+  background:#F8F7F3!important;
+  background-image:none!important;
+}
+html:root body.night.manual-light #hx.hx,
+html:root body.night.manual-light #hx.hx:not(#_):not(#_):not(#_):not(#_):not(#_){
+  height:auto!important;
+  min-height:calc(100svh - var(--hdr,72px))!important;
+  max-height:none!important;
+  padding:clamp(34px,5vh,62px) 0!important;
+  overflow:visible!important;
+  background:linear-gradient(135deg,#FBFAF7 0%,#F5F3ED 58%,#F8F6F0 100%)!important;
+  background-image:linear-gradient(135deg,#FBFAF7 0%,#F5F3ED 58%,#F8F6F0 100%)!important;
+  color:#262720!important;
+}
+html:root body.night.manual-light #hx .hx-bg,
+html:root body.night.manual-light #hx .hx-glow{display:none!important}
+html:root body.night.manual-light #hx .hx-in:not(#_):not(#_):not(#_):not(#_){
+  display:grid!important;
+  grid-template-columns:minmax(0,1.18fr) minmax(340px,.82fr)!important;
+  grid-template-rows:auto!important;
+  align-items:center!important;
+  gap:clamp(34px,5vw,76px)!important;
+  width:min(1320px,calc(100% - 2*clamp(22px,5vw,72px)))!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0 auto!important;padding:0!important;
+}
+html:root body.night.manual-light #hx .hx-h1,
+html:root body.night.manual-light #hx .hx-h1:not(#_):not(#_):not(#_):not(#_){
+  color:#262720!important;-webkit-text-fill-color:#262720!important;
+  font-size:clamp(43px,5.2vw,68px)!important;
+  font-weight:520!important;line-height:1.04!important;letter-spacing:-.055em!important;
+}
+html:root body.night.manual-light #hx .hx-pick3 button:is(.on,[aria-selected=true]),
+html:root body.night.manual-light #hx .hx-pick3 button:is(.on,[aria-selected=true]):not(#_):not(#_):not(#_):not(#_){
+  border-bottom-color:#B96F45!important;color:#262720!important;
+}
+html:root body.night.manual-light #hx .hx-steps li:last-child b,
+html:root body.night.manual-light #hx .hx-steps li:last-child b:not(#_):not(#_):not(#_):not(#_){
+  background:#B96F45!important;border-color:#B96F45!important;color:#FFFFFF!important;
+}
+html:root body.night.manual-light #hx .hx-num,
+html:root body.night.manual-light #hx .hx-num:not(#_):not(#_):not(#_):not(#_){
+  color:#9F5935!important;
+}
+html:root body.night.manual-light #hx .hx-panel,
+html:root body.night.manual-light #hx .hx-panel:not(#_):not(#_):not(#_):not(#_){
+  border:1px solid #E5E1D8!important;
+  border-radius:17px!important;background:#FFFFFF!important;
+  color:#262720!important;box-shadow:0 16px 38px -34px rgba(57,43,30,.32)!important;
+}
+html:root body.night.manual-light #hx .hx-drop:hover,
+html:root body.night.manual-light #hx .hx-drop.over,
+html:root body.night.manual-light #hx .hx-drop:hover:not(#_):not(#_):not(#_):not(#_),
+html:root body.night.manual-light #hx .hx-drop.over:not(#_):not(#_):not(#_):not(#_){
+  border-color:#B96F45!important;background:#FAF1EA!important;
+}
+html:root body.night.manual-light #hx .hx-track .hx-btn,
+html:root body.night.manual-light #hx .hx-track .hx-btn:not(#_):not(#_):not(#_):not(#_):not(#_){
+  background:#262720!important;border-color:#262720!important;
+  color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;
+}
+html:root body.night.manual-light .topbar,
+html:root body.night.manual-light .topbar:not(#_):not(#_):not(#_):not(#_){
+  background:#FFFFFF!important;
+  border-bottom:1px solid #E5E1D8!important;
+  box-shadow:none!important;backdrop-filter:none!important;
+}
+html:root body.night.manual-light .topbar .brand,
+html:root body.night.manual-light .topbar .brand span{
+  color:#262720!important;-webkit-text-fill-color:#262720!important;
+}
+html:root body.night.manual-light .v3-nav{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+html:root body.night.manual-light .v3-nav :is(button,.sg-btn){color:#777469!important}
+html:root body.night.manual-light .v3-nav :is(button,.sg-btn).on{
+  color:#262720!important;box-shadow:inset 0 -2px 0 #B96F45!important;
+}
+html:root body.night.manual-light :is(.calculate,#calculate,.assistant-save,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.hq-go,.tl-go,.nw-go,.am-go,.io-save,.cx-btn.primary,.rb-send,.v3-loginbtn,.hx-btn-o),
+html:root body.night.manual-light :is(.calculate,#calculate,.assistant-save,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.hq-go,.tl-go,.nw-go,.am-go,.io-save,.cx-btn.primary,.rb-send,.v3-loginbtn,.hx-btn-o):not(#_):not(#_):not(#_):not(#_){
+  background:#B96F45!important;background-image:none!important;
+  border:1px solid #B96F45!important;color:#FFFFFF!important;
+  -webkit-text-fill-color:#FFFFFF!important;box-shadow:none!important;
+}
