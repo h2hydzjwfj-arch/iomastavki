@@ -25,7 +25,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.evaluate(() => window.IOMA_THEME && window.IOMA_THEME.set('light'));
       await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const v = await p.evaluate(async () => {
-        const response = await fetch('/design-system-2026.css?v=8', { cache: 'no-store' });
+        const response = await fetch('/design-system-2026.css?v=9', { cache: 'no-store' });
         const css = await response.text();
         const theme = getComputedStyle(document.body);
         const hero = document.querySelector('#hx');
