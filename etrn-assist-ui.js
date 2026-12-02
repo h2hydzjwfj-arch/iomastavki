@@ -9,8 +9,8 @@
   var ST = { todo: ['Не начат', ''], progress: ['В процессе', 'b'], review: ['Ожидает проверки', 'w'], done: ['Выполнен', 'g'], skipped: ['Пропущен', ''], fix: ['Требуется исправление', 'r'] };
   var WE = [['forwarder', 'Экспедитор', 'клиент поручает груз нам'], ['client', 'Заказчик', 'мы поручаем груз экспедитору'], ['shipper', 'Отправитель', 'сами нанимаем перевозчика'], ['consignee', 'Получатель', 'груз везут нам'], ['carrier', 'Перевозчик', 'везём своей машиной']];
   var root = null, cur = null, filter = 'active', helpText = '', COS = [];
-  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsGet(k) { return window.safeGetStorage?window.safeGetStorage(k,''):''; }
+  function lsSet(k, v) { if(window.safeSetStorage)window.safeSetStorage(k,v); }
   function myCo() { var n = lsGet('ioma.etrnOrg'); return COS.find(function (c) { return c.name === n; }) || COS[0] || { name: '', inn: '' }; }
   function loadCos() { return api('/api/etrn/companies').then(function (r) { COS = r.items || []; }).catch(function () { COS = []; }); }
   function load() { root = document.getElementById('etrnRoot'); if (!root) return; loadCos().then(function () { if (cur) return open(cur.case.id); list(); }); }

@@ -5,8 +5,8 @@
   var K = window.CX; if (!K) return;
   var $ = K.$, $$ = K.$$, esc = K.esc, api = K.api, toast = K.toast;
   var F = { status: 'open', view: 'kanban', manager: '', q: '' }, cache = [], gen = 0, qT = null, sel = {};
-  try { var sv = JSON.parse(localStorage.getItem('iomaTasksF') || '{}'); if (sv.view) F.view = sv.view; if (sv.manager != null) F.manager = sv.manager; } catch (e) {}
-  function keep() { try { localStorage.setItem('iomaTasksF', JSON.stringify({ view: F.view, manager: F.manager })); } catch (e) {} }
+  try { var sv = JSON.parse((window.safeGetStorage?window.safeGetStorage('iomaTasksF','{}'):'{}') || '{}'); if (sv.view) F.view = sv.view; if (sv.manager != null) F.manager = sv.manager; } catch (e) {}
+  function keep() { if(window.safeSetStorage)window.safeSetStorage('iomaTasksF',JSON.stringify({view:F.view,manager:F.manager})); }
   function deadline(t) { return t.deadline ? K.d(t.deadline) + (t.time ? ' ' + t.time : '') : 'без срока'; }
   function bucket(t) { var td = K.today(), tm = K.today(1); if (!t.deadline) return 'rest'; if (t.deadline < td) return 'overdue'; if (t.deadline === td) return 'today'; if (t.deadline === tm) return 'tomorrow'; return 'rest'; }
   function card(t) {

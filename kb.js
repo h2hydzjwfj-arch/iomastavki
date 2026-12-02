@@ -110,11 +110,11 @@
   ];
   var IC = { ok: '<path d="M5 12l4 4 10-10"/>', warn: '<path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>', risk: '<path d="M12 3l9 16H3zM12 10v4M12 17v.5"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>' };
   var tab = 'pulse', reg = 0;
-  function L() { try { return localStorage.getItem('iomastavka_lang') || 'ru'; } catch (e) { return 'ru'; } }
+  function L() { return window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru'; }
   function e(v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function link(k) { var s = S[k]; return '<a href="' + s[1] + '" target="_blank" rel="noopener">' + e(s[0]) + ' ↗</a>'; }
   function ic(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>'; }
-  function docsDone() { try { return JSON.parse(localStorage.getItem('iomaDocs') || '{}') || {}; } catch (x) { return {}; } }
+  function docsDone() { try { return JSON.parse((window.safeGetStorage?window.safeGetStorage('iomaDocs','{}'):'{}') || '{}') || {}; } catch (x) { return {}; } }
   function render() {
     var box = document.getElementById('kbBody'); if (!box) return;
     var l = L(), X = function (ru) { return window.IOMA_T ? window.IOMA_T(ru, l) : ru; }, t = function (o) { return o[l] || X(o.ru); }, R = window.IOMA_ROUTES; // немецкий и французский — из общего словаря
@@ -147,7 +147,7 @@
     else if (x.dataset.kbr) { reg = +x.dataset.kbr; render(); }
     else { var r = REG[+x.dataset.kbcalc], to = document.getElementById('toCity'); if (to) { to.value = r[1]; to.dispatchEvent(new Event('input', { bubbles: true })); to.dispatchEvent(new Event('change', { bubbles: true })); } if (window.__v3setMode) window.__v3setMode(r[2], true); if (window.__iomaOpenView) window.__iomaOpenView('calculator'); }
   });
-  document.addEventListener('change', function (ev) { var c = ev.target; if (!c.dataset || c.dataset.kbd == null) return; var d = docsDone(); d[c.dataset.kbd] = c.checked; try { localStorage.setItem('iomaDocs', JSON.stringify(d)); } catch (x) {} render(); });
+  document.addEventListener('change', function (ev) { var c = ev.target; if (!c.dataset || c.dataset.kbd == null) return; var d = docsDone(); d[c.dataset.kbd] = c.checked; if(window.safeSetStorage)window.safeSetStorage('iomaDocs',JSON.stringify(d)); render(); });
   window.IOMA_KB = { render: render };
   document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('.lang')) setTimeout(render, 80); });
 })();
