@@ -869,3 +869,71 @@ html:root body.night.manual-light :is(.calculate,#calculate,.assistant-save,.v3p
   border:1px solid #B96F45!important;color:#FFFFFF!important;
   -webkit-text-fill-color:#FFFFFF!important;box-shadow:none!important;
 }
+
+
+/* Responsive override for the actual manual-light body class. */
+@media(max-width:900px){
+  html:root body.night.manual-light #hx .hx-in:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto auto!important;
+    width:min(760px,calc(100% - 36px))!important;
+    height:auto!important;min-height:0!important;max-height:none!important;
+    gap:26px!important;margin:0 auto!important;padding:0!important;
+    align-items:stretch!important;
+  }
+  html:root body.night.manual-light #hx.hx:not(#_):not(#_):not(#_):not(#_):not(#_){
+    min-height:0!important;height:auto!important;padding:30px 0 42px!important;
+  }
+  html:root body.night.manual-light #hx .hx-l:not(#_):not(#_):not(#_):not(#_){
+    width:100%!important;max-height:none!important;min-width:0!important;overflow:visible!important;
+  }
+  html:root body.night.manual-light #hx .hx-r:not(#_):not(#_):not(#_):not(#_){
+    width:100%!important;min-height:0!important;min-width:0!important;
+    justify-content:stretch!important;overflow:visible!important;
+  }
+  html:root body.night.manual-light #hx .hx-panel:not(#_):not(#_):not(#_):not(#_):not(#_){
+    width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;
+  }
+  html:root body.night.manual-light #hx .hx-say:not(#_):not(#_):not(#_):not(#_){max-width:none!important}
+  html:root body.night.manual-light #hx .hx-steps:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    max-width:none!important;width:100%!important;
+  }
+  html:root body.night.manual-light #hx .hx-steps li:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+    min-width:0!important;min-height:64px!important;padding:12px 8px!important;
+    border-top:0!important;border-left:1px solid #E5E1D8!important;
+  }
+  html:root body.night.manual-light #hx .hx-steps li:nth-child(odd){border-left:0!important;padding-left:0!important}
+  html:root body.night.manual-light #hx .hx-steps li:nth-child(n+3){border-top:1px solid #E5E1D8!important}
+  html:root body.night.manual-light #hx .hx-steps li::after{display:none!important}
+  html:root body.night.manual-light #hx .hx-h1{font-size:clamp(37px,9.5vw,47px)!important;line-height:1.04!important}
+  html:root body.night.manual-light #hx .hx-track:not(#_):not(#_):not(#_):not(#_){
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;max-width:none!important;
+  }
+  html:root body.night.manual-light #hx .hx-track .hx-btn:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+    display:inline-flex!important;width:100%!important;height:44px!important;min-height:44px!important;
+  }
+}
+@media(max-width:700px){
+  html:root body.night.manual-light .topbar{min-height:60px!important;padding:8px 14px!important;gap:8px!important}
+  html:root body.night.manual-light .topbar .brand{font-size:20px!important}
+  html:root body.night.manual-light .top-actions{gap:5px!important}
+  html:root body.night.manual-light .v3-theme,
+  html:root body.night.manual-light .theme-controls.control-tool{width:38px!important;height:38px!important;min-width:38px!important}
+  html:root body.night.manual-light .v3-loginbtn{min-height:38px!important;padding:0 13px!important}
+}
+
+/* Defeat late high-specificity blue action rules in fixes.css. */
+html:root body.night.manual-light :is(.v3-loginbtn,.hx-btn-l,.hx-btn-o,.hx-panel .hx-track .hx-btn,.calculate,#calculate,.assistant-save,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.hq-go,.tl-go,.nw-go,.am-go,.io-save,.cx-btn.primary,.rb-send):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+  background:#B96F45!important;background-image:none!important;
+  border:1px solid #B96F45!important;color:#FFFFFF!important;
+  -webkit-text-fill-color:#FFFFFF!important;box-shadow:none!important;
+}
+html:root body.night.manual-light :is(.v3-loginbtn,.hx-btn-l,.hx-btn-o,.hx-panel .hx-track .hx-btn,.calculate,#calculate,.assistant-save,.v3p-btn,.btn-primary,.nbtn.pri,.rmap-go,.hq-go,.tl-go,.nw-go,.am-go,.io-save,.cx-btn.primary,.rb-send):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):hover{
+  background:#9F5935!important;border-color:#9F5935!important;
+}
+html:root body.night.manual-light #hx .hx-track .hx-btn:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){
+  background:#B96F45!important;border-color:#B96F45!important;
+  color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;
+}
