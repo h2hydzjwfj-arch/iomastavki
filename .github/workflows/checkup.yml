@@ -1,4 +1,4 @@
-# Проверяем main. Render получает точный проверенный commit только после тестов.
+# Проверяем main и передаём в Render только точный commit, прошедший обязательные тесты.
 name: checkup
 concurrency:
   group: checkup-${{ github.ref }}
