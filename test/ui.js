@@ -60,7 +60,10 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
-      await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 }); await shot(p, '02_guest_calc');
+      await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
+      const actionWidths = await p.locator('#result .result-price-window :is(.v3p-cta,.v3p-savebtn)').evaluateAll(es => es.map(e => ({ text: e.textContent.trim(), client: e.clientWidth, scroll: e.scrollWidth, whiteSpace: getComputedStyle(e).whiteSpace })));
+      if (actionWidths.length < 2 || actionWidths.some(x => x.scroll > x.client + 1)) throw new Error('кнопки результата обрезают текст: ' + JSON.stringify(actionWidths));
+      await shot(p, '02_guest_calc');
     });
     await step('Гость: при закрытии несохранённого расчёта сайт спрашивает «сохранить или выйти»', async () => {
       await p.click('#calculatorView .pg-back'); await p.waitForSelector('#v3ask:not([hidden])'); await shot(p, '02b_ask');
