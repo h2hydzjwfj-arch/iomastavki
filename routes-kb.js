@@ -52,7 +52,7 @@
     // морские точки пути (для схемы)
     s_ecs: [125.5, 30.0], s_jp: [130.5, 35.5], s_sea: [133.0, 40.0], s_scs: [111.0, 15.5], s_suez: [32.5, 30.0], s_bos: [29.0, 41.2], s_med: [27.0, 35.0], s_off: [100.0, 20.5],
   };
-  var LANG = function () { try { return localStorage.getItem('iomastavka_lang') || 'ru'; } catch (e) { return 'ru'; } };
+  var LANG = function () { return window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru'; };
   var LI = { ru: 2, en: 3, zh: 4, tr: 5 };
   function name(k) { var n = N[k]; return n ? (n[LI[LANG()]] || n[2]) : k; }
 

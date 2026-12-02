@@ -24,11 +24,11 @@
   function fmt(t) { return String(t || '').split(/\n{2,}/).map(function (b) { var L = b.split('\n'); var li = L.every(function (x) { return /^\s*([-•*]|\d+[.)])\s+/.test(x); }); var h = function (x) { return esc(x).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }; return li ? '<ul class="rb-ul">' + L.map(function (x) { return '<li>' + h(x.replace(/^\s*([-•*]|\d+[.)])\s+/, '')) + '</li>'; }).join('') + '</ul>' : '<p>' + L.map(h).join('<br>') + '</p>'; }).join(''); }
   var btn, panel, log, ta, fileIn, file = null, aiOn = null, suppress = false, drag = null;
 
-  function pos() { try { var p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p && isFinite(p.x) && isFinite(p.y)) return p; } catch (e) {} return null; }
+  function pos() { try { var p=JSON.parse((window.safeGetStorage?window.safeGetStorage(KEY,'null'):'null')||'null'); if(p&&isFinite(p.x)&&isFinite(p.y))return p; } catch(e) {} return null; }
   function clamp(x, y) { var z = (btn && btn.offsetWidth) || SIZE; return { x: Math.max(8, Math.min(window.innerWidth - z - 8, x)), y: Math.max(8, Math.min(window.innerHeight - z - 8, y)) }; }
   function setPos(x, y) { var p = clamp(x, y); btn.style.left = p.x + 'px'; btn.style.top = p.y + 'px'; btn.style.right = 'auto'; btn.style.bottom = 'auto'; return p; }
   function placeDefault() { var p = pos(); if (p) setPos(p.rx != null ? window.innerWidth * p.rx : p.x, p.ry != null ? window.innerHeight * p.ry : p.y); else { var mob = window.innerWidth < 640, sz = mob ? 46 : (btn.offsetWidth || SIZE), m = mob ? 14 : 24; setPos(window.innerWidth - sz - m, window.innerHeight - sz - m); } }
-  function save() { var r = btn.getBoundingClientRect(); try { localStorage.setItem(KEY, JSON.stringify({ x: r.left, y: r.top, rx: r.left / window.innerWidth, ry: r.top / window.innerHeight })); } catch (e) {} }
+  function save() { var r=btn.getBoundingClientRect(); if(window.safeSetStorage)window.safeSetStorage(KEY,JSON.stringify({x:r.left,y:r.top,rx:r.left/window.innerWidth,ry:r.top/window.innerHeight})); }
 
   function build() {
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rb-btn'; btn.setAttribute('aria-label', 'Робот-помощник'); btn.title = 'Робот-помощник — перетащите, куда удобно';
@@ -71,7 +71,7 @@
   function setFile(f) { file = f; var box = $('.rb-file', panel); box.hidden = false; box.innerHTML = CLIP + '<span>' + esc(f.name) + '</span><button type="button" aria-label="Убрать файл">×</button>'; $('button', box).onclick = function () { file = null; box.hidden = true; box.innerHTML = ''; }; ta.focus(); }
   // размер окна робота: тянется за угол, запоминается в браузере
   var SZ = 'ioma-robot-size';
-  function size() { try { var z = JSON.parse(localStorage.getItem(SZ) || 'null'); if (z && z.w > 0 && z.h > 0) return z; } catch (e) {} return null; }
+  function size() { try { var z=JSON.parse((window.safeGetStorage?window.safeGetStorage(SZ,'null'):'null')||'null'); if(z&&z.w>0&&z.h>0)return z; } catch(e) {} return null; }
   function startResize(e, tl) {
     if (e.button !== 0 || window.innerWidth < 560) return; e.preventDefault();
     var r0 = panel.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY; panel.classList.add('sizing');
@@ -83,7 +83,7 @@
       w = tl ? r0.right - L : Math.min(w, vw - 8 - L); h = tl ? r0.bottom - T : Math.min(h, vh - 8 - T);
       panel.style.left = L + 'px'; panel.style.top = T + 'px'; panel.style.width = w + 'px'; panel.style.height = h + 'px';
     }
-    function up() { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); panel.classList.remove('sizing'); var r = panel.getBoundingClientRect(); try { localStorage.setItem(SZ, JSON.stringify({ w: Math.round(r.width), h: Math.round(r.height) })); } catch (er) {} }
+    function up() { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); panel.classList.remove('sizing'); var r=panel.getBoundingClientRect(); if(window.safeSetStorage)window.safeSetStorage(SZ,JSON.stringify({w:Math.round(r.width),h:Math.round(r.height)})); }
     document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
   }
   // экспорт переписки (только администратору): файл .txt и копия в буфер — удобно переслать Claude
@@ -174,12 +174,12 @@
   var logistOn = false;
   function logist(sent, wait) {
     var fd = new FormData(); fd.append('text', sent.text); if (sent.file) fd.append('file', sent.file); fd.append('history', JSON.stringify(hist.slice(-6))); fd.append('page', where()); fd.append('lang', document.documentElement.lang || 'ru');
-    var cid = ''; try { cid = sessionStorage.getItem('iomaCalc') || ''; } catch (x) {}
+    var cid=window.safeGetSession?window.safeGetSession('iomaCalc',''):''
     fd.append('calcId', cid);
     api('/api/logist', { method: 'POST', form: fd }).then(function (d) {
       wait.remove();
-      if (d.calcId) { try { sessionStorage.setItem('iomaCalc', d.calcId); } catch (x) {} }
-      if (d.reset) { try { sessionStorage.removeItem('iomaCalc'); } catch (x) {} }
+      if (d.calcId && window.safeSetSession) window.safeSetSession('iomaCalc',d.calcId)
+      if (d.reset && window.safeRemoveSession) window.safeRemoveSession('iomaCalc')
       logistOn = !d.reset && (!!(d.buttons && d.buttons.some(function (b) { return !b.href; })) || /уточните:/.test(d.answer || ''));
       if (d.answer) { hist.push({ role: 'assistant', text: d.answer }); var m = say(fmt(d.answer)); if (d.buttons && d.buttons.length) m.appendChild(quick(d.buttons)); }
     }).catch(function (e) { wait.remove(); logistOn = false; say('<p class="rb-err">' + esc(e.message) + '</p>'); });

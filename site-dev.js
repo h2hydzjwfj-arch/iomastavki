@@ -133,7 +133,7 @@
     document.addEventListener('mousemove', onMove, true);
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey, true);
-    try { sessionStorage.removeItem('iomaDevOn'); } catch (e) {}
+    if(window.safeRemoveSession)window.safeRemoveSession('iomaDevOn')
   }
   function empty() { var b = bar && $('.sd-body', bar); if (b) b.innerHTML = '<div class="sd-empty"><b>Выберите блок на странице</b><span>Наведите — блок подсветится, нажмите — здесь появятся настройки. «+» над и под блоком — новый блок.</span></div>'; }
   function stop() {
@@ -147,7 +147,7 @@
     if (!confirm('Вернуть сайт к версии до последнего изменения?')) return;
     api('/api/site/edits/restore', { id: 'last' }).then(function () { reopen(); }).catch(function (e) { say(e.message); });
   }
-  function reopen() { try { sessionStorage.setItem('iomaDevOn', on ? 'dev' : (document.body.classList.contains('se-on') ? 'edit' : '')); } catch (e) {} location.reload(); }
+  function reopen() { if(window.safeSetSession)window.safeSetSession('iomaDevOn',on?'dev':(document.body.classList.contains('se-on')?'edit':'')) location.reload(); }
   // История версий: список изменений, «Вернуть» — к состоянию до него
   function history(from) {
     var ov = ui('div', 'sd-ov', '<div class="sd-modal" role="dialog" aria-label="История изменений"><div class="sd-mh"><b>История изменений</b><button type="button" class="sd-x" aria-label="Закрыть">×</button></div><div class="sd-ml"><p class="sd-mut">Загружаю…</p></div></div>');
@@ -160,7 +160,7 @@
       l.innerHTML = '<p class="sd-mut">«Вернуть» — сайт станет таким, каким был до этого изменения. Текущая версия тоже останется в истории.</p>' + d.items.map(function (v) {
         var dt = new Date(v.at); return '<div class="sd-hr"><div><b>' + esc(v.what) + '</b><small>' + dt.toLocaleDateString('ru-RU') + ' ' + dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + (v.by ? ' · ' + esc(v.by) : '') + '</small></div><button type="button" class="sd-b" data-v="' + esc(v.id) + '">Вернуть</button></div>'; }).join('');
       l.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (!b) return; b.disabled = true; b.textContent = '…';
-        api('/api/site/edits/restore', { id: b.dataset.v }).then(function () { try { sessionStorage.setItem('iomaDevOn', from || 'dev'); } catch (er) {} location.reload(); }).catch(function (er) { b.disabled = false; b.textContent = 'Вернуть'; alert(er.message); }); });
+        api('/api/site/edits/restore', { id: b.dataset.v }).then(function () { if(window.safeSetSession)window.safeSetSession('iomaDevOn',from||'dev') location.reload(); }).catch(function (er) { b.disabled = false; b.textContent = 'Вернуть'; alert(er.message); }); });
     }).catch(function (e) { $('.sd-ml', ov).innerHTML = '<p class="sd-mut">' + esc(e.message) + '</p>'; });
   }
 
@@ -374,9 +374,9 @@
     var d = drag; drag = null; if (d && d.ref) move(d.el, d.ref, d.where); else say('Не поняли, куда поставить — попробуйте ещё раз');
   }
 
-  window.IOMA_DEV = { start: start, stop: stop, toggle: function () { on ? stop() : start(); }, reload: load, history: history, undo: function (from) { if (!confirm('Вернуть сайт к версии до последнего изменения?')) return; api('/api/site/edits/restore', { id: 'last' }).then(function () { try { sessionStorage.setItem('iomaDevOn', from || 'edit'); } catch (e) {} location.reload(); }).catch(function (e) { alert(e.message); }); } };
+  window.IOMA_DEV = { start: start, stop: stop, toggle: function () { on ? stop() : start(); }, reload: load, history: history, undo: function (from) { if (!confirm('Вернуть сайт к версии до последнего изменения?')) return; api('/api/site/edits/restore', { id: 'last' }).then(function () { if(window.safeSetSession)window.safeSetSession('iomaDevOn',from||'edit') location.reload(); }).catch(function (e) { alert(e.message); }); } };
   addEventListener('scroll', function () { pos(); }, true); addEventListener('resize', function () { pos(); });
   new MutationObserver(function (list) { if (applying) return; for (var i = 0; i < list.length; i++) { var t = list[i].target; if (t.nodeType === 1 && t.closest && t.closest('.sd-ui,.se-ui')) continue; later(); return; } }).observe(document.body, { childList: true, subtree: true });
   new MutationObserver(function () { if (on && !isAdmin()) stop(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  load().then(function () { var again = ''; try { again = sessionStorage.getItem('iomaDevOn') || ''; sessionStorage.removeItem('iomaDevOn'); } catch (e) {} if (again === 'dev' || again === '1' || again === 'edit') { var t = setInterval(function () { if (isAdmin()) { clearInterval(t); if (again === 'edit') { if (window.IOMA_EDIT) window.IOMA_EDIT.start(); } else start(); } }, 300); setTimeout(function () { clearInterval(t); }, 8000); } });
+  load().then(function () { var again = ''; again=window.safeGetSession?window.safeGetSession('iomaDevOn',''):'';if(window.safeRemoveSession)window.safeRemoveSession('iomaDevOn') if (again === 'dev' || again === '1' || again === 'edit') { var t = setInterval(function () { if (isAdmin()) { clearInterval(t); if (again === 'edit') { if (window.IOMA_EDIT) window.IOMA_EDIT.start(); } else start(); } }, 300); setTimeout(function () { clearInterval(t); }, 8000); } });
 })();
