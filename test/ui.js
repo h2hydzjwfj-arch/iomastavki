@@ -312,9 +312,18 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       });
       console.log('[MOBILE_NAV]', JSON.stringify(nav));
       if (nav && (nav.left < -1 || nav.right > nav.viewport + 1 || nav.scrollLeft > 1 || !nav.first || !nav.first.text.startsWith('Услуги') || nav.first.left < nav.left - 1 || nav.first.left < -1 || nav.first.right > nav.right + 1)) throw new Error('мобильная навигация смещена или первый пункт скрыт: ' + JSON.stringify(nav));
+      const homeWidth = await M.p.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+      if (homeWidth.document > homeWidth.viewport + 1 || homeWidth.body > homeWidth.viewport + 1) throw new Error('горизонтальное переполнение главной: ' + JSON.stringify(homeWidth));
       await shot(M.p, '13_mobile_home');
     });
-    await step('Телефон: новости и гид', async () => { await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await shot(M.p, '14_mobile_news'); await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await shot(M.p, '15_mobile_kb'); });
+    await step('Телефон: новости и гид без горизонтального переполнения', async () => {
+      const checkWidth = async label => {
+        const w = await M.p.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+        if (w.document > w.viewport + 1 || w.body > w.viewport + 1) throw new Error(label + ': ' + JSON.stringify(w));
+      };
+      await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await checkWidth('Новости'); await shot(M.p, '14_mobile_news');
+      await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await checkWidth('Гид'); await shot(M.p, '15_mobile_kb');
+    });
     await step('Нет ошибок JavaScript и недоступных CSS/JS-файлов', async () => { if (errors.length || assetErrors.length) throw new Error([...errors.slice(0, 3), ...assetErrors.slice(0, 3)].join(' | ')); });
   } finally {
     await browser.close(); srv.proc.kill();
