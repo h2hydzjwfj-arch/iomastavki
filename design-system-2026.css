@@ -1813,6 +1813,16 @@ html:root body.night :is(.v3-loginbtn,.hx-btn-o,.calculate,#calculate,.hx-track 
 }
 
 
+/* Calculator: constrain the legacy two-column result grid to its content column. */
+@media (min-width:901px){
+  html body #calculatorView .cx-res .result-price-window:not(#_):not(#_):not(#_):not(#_):not(#_){
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+}
 /* Calculator: keep the complete action labels readable on desktop.
    A legacy rule forced one-line ellipsis inside two narrow result actions. */
 @media (min-width:901px){
