@@ -262,6 +262,8 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Клиент: вход', async () => {
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', 'ui@ci.test'); await C.p.fill('#v3loginForm [name=password]', clientPw);
       await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body && document.body.classList.contains('role-client'), null, { timeout: 8000 });
+      await C.p.waitForFunction(() => { const n = document.querySelector('.am-name'); return n && n.textContent.trim(); }, null, { timeout: 5000 });
+      if (accountReads !== 1) throw new Error('профиль должен загружаться одним запросом для меню и кабинета; получено GET /api/account: ' + accountReads);
     });
     await step('Клиент: профиль кэшируется между страницами кабинета', async () => {
       await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=settings]');
