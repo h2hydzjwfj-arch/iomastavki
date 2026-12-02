@@ -4,11 +4,11 @@ const $$ = s => [...document.querySelectorAll(s)];
 // Запросы к серверу сайта помечаются языком и анонимным номером посетителя —
 // так в журнале администратора видно, какие расчёты сделал один и тот же гость.
 (()=>{try{
-  const K='iomaVid';let v=localStorage.getItem(K);
-  if(!/^[a-z0-9]{8,32}$/.test(v||'')){v=(Math.random().toString(36).slice(2,10)+Date.now().toString(36)).slice(0,20);localStorage.setItem(K,v)}
+  const K='iomaVid';let v=window.safeGetStorage?window.safeGetStorage(K,''):'';
+  if(!/^[a-z0-9]{8,32}$/.test(v||'')){v=(Math.random().toString(36).slice(2,10)+Date.now().toString(36)).slice(0,20);if(window.safeSetStorage)window.safeSetStorage(K,v)}
   const f=window.fetch.bind(window);
   window.fetch=(u,o)=>{try{const s=typeof u==='string'?u:(u&&u.url)||'';
-    if(/^\/api\//.test(s)||s.indexOf(location.origin+'/api/')===0){o=Object.assign({},o||{});const h=new Headers(o.headers||(typeof u!=='string'&&u.headers)||{});h.set('X-Ioma-Visitor',v);h.set('X-Ioma-Lang',localStorage.getItem('iomastavka_lang')||'ru');o.headers=h}
+    if(/^\/api\//.test(s)||s.indexOf(location.origin+'/api/')===0){o=Object.assign({},o||{});const h=new Headers(o.headers||(typeof u!=='string'&&u.headers)||{});h.set('X-Ioma-Visitor',v);h.set('X-Ioma-Lang',window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru');o.headers=h}
   }catch(e){}return f(u,o)};
 }catch(e){}})();
 
@@ -110,7 +110,7 @@ const I18N = {
 
 const modes={air:{ru:'Авиа',en:'Air',zh:'空运',factor:167},road:{ru:'Авто',en:'Road',zh:'公路',factor:400},rail:{ru:'ЖД',en:'Rail',zh:'铁路',factor:500},sea:{ru:'Море',en:'Sea',zh:'海运',factor:1000},multimodal:{ru:'Море + ЖД',en:'Sea + Rail',zh:'海运+铁路',factor:1000}};
 const modeGroups=[['rail','transportRail'],['road','transportRoad'],['air','transportAir'],['sea','transportSea'],['multimodal','transportMulti']];
-let lang=localStorage.getItem('iomastavka_lang')||'ru'; if(['ru','en','zh','tr','de','fr'].indexOf(lang)<0)lang='ru'; // турецкий убран с сайта — у кого был выбран, показываем русский
+let lang=(window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru')||'ru'; if(['ru','en','zh','tr','de','fr'].indexOf(lang)<0)lang='ru'; // турецкий убран с сайта — у кого был выбран, показываем русский
 let rates={}; let currentArticleNews=null; let selectedForwarder=''; let selectedMode=''; let selectedFactor=167;
 let selectedCities={from:null,to:null};
 let dimensionUnit='mm';
@@ -175,7 +175,7 @@ function applyLang(){
 $$('[data-i18n-placeholder]').forEach(el=>el.placeholder=tr(el.dataset.i18nPlaceholder));
  $('#menuButton')?.setAttribute('title',tr('menu')); $('#menuButton')?.setAttribute('aria-label',tr('menu'));
  $$('.close-button').forEach(el=>{el.setAttribute('aria-label',tr('close'));el.setAttribute('title',tr('close'))});
- $$('.lang').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang)); localStorage.setItem('iomastavka_lang',lang); 
+ $$('.lang').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang)); if(window.safeSetStorage)window.safeSetStorage('iomastavka_lang',lang); 
  setDimensionLabels(); renderForwarderMenu(); renderTransportMenu(); renderIncoterms(); renderFactors();
  renderSuggestions($('#fromSuggestions'),$('#fromCity').value.trim()?cityMatches($('#fromCity').value,'asia'):[],$('#fromCity'),'asia');
  renderSuggestions($('#toSuggestions'),$('#toCity').value.trim()?cityMatches($('#toCity').value,'russia'):[],$('#toCity'),'russia');
@@ -240,8 +240,17 @@ $('#customsButton')?.addEventListener('click',e=>{e.preventDefault();e.stopPropa
 $('#menuButton')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();showTarot()});
 $('#agentImportButton')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openAgentImporter()});
 $('#logoutButton')?.addEventListener('click',async()=>{try{await fetch('/api/logout',{method:'POST'})}finally{location.href='/'}});
-$('#themeToggleButton')?.addEventListener('click',()=>setTheme(document.body.classList.contains('manual-dark')?'light':'dark'));
-setTheme(localStorage.getItem('iomastavka_theme3')||'light');
+function toggleTheme(){setTheme(document.body.classList.contains('manual-dark')?'light':'dark')}
+$('#themeToggleButton')?.addEventListener('click',toggleTheme);
+$('#v3theme')?.addEventListener('click',function(e){e.preventDefault();toggleTheme()});
+document.addEventListener('click',function(e){
+ const t=e.target.closest&&e.target.closest('[data-theme="light"],[data-theme="dark"],.theme-toggle');
+ if(!t||t.id==='themeToggleButton'||t.id==='v3theme')return;
+ e.preventDefault();const explicit=t.getAttribute('data-theme');
+ setTheme(explicit==='light'||explicit==='dark'?explicit:(document.body.classList.contains('manual-dark')?'light':'dark'));
+},true);
+setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','light'):'light');
+window.IOMA_THEME={set:setTheme,toggle:toggleTheme,current:()=>document.body.classList.contains('manual-dark')?'dark':'light'};
 
 function showTarot(){
   showView('tarotView');
@@ -355,7 +364,17 @@ function openAgentImporter(){
   document.querySelectorAll('.view-layer').forEach(x=>{x.classList.remove('open');x.setAttribute('aria-hidden','true')}); v.classList.add('open'); v.setAttribute('aria-hidden','false'); document.body.classList.add('view-open'); window.scrollTo(0,0);
 }
 
-function setTheme(mode){document.body.classList.toggle('manual-dark',mode==='dark');document.body.classList.toggle('manual-light',mode==='light');localStorage.setItem('iomastavka_theme3',mode);const b=$('#themeToggleButton'),i=$('#themeIcon');if(i)i.textContent=mode==='dark'?'☾':'☀';if(b){b.title=mode==='dark'?tr('themeLight'):tr('themeDark');b.setAttribute('aria-label',b.title);}}
+function setTheme(mode){
+ mode=mode==='dark'?'dark':'light';const dark=mode==='dark',html=document.documentElement;
+ html.setAttribute('data-ioma-theme',mode);html.classList.toggle('ioma-theme-dark',dark);
+ document.body.classList.toggle('manual-dark',dark);document.body.classList.toggle('manual-light',!dark);
+ if(window.safeSetStorage)window.safeSetStorage('iomastavka_theme3',mode);
+ const label=dark?tr('themeLight'):tr('themeDark'),b=$('#themeToggleButton'),i=$('#themeIcon'),v3=$('#v3theme');
+ if(i)i.textContent=dark?'☾':'☀';
+ if(b){b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(dark));}
+ if(v3){v3.title=label;v3.setAttribute('aria-label',label);v3.setAttribute('aria-pressed',String(dark));}
+ document.dispatchEvent(new CustomEvent('ioma:themechange',{detail:{mode:mode}}));
+}
 let newsCache=[];
 let newsPrefetchPromise=null;
 function prefetchNews(){if(newsCache.length)return Promise.resolve(newsCache);if(newsPrefetchPromise)return newsPrefetchPromise;const fallback=[{title:'Китай — Россия: что проверить перед расчётом мультимодальной перевозки',link:'',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Incoterms, габариты, объёмный вес, терминальные расходы и документы.'},{title:'ТН ВЭД и импорт: какие данные собрать до запроса ставки',link:'',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Описание товара, код ТН ВЭД, инвойс, упаковка, разрешительные документы и базис поставки.'},{title:'ЖД, море или авиа: как выбрать транспорт из Китая',link:'',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Сравнение сроков, расчётного веса и структуры стоимости.'}];newsPrefetchPromise=fetch('/api/news',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error('news');return r.json()}).then(d=>{newsCache=Array.isArray(d.items)&&d.items.length?d.items:fallback;return newsCache}).catch(()=>{newsCache=fallback;return newsCache});return newsPrefetchPromise}
@@ -541,12 +560,12 @@ function renderDirectory(){
  filters.innerHTML=''; const allModes=[['all',tr('all')],...modeGroups.map(([k,key])=>[k,tr(key)])];
  allModes.forEach(([key,label])=>{const b=document.createElement('button');b.className='directory-filter'+(key==='all'?' active':'');b.textContent=label;b.onclick=()=>{filters.querySelectorAll('.directory-filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderDirectoryItems(key)};filters.appendChild(b)});
  // поиск по справочнику («лупа»): компания, контакт, почта, телефон, направления
- let dirMode='all', dirQ=(document.getElementById('directorySearch')||{}).value||'';
- if(!document.getElementById('directorySearch')){const w=document.createElement('label');w.className='directory-search';w.innerHTML='<span aria-hidden="true">⌕</span><input id="directorySearch" type="search" autocomplete="off" placeholder="Найти: компания, контакт, почта, направление…" aria-label="Поиск по экспедиторам">';filters.parentNode.insertBefore(w,filters.nextSibling);w.querySelector('input').addEventListener('input',e=>{dirQ=e.target.value;renderDirectoryItems(dirMode)});}
+ let dirMode='all', dirQ=(document.getElementById('directorySearch')||{}).value||'', searchTimer=0;
+ if(!document.getElementById('directorySearch')){const w=document.createElement('label');w.className='directory-search';w.innerHTML='<span aria-hidden="true">⌕</span><input id="directorySearch" type="search" autocomplete="off" placeholder="Найти: компания, контакт, почта, направление…" aria-label="Поиск по экспедиторам">';filters.parentNode.insertBefore(w,filters.nextSibling);w.querySelector('input').addEventListener('input',e=>{dirQ=e.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>renderDirectoryItems(dirMode),160)});}
  renderDirectoryItems('all');
  function renderDirectoryItems(mode){
   dirMode=mode; const q=String(dirQ||'').trim().toLowerCase();
-  grid.innerHTML='';
+  const fragment=document.createDocumentFragment();
   const groups=new Map();
   agentDirectory.filter(a=>mode==='all'||(a.modes||[]).includes(mode)||(mode==='rail'&&(a.modes||[]).includes('multimodal'))||(mode==='sea'&&(a.modes||[]).includes('multimodal'))).filter(a=>!q||[a.company,a.contact,a.email,a.phone,a.site,a.notes,(a.transport||[]).join(' ')].join(' ').toLowerCase().includes(q)).forEach(a=>{
    const key=normalizeTextCompany(a.company||''); if(!groups.has(key))groups.set(key,{company:a.company,contacts:new Set(),phones:new Set(),emails:new Set(),sites:new Set(),modes:new Set(),transport:new Set(),notes:new Set()});
@@ -555,7 +574,8 @@ function renderDirectory(){
   // компактная строка: первое значение + «+N» (остальное — по нажатию на строку), примечание в одну строку; всё экранируется
   const one=(arr,fn)=>{arr=[...arr].filter(Boolean);if(!arr.length)return '—';const f=fn||escapeHtml;const all=arr.map(f).join('<br>');return `<span class="dir-1">${f(arr[0])}</span>`+(arr.length>1?`<span class="dir-more" title="${escapeHtml(arr.join(', '))}">+${arr.length-1}</span><span class="dir-all">${all}</span>`:'')};
   const link=x=>{const u=String(x);return `<a href="${escapeHtml(/^https?:/i.test(u)?u:'https://'+u)}" target="_blank" rel="noopener">${escapeHtml(u.replace(/^https?:\/\//,''))}</a>`};
-  [...groups.values()].forEach(g=>{const trEl=document.createElement('tr');trEl.className='dir-row';const modes=[...g.modes].map(translatedTransportLabel).join(', ')||[...g.transport].map(translatedTransportLabel).join(', ')||'—';const notes=[...g.notes].join('; ');trEl.innerHTML=`<td><b>${escapeHtml(g.company||'—')}</b></td><td>${one(g.contacts)}</td><td>${one(g.phones)}</td><td>${one(g.emails)}</td><td>${one(g.sites,link)}</td><td>${escapeHtml(modes)}</td><td><span class="dir-note" title="${escapeHtml(notes)}">${escapeHtml(notes)||'—'}</span></td>`;if(trEl.querySelector('.dir-more')||notes.length>40){trEl.classList.add('dir-has');trEl.addEventListener('click',e=>{if(e.target.closest('a'))return;trEl.classList.toggle('dir-open');window.IOMA_PAGER&&window.IOMA_PAGER.run()})}grid.appendChild(trEl)});
+  [...groups.values()].forEach(g=>{const trEl=document.createElement('tr');trEl.className='dir-row';const modes=[...g.modes].map(translatedTransportLabel).join(', ')||[...g.transport].map(translatedTransportLabel).join(', ')||'—';const notes=[...g.notes].join('; ');trEl.innerHTML=`<td><b>${escapeHtml(g.company||'—')}</b></td><td>${one(g.contacts)}</td><td>${one(g.phones)}</td><td>${one(g.emails)}</td><td>${one(g.sites,link)}</td><td>${escapeHtml(modes)}</td><td><span class="dir-note" title="${escapeHtml(notes)}">${escapeHtml(notes)||'—'}</span></td>`;if(trEl.querySelector('.dir-more')||notes.length>40){trEl.classList.add('dir-has');trEl.addEventListener('click',e=>{if(e.target.closest('a'))return;trEl.classList.toggle('dir-open');window.IOMA_PAGER&&window.IOMA_PAGER.run()})}fragment.appendChild(trEl)});
+  grid.replaceChildren(fragment);
  }
 }
 
@@ -643,9 +663,9 @@ async function loadCurrency(){
     if(!r.ok) throw new Error('currency');
     const d=await r.json();
     $('#currencyDate').textContent=formatToday(); paint(d.items||{});
-    try{localStorage.setItem('iomastavka_currency_cache',JSON.stringify(d.items||{}))}catch{}
+    if(window.safeSetStorage)window.safeSetStorage('iomastavka_currency_cache',JSON.stringify(d.items||{}))
   }catch{
-    try{const c=JSON.parse(localStorage.getItem('iomastavka_currency_cache')||'{}'); if(Object.keys(c).length){paint(c);return}}catch{}
+    try{const c=JSON.parse(window.safeGetStorage?window.safeGetStorage('iomastavka_currency_cache','{}'):'{}'); if(Object.keys(c).length){paint(c);return}}catch{}
     // Official Bank of Russia values for 15.09.2026 as a last-resort display fallback.
     // They are replaced automatically as soon as /api/currency becomes available again.
     const fallback={CNY:{nominal:1,value:12.5353},USD:{nominal:1,value:84.3363},EUR:{nominal:1,value:97.7626}};

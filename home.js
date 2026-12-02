@@ -14,7 +14,7 @@
   }, true);
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  function lang() { try { var l = localStorage.getItem('iomastavka_lang'); return ['en', 'zh', 'de', 'fr', 'tr'].indexOf(l) >= 0 ? l : 'ru'; } catch (e) { return 'ru'; } }
+  function lang() { var l=window.safeGetStorage?window.safeGetStorage('iomastavka_lang','ru'):'ru'; return ['en','zh','de','fr','tr'].indexOf(l)>=0?l:'ru'; }
   var T = function (s) { return window.IOMA_T ? window.IOMA_T(s) : s; };
   function role() { var m = document.body.className.match(/\brole-(admin|client|guest)\b/); return m ? m[1] : 'guest'; }
 
@@ -62,8 +62,9 @@
 
   /* ---------------- главная: «Под ключ» / «Только доставка» ---------------- */
   var hx = $('#hx'), autoT = 0, autoOn = true, CYCLE = 6500;
+  function pauseAuto(){if(!autoOn)return;autoOn=false;clearInterval(autoT);if(hx)hx.classList.add('hx-manual')}
   function pick(mode, user) {
-    if (!hx) return; if (user) { autoOn = false; clearInterval(autoT); hx.classList.add('hx-manual'); }
+    if (!hx) return; if (user) pauseAuto();
     $$('[data-hx]', hx).forEach(function (b) { var on = b.dataset.hx === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     $$('[data-hxc]', hx).forEach(function (c) { c.classList.toggle('on', c.dataset.hxc === mode); });
     var cc = $('[data-hxc="' + mode + '"]', hx), h = $('[data-hx-h]', hx), bd = $('[data-hx-badge]', hx);
@@ -84,6 +85,8 @@
   function moveInd() { var b = $('[data-hx].on', hx), i = $('.hx-ind', hx); if (b && i) { i.style.width = b.offsetWidth + 'px'; i.style.transform = 'translateX(' + b.offsetLeft + 'px)'; } }
   if (hx) {
     hx.addEventListener('click', function (e) { var b = e.target.closest('[data-hx]'); if (b) pick(b.dataset.hx, true); });
+    hx.addEventListener('pointerenter', pauseAuto);
+    hx.addEventListener('focusin', pauseAuto);
     var MODES = $$('[data-hx]', hx).map(function (b) { return b.dataset.hx; });
     pick(MODES[0] || 'cn');
     if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) autoT = setInterval(function () { if (!autoOn || document.hidden || document.body.classList.contains('view-open')) return; pick(MODES[(MODES.indexOf(hx.dataset.mode) + 1) % MODES.length]); }, CYCLE);
@@ -186,14 +189,20 @@
   function renderCases() {
     var b = $('#casesBody'); if (!b) return;
     b.innerHTML = '<p class="pg-load">…</p>';
-    fetch('/api/cases', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
-      CASES = d.items || [];
-      var known = {}; CASES.forEach(function (c) { known[String(c.goods).toLowerCase()] = 1; });
-      var more = (d.goods || []).filter(function (g) { return !known[g.toLowerCase()]; });
-      b.innerHTML = '<header class="pg-h"><span class="pg-ey">Кейсы</span><h2>Что мы уже привезли</h2><p>Нажмите на груз — покажем, как ехал: вес, объём, стоимость груза и транспорт.</p>' + (role() === 'admin' ? '<button type="button" class="hx-btn hx-btn-l pg-add" data-case-add>+ Кейс</button>' : '') + '</header>'
-        + '<div class="cs-g">' + CASES.map(caseCard).join('') + '</div>'
+    fetch('/api/cases', { credentials: 'same-origin' }).then(function (r) {
+      return r.json().catch(function () { throw new Error(r.ok ? 'Сервер вернул некорректный ответ' : 'Ошибка сервера (' + r.status + ')'); }).then(function (d) {
+        if (!r.ok) throw new Error((d && d.error) || 'Ошибка сервера (' + r.status + ')');
+        return d;
+      });
+    }).then(function (d) {
+      CASES = Array.isArray(d.items) ? d.items : [];
+      var known = {}; CASES.forEach(function (c) { known[String(c.goods || '').toLowerCase()] = 1; });
+      var more = (Array.isArray(d.goods) ? d.goods : []).filter(function (g) { return !known[String(g).toLowerCase()]; });
+      var head = '<header class="pg-h"><span class="pg-ey">Кейсы</span><h2>Что мы уже привезли</h2><p>Нажмите на груз — покажем, как ехал: вес, объём, стоимость груза и транспорт.</p>' + (role() === 'admin' ? '<button type="button" class="hx-btn hx-btn-l pg-add" data-case-add>+ Кейс</button>' : '') + '</header>';
+      if (!CASES.length) { b.innerHTML = head + '<p class="pg-load">Пока нет опубликованных кейсов. Примеры перевозок появятся здесь.</p>'; return; }
+      b.innerHTML = head + '<div class="cs-g">' + CASES.map(caseCard).join('') + '</div>'
         + (more.length ? '<h3 class="cs-more-h">Ещё возили</h3><div class="cs-more">' + more.map(function (g) { return '<span>' + esc(g) + '</span>'; }).join('') + '</div>' : '');
-    }).catch(function () { b.innerHTML = '<p class="pg-load">Не удалось загрузить кейсы</p>'; });
+    }).catch(function (e) { b.innerHTML = '<p class="pg-load">' + esc(e && e.message ? e.message : 'Не удалось загрузить кейсы') + '</p>'; });
   }
   function caseModal(c) {
     var K = window.CX; if (!K) return;
