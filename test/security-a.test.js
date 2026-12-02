@@ -11,10 +11,12 @@ test('этап A на живом сервере', async () => {
     assert.strictEqual((await fetch(B + '/crm-kit.js')).status, 200);
     const h = await (await fetch(B + '/')).text();
     for (const file of protectedScripts) assert.ok(!h.includes('src="/' + file), 'в разметке гостя подключён ' + file);
+    for (const id of ['workView', 'forwardersView']) assert.ok(!h.includes('id="' + id + '"'), 'гостю отдан служебный раздел ' + id);
     const reg = await fetch(B + '/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Тестовый клиент', email: 'asset-guard@ci.test', password: 'client-pass-123' }) });
     assert.strictEqual(reg.status, 200, 'не удалось создать тестового клиента');
     const clientCookie = reg.headers.get('set-cookie').split(';')[0];
     const clientHtml = await (await fetch(B + '/', { headers: { cookie: clientCookie } })).text();
+    for (const id of ['workView', 'forwardersView']) assert.ok(!clientHtml.includes('id="' + id + '"'), 'клиенту отдан служебный раздел ' + id);
     for (const file of protectedScripts) {
       assert.strictEqual((await fetch(B + '/' + file, { headers: { cookie: clientCookie } })).status, 404, 'клиент получил служебный скрипт ' + file);
       assert.ok(!clientHtml.includes('src="/' + file), 'в разметке клиента подключён ' + file);
@@ -27,6 +29,7 @@ test('этап A на живом сервере', async () => {
       assert.match(a.headers.get('cache-control'), /private/, 'не private cache для ' + file);
     }
     const ha = await (await fetch(B + '/', { headers: { cookie: ck } })).text();
+    for (const id of ['workView', 'forwardersView']) assert.ok(ha.includes('id="' + id + '"'), 'администратору не отдан раздел ' + id);
     for (const file of protectedScripts) assert.ok(ha.includes('src="/' + file), 'в разметке администратора отсутствует ' + file);
     const hg = await (await fetch(B + '/api/health')).json(); assert.ok(hg.ok && !('storageIssue' in hg));
     assert.strictEqual((await fetch(B + '/api/tools/sources')).status, 401);
