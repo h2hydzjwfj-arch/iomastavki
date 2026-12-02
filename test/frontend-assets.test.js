@@ -39,3 +39,27 @@ test('локальные JS-файлы не подключены повторн�
   }
   assert.deepStrictEqual(duplicates, [], 'один и тот же JS-файл подключён более одного раза');
 });
+
+test('критические producer-скрипты загружаются раньше потребителей', () => {
+  const order = [...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+\\.js(?:\\?[^"']*)?)["'][^>]*>/gi)]
+    .map(m => m[1].split(/[?#]/, 1)[0].replace(/^\\//, ''));
+  const position = name => order.indexOf(name);
+  const pairs = [
+    ['i18n-more.js', 'i18n-v3.js'],
+    ['d3-geo.min.js', 'globe-geo.js'],
+    ['crm-kit.js', 'crm-ui.js'],
+    ['crm-kit.js', 'crm-calc-ui.js'],
+    ['crm-kit.js', 'crm-fact-ui.js'],
+    ['ved.js', 'crm-calc-ui.js'],
+    ['contract.js', 'crm-calc-ui.js'],
+    ['fact.js', 'crm-fact-ui.js'],
+    ['etrn-assist-ui.js', 'portal-ui.js'],
+    ['pages-ui.js', 'hub.js'],
+    ['portal-ui.js', 'hub.js']
+  ];
+  for (const [producer, consumer] of pairs) {
+    assert.notEqual(position(producer), -1, 'не подключён producer ' + producer);
+    assert.notEqual(position(consumer), -1, 'не подключён consumer ' + consumer);
+    assert.ok(position(producer) < position(consumer), producer + ' должен загружаться раньше ' + consumer);
+  }
+});
