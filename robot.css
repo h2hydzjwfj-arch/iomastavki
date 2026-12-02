@@ -170,5 +170,6 @@ html:root body .rb-in .rb-row textarea:not(#_):focus,html:root body .rb-in .rb-r
 /* Keep the floating assistant from covering the calculator's primary actions on phones. */
 .rb-btn.rb-obscured{
   opacity:0!important;
+  visibility:hidden!important;
   pointer-events:none!important;
 }
