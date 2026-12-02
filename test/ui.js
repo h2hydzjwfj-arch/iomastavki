@@ -4,7 +4,7 @@ const fs = require('fs'); const path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const { startServer, ADMIN_PASS, navTo } = require('./helpers');
 const OUT = path.join(__dirname, '..', 'test-output'); fs.mkdirSync(OUT, { recursive: true });
-const results = []; let failed = 0;
+const results = []; let failed = 0; const assetErrors = [];
 async function step(name, fn) { try { await fn(); results.push('✅ ' + name); } catch (e) { failed++; results.push('❌ ' + name + ' — ' + String(e.message).split('\n').slice(0, 3).join(' | ')); try { for (const pg of (global.__pages || [])) await pg.screenshot({ path: require('path').join('test-output', 'FAIL_' + (++global.__fc || (global.__fc = 1)) + '.png') }); } catch {} } }
 
 (async () => {
@@ -13,7 +13,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
   const errors = [];
   async function ctx(opts = {}) {
     const c = await browser.newContext({ viewport: { width: 1350, height: 860 }, bypassCSP: true, ...opts }) // CSP проверяется отдельно (security-a); здесь — функции, а проверки Playwright по строке требуют eval;
-    const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
+    const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('response', r => { const type = r.request().resourceType(); if ((type === 'script' || type === 'stylesheet') && r.status() >= 400) assetErrors.push(r.status() + ' ' + r.url()); });
     await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /role-/.test(document.body.className));
     global.__pages = [p]; return { c, p };
   }
@@ -297,7 +297,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     const M = await ctx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await step('Телефон: главная', async () => { await M.p.waitForSelector('.hx'); await shot(M.p, '13_mobile_home'); });
     await step('Телефон: новости и гид', async () => { await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await shot(M.p, '14_mobile_news'); await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await shot(M.p, '15_mobile_kb'); });
-    await step('Нет ошибок JavaScript на страницах', async () => { if (errors.length) throw new Error(errors.slice(0, 3).join(' | ')); });
+    await step('Нет ошибок JavaScript и недоступных CSS/JS-файлов', async () => { if (errors.length || assetErrors.length) throw new Error([...errors.slice(0, 3), ...assetErrors.slice(0, 3)].join(' | ')); });
   } finally {
     await browser.close(); srv.proc.kill();
     console.log('\nПроверка в браузере:\n' + results.join('\n') + `\n\nИтого: ${results.length - failed} ок, ${failed} ошибок. Скриншоты: test-output/`);
