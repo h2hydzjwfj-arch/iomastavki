@@ -254,9 +254,24 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
 
     const C = await ctx();
+    let accountReads = 0;
+    await C.p.route('**/api/account', async route => {
+      if (route.request().method() === 'GET') accountReads++;
+      await route.continue();
+    });
     await step('Клиент: вход', async () => {
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', 'ui@ci.test'); await C.p.fill('#v3loginForm [name=password]', clientPw);
       await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
+    });
+    await step('Клиент: профиль кэшируется между страницами кабинета', async () => {
+      await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=settings]');
+      await C.p.click('#hubView [data-hub=settings]'); await C.p.waitForSelector('#settingsView.open [data-f=acc]');
+      await C.p.waitForTimeout(120);
+      const before = accountReads;
+      await C.p.evaluate(() => window.IOMA_HUB.open());
+      await C.p.waitForSelector('#hubView.open');
+      await C.p.waitForTimeout(120);
+      if (accountReads !== before) throw new Error('повторный GET /api/account: было ' + before + ', стало ' + accountReads);
     });
     await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'hubView'); await C.p.click('#hubView [data-hub=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
     await step('Клиент: расчёт сохраняется как КП автоматически', async () => {
