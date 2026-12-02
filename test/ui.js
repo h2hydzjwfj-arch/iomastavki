@@ -345,6 +345,14 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await M.p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
       const mobileCalcWidth = await M.p.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
       if (mobileCalcWidth.document > mobileCalcWidth.viewport + 1 || mobileCalcWidth.body > mobileCalcWidth.viewport + 1) throw new Error('Калькулятор на iPhone Pro Max: ' + JSON.stringify(mobileCalcWidth));
+      await M.p.waitForTimeout(120);
+      const fabState = await M.p.evaluate(() => {
+        const fab = document.querySelector('.rb-btn'), actions = Array.from(document.querySelectorAll('#calculatorView.open .result-price-window .v3p-savebtn, #calculatorView.open .result-price-window .v3p-cta'));
+        if (!fab) return { exists: false };
+        const b = fab.getBoundingClientRect(), overlap = actions.some(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top; });
+        return { exists: true, overlap, obscured: fab.classList.contains('rb-obscured'), opacity: getComputedStyle(fab).opacity };
+      });
+      if (fabState.overlap && (!fabState.obscured || Number(fabState.opacity) > 0.05)) throw new Error('робот-помощник перекрывает кнопку калькулятора: ' + JSON.stringify(fabState));
       await shot(M.p, '16_mobile_calculator');
     });
     await step('Нет ошибок JavaScript и недоступных CSS/JS-файлов', async () => { if (errors.length || assetErrors.length) throw new Error([...errors.slice(0, 3), ...assetErrors.slice(0, 3)].join(' | ')); });
