@@ -323,6 +323,14 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       };
       await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await checkWidth('Новости'); await shot(M.p, '14_mobile_news');
       await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await checkWidth('Гид'); await shot(M.p, '15_mobile_kb');
+      // Дополнительная ширина 440 CSS px — профильная проверка iPhone Pro Max.
+      await M.p.setViewportSize({ width: 440, height: 956 }); await M.p.waitForTimeout(500);
+      const proMax = await M.p.evaluate(() => {
+        const n = document.querySelector('.v3-nav'), first = n && Array.from(n.querySelectorAll(':scope > button, :scope > .sg > .sg-btn')).find(b => b.getClientRects().length && Number(getComputedStyle(b).opacity) > 0.05);
+        const a = n && n.getBoundingClientRect(), b = first && first.getBoundingClientRect();
+        return { viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth, navLeft: a && a.left, navRight: a && a.right, firstText: first && first.textContent.trim(), firstLeft: b && b.left, scrollLeft: n && n.scrollLeft };
+      });
+      if (proMax.document > proMax.viewport + 1 || proMax.body > proMax.viewport + 1 || proMax.navLeft < -1 || proMax.navRight > proMax.viewport + 1 || proMax.scrollLeft > 1 || !String(proMax.firstText || '').startsWith('Услуги') || proMax.firstLeft < -1) throw new Error('iPhone Pro Max 440px: ' + JSON.stringify(proMax));
     });
     await step('Нет ошибок JavaScript и недоступных CSS/JS-файлов', async () => { if (errors.length || assetErrors.length) throw new Error([...errors.slice(0, 3), ...assetErrors.slice(0, 3)].join(' | ')); });
   } finally {
