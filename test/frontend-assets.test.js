@@ -73,13 +73,13 @@ test('критические producer-скрипты загружаются ра
 });
 
 test('ID страниц и цели навигации согласованы', () => {
-  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(m => m[1]);
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(m => m[1]);
   const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
   assert.deepStrictEqual([...new Set(duplicates)], [], 'в index.html есть повторяющиеся id');
 
   const aliases = { calculator: 'calculatorView', news: 'newsView', forwarders: 'forwardersView', assistant: 'assistantView', customs: 'customsView' };
   const dynamicViews = new Set(['hubView', 'settingsView']);
-  const targets = [...new Set([...html.matchAll(/\\bdata-open-view=["']([^"']+)["']/g)].map(m => m[1]))];
+  const targets = [...new Set([...html.matchAll(/\bdata-open-view=["']([^"']+)["']/g)].map(m => m[1]))];
   const missing = targets.filter(target => {
     const id = aliases[target] || target;
     return !ids.includes(id) && !dynamicViews.has(id);
