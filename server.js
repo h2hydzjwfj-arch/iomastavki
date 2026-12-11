@@ -703,6 +703,8 @@ function maskLogin(l) {
   return '(не почта и не телефон)';
 }
 app.post('/api/login', loginLimiter, (req,res) => {
+  // Публичный предпросмотр не должен открывать вход в локальную тестовую базу.
+  if (process.env.PREVIEW_SAFE_MODE === '1') return res.status(503).json({ ok: false, error: 'Вход отключён в публичном предпросмотре.' });
   const login = String(req.body?.login || '').trim().toLowerCase(), password = String(req.body?.password || '');
   let payload = null;
   // Администратор входит по логину «admin» или по почте из ADMIN_EMAIL (как в прежней версии сайта).
