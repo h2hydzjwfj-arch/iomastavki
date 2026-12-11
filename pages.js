@@ -54,7 +54,29 @@
   window.addEventListener('popstate', function () { fromPop = true; openPage(byPath[location.pathname]); if (current() === last) fromPop = false; });
 
   // страховка: если окно браузера всё-таки сдвинуло страницу так, что шапка ушла, — шапка закреплена (pages.css)
+  // Единый переход между разделами: View Transitions API с безопасным fallback.
+  // Оборачиваем существующие маршрутизаторы, не меняя их бизнес-логику и API.
+  function installPageTransitions() {
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ['__iomaOpenView', '__iomaCloseViews', '__v3open'].forEach(function (name) {
+      var original = window[name];
+      if (typeof original !== 'function' || original.__iomaTransitionWrapped) return;
+      var wrapped = function () {
+        var self = this, args = arguments;
+        if (!reduced && typeof document.startViewTransition === 'function' && !document.hidden) {
+          try {
+            return document.startViewTransition(function () { original.apply(self, args); });
+          } catch (_) { /* старые браузеры и нестандартные реализации — обычный переход */ }
+        }
+        return original.apply(self, args);
+      };
+      wrapped.__iomaTransitionWrapped = true;
+      window[name] = wrapped;
+    });
+  }
+
   function start() {
+    installPageTransitions();
     watch();
     var p = byPath[location.pathname.replace(/\/+$/, '') || '/'];
     if (!p) return;
