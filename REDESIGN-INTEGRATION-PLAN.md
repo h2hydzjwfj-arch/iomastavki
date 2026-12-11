@@ -51,3 +51,26 @@ Working branch: `redesign/integration-2026-12-11`.
 ## First implementation milestone
 
 No functional application files are changed by this audit commit. The next code milestone is a navigation and shell integration spike on this branch, with a small, reversible diff and tests. It must not replace the production `index.html` wholesale or touch server-side data and assistant modules.
+
+
+## Implementation progress — 2026-12-11
+
+### Navigation transition spike (implemented on this branch)
+- Wrapped the existing `__iomaOpenView`, `__iomaCloseViews`, and `__v3open` navigation entry points with the browser View Transitions API when supported.
+- Kept the original navigation functions and their arguments intact; unsupported browsers fall back to the existing behavior.
+- Added restrained old/new page snapshot animations and a `prefers-reduced-motion` override.
+- Bumped the `pages.js` and `pages.css` asset query versions in `index.html` to avoid stale browser caches.
+- No server, API, database, assistant, Telegram, authentication, or production files were changed.
+
+### Verification status
+- Confirmed the working branch is based directly on `v138-clean` and has no commits behind it.
+- Confirmed the Render production web service remains configured to deploy from `v138-clean`.
+- Confirmed the existing static preview remains configured to deploy from `concept/premium-home-2026-12`; it does not yet serve this integration branch.
+- Browser-level interaction testing and the full Node test suite have not yet been run in this environment. Do not label the transition spike production-ready until those checks pass.
+
+### Next implementation gates
+1. Run browser tests for home → section, section → section, browser Back/Forward, form-state retention, and reduced-motion behavior.
+2. Map all current section IDs to their real API calls and role requirements before replacing any navigation or markup.
+3. Build the new shared header/navigation incrementally in the existing `index.html` shell; preserve IDs, event hooks, and script order.
+4. Keep preview deployment isolated from production data and secrets. Do not enable shared production environment variables on a preview service.
+5. Validate assistant memory and Telegram behavior with existing tests before any server-side changes.
