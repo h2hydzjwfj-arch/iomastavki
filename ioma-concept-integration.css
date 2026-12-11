@@ -1,0 +1,150 @@
+/* IOMASTAVKA — интеграция согласованной светлой концепции в действующее приложение.
+   Только визуальный слой: все существующие разделы, data-атрибуты, формы и JS-обработчики сохранены. */
+:root{
+  --ioma-paper:#fbfcfc;--ioma-white:#fff;--ioma-ink:#172a3a;--ioma-muted:#71818b;
+  --ioma-line:#e1e8eb;--ioma-pale:#edf4f6;--ioma-accent:#d98a45;
+  --ioma-blue:#1b3548;--ioma-ease:cubic-bezier(.22,1,.36,1);
+}
+html:root body.night{
+  background:var(--ioma-paper)!important;color:var(--ioma-ink)!important;
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+  letter-spacing:-.02em!important;
+}
+html:root body.night .topbar{
+  min-height:76px!important;padding:0 clamp(18px,4vw,56px)!important;
+  display:flex!important;align-items:center!important;gap:clamp(14px,2vw,30px)!important;
+  background:rgba(255,255,255,.94)!important;border-bottom:1px solid var(--ioma-line)!important;
+  box-shadow:none!important;backdrop-filter:blur(18px)!important;
+}
+html:root body.night .brand,html:root body.night .brand span{
+  color:var(--ioma-ink)!important;-webkit-text-fill-color:var(--ioma-ink)!important;
+  font-size:20px!important;font-weight:800!important;letter-spacing:.055em!important;text-shadow:none!important;
+}
+html:root body.night .brand::before{display:none!important}
+html:root body.night .brand span:nth-child(2){color:var(--ioma-accent)!important;-webkit-text-fill-color:var(--ioma-accent)!important}
+html:root body.night .v3-nav{
+  display:flex!important;align-items:center!important;gap:clamp(12px,1.8vw,27px)!important;
+  padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+}
+html:root body.night .v3-nav button,html:root body.night .v3-nav .sg-btn{
+  min-height:42px!important;padding:10px 0!important;border-radius:0!important;
+  background:transparent!important;color:#536673!important;font-size:13px!important;font-weight:500!important;
+}
+html:root body.night .v3-nav button:hover,html:root body.night .v3-nav button.on,
+html:root body.night .v3-nav .sg-btn:hover{color:var(--ioma-ink)!important}
+html:root body.night .v3-pill{display:none!important}
+html:root body.night .sg-menu,html:root body.night .lx-menu{
+  background:#fff!important;border:1px solid var(--ioma-line)!important;border-radius:5px!important;
+  box-shadow:0 18px 40px rgba(24,52,73,.09)!important;backdrop-filter:none!important;
+}
+html:root body.night .sg-menu button{padding:12px!important;border-radius:3px!important}
+html:root body.night .sg-menu button:hover{background:var(--ioma-pale)!important}
+html:root body.night .sg-menu b,html:root body.night .sg-menu small{color:var(--ioma-ink)!important}
+html:root body.night .sg-menu small{color:var(--ioma-muted)!important}
+html:root body.night .top-actions{gap:9px!important}
+html:root body.night .v3-theme,html:root body.night .v3-acc,html:root body.night .lx-btn,
+html:root body.night .control-launcher,html:root body.night .control-tool{
+  width:40px!important;height:40px!important;border:1px solid var(--ioma-line)!important;
+  border-radius:50%!important;background:transparent!important;color:var(--ioma-ink)!important;box-shadow:none!important;
+}
+html:root body.night .v3-theme:hover,html:root body.night .v3-acc:hover,
+html:root body.night .lx-btn:hover,html:root body.night .control-tool:hover{background:var(--ioma-pale)!important}
+html:root body.night .v3-loginbtn{
+  min-height:40px!important;padding:0 17px!important;border-radius:3px!important;
+  background:var(--ioma-blue)!important;color:#fff!important;box-shadow:none!important;font-weight:550!important;
+}
+html:root body.night .v3-loginbtn:hover{background:#294d64!important}
+html:root body.night .control-dock{filter:none!important}
+html:root body.night .hx{
+  height:auto!important;min-height:590px!important;overflow:visible!important;display:flex!important;align-items:center!important;
+  color:var(--ioma-ink)!important;background:var(--ioma-paper)!important;
+}
+html:root body.night .hx-in{
+  width:min(1160px,calc(100% - 56px))!important;min-height:590px!important;height:auto!important;
+  margin:0 auto!important;padding:54px 0!important;
+  grid-template-columns:minmax(0,48fr) minmax(0,52fr)!important;gap:36px!important;
+}
+html:root body.night .hx-l{gap:22px!important;max-height:none!important}
+html:root body.night .hx-badge{
+  padding:0!important;border:0!important;border-radius:0!important;
+  color:#7d909a!important;font-size:10px!important;letter-spacing:.16em!important;
+}
+html:root body.night .hx-badge i{width:25px!important;height:1px!important;border-radius:0!important;background:var(--ioma-accent)!important;box-shadow:none!important;animation:none!important}
+html:root body.night .hx-h1{
+  max-width:560px!important;margin:5px 0!important;color:var(--ioma-ink)!important;
+  font-size:clamp(44px,5.2vw,68px)!important;line-height:1.02!important;
+  font-weight:520!important;letter-spacing:-.065em!important;
+}
+html:root body.night .hx-pick{border:1px solid var(--ioma-line)!important;border-radius:3px!important;background:#fff!important}
+html:root body.night .hx-pick button{color:var(--ioma-muted)!important;border-radius:2px!important}
+html:root body.night .hx-pick button.on{color:#fff!important;background:var(--ioma-blue)!important}
+html:root body.night .hx-ind{display:none!important}
+html:root body.night .hx-card p{max-width:455px!important;color:var(--ioma-muted)!important;font-size:15px!important;line-height:1.75!important}
+html:root body.night .hx-steps{border-top:1px solid var(--ioma-line)!important;padding-top:17px!important;gap:10px!important}
+html:root body.night .hx-steps li{color:var(--ioma-ink)!important}
+html:root body.night .hx-steps li b{background:var(--ioma-pale)!important;color:var(--ioma-accent)!important}
+html:root body.night .hx-steps li small{color:var(--ioma-muted)!important}
+html:root body.night .hx-call{border:1px solid var(--ioma-line)!important;border-radius:3px!important;background:#fff!important;box-shadow:none!important}
+html:root body.night .hx-av{background:var(--ioma-blue)!important;box-shadow:none!important}
+html:root body.night .hx-av i{display:none!important}
+html:root body.night .hx-who b,html:root body.night .hx-num{color:var(--ioma-ink)!important}
+html:root body.night .hx-who small{color:var(--ioma-muted)!important}
+html:root body.night .hx-r{
+  min-height:410px!important;display:flex!important;align-items:flex-end!important;justify-content:flex-end!important;
+  padding:22px!important;box-sizing:border-box!important;position:relative!important;overflow:hidden!important;
+  border-radius:48% 0 0 0!important;
+  background:linear-gradient(140deg,rgba(234,243,246,.18),rgba(214,232,239,.12)),url("https://images.unsplash.com/photo-1494412519320-aa613dfb7738?auto=format&fit=crop&w=1500&q=85") center/cover!important;
+}
+html:root body.night .hx-r:before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(237,244,246,.10),rgba(237,244,246,.02) 55%,rgba(237,244,246,.16));
+}
+html:root body.night .hx-panel{
+  position:relative!important;z-index:1!important;width:min(390px,100%)!important;margin:0!important;padding:25px!important;
+  border:1px solid rgba(255,255,255,.72)!important;border-radius:3px!important;
+  background:rgba(255,255,255,.94)!important;color:var(--ioma-ink)!important;
+  box-shadow:0 18px 45px rgba(23,42,58,.12)!important;backdrop-filter:blur(16px)!important;
+}
+html:root body.night .hx-ph{color:var(--ioma-ink)!important;font-size:17px!important;font-weight:550!important}
+html:root body.night .hx-drop{border:1px dashed #cbd8dd!important;border-radius:3px!important;background:#f7fafb!important;color:var(--ioma-ink)!important}
+html:root body.night .hx-drop small{color:var(--ioma-muted)!important}
+html:root body.night .hx-track input{background:#fff!important;border:1px solid var(--ioma-line)!important;color:var(--ioma-ink)!important}
+html:root body.night .hx-btn-l{background:#fff!important;border:1px solid var(--ioma-line)!important;color:var(--ioma-ink)!important;border-radius:3px!important}
+html:root body.night :is(.calculate,.btn-primary,.assistant-save,.v3p-btn,.io-save,.am-go){
+  border-radius:3px!important;background:var(--ioma-blue)!important;box-shadow:none!important;
+}
+html:root body.night .view-layer{background:var(--ioma-paper)!important;color:var(--ioma-ink)!important}
+html:root body.night .view-layer.open{animation-duration:.34s!important}
+html:root body.night :is(.view-layer .pg-shell,.view-layer .card,.view-layer .calculator-card,.view-layer .directory-panel,.view-layer .assistant-shell){
+  border-radius:3px!important;box-shadow:none!important;
+}
+html:root body.night :is(.view-layer .card,.view-layer .calculator-card,.view-layer .directory-panel,.view-layer .assistant-shell){
+  border:1px solid var(--ioma-line)!important;background:#fff!important;
+}
+@media(max-width:1050px){
+  html:root body.night .topbar{gap:12px!important;padding-inline:18px!important}
+  html:root body.night .v3-nav{gap:12px!important}
+  html:root body.night .v3-nav button,html:root body.night .v3-nav .sg-btn{font-size:12px!important}
+}
+@media(max-width:800px){
+  html:root body.night .topbar{min-height:68px!important;padding:0 18px!important}
+  html:root body.night .v3-nav{display:none!important}
+  html:root body.night .hx{min-height:0!important}
+  html:root body.night .hx-in{
+    width:calc(100% - 36px)!important;min-height:0!important;padding:42px 0 25px!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:28px!important;
+  }
+  html:root body.night .hx-l{gap:17px!important}
+  html:root body.night .hx-h1{font-size:clamp(42px,10vw,54px)!important}
+  html:root body.night .hx-r{min-height:300px!important;margin-right:-18px!important;padding:14px!important;border-radius:34% 0 0 0!important}
+  html:root body.night .hx-panel{width:min(360px,100%)!important;padding:19px!important}
+  html:root body.night .hx-steps{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:460px){
+  html:root body.night .hx-steps{grid-template-columns:1fr 1fr!important}
+  html:root body.night .hx-r{min-height:270px!important}
+  html:root body.night .top-actions{gap:5px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  html:root body.night .hx-r *,html:root body.night .topbar *{animation:none!important;transition:none!important}
+}
