@@ -74,3 +74,14 @@ No functional application files are changed by this audit commit. The next code 
 3. Build the new shared header/navigation incrementally in the existing `index.html` shell; preserve IDs, event hooks, and script order.
 4. Keep preview deployment isolated from production data and secrets. Do not enable shared production environment variables on a preview service.
 5. Validate assistant memory and Telegram behavior with existing tests before any server-side changes.
+
+
+## Isolated integration preview — 2026-12-11
+
+- Created Render web service `iomastavka-integration-preview` in Frankfurt, tracking only `redesign/integration-2026-12-11`.
+- Latest deployment `dep-dcds9pei5prc73bhhppg` is confirmed `live`.
+- Configured a separate ephemeral `DATA_DIR`; no Supabase production credentials, AI provider credentials, or Telegram credentials were copied.
+- Set a separate session secret and `PREVIEW_SAFE_MODE=1`; the preview login endpoint returns 503 so the source's built-in local admin fallback cannot be used on a public preview.
+- The preview is a running integration branch of the existing application with the navigation transition spike. It is **not yet the completed visual redesign**: the concept branch's `design-preview/index.html` remains a static mockup and has not been integrated into the production shell.
+- Confirmed the production Render service still tracks `v138-clean`; no production deploy was triggered.
+- Direct browser HTTP verification is still pending; Render confirms the deploy is live and the server process starts successfully.
