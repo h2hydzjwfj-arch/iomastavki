@@ -249,7 +249,7 @@ document.addEventListener('click',function(e){
  e.preventDefault();const explicit=t.getAttribute('data-theme');
  setTheme(explicit==='light'||explicit==='dark'?explicit:(document.body.classList.contains('manual-dark')?'light':'dark'));
 },true);
-setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','light'):'light');
+setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','dark'):'dark');
 window.IOMA_THEME={set:setTheme,toggle:toggleTheme,current:()=>document.body.classList.contains('manual-dark')?'dark':'light'};
 
 function showTarot(){
