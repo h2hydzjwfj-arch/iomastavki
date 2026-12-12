@@ -1,0 +1,700 @@
+/* IOMASTAVKA — DRAPE / midnight curtain visual system
+   Global visual layer for v138-clean. Presentation only: no application logic or page structure changes. */
+
+:root {
+  --drape-bg: #0A1433;
+  --drape-bg-deep: #070E25;
+  --drape-panel: rgba(21, 34, 73, .72);
+  --drape-panel-soft: rgba(223, 231, 255, .065);
+  --drape-panel-hover: rgba(223, 231, 255, .105);
+  --drape-line: rgba(220, 229, 255, .15);
+  --drape-line-strong: rgba(220, 229, 255, .24);
+  --drape-ink: #F5F6FC;
+  --drape-muted: #BAC4DF;
+  --drape-soft: #8998BE;
+  --drape-lilac: #AEBBEA;
+  --drape-lilac-strong: #C6D0F6;
+  --drape-black: #03050B;
+  --drape-radius: 22px;
+  --drape-radius-sm: 14px;
+  --drape-glass: blur(22px) saturate(125%);
+}
+
+/* Core palette — keep both theme-toggle states in the same visual language. */
+html:root body.night,
+html:root body.night.manual-light,
+html:root body.night.manual-dark {
+  color-scheme: dark;
+  color: var(--drape-ink) !important;
+  --ioma-bg: var(--drape-bg);
+  --ioma-bg2: #111E45;
+  --ioma-panel: #17264F;
+  --ioma-surface: var(--drape-panel);
+  --ioma-line: var(--drape-line);
+  --ioma-line-strong: var(--drape-line-strong);
+  --ioma-ink: var(--drape-ink);
+  --ioma-muted: var(--drape-muted);
+  --ioma-primary: var(--drape-black);
+  --ioma-primary-hover: #171D31;
+  --ioma-accent: var(--drape-lilac);
+  --ioma-accent-soft: rgba(174, 187, 234, .17);
+  --ioma-shadow: 0 18px 55px rgba(0, 0, 0, .16);
+  --ioma-shadow-pop: 0 24px 70px rgba(0, 0, 0, .34);
+  --v-bg: var(--drape-bg);
+  --v-ink: var(--drape-ink);
+  --v-mut: var(--drape-muted);
+  --v-card: var(--drape-panel);
+  --v-bd: var(--drape-line);
+  --v-acc: var(--drape-lilac);
+  --v-accd: #929FD0;
+  --v-mint: rgba(174, 187, 234, .13);
+  --v-amber: var(--drape-lilac);
+  --v-amberd: #929FD0;
+  --v-field: rgba(8, 17, 43, .58);
+  --v-shadow: 0 18px 55px rgba(0, 0, 0, .16);
+  --v-shadow-h: 0 24px 70px rgba(0, 0, 0, .24);
+  --hx-ink: var(--drape-ink);
+  --hx-mut: rgba(226, 233, 255, .68);
+  --hx-line: var(--drape-line);
+  --hx-soft: rgba(223, 231, 255, .07);
+  --hx-soft2: rgba(223, 231, 255, .12);
+  --hx-say: rgba(239, 242, 255, .88);
+  --hx-chip: #D4DCF8;
+  --hx-pop: #111E45;
+  --c-mid: #0A1433;
+  --c-mid2: #111E45;
+  --c-mid3: #1B2B58;
+  --c-deep: #070E25;
+  --c-clay: var(--drape-lilac);
+  --c-clayd: #929FD0;
+  --c-claydd: #7786BC;
+  --c-clayl: #D7DFFB;
+  --c-sand: rgba(174, 187, 234, .16);
+  --c-paper: var(--drape-ink);
+  --c-warm: var(--drape-ink);
+  --c-mutd: var(--drape-muted);
+  --c-line: var(--drape-line);
+  --n-btn: var(--drape-black);
+  --n-btn-fg: #FFFFFF;
+  --n-btn-h: #171D31;
+  --ink: var(--drape-ink);
+  --muted: var(--drape-muted);
+  --line: var(--drape-line);
+  --blue: var(--drape-lilac);
+  --blue2: var(--drape-lilac);
+  --ice: rgba(174, 187, 234, .14);
+  background-color: var(--drape-bg) !important;
+  background-image:
+    radial-gradient(ellipse at 78% 12%, rgba(139, 158, 220, .16), transparent 33%),
+    radial-gradient(ellipse at 12% 78%, rgba(90, 111, 173, .12), transparent 42%),
+    linear-gradient(180deg, rgba(7, 13, 34, .08), rgba(4, 9, 25, .58)),
+    repeating-linear-gradient(90deg,
+      rgba(193, 205, 247, .045) 0,
+      rgba(193, 205, 247, .025) 2px,
+      rgba(4, 10, 29, .08) 13px,
+      rgba(4, 10, 29, .22) 22px,
+      rgba(180, 194, 240, .035) 36px,
+      rgba(180, 194, 240, .012) 44px,
+      rgba(4, 10, 29, .18) 62px,
+      rgba(4, 10, 29, .24) 75px,
+      rgba(186, 199, 241, .045) 91px),
+    linear-gradient(110deg, #14234D 0%, #0A1433 34%, #15244E 62%, #09132F 100%) !important;
+  background-attachment: fixed !important;
+  font-family: 'Onest', 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif !important;
+  letter-spacing: -.012em;
+}
+
+/* Remove the former weather scene and let the velvet-blue background show through every route. */
+html:root body.night .weather-scene { display: none !important; }
+html:root body.night :is(#main, .app-shell, .home-view, .view-layer, .view-layer.open, .view-layer.open > .pg-shell) {
+  background: transparent !important;
+  background-image: none !important;
+  color: var(--drape-ink) !important;
+}
+html:root body.night .view-layer.open {
+  isolation: isolate;
+}
+html:root body.night .view-layer.open::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 80% 8%, rgba(139, 158, 220, .13), transparent 35%),
+    repeating-linear-gradient(90deg, rgba(193,205,247,.026) 0 2px, transparent 2px 42px, rgba(4,10,29,.13) 42px 65px, transparent 65px 92px),
+    linear-gradient(110deg, #101D43 0%, #0A1433 45%, #101D40 100%);
+}
+html:root body.night :is(.topbar, .app-shell, .view-layer, .pg-shell, .v3p-wide, .v3p-narrow, .cx-wide, .cx-main) {
+  color: var(--drape-ink) !important;
+}
+html:root body.night :is(h1, h2, h3, h4, .v3c-title, .pg-h h1, .pg-h h2, .tl-h h1, .tl-h h2) {
+  color: var(--drape-ink) !important;
+  text-shadow: none !important;
+}
+html:root body.night :is(p, li, dd, dt, .v3-head p, .pg-h p, .tl-h p, .hx-card p, .cx-mut, .v3p-muted, .v3p-hint, .muted, .hint, .tl-note, .tl-src) {
+  color: var(--drape-muted);
+}
+html:root body.night :is(small, .eyebrow, .pg-ey, .ney, .ney2, .v3p-f > span, .field > label, .v3c-f > span, .cx-f > span) {
+  color: var(--drape-soft);
+}
+
+/* Header: discreet glass, compact pill navigation and no hard white panels. */
+html:root body.night .topbar {
+  min-height: 76px !important;
+  padding-inline: clamp(14px, 3vw, 36px) !important;
+  background: rgba(6, 12, 31, .66) !important;
+  border-bottom: 1px solid rgba(220, 229, 255, .12) !important;
+  box-shadow: 0 12px 38px rgba(0, 0, 0, .12) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(135%) !important;
+  backdrop-filter: blur(24px) saturate(135%) !important;
+}
+html:root body.night .brand,
+html:root body.night .brand span {
+  color: var(--drape-ink) !important;
+  -webkit-text-fill-color: var(--drape-ink) !important;
+  font-weight: 430 !important;
+  letter-spacing: -.055em !important;
+}
+html:root body.night .v3-nav {
+  padding: 5px !important;
+  gap: 3px !important;
+  border: 1px solid var(--drape-line) !important;
+  border-radius: 999px !important;
+  background: rgba(223, 231, 255, .055) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+}
+html:root body.night .v3-nav :is(button, .sg-btn) {
+  min-height: 37px;
+  padding-inline: 13px !important;
+  border-radius: 999px !important;
+  color: rgba(236, 240, 255, .72) !important;
+  font-weight: 450 !important;
+  transition: color .2s ease, background .2s ease !important;
+}
+html:root body.night .v3-nav :is(button, .sg-btn):is(:hover, .on, [aria-expanded="true"]) {
+  color: #FFFFFF !important;
+  background: rgba(174, 187, 234, .14) !important;
+}
+html:root body.night .v3-pill { display: none !important; }
+html:root body.night :is(.v3-theme, .v3-acc, .lx-btn, .theme-controls, .hamsa-button, .control-launcher) {
+  border: 1px solid var(--drape-line) !important;
+  border-radius: 999px !important;
+  background: rgba(223, 231, 255, .07) !important;
+  color: var(--drape-ink) !important;
+  box-shadow: none !important;
+}
+html:root body.night :is(.v3-theme, .v3-acc, .lx-btn, .theme-controls, .hamsa-button, .control-launcher):hover {
+  background: rgba(223, 231, 255, .14) !important;
+  border-color: var(--drape-line-strong) !important;
+}
+html:root body.night .v3-loginbtn {
+  min-height: 42px !important;
+  padding-inline: 19px !important;
+  border: 1px solid rgba(255,255,255,.12) !important;
+  border-radius: 13px !important;
+  background: var(--drape-black) !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+html:root body.night :is(.sg-menu, .lx-menu, .am-menu, .control-tools) {
+  background: rgba(14, 25, 58, .96) !important;
+  border: 1px solid var(--drape-line) !important;
+  border-radius: 18px !important;
+  color: var(--drape-ink) !important;
+  box-shadow: 0 24px 70px rgba(0,0,0,.38) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px) !important;
+}
+html:root body.night :is(.sg-menu, .lx-menu, .am-menu) :is(button, a, b, small, span) {
+  color: var(--drape-ink) !important;
+  -webkit-text-fill-color: currentColor;
+}
+html:root body.night :is(.sg-menu, .lx-menu, .am-menu) :is(button, a):hover {
+  background: rgba(223, 231, 255, .09) !important;
+}
+
+/* Homepage — spacious and calm, with the existing route globe retained. */
+html:root body.night #homeView { padding: 0 !important; }
+html:root body.night #homeView .hx {
+  height: auto !important;
+  min-height: calc(100svh - var(--hdr, 76px)) !important;
+  overflow: visible !important;
+  background: transparent !important;
+  color: var(--drape-ink) !important;
+}
+html:root body.night #homeView .hx-in {
+  width: min(1380px, calc(100% - 2 * clamp(18px, 4.5vw, 64px))) !important;
+  min-height: calc(100svh - var(--hdr, 76px)) !important;
+  height: auto !important;
+  padding-block: clamp(48px, 8vh, 104px) !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr) !important;
+  gap: clamp(26px, 4vw, 70px) !important;
+}
+html:root body.night #homeView .hx-l {
+  gap: clamp(15px, 2.2vh, 25px) !important;
+}
+html:root body.night #homeView .hx-badge {
+  border: 1px solid var(--drape-line) !important;
+  background: rgba(223, 231, 255, .055) !important;
+  color: var(--drape-muted) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+html:root body.night #homeView .hx-badge i {
+  background: var(--drape-lilac) !important;
+  box-shadow: 0 0 16px rgba(174,187,234,.55);
+}
+html:root body.night #homeView .hx-h1 {
+  max-width: 760px;
+  color: var(--drape-ink) !important;
+  font-size: clamp(43px, 5.4vw, 82px) !important;
+  line-height: .99 !important;
+  font-weight: 330 !important;
+  letter-spacing: -.06em !important;
+}
+html:root body.night #homeView .hx-w2 {
+  background: none !important;
+  color: var(--drape-ink) !important;
+  -webkit-text-fill-color: var(--drape-ink) !important;
+}
+html:root body.night #homeView .hx-pick {
+  padding: 4px !important;
+  border: 1px solid var(--drape-line) !important;
+  border-radius: 999px !important;
+  background: rgba(223,231,255,.055) !important;
+}
+html:root body.night #homeView .hx-pick button {
+  color: var(--drape-muted) !important;
+}
+html:root body.night #homeView .hx-pick button.on {
+  color: #FFFFFF !important;
+}
+html:root body.night #homeView .hx-ind {
+  background: rgba(174,187,234,.24) !important;
+  border: 1px solid rgba(214,222,255,.16);
+  box-shadow: none !important;
+}
+html:root body.night #homeView .hx-card p {
+  max-width: 62ch;
+  color: rgba(237,241,255,.82) !important;
+  font-size: clamp(15px, 1.2vw, 18px) !important;
+  line-height: 1.68 !important;
+}
+html:root body.night #homeView .hx-flow li {
+  background: rgba(223,231,255,.07) !important;
+  border: 1px solid var(--drape-line) !important;
+  color: #D9E0FA !important;
+}
+html:root body.night #homeView .hx-btns { gap: 12px !important; }
+html:root body.night #homeView .hx-btn {
+  min-height: 54px !important;
+  padding-inline: 24px !important;
+  border-radius: 14px !important;
+  font-size: 16px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+html:root body.night #homeView .hx-btn-o {
+  background: var(--drape-black) !important;
+  border: 1px solid rgba(255,255,255,.08) !important;
+  color: #FFFFFF !important;
+}
+html:root body.night #homeView .hx-btn-o span {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 50% !important;
+  background: #FFFFFF !important;
+  color: #070B16 !important;
+}
+html:root body.night #homeView .hx-btn-g {
+  background: rgba(174,187,234,.27) !important;
+  border: 1px solid rgba(218,226,255,.17) !important;
+  color: #F8F9FF !important;
+}
+html:root body.night #homeView .hx-btn-l {
+  background: rgba(223,231,255,.08) !important;
+  border: 1px solid var(--drape-line) !important;
+  color: #F5F6FC !important;
+}
+html:root body.night #homeView .hx-call {
+  background: rgba(223,231,255,.06) !important;
+  border: 1px solid var(--drape-line) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+html:root body.night #homeView .hx-glow {
+  background: radial-gradient(circle, rgba(174,187,234,.18), transparent 68%) !important;
+}
+
+/* Shared page shells and glass surfaces. */
+html:root body.night :is(.v3p-wide, .v3p-narrow, .cx-wide, .pg-shell, .article-shell) {
+  background: transparent !important;
+  color: var(--drape-ink) !important;
+}
+html:root body.night .view-layer.open {
+  background: transparent !important;
+  color: var(--drape-ink) !important;
+}
+html:root body.night :is(
+  .card, .calculator-card, .k, .v3-card, .v3c-card, .v3p-card, .v3p-form,
+  .cx-form, .cx-route, .v3c-params, .v3c-hero, .v3c-res, .v3c-opts,
+  .v3c-morecard, .v3c-mapbox, .customs-shell, .assistant-shell, .directory-panel,
+  .article-shell, .tl-card, .tl-form, .ea-card, .ea-shell, .am-menu,
+  .cx-modal, .cx-ov .cx-modal, .io-set-nav, .io-set-body, .service-card,
+  .case-card, .kb-card, .nw-card, .ui-card, .cx-card, .cx-item,
+  .cx-more, .cx-acc, .em-card, .tile, .hq, .result-price-window,
+  .v3c-break, .v3c-map, .v3c-cur, .cx-kcol, .cx-kc, .cx-tr, .crm-deal,
+  .cx-list > *, .v3p-list > *, .directory-list > *, .news-card
+) {
+  color: var(--drape-ink) !important;
+  background: linear-gradient(145deg, rgba(228,235,255,.085), rgba(11,20,49,.48)) !important;
+  border: 1px solid var(--drape-line) !important;
+  border-radius: var(--drape-radius) !important;
+  box-shadow: 0 18px 52px rgba(0,0,0,.15), inset 0 1px 0 rgba(255,255,255,.035) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(120%) !important;
+  backdrop-filter: blur(18px) saturate(120%) !important;
+}
+html:root body.night :is(.v3c-params, .v3p-form, .cx-form, .tl-form, .ea-card, .ea-shell, .io-set-body) {
+  padding: clamp(16px, 2.2vw, 25px);
+}
+html:root body.night :is(.v3c-hero, .v3c-params, .v3c-morecard, .v3c-mapbox, .v3c-break, .v3c-map, .v3c-cur) {
+  background-color: rgba(17,30,69,.64) !important;
+}
+html:root body.night :is(.v3-head h1, .v3-head h2, .pg-h h1, .pg-h h2, .v3c-title, .customs-head h1, .customs-head h2, .directory-head h1, .assistant-head h1) {
+  color: var(--drape-ink) !important;
+  font-size: clamp(27px, 3vw, 42px);
+  font-weight: 380 !important;
+  line-height: 1.08 !important;
+  letter-spacing: -.045em !important;
+}
+html:root body.night :is(.v3-head p, .pg-h p, .v3p-muted, .v3p-hint, .cx-mut, .muted, .hint, .tl-note, .tl-src, .directory-head p) {
+  color: var(--drape-muted) !important;
+}
+
+/* Form fields, selects, uploads and editable controls. */
+html:root body.night :is(.v3p-f, .field, .v3c-f, .cx-f, .am-form label, .io-grid label, .crm-f) {
+  color: var(--drape-muted) !important;
+}
+html:root body.night :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select, textarea, .fake-select, .directory-search
+) {
+  color: var(--drape-ink) !important;
+  background: rgba(5, 12, 32, .52) !important;
+  border: 1px solid var(--drape-line-strong) !important;
+  border-radius: 13px !important;
+  box-shadow: none !important;
+  accent-color: var(--drape-lilac);
+}
+html:root body.night :is(.v3p-f, .field, .v3c-f, .cx-f, .crm-f) :is(input, select, textarea) {
+  min-height: 44px;
+  width: 100%;
+  color: var(--drape-ink) !important;
+  background: rgba(5, 12, 32, .52) !important;
+  border: 1px solid var(--drape-line-strong) !important;
+  border-radius: 13px !important;
+}
+html:root body.night :is(input, textarea, select)::placeholder {
+  color: rgba(186,196,223,.56) !important;
+  opacity: 1;
+}
+html:root body.night :is(input, textarea, select):focus {
+  outline: none !important;
+  border-color: rgba(198,208,246,.66) !important;
+  box-shadow: 0 0 0 3px rgba(174,187,234,.13) !important;
+}
+html:root body.night select option {
+  background: #101D43;
+  color: var(--drape-ink);
+}
+html:root body.night :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--drape-lilac);
+}
+html:root body.night :is(.v3p-drop, .v3-drop, .v3c-upl, .file-drop, .upload-zone) {
+  background: rgba(223,231,255,.055) !important;
+  border: 1px dashed var(--drape-line-strong) !important;
+  color: var(--drape-muted) !important;
+  border-radius: 17px !important;
+}
+
+/* Buttons: black primary, cool translucent secondary, restrained selected states. */
+html:root body.night :is(
+  .calculate, #calculate, .assistant-save, .v3p-btn, .btn-primary, .nbtn.pri,
+  .rmap-go, .hq-go, .tl-go, .nw-go, .am-go, .io-save, .cx-btn.primary,
+  .rb-send, .v3-loginbtn, .go, .submit, button[type="submit"].primary
+) {
+  min-height: 44px;
+  padding: 0 20px !important;
+  border: 1px solid rgba(255,255,255,.10) !important;
+  border-radius: 14px !important;
+  background: var(--drape-black) !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  box-shadow: none !important;
+  font: 550 14px/1.2 'Onest', 'Inter', sans-serif !important;
+  transition: background .2s ease, transform .2s ease, border-color .2s ease !important;
+}
+html:root body.night :is(
+  .calculate, #calculate, .assistant-save, .v3p-btn, .btn-primary, .nbtn.pri,
+  .rmap-go, .hq-go, .tl-go, .nw-go, .am-go, .io-save, .cx-btn.primary,
+  .rb-send, .v3-loginbtn, .go, .submit, button[type="submit"].primary
+):hover {
+  background: #171D31 !important;
+  border-color: rgba(255,255,255,.22) !important;
+  transform: translateY(-1px);
+}
+html:root body.night :is(
+  .nbtn:not(.pri), .hx-btn-g, .btn-ghost, .v3p-btn2, .v3p-ghost,
+  .tl-ghost, .tl-copy, .cx-btn:not(.primary):not(.ok):not(.danger),
+  .pg-back, .v3c-link, .view-close, .close-button
+) {
+  min-height: 40px;
+  padding: 0 15px !important;
+  border: 1px solid var(--drape-line-strong) !important;
+  border-radius: 13px !important;
+  background: rgba(174,187,234,.16) !important;
+  color: var(--drape-ink) !important;
+  -webkit-text-fill-color: var(--drape-ink) !important;
+  box-shadow: none !important;
+}
+html:root body.night :is(
+  .nbtn:not(.pri), .hx-btn-g, .btn-ghost, .v3p-btn2, .v3p-ghost,
+  .tl-ghost, .tl-copy, .cx-btn:not(.primary):not(.ok):not(.danger),
+  .pg-back, .v3c-link, .view-close, .close-button
+):hover {
+  background: rgba(174,187,234,.25) !important;
+  border-color: rgba(220,229,255,.34) !important;
+}
+html:root body.night :is(button, a, [role="button"], summary):focus-visible {
+  outline: 2px solid rgba(198,208,246,.82) !important;
+  outline-offset: 3px !important;
+}
+html:root body.night button:disabled {
+  opacity: .44 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+}
+
+/* Tabs, chips, CRM navigation and selected filters. */
+html:root body.night :is(.v3c-chips, .v3p-tabs, .cx-nav.v3p-tabs, .tl-seg, .v3p-seg, .cx-subnav) {
+  gap: 7px !important;
+}
+html:root body.night :is(
+  .chip, .cx-chip, .v3-chip, .mode-chip, .tl-chip, .ea-chip, .kp-chip,
+  .unit-choice, .unit-btn, .cx-subnav button, .cx-grp .chip
+) {
+  min-height: 37px;
+  padding: 8px 14px !important;
+  border: 1px solid var(--drape-line) !important;
+  border-radius: 999px !important;
+  background: rgba(223,231,255,.055) !important;
+  color: var(--drape-muted) !important;
+  box-shadow: none !important;
+  font-weight: 450 !important;
+}
+html:root body.night :is(
+  .chip, .cx-chip, .v3-chip, .mode-chip, .tl-chip, .ea-chip, .kp-chip,
+  .unit-choice, .unit-btn, .cx-subnav button, .cx-grp .chip
+):is(.on, .active, [aria-pressed="true"], [aria-selected="true"]) {
+  color: #FFFFFF !important;
+  background: rgba(174,187,234,.23) !important;
+  border-color: rgba(220,229,255,.26) !important;
+}
+html:root body.night .cx-nav.v3p-tabs {
+  position: sticky;
+  top: 92px;
+  padding: 13px !important;
+  border: 1px solid var(--drape-line) !important;
+  border-radius: 22px !important;
+  background: rgba(11,20,49,.68) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+html:root body.night .cx-grp > b {
+  padding: 8px 12px 5px !important;
+  color: var(--drape-soft) !important;
+}
+html:root body.night .cx-nav .chip {
+  justify-content: flex-start;
+  border-radius: 12px !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--drape-muted) !important;
+}
+html:root body.night .cx-nav .chip:hover {
+  background: rgba(223,231,255,.07) !important;
+}
+html:root body.night .cx-nav .chip.on {
+  border-color: rgba(220,229,255,.16) !important;
+  background: rgba(174,187,234,.18) !important;
+  color: #FFFFFF !important;
+}
+html:root body.night .cx-nav .chip svg { stroke: currentColor !important; }
+
+/* Data-dense areas remain readable: tables, lists, CRM boards and result panels. */
+html:root body.night :is(table, .cx-tbl, .cx-table-wrap, .directory-table-wrap, .crm-table) {
+  color: var(--drape-ink) !important;
+  border-color: var(--drape-line) !important;
+}
+html:root body.night :is(th, .crm-th, .cx-th, thead td) {
+  color: #D9E0FA !important;
+  background: rgba(223,231,255,.075) !important;
+  border-color: var(--drape-line) !important;
+}
+html:root body.night :is(td, .crm-tr > *, .cx-tr > *) {
+  color: var(--drape-muted);
+  border-color: rgba(220,229,255,.09) !important;
+}
+html:root body.night :is(tbody tr, .crm-tr, .cx-tr):hover {
+  background: rgba(223,231,255,.045) !important;
+}
+html:root body.night :is(.cx-kcol, .cx-kc, .crm-col, .crm-card, .cx-item, .cx-row) {
+  background: rgba(17,30,69,.55) !important;
+  border: 1px solid var(--drape-line) !important;
+  color: var(--drape-ink) !important;
+  border-radius: 17px !important;
+}
+html:root body.night :is(.tag, .badge, .status, .pill, .cx-badge, .v3p-badge) {
+  border-color: var(--drape-line) !important;
+}
+html:root body.night hr,
+html:root body.night .divider,
+html:root body.night .cx-sep {
+  border-color: var(--drape-line) !important;
+}
+
+/* Maps, charts and visual explainers keep their structure but sit inside the glass palette. */
+html:root body.night :is(.rmap, .v3c-mapbox, .mc, .route-map, .map-box, .jm-stage, .journey-map) {
+  border: 1px solid var(--drape-line) !important;
+  border-radius: 20px !important;
+  background: rgba(7,15,39,.58) !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+html:root body.night :is(.rmap-hint, .rmap-rec, .jm-hud, .map-legend) {
+  color: var(--drape-muted) !important;
+}
+html:root body.night :is(.chart-card, .chart-wrap, .analytics-card) {
+  background: rgba(223,231,255,.045) !important;
+  border: 1px solid var(--drape-line) !important;
+  border-radius: 18px !important;
+}
+
+/* Dialogs, floating assistant, account menu and modal layers. */
+html:root body.night :is(.v3-askbox, .cx-modal, .cx-ov .cx-modal, .rb-panel, .rb-window, .assistant-panel, .am-menu) {
+  background: rgba(13,24,57,.97) !important;
+  border: 1px solid var(--drape-line-strong) !important;
+  border-radius: 22px !important;
+  color: var(--drape-ink) !important;
+  box-shadow: 0 28px 80px rgba(0,0,0,.46) !important;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+html:root body.night :is(.v3-askbox, .cx-modal, .rb-panel, .rb-window) :is(h1,h2,h3,p,span,b,label) {
+  color: var(--drape-ink) !important;
+}
+html:root body.night .view-close,
+html:root body.night .close-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50% !important;
+  background: rgba(223,231,255,.08) !important;
+  color: #FFFFFF !important;
+}
+html:root body.night ::selection {
+  background: rgba(174,187,234,.35);
+  color: #FFFFFF;
+}
+
+/* Responsive rules — don't squeeze controls; keep the same hierarchy on phones. */
+@media (max-width: 900px) {
+  html:root body.night .topbar {
+    min-height: 64px !important;
+    padding-inline: 12px !important;
+  }
+  html:root body.night .v3-nav {
+    border-radius: 18px !important;
+    max-width: 100%;
+  }
+  html:root body.night #homeView .hx-in {
+    width: calc(100% - 36px) !important;
+    min-height: 0 !important;
+    padding-block: 34px 42px !important;
+    grid-template-columns: 1fr !important;
+    gap: 30px !important;
+  }
+  html:root body.night #homeView .hx-l { max-height: none !important; }
+  html:root body.night #homeView .hx-r { min-height: 300px; }
+  html:root body.night .view-layer.open {
+    background: rgba(7,14,37,.94) !important;
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  html:root body.night .cx-shell {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  html:root body.night .cx-nav.v3p-tabs {
+    position: relative !important;
+    top: auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    max-height: none !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 8px !important;
+    border-radius: 16px !important;
+  }
+  html:root body.night .cx-grp {
+    flex: 0 0 auto;
+    min-width: max-content;
+  }
+  html:root body.night .cx-grp > b { display: none; }
+}
+@media (max-width: 560px) {
+  html:root body.night #homeView .hx-h1 {
+    font-size: clamp(42px, 11vw, 60px) !important;
+    line-height: 1.02 !important;
+  }
+  html:root body.night #homeView .hx-in {
+    width: calc(100% - 32px) !important;
+    padding-block: 28px 34px !important;
+  }
+  html:root body.night #homeView .hx-btns {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: 1fr;
+  }
+  html:root body.night #homeView .hx-btn {
+    width: 100% !important;
+    min-height: 52px !important;
+    justify-content: space-between !important;
+  }
+  html:root body.night #homeView .hx-r { min-height: 250px; }
+  html:root body.night .view-layer.open {
+    padding: 12px !important;
+  }
+  html:root body.night :is(.pg-shell, .v3p-wide, .v3p-narrow, .cx-wide) {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  html:root body.night :is(.v3p-form, .v3p-card, .v3c-params, .v3c-hero, .v3c-morecard, .cx-form) {
+    border-radius: 18px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root body.night *,
+  html:root body.night *::before,
+  html:root body.night *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
