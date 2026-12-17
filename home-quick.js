@@ -1,5 +1,5 @@
 /* IOMASTAVKA — главная: справа живой маршрут (машинка едет из Китая в Россию), ниже — расчёт строкой, как поиск билетов,
-   и сразу карточки «Авто / ЖД / Авиа…» с ориентиром цены и срока. «Получить КП» открывает полный расчёт с этими данными. */
+   и сразу карточки «Авто / ЖД / Авиа…» с ориентиром цены и срока. «Подробнее» открывает полный расчёт с этими данными. */
 (function () {
   'use strict';
   var MODE = { auto: 'Авто', rail: 'ЖД', sea: 'Море', air: 'Авиа', multimodal: 'Море + ЖД' };
@@ -23,13 +23,13 @@
   }
   function bar() {
     return '<form class="hs" autocomplete="off" aria-label="Расчёт доставки">'
-      + '<label class="hs-f"><span>Откуда</span><input name="f" list="hqFrom" placeholder="Иу, Китай" data-ph="Иу, Китай|Нинбо, Китай|Шанхай, Китай|Шэньчжэнь, Китай|Гуанчжоу, Китай|Циндао, Китай|Сеул, Корея"></label>'
-      + '<label class="hs-f"><span>Куда</span><input name="t" list="hqTo" placeholder="Москва" data-ph="Москва|Санкт-Петербург|Новосибирск|Екатеринбург|Казань|Краснодар|Владивосток"></label>'
-      + '<label class="hs-f"><span>Вес, кг</span><input name="w" inputmode="decimal" placeholder="например, 500" data-ph="например, 500|например, 1 200|например, 8 000|например, 350"></label>'
-      + '<label class="hs-f"><span>Объём, м³</span><input name="v" inputmode="decimal" placeholder="например, 2" data-ph="например, 2|например, 5,5|например, 12|например, 0,8"></label>'
+      + '<label class="hs-f"><span>Откуда</span><input name="f" list="hqFrom" placeholder="Иу, Китай"></label>'
+      + '<label class="hs-f"><span>Куда</span><input name="t" list="hqTo" placeholder="Москва"></label>'
+      + '<label class="hs-f"><span>Вес, кг</span><input name="w" inputmode="decimal" placeholder="например, 500"></label>'
+      + '<label class="hs-f"><span>Объём, м³</span><input name="v" inputmode="decimal" placeholder="например, 2"></label>'
       + '<button type="submit" class="hs-go">Рассчитать</button>'
       + '<datalist id="hqFrom"></datalist><datalist id="hqTo"></datalist></form>'
-      + '<p class="hs-note">Ориентир за секунды по всем видам транспорта. Точную ставку подтвердит менеджер.</p>'
+      + '<p class="hs-note">Укажите вес или объём. Ставка предварительная, точную стоимость подтвердит логист.</p>'
       + '<div class="hs-res" aria-live="polite"></div>';
   }
   function cards(r, q) {
@@ -42,7 +42,7 @@
       return '<article class="hs-card' + (best ? ' best' : '') + '" style="animation-delay:' + (i * 70) + 'ms"><div class="hs-ch"><b>' + esc(KIND[o.kind] || MODE[o.mode] || o.kind) + '</b><span>' + esc(tag) + '</span></div>'
         + '<div class="hs-sum">' + fmt(o.price) + ' <small>' + esc(o.currency === 'USD' ? '$' : o.currency) + '</small></div>'
         + '<div class="hs-days"><span>Срок · ' + esc(d.join('–')) + ' дней</span><i><b style="width:' + w + '%"></b></i></div>'
-        + '<button type="button" class="hs-kp" data-kind="' + esc(o.kind) + '">Получить КП</button></article>';
+        + '<button type="button" class="hs-kp" data-kind="' + esc(o.kind) + '">Подробнее</button></article>';
     }).join('') + '</div>';
   }
   function openFull(q) {
@@ -56,7 +56,8 @@
   }
   function init() {
     var hx = document.querySelector('.hx'), inner = hx && hx.querySelector('.hx-in'); if (!inner || inner.querySelector('.hs')) return; // карта на главной убрана — справа панель «инвойс + отслеживание»
-    var row = document.createElement('div'); row.className = 'hs-row'; row.innerHTML = bar(); inner.appendChild(row);
+    var row = document.createElement('div'); row.className = 'hs-row'; row.innerHTML = bar(); const host = document.getElementById(new URLSearchParams(location.search).get('layout') === 'quote' ? 'frInline' : 'frContent');
+    (host || inner).appendChild(row);
     hx.classList.add('hx2');
     var f = row.querySelector('.hs'), res = row.querySelector('.hs-res'), last = null;
     var label = function () { var a = hx.querySelector('[data-hr=from]'), b = hx.querySelector('[data-hr=to]'); if (a) a.textContent = f.f.value.trim() || 'Китай'; if (b) b.textContent = f.t.value.trim() || 'Россия'; };
@@ -65,19 +66,19 @@
       e.preventDefault();
       var q = { from: f.f.value.trim(), to: f.t.value.trim(), weight: Number(String(f.w.value).replace(',', '.')) || 0, volume: Number(String(f.v.value).replace(',', '.')) || 0, source: 'home' };
       if (!q.from || !q.to) { res.innerHTML = '<p class="hs-empty">Укажите, откуда и куда везём.</p>'; return; }
-      if (!q.weight && !q.volume) { f.w.focus(); res.innerHTML = '<p class="hs-empty">Укажите вес или объём — посчитаем.</p>'; return; }
+      if (![q.weight,q.volume].every(n=>Number.isFinite(n)&&n>=0) || (!q.weight && !q.volume)) { f.w.focus(); res.innerHTML = '<p class="hs-empty">Укажите вес или объём — посчитаем.</p>'; return; }
       var go = f.querySelector('.hs-go'); go.disabled = true; go.textContent = 'Считаем…'; last = q;
       fetch('/api/estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(q) })
         .then(function (r) { return r.json(); })
         .then(function (r) {
           if (!r || !r.ok) { res.innerHTML = '<p class="hs-empty">' + esc((r && r.error) || 'Не получилось посчитать — попробуйте ещё раз.') + '</p>'; return; }
-          res.innerHTML = cards(r, q);
+          res.innerHTML = cards(r, q);res.scrollIntoView({block:'nearest'});
           var ch = hx.querySelector('[data-hr=chips]'); if (ch) ch.innerHTML = (r.options || []).slice(0, 4).map(function (o) { return '<span>' + esc(MODE[o.mode] || o.mode) + ' · ' + esc((o.days || []).join('–')) + ' дн.</span>'; }).join('');
         })
         .catch(function () { res.innerHTML = '<p class="hs-empty">Связь прервалась — нажмите «Рассчитать» ещё раз.</p>'; })
         .then(function () { go.disabled = false; go.textContent = 'Рассчитать'; });
     });
-    res.addEventListener('click', function (e) { var b = e.target.closest('.hs-kp'); if (b && last) openFull(last); });
+    res.addEventListener('click', function (e) { var b = e.target.closest('.hs-kp'); if (b && last) {document.getElementById('frDialog')?.close();openFull(last);} });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

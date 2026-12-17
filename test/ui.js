@@ -20,40 +20,20 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
   const shot = (p, n) => p.screenshot({ path: path.join(OUT, n + '.png') });
   try {
     const { p } = await ctx();
-    await step('Гость: главная использует тёплую минималистичную палитру', async () => {
-      // Проверяем эталонную светлую палитру независимо от сохранённого предпочтения темы в окружении.
-      await p.evaluate(() => window.IOMA_THEME && window.IOMA_THEME.set('light'));
-      await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      const v = await p.evaluate(async () => {
-        const response = await fetch('/design-system-2026.css?v=11', { cache: 'no-store' });
-        const css = await response.text();
-        const theme = getComputedStyle(document.body);
-        const hero = document.querySelector('#hx');
-        return {
-          status: response.status,
-          referenceMarker: css.includes('calm light workspace'),
-          backgroundToken: theme.getPropertyValue('--ioma-bg').trim().toLowerCase(),
-          accentToken: theme.getPropertyValue('--ioma-accent').trim().toLowerCase(),
-          primaryToken: theme.getPropertyValue('--ioma-primary').trim().toLowerCase(),
-          bodyClass: document.body.className,
-          themeMode: window.IOMA_THEME ? window.IOMA_THEME.current() : 'unavailable',
-          heroBackground: getComputedStyle(hero).backgroundImage,
-          heroBackgroundToken: getComputedStyle(hero).getPropertyValue('--hx-bgimg').trim(),
-          panelBackground: getComputedStyle(document.querySelector('#hx .hx-panel')).backgroundColor,
-          loginButton: getComputedStyle(document.querySelector('.v3-loginbtn')).backgroundColor,
-          trackingButton: getComputedStyle(document.querySelector('#hx .hx-track .hx-btn')).backgroundColor,
-          calculatorButton: getComputedStyle(document.querySelector('#calculate')).backgroundColor
-        };
-      });
-      if (v.status !== 200 || !v.referenceMarker) throw new Error('design-system-2026.css не загружен: ' + JSON.stringify(v));
-      if (v.backgroundToken !== '#f8f7f3') throw new Error('Неверный тёплый фон: ' + JSON.stringify(v));
-      if (v.accentToken !== '#d97743') throw new Error('Неверный терракотовый акцент: ' + JSON.stringify(v));
-      if (v.primaryToken !== '#d97743') throw new Error('Неверный цвет главного действия: ' + JSON.stringify(v));
-      if (!v.heroBackground.includes('251, 250, 247')) throw new Error('Тёплый фон hero не применён: ' + JSON.stringify(v));
-      if (v.panelBackground !== 'rgb(255, 255, 255)') throw new Error('Карточка справа не белая: ' + JSON.stringify(v));
-      if (v.loginButton !== 'rgb(217, 119, 67)') throw new Error('Кнопка входа не использует фирменный акцент: ' + JSON.stringify(v));
-      if (v.trackingButton !== 'rgb(255, 255, 255)') throw new Error('Вторичная кнопка трекинга не контурная: ' + JSON.stringify(v));
-      if (v.calculatorButton !== 'rgb(217, 119, 67)') throw new Error('Кнопка калькулятора не использует фирменный акцент: ' + JSON.stringify(v));
+    await step('Гость: в обоих режимах видны загрузка и один основной призыв', async () => {
+      for (const mode of ['light','dark']) {
+        await p.evaluate(m=>window.IOMA_THEME.set(m),mode);
+        await p.waitForTimeout(300);
+        await p.waitForSelector('#quickStart:visible');
+        const status=await p.evaluate(()=>({
+          count: [...document.querySelectorAll('.fr-main')].filter(el=>el.offsetWidth).length,
+          upload:document.querySelector('.fr-file').getBoundingClientRect().height,
+          background:getComputedStyle(document.body).backgroundImage,
+          brand:getComputedStyle(document.querySelector('.brand span')).color,
+          button:getComputedStyle(document.querySelector('#quickStart')).color
+        }));
+        if(status.count!==1||status.upload<44||!status.background.includes('14, 28, 62')||status.brand!=='rgb(247, 250, 255)'||status.button!=='rgb(16, 34, 74)')throw Error(JSON.stringify(status));
+      }
     });
     await step('Тема и язык работают при блокировке localStorage/sessionStorage', async () => {
       const blocked = await browser.newContext({ viewport: { width: 1350, height: 860 }, bypassCSP: true });
@@ -156,11 +136,11 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if (!controlStyles.input || controlStyles.input.height < 24 || controlStyles.input.fontSize !== '16px') {
         throw new Error('Текст в поле калькулятора имеет неверный размер: ' + JSON.stringify(controlStyles));
       }
-      if (!controlStyles.primary || controlStyles.primary.background !== 'rgb(217, 119, 67)' || controlStyles.primary.height < 44) {
+      if (!controlStyles.primary || controlStyles.primary.background !== 'rgb(54, 92, 156)' || controlStyles.primary.height < 44) {
         throw new Error('Главная кнопка не использует единый стиль: ' + JSON.stringify(controlStyles));
       }
-      if (!controlStyles.selectedTransport || controlStyles.selectedTransport.background !== 'rgb(248, 238, 231)') {
-        throw new Error('Выбор транспорта не использует тёплое состояние: ' + JSON.stringify(controlStyles));
+      if (!controlStyles.selectedTransport || controlStyles.selectedTransport.background !== 'rgb(54, 92, 156)') {
+        throw new Error('Выбор транспорта не использует активное состояние: ' + JSON.stringify(controlStyles));
       }
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
@@ -193,13 +173,13 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Гость: ввод калькулятора не теряется после перезагрузки', async () => {
       await p.reload(); await p.waitForFunction(() => document.getElementById('fromCity').value === 'Shanghai', null, { timeout: 5000 });
     });
-    await step('Гость: главная — один экран без прокрутки; направления сменяются; быстрое отслеживание открывает страницу', async () => {
+    await step('Гость: главная — выбор направления и вход для отслеживания открывает страницу', async () => {
       await p.evaluate(() => window.__iomaCloseViews()); await p.waitForSelector('.hx-panel [data-hx-drop]');
-      const over = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight); if (over > 2) throw new Error('главная прокручивается на ' + over + ' px');
-      await p.click('.hx-pick [data-hx="buy"]'); await p.waitForFunction(() => /Купим, оплатим/.test(document.querySelector('.hx-h1').textContent));
-      await p.click('.hx-pick [data-hx="cn"]'); await p.waitForFunction(() => /Из Китая/.test(document.querySelector('.hx-h1').textContent));
+      const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 2) throw new Error('главная прокручивается на ' + over + ' px');
+      await p.click('.hx-pick [data-hx="buy"]'); await p.waitForFunction(() => /Выкуп и доставка/.test(document.querySelector('.hx-h1').textContent));
+      await p.click('.hx-pick [data-hx="cn"]'); await p.waitForFunction(() => /из\sКитая/.test(document.querySelector('.hx-h1').textContent));
       await shot(p, '03b_home');
-      await p.fill('[data-hx-track] input', 'MSKU1234565'); await p.click('[data-hx-track] button'); await p.waitForSelector('#trackView.open');
+      await p.click('#frLogin'); await p.waitForSelector('#loginView.open');
       await p.evaluate(() => window.__iomaCloseViews());
     });
     await step('Гость: «Услуги» и «Кейсы» — отдельные страницы, кейс открывается по клику', async () => {
@@ -215,9 +195,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if (await p.isVisible('.sg-menu [data-open-view="propisView"]')) throw new Error('гость видит служебный инструмент в меню');
     });
     await step('Гость: язык одной кнопкой — весь первый экран на английском', async () => {
-      await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="en"]'); await p.waitForFunction(() => /From China to Russia/.test(document.querySelector('.hx-h1').textContent));
+      await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="en"]'); await p.waitForFunction(() => /Freight from China to Russia/.test(document.querySelector('.hx-h1').textContent));
       await p.waitForFunction(() => { const e = document.querySelector('.hx-panel'); return e && /Quote from invoice/.test(e.textContent) && /Track cargo/.test(e.textContent); });
-      await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="ru"]'); await p.waitForFunction(() => /Из Китая/.test(document.querySelector('.hx-h1').textContent));
+      await p.click('.lx-btn'); await p.click('.lx-menu [data-lang="ru"]'); await p.waitForFunction(() => /из\sКитая/.test(document.querySelector('.hx-h1').textContent));
     });
     await step('Разделы — страницы: протяжка мышью и щелчок мимо не закрывают, «Назад» возвращает', async () => {
       await p.evaluate(() => window.__v3open('leadView'));
@@ -326,7 +306,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     await step('Админ: робот-помощник — правка текста сайта видна гостю и отменяется', async () => {
       await A.p.waitForSelector('.rb-btn:not([hidden])'); await A.p.click('.rb-btn'); await A.p.waitForSelector('.rb-panel:not([hidden])');
-      await A.p.fill('.rb-in textarea', 'Замени «Под ключ.» на «Под ключ, с документами.»'); await A.p.click('.rb-send');
+      await A.p.fill('.rb-in textarea', 'Замени «Доставка грузов» на «Перевозка грузов с документами»'); await A.p.click('.rb-send');
       await A.p.waitForSelector('.rb-card[data-kind=text] [data-go]', { timeout: 8000 }); await A.p.click('.rb-card[data-kind=text] [data-go]'); await A.p.waitForSelector('.rb-card[data-kind=text].done', { timeout: 8000 }); await shot(A.p, '08b_admin_robot');
 
       await A.p.click('.rb-memory-open'); await A.p.waitForSelector('.rb-memory .rb-mem-ai');
@@ -349,7 +329,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await memCard.locator('[data-memory-action=archive]').click(); await A.p.waitForSelector('[data-memory-card]:has-text("' + memTitle + '") .rb-mem-status.archived');
       await A.p.click('[data-memory-refresh]');
 
-      await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /Под ключ, с документами/.test(document.querySelector('.hx-h1').innerText), null, { timeout: 8000 });
+      await p.goto(B + '/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => /Перевозка грузов с документами/.test(document.querySelector('.hx-h1').innerText), null, { timeout: 8000 });
       // робот теперь есть и у гостей (ИИ-логист: расчёт по инвойсу) — правки сайта ему недоступны (проверяется в e2e)
       const t = await A.p.evaluate(() => fetch('/api/robot').then(r => r.json())); for (const x of t.texts) await A.p.evaluate(id => fetch('/api/robot/texts/' + id, { method: 'DELETE' }), x.id);
       await A.p.click('.rb-x');

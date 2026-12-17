@@ -88,7 +88,7 @@
   var SKIP = 'img,svg,svg *,video,canvas,iframe,.hx-pick3 button,.hx-steps,.hx-steps li,.rb-btn,.hx-steps b,.cx-badge,[class*="avatar"],.hx-av,.status-dot,.trk-dot';
   function darken() {
     if (!isDark()) { if (marked.length) undo(); return; }
-    var roots = [document.querySelector('.view-layer.open'), document.querySelector('#homeView'), document.querySelector('.rb-panel:not([hidden])'), document.querySelector('.cx-ov'), document.querySelector('.topbar')].filter(Boolean);
+    var roots = [document.querySelector('.view-layer.open'), document.querySelector('.rb-panel:not([hidden])'), document.querySelector('.cx-ov')].filter(Boolean);
     roots.forEach(function (root) {
       var list = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
       for (var i = 0; i < list.length; i++) {
@@ -110,7 +110,7 @@
   // иконки: тёмная обводка в тёмной теме → светлая
   function icons() {
     if (!isDark()) return;
-    Array.prototype.forEach.call(document.querySelectorAll('.view-layer.open svg, #homeView svg, .topbar svg'), function (sv) {
+    Array.prototype.forEach.call(document.querySelectorAll('.view-layer.open svg'), function (sv) {
       if (sv.closest('.hx-steps,.rb-btn') || sv.hasAttribute('data-dk')) return;
       var c = rgb(getComputedStyle(sv).stroke); if (c && c.a > 0.5 && lum(c) < 0.3) { sv.style.setProperty('stroke', 'currentColor', 'important'); sv.style.setProperty('color', 'var(--m-ink, #F1F1F2)', 'important'); sv.setAttribute('data-dk', ''); marked.push(sv); }
     });

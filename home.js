@@ -26,7 +26,7 @@
     'Поставщик уже есть? Заберём груз у него и привезём в Москву: авиа, авто, ЖД или морем через Владивосток.': ['Already have a supplier? We pick up the cargo and bring it to Moscow by air, truck, rail or by sea via Vladivostok.', '已有供应商？我们从供应商处提货，经空运、公路、铁路或经符拉迪沃斯托克海运送到莫斯科。'],
     'Поставщик': ['Supplier', '供应商'], 'Оплата': ['Payment', '付款'], 'Доставка': ['Delivery', '运输'], 'Таможня': ['Customs', '清关'], 'Ваш склад': ['Your warehouse', '您的仓库'],
     'Забор у поставщика': ['Pickup', '提货'], 'Экспорт': ['Export', '出口报关'], 'Перевозка': ['Transport', '运输'],
-    'Рассчитать доставку': ['Get a delivery rate', '计算运费'], 'Оставить заявку': ['Send a request', '提交需求'], 'Открыть «Работу»': ['Open “Work”', '打开“工作”'],
+    'Рассчитать доставку': ['Get a delivery rate', '计算运费','Ücreti hesapla','Fracht berechnen','Calculer le tarif'], 'Оставить заявку': ['Send a request', '提交需求'], 'Открыть «Работу»': ['Open “Work”', '打开“工作”'],
     'Роман': ['Roman', '罗曼'], 'логист iomastavka': ['logistics manager, iomastavka', 'iomastavka 物流经理'], 'Позвонить': ['Call', '致电'], 'Скопировать номер': ['Copy number', '复制号码'], 'Номер скопирован': ['Number copied', '号码已复制'],
     'Связаться с Романом': ['Contact Roman', '联系罗曼'], 'Китай → Россия · выкуп, доставка, растаможка': ['China → Russia · sourcing, delivery, customs clearance', '中国 → 俄罗斯 · 采购、运输、清关'],
     'Расчёт ставок': ['Rates', '运费计算'], 'Услуги': ['Services', '服务'], 'Кейсы': ['Cases', '案例'], 'ТН ВЭД': ['HS codes', '海关编码'], 'Гид по доставке': ['Shipping guide', '运输指南'],
@@ -58,48 +58,121 @@
     'Расчётный вес 780 кг при фактическом 580 кг — груз объёмный, ставка считалась по объёмному весу.': ['Chargeable weight 780 kg with an actual weight of 580 kg — bulky cargo, so the rate was based on volumetric weight.', '计费重 780 公斤，实重 580 公斤——货物体积大，按体积重计费。'],
     'Р': ['R', 'R'], 'Стоимость груза': ['Cargo value', '货值'], 'Нажмите на груз — покажем, как ехал: вес, объём, стоимость груза и транспорт.': ['Tap a shipment to see how it travelled: weight, volume, cargo value and transport.', '点击货物，查看运输详情：重量、体积、货值和运输方式。'] };
   Object.keys(GOODS).forEach(function (k) { DICT[k] = GOODS[k]; });
+  Object.assign(DICT,{
+    'Доставка грузов из Китая в Россию':['Freight from China to Russia','中国至俄罗斯货运','Çin’den Rusya’ya taşımacılık','Von China nach Russland','De la Chine à la Russie'],
+    'Доставка грузов из Европы в Россию':['Freight from Europe to Russia','欧洲至俄罗斯货运','Avrupa’dan Rusya’ya taşımacılık','Von Europa nach Russland','De l’Europe à la Russie'],
+    'Выкуп и доставка товара из Китая':['Purchasing and shipping from China','中国采购及运输','Çin’den satın alma ve teslimat','Einkauf und Lieferung aus China','Achat et livraison depuis la Chine'],
+    'Европа':['Europe','欧洲','Avrupa','Europa','Europe'],
+    'Выкуп товара':['Purchasing','商品采购','Satın alma','Einkauf','Achat'],
+    'Отправить на расчёт':['Send for a quote','发送报价请求','Teklif iste','Angebot anfordern','Demander un devis'],
+    'Убрать файл':['Remove file','移除文件','Dosyayı kaldır','Datei entfernen','Retirer le fichier'],
+    'Выберите один непустой документ или фотографию.':['Select a single non-empty document or photo.','请选择一个非空文件或照片。'],
+    'Укажите вес или объём. Ставка предварительная, точную стоимость подтвердит логист.':['Enter weight or volume. A logistics specialist will confirm the final price.','请输入重量或体积。最终报价由物流专员确认。'],
+    'Разделы':['Menu','菜单','Menü','Menü','Menu'],
+    'Рассчитать доставку':['Calculate shipping','计算运费','Ücreti hesapla','Fracht berechnen','Calculer le tarif'],
+    'Перейти к отслеживанию':['Track shipment','追踪货物'],
+    'Обсудить поставку':['Discuss a shipment','咨询货运','Sevkiyatı görüşün','Transport besprechen','Discuter du transport'],
+    'Как проходит доставка из Китая':['How shipping from China works','中国运输流程','Çin’den teslimat süreci','Ablauf der Lieferung aus China','Étapes du transport depuis la Chine'],
+    'Расчёт доставки из Китая':['Shipping estimate from China','中国运费估算'],
+    'Статус перевозки появится в личном кабинете, когда грузу присвоят номер.':['Track your shipment in your account once it has been assigned a tracking number.','货物编号分配后，您可在账户中查看运输状态。','Takip numarası atandığında gönderiyi hesabınızda görebilirsiniz.','Sobald die Sendung eine Nummer hat, finden Sie den Status in Ihrem Konto.','Dès qu’un numéro est attribué, suivez votre envoi dans votre compte.'],
+    'Заберём груз у поставщика, оформим на таможне и привезём на ваш склад. Укажите маршрут и вес груза, чтобы сравнить сроки и стоимость доставки.':['We handle pickup, customs clearance and delivery to your warehouse. Enter the route and weight to compare prices and transit times.','我们负责提货、清关并送至您的仓库。输入路线及重量以比较运费和时效。','Ürünleri tedarikçiden alıp gümrükten geçiriyor ve deponuza teslim ediyoruz. Fiyatları ve süreleri karşılaştırmak için güzergâhı ve ağırlığı girin.','Wir holen die Ware beim Lieferanten ab, übernehmen die Zollabfertigung und liefern bis zu Ihrem Lager. Geben Sie Route und Gewicht ein, um Preise und Laufzeiten zu vergleichen.','Nous assurons l’enlèvement, le dédouanement et la livraison à votre entrepôt. Indiquez le trajet et le poids pour comparer les tarifs et les délais.'],
+    'Проверим ограничения на ввоз до отгрузки. Подберём маршрут через страны ЕАЭС или Турцию и подготовим документы для таможни.':['We check import restrictions before dispatch, plan a route via the EAEU or Turkey and prepare customs documents.','发货前核实进口限制，安排经欧亚经济联盟国家或土耳其的路线并准备报关文件。'],
+    'Оплатим товар поставщику по нашему контракту и доставим его в Россию. Вы получите товар от российской компании с УПД и НДС.':['We pay your supplier under our contract and deliver to Russia. A Russian company supplies the goods with VAT and transfer documents.','我们按合同向供应商付款并将货物运至俄罗斯，由俄罗斯公司提供交接及增值税文件。'],
+    'Войти в кабинет':['Sign in','登录'],
+    'Выбрать файл':['Choose file','选择文件','Dosya seç','Datei auswählen','Choisir un fichier'],
+    'Расчёт по инвойсу':['Quote from invoice','按发票报价','Faturaya göre teklif','Angebot per Rechnung','Devis sur facture'],
+    'Прикрепите инвойс или упаковочный лист. Подойдут PDF, таблица Excel или фотография.':['Upload an invoice or packing list as a PDF, spreadsheet or photo.','请上传 PDF、Excel 或照片格式的发票或装箱单。','Faturayı veya çeki listesini PDF, Excel veya fotoğraf olarak yükleyin.','Laden Sie die Rechnung oder Packliste als PDF, Excel-Datei oder Foto hoch.','Joignez une facture ou une liste de colisage au format PDF, Excel ou photo.']
+  });
   if (window.IOMA_T_ADD) window.IOMA_T_ADD(DICT);
 
-  /* ---------------- главная: «Под ключ» / «Только доставка» ---------------- */
-  var hx = $('#hx'), autoT = 0, autoOn = true, CYCLE = 6500;
-  function pauseAuto(){if(!autoOn)return;autoOn=false;clearInterval(autoT);if(hx)hx.classList.add('hx-manual')}
-  function pick(mode, user) {
-    if (!hx) return; if (user) pauseAuto();
-    $$('[data-hx]', hx).forEach(function (b) { var on = b.dataset.hx === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    $$('[data-hxc]', hx).forEach(function (c) { c.classList.toggle('on', c.dataset.hxc === mode); });
-    var cc = $('[data-hxc="' + mode + '"]', hx), h = $('[data-hx-h]', hx), bd = $('[data-hx-badge]', hx);
-    // смена заголовка — плавно: гаснет, меняется, проявляется; высота заранее рассчитана под самый длинный вариант — ничего не прыгает
-    if (cc && h && cc.dataset.h) { var nt = T(cc.dataset.h); if (h.textContent !== nt) { h.classList.add('hx-fade'); clearTimeout(h._t); h._t = setTimeout(function () { h.textContent = nt; h.classList.remove('hx-fade'); }, 220); } }
-    if (cc && bd && cc.dataset.b) bd.textContent = T(cc.dataset.b);
-    moveInd(); hx.dataset.mode = mode;
-    var bar = $('.hx-bar', hx); if (bar && autoOn) { bar.classList.remove('run'); void bar.offsetWidth; bar.classList.add('run'); }
-  }
-  function sizeH() {
-    var h = hx && $('[data-hx-h]', hx); if (!h) return;
-    var m = h.cloneNode(false); m.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;min-height:0;width:' + h.clientWidth + 'px'; h.parentNode.appendChild(m);
-    var mx = 0; $$('[data-hxc]', hx).forEach(function (c) { if (c.dataset.h) { m.textContent = T(c.dataset.h); mx = Math.max(mx, m.offsetHeight); } });
-    m.remove(); if (mx) h.style.minHeight = mx + 'px';
-    var call = $('.hx-call', hx), pnl = $('.hx-panel', hx); if (call && pnl && call.parentNode !== pnl) pnl.appendChild(call); // телефон — в правую панель, чтобы всё помещалось на один экран
-  }
-  if (hx) { var rsT; window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(sizeH, 150); }); setTimeout(sizeH, 0); if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeH); }
-  function moveInd() { var b = $('[data-hx].on', hx), i = $('.hx-ind', hx); if (b && i) { i.style.width = b.offsetWidth + 'px'; i.style.transform = 'translateX(' + b.offsetLeft + 'px)'; } }
+  let pick;const hx = $('#hx');
   if (hx) {
-    hx.addEventListener('click', function (e) { var b = e.target.closest('[data-hx]'); if (b) pick(b.dataset.hx, true); });
-    hx.addEventListener('pointerenter', pauseAuto);
-    hx.addEventListener('focusin', pauseAuto);
-    var MODES = $$('[data-hx]', hx).map(function (b) { return b.dataset.hx; });
-    pick(MODES[0] || 'cn');
-    if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) autoT = setInterval(function () { if (!autoOn || document.hidden || document.body.classList.contains('view-open')) return; pick(MODES[(MODES.indexOf(hx.dataset.mode) + 1) % MODES.length]); }, CYCLE);
-    else { autoOn = false; hx.classList.add('hx-manual'); }
-    window.addEventListener('resize', moveInd);
-    new MutationObserver(function () { setTimeout(moveInd, 60); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-    requestAnimationFrame(function () { hx.classList.add('in'); });
+    const layout = new URLSearchParams(location.search).get('layout');
+    hx.dataset.layout = ['quote','center'].includes(layout) ? layout : 'classic';
+    const tabs = Array.from(hx.querySelectorAll('[data-hx]'));
+    const dialog = $('#frDialog');
+    pick = function(mode) {
+      hx.dataset.mode = mode;
+      tabs.forEach(tab => {
+        const chosen = tab.dataset.hx === mode;
+        tab.classList.toggle('on', chosen);
+        tab.setAttribute('aria-selected', String(chosen));
+        tab.tabIndex = chosen ? 0 : -1;
+        const panel = document.getElementById(tab.getAttribute('aria-controls'));
+        panel.hidden = !chosen;
+        if (chosen) $('[data-hx-h]', hx).textContent = T(panel.dataset.h);
+      });
+      $('#quickStart').hidden = mode !== 'cn' || layout === 'quote';
+      $('#requestStart').hidden = mode === 'cn';
+      $('#frInline').hidden = mode !== 'cn';
+      $('#frSteps').hidden = mode === 'eu';
+    }
+    tabs.forEach((tab,i) => {
+      tab.addEventListener('click',()=>pick(tab.dataset.hx));
+      tab.addEventListener('keydown',e=>{
+        const target = {ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
+        if(target==null)return;
+        e.preventDefault();tabs[target].focus();tabs[target].click();
+      });
+    });
+    function role(){
+      const signed = document.body.classList.contains('role-admin');
+      const client = document.body.classList.contains('role-client');
+      $('#frLogin').hidden = client;
+      $('#frCabinet').hidden = !client;
+      $('#frGuest').hidden = signed;
+      $('[data-hx-track]').hidden = !signed;
+    }
+    new MutationObserver(role).observe(document.body,{attributes:true,attributeFilter:['class']});
+    role();pick('cn');hx.classList.add('in');
+    $('#quickStart').onclick=()=>{dialog.showModal();dialog.querySelector('input')?.focus()};
+    $('#frClose').onclick=()=>dialog.close();
+    dialog.addEventListener('click',e=>{
+      const r=dialog.getBoundingClientRect();
+      if(e.target===dialog && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
+    });
   }
-
-  /* ---------------- «Рассчитать по инвойсу за 1 минуту» и быстрый трекинг ---------------- */
+  const menu=$('#frMenu'),toggle=$('#frMenuButton');
+  if(menu&&toggle){
+    menu.querySelector('button').onclick=()=>menu.close();
+    toggle.onclick=()=>{
+      const list=menu.querySelector('nav');
+      list.replaceChildren();
+      const role=document.body.matches('.role-admin')?'admin':document.body.matches('.role-client')?'client':'guest';
+      for(const src of document.querySelectorAll('.topbar .v3-nav [data-open-view],.topbar .v3-nav [data-proxy]')){
+        if(src.dataset.roles&&!src.dataset.roles.split(' ').includes(role))continue;
+        if(src.dataset.openView==='loginView')continue;
+        const btn=document.createElement('button');
+        btn.type='button';btn.textContent=(src.querySelector('b')||src).textContent.trim();
+        btn.onclick=()=>{menu.close();src.click()};
+        list.append(btn);
+      }
+      menu.showModal();
+    };
+    window.addEventListener('resize',()=>{if(innerWidth>1200&&menu.open)menu.close()});
+  }
   var drop = $('[data-hx-drop]');
   if (drop) {
-    var give = function (files) { if (!files || !files.length) return; if (window.IOMA_ROBOT && window.IOMA_ROBOT.attach) window.IOMA_ROBOT.attach(files[0], 'Посчитайте доставку по инвойсу'); };
+    const review=$('#frReview'),error=$('#frError'),name=$('#frName');
+    let pendingFile;
+    function resetFile(){
+      pendingFile=null;drop.hidden=false;review.hidden=true;name.textContent='';error.textContent='';
+    }
+    function give(files){
+      if(!files?.length)return;
+      const file=files[0];
+      if(files.length!==1||!file.size||!$('input',drop).accept.split(',').some(ext=>file.name.toLowerCase().endsWith(ext))){
+        error.textContent=T('Выберите один непустой документ или фотографию.');return;
+      }
+      pendingFile=file;error.textContent='';name.textContent=file.name;
+      drop.hidden=true;review.hidden=false;$('#frSend').focus({preventScroll:true});
+    }
+    $('#frCancel').onclick=()=>{resetFile();$('input',drop).focus()};
+    $('#frSend').onclick=()=>{
+      if(!pendingFile)return;
+      if(!window.IOMA_ROBOT?.attach){error.textContent=T('Сервис пока недоступен. Попробуйте позже.');return}
+      window.IOMA_ROBOT.attach(pendingFile,T('Посчитайте доставку по инвойсу'));resetFile();
+    };
     $('input', drop).addEventListener('change', function () { give(this.files); this.value = ''; });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove('over'); }); });
@@ -110,25 +183,6 @@
     e.preventDefault(); var no = $('input', trk).value.trim(); if (!(window.__iomaOpenView && window.__iomaOpenView('trackView')) && window.__v3open) window.__v3open('trackView');
     if (no) setTimeout(function () { var i = document.querySelector('#trackView [data-k="no"]'); if (i) { i.value = no; i.dispatchEvent(new Event('input', { bubbles: true })); var f = i.closest('form'); var go = (f || document).querySelector('#trackView .tl-go'); if (go) go.click(); } }, 250);
   });
-
-  /* ---------------- звонок Роману ---------------- */
-  var call = $('[data-call]');
-  if (call) {
-    var acts = $('.hx-acts', call);
-    call.addEventListener('click', function (e) {
-      var o = e.target.closest('[data-call-open]');
-      if (o) { var show = acts.hidden; acts.hidden = !show; call.classList.toggle('open', show); $$('[data-call-open]', call).forEach(function (b) { b.setAttribute('aria-expanded', show); }); return; }
-      var c = e.target.closest('[data-copy]');
-      if (c) { var done = function () { c.classList.add('ok'); c.title = T('Номер скопирован'); setTimeout(function () { c.classList.remove('ok'); c.title = T('Скопировать номер'); }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(c.dataset.copy).then(done).catch(done); else done(); }
-    });
-    document.addEventListener('click', function (e) { if (!call.contains(e.target) && !acts.hidden) { acts.hidden = true; call.classList.remove('open'); } });
-    // наведение мышью: значки связи всплывают сами (Telegram, WhatsApp, звонок, почта)
-    var hoverT = 0, show = function (on) { acts.hidden = !on; call.classList.toggle('open', on); $$('[data-call-open]', call).forEach(function (b) { b.setAttribute('aria-expanded', on); }); };
-    // только настоящая мышь: на телефоне касание вызывает и «наведение», и щелчок — там значки открываются щелчком
-    // по наведению ничего не всплывает — только по нажатию (наведение работает лишь в меню шапки)
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !acts.hidden) show(false); });
-    var mail = $('[data-mail]', call); if (mail && mail.dataset.mail) { mail.href = 'mailto:' + mail.dataset.mail; mail.hidden = false; }
-  }
 
   /* ---------------- карта маршрутов ---------------- */
   function openCalc(fromRu, mode, toRu) {
