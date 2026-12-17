@@ -5,15 +5,15 @@
 <meta name="description" content="Расчёт ставок на перевозку из Китая в Россию (авто, ЖД, море, авиа), проверка кодов ТН ВЭД, база экспедиторов, AI-ассистент и свежие новости ВЭД.">
 <link rel="canonical" href="https://iomastavki.onrender.com/"><meta name="robots" content="index,follow">
 <meta property="og:type" content="website"><meta property="og:title" content="iomastavka — логистика ВЭД Китай → Россия"><meta property="og:description" content="Расчёт ставок, ТН ВЭД, экспедиторы и новости в одном месте."><meta property="og:locale" content="ru_RU">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2718%27 fill=%27%232E7D5B%27/%3E%3Ccircle cx=%2746%27 cy=%2718%27 r=%279%27 fill=%27%23E8A33D%27/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2718%27 fill=%27%23102755%27/%3E%3Ccircle cx=%2746%27 cy=%2718%27 r=%279%27 fill=%27%23d4e7ff%27/%3E%3C/svg%3E">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"#org","name":"iomastavka","url":"https://iomastavki.onrender.com/","telephone":"+7 953 550-56-54","areaServed":["RU","CN"],"description":"Доставка грузов из Китая и Азии в Россию под ключ: выкуп, оплата поставщику, перевозка, растаможка, сертификация."},{"@type":"Service","serviceType":"Доставка грузов из Китая в Россию","provider":{"@id":"#org"},"areaServed":"RU","availableChannel":{"@type":"ServiceChannel","servicePhone":"+7 953 550-56-54"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Виды доставки","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Авто из Китая"}},{"@type":"Offer","itemOffered":{"@type":"Service","name":"ЖД из Китая"}},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Море + ЖД"}},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Авиа из Китая"}},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Таможенное оформление и сертификация"}}]}}]}</script>
 <link rel="preload" href="/fonts/Onest.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/styles.css?v=20260916-v28-s3"><link rel="stylesheet" href="/theme-v3.css?v=20261106-v21-s3">
 <link rel="stylesheet" href="/v4.css?v=2-s3"><link rel="stylesheet" href="/crm.css?v=26"><link rel="stylesheet" href="/palettes.css?v=1-s3"><link rel="stylesheet" href="/night.css?v=8-s3"><link rel="stylesheet" href="/pages.css?v=3-s3"><link rel="stylesheet" href="/ui.css?v=3-s3"><link rel="stylesheet" href="/home.css?v=10-s3"><link rel="stylesheet" href="/tools.css?v=2-s3"><link rel="stylesheet" href="/calc.css?v=4-s3"><link rel="stylesheet" href="/robot.css?v=6">
 <link rel="stylesheet" href="/etrn.css?v=4">
 <link rel="stylesheet" href="/skin.css?v=15"><link rel="stylesheet" href="/minimal.css?v=19"><link rel="stylesheet" href="/site-edit.css?v=10-r2"><link rel="stylesheet" href="/fixes.css?v=107">
-<script src="/site-custom.js?v=marine2"></script>
-<link rel="stylesheet" href="/b2b-clean.css?v=8"><link rel="stylesheet" href="/design-system-2026.css?v=11"><link rel="stylesheet" href="/marine.css?v=2"><link rel="stylesheet" href="/freight.css?v=3">
+<script src="/site-custom.js?v=sea3"></script>
+<link rel="stylesheet" href="/b2b-clean.css?v=8"><link rel="stylesheet" href="/design-system-2026.css?v=11"><link rel="stylesheet" href="/marine.css?v=4"><link rel="stylesheet" href="/freight.css?v=5"><link rel="stylesheet" href="/route-planner.css?v=1">
 </head>
 <body class="night">
 <div id="weatherScene" class="weather-scene" aria-hidden="true"><div class="stars"></div><div class="sun"></div><div class="moon"></div><div class="cloud cloud-a"></div><div class="cloud cloud-b"></div><div class="rain"></div><div class="snow"></div><div class="wave wave-back"></div><div class="wave wave-mid"></div><div class="wave wave-front"></div></div>
@@ -50,9 +50,60 @@
 <section id="homeView" class="home-view">
 <div class="hx" id="hx" data-mode="cn">
  <div class="hx-in">
+  <h1 class="rt-visually-hidden">Расчёт доставки грузов из Китая в Россию</h1>
+  <div class="rt-tabs" role="tablist" aria-label="Доставка">
+   <button id="shippingTab" type="button" role="tab" aria-selected="true" aria-controls="rtQuote">Расчёт доставки</button>
+   <button id="invoiceTab" type="button" role="tab" aria-selected="false" aria-controls="frDocs" tabindex="-1">По инвойсу</button>
+   <button id="trackingTab" type="button" role="tab" aria-selected="false" aria-controls="frTracking" tabindex="-1">Отследить груз</button>
+  </div>
+  <div class="rt-stage">
+   <form id="rtQuote" role="tabpanel" aria-labelledby="shippingTab" autocomplete="off" novalidate>
+    <div class="rt-journey">
+     <button type="button" data-city="from" aria-haspopup="dialog"><span>Откуда</span><strong data-no-i18n>Шанхай</strong></button>
+     <div class="rt-path">
+      <svg viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><path d="M3 62Q150 -22 297 62"/><circle cx="4" cy="61" r="2"/><circle cx="296" cy="61" r="2"/></svg>
+      <button id="rtMode" type="button" aria-haspopup="dialog" title="Выбрать транспорт"><i aria-hidden="true"></i><span>Авиа</span></button>
+     </div>
+     <button type="button" data-city="to" aria-haspopup="dialog"><span>Куда</span><strong data-no-i18n>Москва</strong></button>
+    </div>
+    <div class="rt-bottom">
+     <div class="rt-inputs">
+      <label><span>Вес, кг</span><input name="weight" value="500" inputmode="decimal" maxlength="12" aria-describedby="rtNotice"></label>
+      <label><span>Объём, м³</span><input name="volume" value="2" inputmode="decimal" maxlength="12" aria-describedby="rtNotice"></label>
+      <button type="submit" id="quickStart" class="rt-action" aria-haspopup="dialog">Рассчитать</button>
+     </div>
+     <div id="rtNotice" role="status"></div>
+    </div>
+   </form>
+  <div class="hx-panel">
+   <section id="frDocs" role="tabpanel" aria-labelledby="invoiceTab" hidden>
+    <h2>Расчёт по инвойсу</h2>
+    <p>Прикрепите инвойс или упаковочный лист. Подойдут PDF, таблица Excel или фотография.</p>
+    <label class="fr-outline" data-hx-drop><input type="file" class="fr-file" aria-label="Выбрать инвойс или упаковочный лист" accept=".pdf,.xlsx,.xls,.xlsm,.docx,.csv,.txt,.png,.jpg,.jpeg,.webp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg><span>Выбрать файл</span></label>
+    <div id="frReview" hidden><span id="frName" data-no-i18n></span><button type="button" class="fr-outline" id="frSend">Отправить на расчёт</button><button type="button" id="frCancel">Убрать файл</button></div>
+    <div id="frError" role="status"></div>
+   </section>
+   <section id="frTracking" role="tabpanel" aria-labelledby="trackingTab" hidden>
+    <h2>Отследить груз</h2>
+    <div id="frGuest"><p>Статус перевозки появится в личном кабинете, когда грузу присвоят номер.</p><button class="fr-outline" type="button" data-open-view="loginView" id="frLogin">Войти в кабинет</button><button type="button" class="fr-outline" id="frCabinet" data-open-view="cabinetView" hidden>Открыть личный кабинет</button></div>
+    <form class="hx-track" data-hx-track hidden><label for="shipmentNumber">Номер контейнера или накладной</label><div><input id="shipmentNumber" required pattern=".*\S.*" placeholder="MSKU1234565" autocomplete="off" spellcheck="false"><button type="submit" class="fr-outline hx-btn">Отследить</button></div></form>
+   </section>
+  </div>
+  </div>
+  <footer class="rt-links">
+   <button type="button" id="rtContact">Связаться с логистом<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="margin-left:5px" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></button>
+   <button type="button" id="rtInfo">О доставке</button>
+   <button type="button" id="rtChat">Чат</button>
+   <a href="https://t.me/iomasd" target="_blank" rel="noopener">Telegram<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="margin-left:5px" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+  </footer>
+  <dialog id="frDialog" aria-labelledby="frHeading">
+   <button type="button" id="frClose" aria-label="Закрыть">×</button>
+   <h2 id="frHeading"></h2>
+   <div id="frContent"></div>
+   <div id="rtAbout" hidden>
   <div class="fr-hero">
    <div class="fr-title">
-    <h1 class="hx-h1" id="freightTitle" data-hx-h>Доставка грузов из Китая в Россию</h1>
+    <h2 class="hx-h1" id="freightTitle" data-hx-h>Доставка грузов из Китая в Россию</h2>
     <div class="hx-pick" role="tablist" aria-label="Направление">
      <button type="button" role="tab" class="on" aria-selected="true" data-hx="cn" id="cnTab" aria-controls="frChina">Китай</button>
      <button type="button" role="tab" aria-selected="false" data-hx="eu" id="euTab" aria-controls="frEurope">Европа</button>
@@ -66,25 +117,11 @@
      <div id="frPurchase" role="tabpanel" aria-labelledby="buyTab" data-hxc="buy" data-h="Выкуп и доставка товара из Китая" hidden><p>Оплатим товар поставщику по нашему контракту и доставим его в Россию. Вы получите товар от российской компании с УПД и НДС.</p></div>
     </div>
     <div class="fr-actions">
-     <button class="fr-main" id="quickStart" aria-haspopup="dialog" type="button">Рассчитать доставку</button>
+     <button class="fr-main" id="backToCalc" type="button">Рассчитать доставку</button>
      <button class="fr-main" id="requestStart" type="button" data-open-view="leadView" hidden>Оставить заявку</button>
     </div>
-    <div id="frInline"></div>
+
    </div>
-  </div>
-  <div class="hx-panel">
-   <section id="frDocs">
-    <h2>Расчёт по инвойсу</h2>
-    <p>Прикрепите инвойс или упаковочный лист. Подойдут PDF, таблица Excel или фотография.</p>
-    <label class="fr-outline" data-hx-drop><input type="file" class="fr-file" aria-label="Выбрать инвойс или упаковочный лист" accept=".pdf,.xlsx,.xls,.xlsm,.docx,.csv,.txt,.png,.jpg,.jpeg,.webp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg><span>Выбрать файл</span></label>
-    <div id="frReview" hidden><span id="frName" data-no-i18n></span><button type="button" class="fr-outline" id="frSend">Отправить на расчёт</button><button type="button" id="frCancel">Убрать файл</button></div>
-    <div id="frError" role="status"></div>
-   </section>
-   <section id="frTracking">
-    <h2>Отследить груз</h2>
-    <div id="frGuest"><p>Статус перевозки появится в личном кабинете, когда грузу присвоят номер.</p><button class="fr-outline" type="button" data-open-view="loginView" id="frLogin">Войти в кабинет</button><button type="button" class="fr-outline" id="frCabinet" data-open-view="cabinetView" hidden>Открыть личный кабинет</button></div>
-    <form class="hx-track" data-hx-track hidden><label for="shipmentNumber">Номер контейнера или накладной</label><div><input id="shipmentNumber" required pattern=".*\S.*" placeholder="MSKU1234565" autocomplete="off" spellcheck="false"><button type="submit" class="fr-outline hx-btn">Отследить</button></div></form>
-   </section>
   </div>
   <section id="frExamples" hidden aria-labelledby="frExampleTitle">
     <div><h2 id="frExampleTitle">Примеры перевозок</h2><button class="fr-outline" data-open-view="casesView" type="button">Все кейсы →</button></div>
@@ -92,8 +129,9 @@
   </section>
   <details id="frSteps"><summary>Как проходит доставка из Китая</summary><ol class="hx-steps" aria-label="Путь груза"><li tabindex="0" data-tip-t="Поставщик" data-tip="Начинаем с условий поставки (Incoterms), на которых работает поставщик: EXW — забираем со склада поставщика, FOB — он сам довозит до порта и грузит, FCA, CIF, DAP — другие варианты. Проверяем инвойс и упаковочный лист, вес и объём. Если нужно — выкупаем и оплачиваем товар по нашему контракту."><b>1</b><span>Поставщик<small>Китай</small></span></li><li tabindex="0" data-tip-t="Склад консолидации" data-tip="Груз принимают на складе в Китае: пересчёт мест, фото, при необходимости — переупаковка и маркировка. Здесь собираем товары нескольких поставщиков в одну отправку и отгружаем авто, ЖД, морем или самолётом."><b>2</b><span>Склад консолидации<small>Китай</small></span></li><li tabindex="0" data-tip-t="Граница и таможня" data-tip="Граница — через Забайкальск, Приморье, Монголию, Казахстан или порт Владивосток, в зависимости от маршрута. Таможенное оформление в России: код ТН ВЭД, пошлина, НДС и сборы, декларация или сертификат соответствия, «Честный знак». Декларант работает под вашей ЭЦП или под печатью брокера."><b>3</b><span>Граница и таможня<small>ЕАЭС / РФ</small></span></li><li tabindex="0" data-tip-t="Ваш склад" data-tip="После выпуска таможней везём груз до вашего склада в любом городе России. Передаём закрывающие документы — УПД, транспортные накладные, ЭТрН — и сдаём груз по количеству мест."><b>4</b><span>Ваш склад<small>Россия</small></span></li></ol></details>
   <details id="frLegal" hidden><summary>Реквизиты компании</summary><dl></dl></details>
-  <footer id="frContact"><h2>Обсудить поставку</h2><div><a href="tel:+79535505654">+7 953 550-56-54</a><a href="https://t.me/iomasd" target="_blank" rel="noopener">Telegram ↗</a><a href="https://wa.me/79535505654" target="_blank" rel="noopener">WhatsApp ↗</a><button type="button" class="fr-outline" data-open-view="leadView">Оставить заявку</button></div></footer>
-  <dialog id="frDialog" aria-labelledby="frHeading"><button type="button" id="frClose" aria-label="Закрыть">×</button><h2 id="frHeading">Расчёт доставки из Китая</h2><div id="frContent"></div></dialog>
+  <footer id="frContact"><h2>Обсудить поставку</h2><div><a href="tel:+79535505654">+7 953 550-56-54</a><a href="https://t.me/iomasd" target="_blank" rel="noopener">Telegram<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="margin-left:5px" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></a><a href="https://wa.me/79535505654" target="_blank" rel="noopener">WhatsApp<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="margin-left:5px" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></a><button type="button" class="fr-outline" data-open-view="leadView">Оставить заявку</button></div></footer>
+   </div>
+  </dialog>
  </div>
 </div>
 </section>
@@ -205,7 +243,7 @@
   <div class="v3p-two"><label class="v3p-f"><span>Как вас зовут *</span><input name="name" autocomplete="name" maxlength="80" required></label><label class="v3p-f"><span>Телефон или Telegram *</span><input name="contact" autocomplete="tel" maxlength="120" placeholder="+7… или @username" required></label></div>
   <div class="v3p-two"><label class="v3p-f"><span>Откуда</span><input name="from" maxlength="120" placeholder="Город в Китае"></label><label class="v3p-f"><span>Куда</span><input name="to" maxlength="120" placeholder="Город в России"></label></div>
   <label class="v3p-f"><span>Что везём</span><input name="cargo" maxlength="200" placeholder="Например: запчасти, 3 паллеты"></label>
-  <div class="v3p-two"><label class="v3p-f"><span>Вес, кг</span><input name="weight" type="number" min="0" inputmode="decimal"></label><label class="v3p-f"><span>Объём, м³</span><input name="volume" type="number" min="0" step="0.1" inputmode="decimal"></label></div>
+  <div class="v3p-two"><label class="v3p-f"><span>Вес, кг</span><input name="weight" type="number" min="0" step="any" inputmode="decimal"></label><label class="v3p-f"><span>Объём, м³</span><input name="volume" type="number" min="0" step="any" inputmode="decimal"></label></div>
   <div class="v3p-docs" id="v3leadDocs"><label class="v3-drop v3p-drop"><input type="file" name="files" id="v3leadFiles" multiple accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.txt,.jpg,.jpeg,.png,.webp" hidden><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M12 18v-6M9 15l3-3 3 3"/></svg><span><b>Прикрепите инвойс и упаковочный лист</b><small>PDF, Excel, Word или фото — до 6 файлов. Сами достанем поставщика, товары, цены, вес, габариты и количество мест.</small></span></label><ul class="v3p-flist" id="v3leadFlist"></ul></div>
   <label class="v3p-f"><span>Комментарий</span><textarea name="comment" rows="3" maxlength="1000" placeholder="Сроки, условия поставки, особенности груза"></textarea></label>
   <input type="hidden" name="estimate"><input type="hidden" name="mode">
@@ -244,7 +282,7 @@
   <details class="cx-newbox" id="v3shipNew"><summary class="cx-btn primary">+ Новый груз</summary>
   <form class="k v3p-form v3p-inline" id="v3shipForm"><b class="v3c-title">Новый груз</b>
    <div class="v3p-grid"><label class="v3p-f"><span>Клиент *</span><select name="clientId" id="v3shipClient" required></select></label><label class="v3p-f"><span>Номер</span><input name="number" placeholder="авто"></label><label class="v3p-f"><span>Откуда</span><input name="from"></label><label class="v3p-f"><span>Куда</span><input name="to"></label>
-   <label class="v3p-f"><span>Транспорт</span><select name="mode"><option value="">—</option><option value="auto">Авто</option><option value="rail">ЖД</option><option value="sea">Море</option><option value="air">Авиа</option><option value="multimodal">Море + ЖД</option></select></label><label class="v3p-f"><span>Груз</span><input name="cargo"></label><label class="v3p-f"><span>Вес, кг</span><input name="weight" type="number" min="0"></label><label class="v3p-f"><span>Объём, м³</span><input name="volume" type="number" min="0" step="0.1"></label>
+   <label class="v3p-f"><span>Транспорт</span><select name="mode"><option value="">—</option><option value="auto">Авто</option><option value="rail">ЖД</option><option value="sea">Море</option><option value="air">Авиа</option><option value="multimodal">Море + ЖД</option></select></label><label class="v3p-f"><span>Груз</span><input name="cargo"></label><label class="v3p-f"><span>Вес, кг</span><input name="weight" type="number" min="0" step="any"></label><label class="v3p-f"><span>Объём, м³</span><input name="volume" type="number" min="0" step="any"></label>
    <label class="v3p-f"><span>Мест</span><input name="places" type="number" min="0"></label><label class="v3p-f"><span>Габариты</span><input name="dims" placeholder="120×80×100 см"></label><label class="v3p-f"><span>Прибытие (ETA)</span><input name="eta" type="date"></label><label class="v3p-f"><span>Адрес доставки клиенту</span><input name="address" placeholder="город, улица, склад"></label></div>
    <label class="v3p-f"><span>Расходы — по строке: «Фрахт; 2450; USD»</span><textarea name="costs" rows="3" placeholder="Фрахт; 2450; USD&#10;Таможенные платежи; 180000; RUB"></textarea></label>
    <p class="v3p-err" id="v3shipErr" role="alert"></p><button type="submit" class="calculate">Создать груз</button></form></details>
@@ -268,16 +306,16 @@
 </div></section>
 </main>
 <div class="v3-ask" id="v3ask" hidden role="dialog" aria-modal="true" aria-labelledby="v3askT"><div class="v3-askbox k"><b id="v3askT">Сохранить изменения?</b><p id="v3askP"></p><div class="v3-askbtns"><button type="button" class="calculate" data-ask="save">Сохранить</button><button type="button" class="v3-askx" data-ask="leave">Выйти без сохранения</button><button type="button" class="v3c-link" data-ask="stay">Остаться</button></div></div></div>
-<script src="/app.js?v=20261202-hardening1"></script><script src="/cities-db.js?v=1"></script><script src="/calc-assist.js?v=8" defer></script><script src="/published.js?v=3" defer></script><script src="/studio.js?v=3" defer></script><script src="/site-edit.js?v=4" defer></script><script src="/site-dev.js?v=5" defer></script><script src="/duties.js?v=1" defer></script><script src="/mobile-nav.js?v=1" defer></script><script src="/home-quick.js?v=7" defer></script>
+<script src="/app.js?v=planner1"></script><script src="/cities-db.js?v=1"></script><script src="/calc-assist.js?v=8" defer></script><script src="/published.js?v=3" defer></script><script src="/studio.js?v=3" defer></script><script src="/site-edit.js?v=4" defer></script><script src="/site-dev.js?v=5" defer></script><script src="/duties.js?v=1" defer></script><script src="/mobile-nav.js?v=1" defer></script><script src="/home-quick.js?v=9" defer></script>
 <script src="/geo-asia.js?v=1-s3" defer></script><script src="/route-advice.js?v=2-s3" defer></script><script src="/routes-map.js?v=20261202-hardening2" defer></script><script src="/d3-geo.min.js?v=1-s3" defer></script><script src="/globe-geo.js?v=1-s3" defer></script><script src="/journey-map.js?v=20261202-hardening2" defer></script>
 <script src="/routes-kb.js?v=20261202-hardening2" defer></script>
 
 <script src="/kb.js?v=20261202-hardening2" defer></script>
 <script src="/i18n-more.js?v=6" defer></script>
 <script src="/i18n-v3.js?v=20261202-hardening2" defer></script>
-<script src="/theme-v3.js?v=20261202-warm-foundation1" defer></script>
-<script src="/night.js?v=7" defer></script><script src="/pages.js?v=6-s3" defer></script>
-<script src="/pw-kit.js?v=1" defer></script><script src="/track.js?v=20261202-hardening2" defer></script><script src="/ved.js?v=1-s3" defer></script><script src="/contract.js?v=8" defer></script><script src="/crm-kit.js?v=20261202-hardening2" defer></script><script src="/crm-ui.js?v=12" defer></script><script src="/crm-calc-ui.js?v=18" defer></script><script src="/etrn-assist-ui.js?v=20261202-hardening2" defer></script><script src="/ops-ui.js?v=2" defer></script><script src="/reminders-ui.js?v=3" defer></script><script src="/crm-tasks-ui.js?v=20261202-hardening2" defer></script><script src="/crm-clients-ui.js?v=2-s3" defer></script><script src="/crm-sys-ui.js?v=15-r3" defer></script><script src="/tnved-ui.js?v=4-s3" defer></script><script src="/crm-rates-ui.js?v=6" defer></script><script src="/fact.js?v=2" defer></script><script src="/crm-fact-ui.js?v=6" defer></script><script src="/journal-ui.js?v=1-s3" defer></script><script src="/portal-ui.js?v=6" defer></script><script src="/ui.js?v=20261202-hardening1" defer></script><script src="/home.js?v=freight3" defer></script><script src="/calc-ux.js?v=20261202-hardening2" defer></script><script src="/robot-ui.js?v=20261202-hardening2" defer></script><script src="/pages-ui.js?v=freight3" defer></script><script src="/i18n-auto.js?v=20261202-hardening2" defer></script><script src="/account-menu.js?v=5" defer></script><script src="/hub.js?v=20261202-hardening2" defer></script><script src="/map-zoom.js?v=2" defer></script><script src="/page-fit.js?v=2" defer></script><script src="/tools.js?v=20261202-hardening2" defer></script><script src="/crm-format.js?v=1-s3" defer></script>
+<script src="/theme-v3.js?v=planner1" defer></script>
+<script src="/night.js?v=7" defer></script><script src="/pages.js?v=planner2" defer></script>
+<script src="/pw-kit.js?v=1" defer></script><script src="/track.js?v=20261202-hardening2" defer></script><script src="/ved.js?v=1-s3" defer></script><script src="/contract.js?v=8" defer></script><script src="/crm-kit.js?v=20261202-hardening2" defer></script><script src="/crm-ui.js?v=12" defer></script><script src="/crm-calc-ui.js?v=18" defer></script><script src="/etrn-assist-ui.js?v=20261202-hardening2" defer></script><script src="/ops-ui.js?v=2" defer></script><script src="/reminders-ui.js?v=3" defer></script><script src="/crm-tasks-ui.js?v=20261202-hardening2" defer></script><script src="/crm-clients-ui.js?v=2-s3" defer></script><script src="/crm-sys-ui.js?v=15-r3" defer></script><script src="/tnved-ui.js?v=4-s3" defer></script><script src="/crm-rates-ui.js?v=6" defer></script><script src="/fact.js?v=2" defer></script><script src="/crm-fact-ui.js?v=6" defer></script><script src="/journal-ui.js?v=1-s3" defer></script><script src="/portal-ui.js?v=7" defer></script><script src="/ui.js?v=20261202-hardening1" defer></script><script src="/home.js?v=planner1" defer></script><script src="/calc-ux.js?v=planner2" defer></script><script src="/robot-ui.js?v=rt20261202-hardening2" defer></script><script src="/pages-ui.js?v=rtfreight3" defer></script><script src="/i18n-auto.js?v=20261202-hardening2" defer></script><script src="/account-menu.js?v=5" defer></script><script src="/hub.js?v=20261202-hardening2" defer></script><script src="/map-zoom.js?v=2" defer></script><script src="/page-fit.js?v=2" defer></script><script src="/tools.js?v=20261202-hardening2" defer></script><script src="/crm-format.js?v=1-s3" defer></script>
 
 
 

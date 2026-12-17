@@ -45,9 +45,9 @@
   }
   // цвет: из одного акцента — светлый и тёмный оттенки, во все переменные темы
   function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
-  var BRAND = '#D97743'; // базовый терракотовый акцент тёплой дизайн-системы
+  var BRAND = '#3265B2';
   // оформление, выбранное пользователем в настройках (поверх цвета сайта): классика, синий, оранжевый, фиолетовый, неон, аврора
-  var SKINS = { neon: '#D97743' }; // сохраняем прежний системный ключ оформления, базовый вид — тёплый минимализм
+  var SKINS = { neon: BRAND };
   function skinName() { return 'neon'; }
   function skinClasses() {
     var n = skinName(), h = document.documentElement;
@@ -68,7 +68,10 @@
   // по всему сайту: каждый оранжевый оттенок (кнопки, ссылки, подложки, рамки) → в тон нового цвета, с той же яркостью
   function hsl(r, g, b) { r /= 255; g /= 255; b /= 255; var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0; if (mx !== mn) { var d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
   function rgbOf(h, s, l) { var f = function (n) { var k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; }
+  var colored = '';
   function recolor(accent) {
+    if(colored === accent && document.readyState !== 'loading') return;
+    if(document.readyState !== 'loading') colored = accent;
     // вернуть исходные цвета, затем перекрасить заново
     for (var k = CHANGED.length - 1; k >= 0; k--) { var c0 = CHANGED[k]; try { c0.r.style.setProperty(c0.p, c0.v, c0.pr); } catch (e) {} }
     CHANGED = [];
@@ -102,7 +105,7 @@
         }
       }
     };
-    [].forEach.call(document.styleSheets, function (sh) { if((sh.href||'').includes('/marine.css')||(sh.href||'').includes('/freight.css')||sh.ownerNode?.id==='publishedStyle')return; try { walk(sh.cssRules || []); } catch (e) {} });
+    [].forEach.call(document.styleSheets, function (sh) { if((sh.href||'').includes('/route-planner.css')||(sh.href||'').includes('/marine.css')||(sh.href||'').includes('/freight.css')||sh.ownerNode?.id==='publishedStyle')return; try { walk(sh.cssRules || []); } catch (e) {} });
   }
   var CHANGED = [], TINT = false;
   function i18n() {
@@ -121,7 +124,7 @@
       if (!d || !d.ok) return;
       var had = S.texts.length || S.styles.length; S.texts = (d.texts || []).filter(function (t) { return t && t.find && t.replace; }); S.theme = d.theme || null; S.styles = (d.styles || []).filter(function (x) { return x && x.id && x.css; });
       document.querySelectorAll('[data-ioma-st]').forEach(function (e) { e.removeAttribute('data-ioma-st'); });
-      done = new WeakMap(); theme(); i18n(); apply(); styles(); setTimeout(theme, 1500); setTimeout(theme, 6000);
+      done = new WeakMap(); theme(); i18n(); apply(); styles();
       if (!had && (S.texts.length || S.styles.length)) new MutationObserver(function () { if (!busy) later(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
     }).catch(function () {});
   }

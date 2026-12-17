@@ -104,7 +104,7 @@
   }
   function flash(t) { var b = $('.rb-exp', panel); if (!b) return; b.setAttribute('data-done', t); b.classList.add('done'); setTimeout(function () { b.classList.remove('done'); }, 1800); }
   function placePanel() {
-    var z = size(), r = btn.getBoundingClientRect(), W = Math.min(z ? z.w : 410, window.innerWidth - 16), vw = window.innerWidth, vh = window.innerHeight;
+    var z = size(), r = (btn.offsetWidth ? btn : document.getElementById("rtChat") || btn).getBoundingClientRect(), W = Math.min(z ? z.w : 410, window.innerWidth - 16), vw = window.innerWidth, vh = window.innerHeight;
     if (vw < 560) { panel.style.cssText = 'left:8px;right:8px;width:auto;bottom:8px;top:auto;max-height:' + Math.round(vh * .82) + 'px'; return; }
     var up = r.top - 18, down = vh - r.bottom - 18, onRight = r.left + r.width / 2 > vw / 2, side = onRight ? r.left - 12 : vw - r.right - 12;
     // мало места сверху и снизу, но есть сбоку — окно рядом с кнопкой, во всю высоту

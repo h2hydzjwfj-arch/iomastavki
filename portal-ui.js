@@ -56,6 +56,9 @@
     var pr=$('#result .result-price');f.estimate.value=pr&&!pr.classList.contains('muted')?pr.textContent.replace(/\s+/g,' ').trim():'';
     var on=$('.v3c-chips .chip.on, .v3-chips .chip.on');f.mode.value=on?{auto:'auto',rail:'rail',sea:'sea',air:'air'}[on.dataset.m]||'':'';
     if(role==='client'&&me.name&&!f.name.value)f.name.value=me.name;
+    const route = window.IOMA_PLANNER?.takeLead();
+    if(route) for(const key of ['from','to','weight','volume','mode','estimate']) f.elements[key].value=route[key] || '';
+
   }
   var lead=$('#v3leadForm');
   lead&&lead.addEventListener('submit',function(e){e.preventDefault();var err=$('#v3leadErr');err.textContent='';

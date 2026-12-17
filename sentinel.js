@@ -78,7 +78,7 @@ function make({ store, notify, isAdmin, sessionKey, now = () => Date.now(), limi
       if (res.statusCode === 404 || res.statusCode === 403 || (res.statusCode === 401 && !SOFT.test(req.path))) {
         const n = count('f:' + ip, L.failWin);
         if (n === Math.ceil(L.failMax / 2)) event('suspect', { ip, path: r, fails: n });
-        if (n >= L.failMax && !isBlocked(ip)) block(ip, 'перебор: много отказов (' + n + ' за ' + Math.round(L.failWin / MIN) + ' мин)', L.blockMs, { path: r });
+        if (n >= L.failMax && !isBlocked(ip)) block(ip, 'повторные ответы 401, 403 или 404 (' + n + ' за ' + Math.round(L.failWin / MIN) + ' мин)', L.blockMs, { path: r });
       }
     });
     watchExport(req, res, sk ? 'client' : 'guest');

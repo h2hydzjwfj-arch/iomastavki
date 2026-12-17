@@ -89,8 +89,7 @@
 
   let pick;const hx = $('#hx');
   if (hx) {
-    const layout = new URLSearchParams(location.search).get('layout');
-    hx.dataset.layout = ['quote','center'].includes(layout) ? layout : 'classic';
+    hx.dataset.layout = 'route';
     const tabs = Array.from(hx.querySelectorAll('[data-hx]'));
     const dialog = $('#frDialog');
     pick = function(mode) {
@@ -104,9 +103,8 @@
         panel.hidden = !chosen;
         if (chosen) $('[data-hx-h]', hx).textContent = T(panel.dataset.h);
       });
-      $('#quickStart').hidden = mode !== 'cn' || layout === 'quote';
+      $('#backToCalc').hidden = mode !== 'cn';
       $('#requestStart').hidden = mode === 'cn';
-      $('#frInline').hidden = mode !== 'cn';
       $('#frSteps').hidden = mode === 'eu';
     }
     tabs.forEach((tab,i) => {
@@ -127,7 +125,7 @@
     }
     new MutationObserver(role).observe(document.body,{attributes:true,attributeFilter:['class']});
     role();pick('cn');hx.classList.add('in');
-    $('#quickStart').onclick=()=>{dialog.showModal();dialog.querySelector('input')?.focus()};
+    $('#backToCalc').onclick=()=>{dialog.close();$('#shippingTab').click();$('#rtQuote input').focus()};
     $('#frClose').onclick=()=>dialog.close();
     dialog.addEventListener('click',e=>{
       const r=dialog.getBoundingClientRect();
@@ -257,7 +255,7 @@
       const mass=c.actualWeight||c.weight;
       meta.textContent=[c.from+' → '+c.to,MODE_RU[c.transport],mass?weight(mass):''].filter(Boolean).join(' · ');
       info.append(title,meta);button.append(info);
-      button.addEventListener('click',()=>caseModal(c));
+      button.addEventListener('click',()=>{$('#frDialog').close();caseModal(c)});
       list.append(button)
     }
     section.hidden=!list.childElementCount

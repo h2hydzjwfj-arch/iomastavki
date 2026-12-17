@@ -1,4 +1,4 @@
-@layer studio,freight,marine;
+@layer studio,planner,freight,marine;
 @font-face {
   font-family: Lora;
   font-style: normal;
@@ -205,13 +205,13 @@
 @layer marine {
   :root,
   body {
-    color-scheme: dark !important;
-    --navy: #0e1c3e;
-    --ocean: linear-gradient(180deg, #0e1c3e 0%, #0e1d42 40%, #203f89 100%);
-    --paper: #fbfcff;
-    --quiet: #c8d5ef;
-    --hair: #c4d6ff4a;
-    --pane: #142951;
+    color-scheme: var(--ui-scheme) !important;
+    --navy: var(--ui-ground);
+    --ocean: var(--ui-back);
+    --paper: var(--ui-ink);
+    --quiet: var(--ui-muted);
+    --hair: var(--ui-line);
+    --pane: var(--ui-panel);
     --ioma-ink: var(--paper) !important;
     --ioma-line: var(--hair) !important;
     --ioma-muted: var(--quiet) !important;
@@ -222,8 +222,8 @@
     --v-mut: var(--quiet) !important;
     --v-card: var(--pane) !important;
     --v-bd: var(--hair) !important;
-    --v-acc: #c6d9ff !important;
-    --v-field: #12274c !important;
+    --v-acc: var(--ui-accent) !important;
+    --v-field: var(--ui-field) !important;
     --ink: var(--paper) !important;
     --muted: var(--quiet) !important;
     --line: var(--hair) !important;
@@ -298,7 +298,7 @@
     .sd-ui,
     .se-ui
   ) {
-    background: #142951 !important;
+    background: var(--ui-panel) !important;
     border: 1px solid var(--hair) !important;
   }
   .am-menu {
@@ -359,7 +359,7 @@
       details,
       summary
     ) {
-    background: #112449 !important;
+    background: var(--ui-panel) !important;
     border-color: var(--hair) !important;
     box-shadow: none !important;
   }
@@ -367,21 +367,21 @@
     color: var(--paper) !important;
     border-color: var(--hair) !important;
     box-shadow: none !important;
-    background: #152d58 !important;
+    background: var(--ui-field) !important;
   }
   button {
     border-radius: 24px !important;
   }
   :is(button:hover, button.on, button.active, button[aria-selected='true'], button[aria-expanded='true']) {
-    background: #31518a !important;
-    border-color: #aec6f1 !important;
+    background: var(--ui-hover) !important;
+    border-color: var(--ui-accent) !important;
   }
   :is(input, textarea)::placeholder {
-    color: #b4c5e3 !important;
+    color: var(--ui-muted) !important;
     opacity: 1 !important;
   }
   :focus-visible {
-    outline: 2px solid #9edbff !important;
+    outline: 2px solid var(--ui-focus) !important;
     outline-offset: 3px !important;
   }
   .topbar {
@@ -397,11 +397,11 @@
     letter-spacing: 0.015em !important;
   }
   .topbar :is(button:hover, button[aria-expanded='true']) {
-    background: #223962 !important;
+    background: var(--ui-hover) !important;
   }
   .brand,
   .brand span {
-    color: white !important;
+    color: var(--ui-ink) !important;
     font-weight: 700 !important;
     letter-spacing: -0.045em !important;
   }
@@ -450,11 +450,11 @@
   }
   .hx .hx-steps li:before {
     background: none !important;
-    color: #c2d6ff !important;
+    color: var(--ui-accent) !important;
   }
   .hx :is(.hx-num, .hx-av, .hx-track button, .hs-go, .hx-pick button) {
     background: transparent !important;
-    border: 1px solid #dde9ff94 !important;
+    border: 1px solid var(--ui-edge) !important;
     border-radius: 40px !important;
     font-weight: 500 !important;
   }
@@ -533,14 +533,14 @@
   .hx .hx-steps li b {
     display: grid !important;
     place-items: center !important;
-    color: white !important;
+    color: var(--ui-ink) !important;
     background: transparent !important;
     border: 1px solid var(--hair) !important;
     border-radius: 100% !important;
   }
   .hx .hx-num,
   .hx .hx-num * {
-    color: white !important;
+    color: var(--ui-ink) !important;
   }
   .hx :is(.hx-steps, .hx-call, .hs) {
     border-block: 1px solid var(--hair) !important;
@@ -554,7 +554,7 @@
   .hx .hx-pick button.on,
   .hx .hx-pick button:hover,
   .hx .hs-go:hover {
-    color: #10224a !important;
+    color: var(--ui-on-primary) !important;
   }
   .studio {
     box-sizing: border-box;
@@ -567,7 +567,7 @@
     border-radius: 18px;
     overflow: auto;
     z-index: 2147483646;
-    color: white !important;
+    color: var(--ui-ink) !important;
     font:
       14px/1.5 Manrope,
       sans-serif !important;
@@ -605,8 +605,8 @@
     margin-bottom: 12px !important;
   }
   .studio .primary {
-    background: white !important;
-    color: #10224a !important;
+    background: var(--ui-primary) !important;
+    color: var(--ui-on-primary) !important;
   }
   .studio .close {
     position: absolute;
@@ -645,7 +645,7 @@
     line-height: 1.75;
   }
   .studio [role='status'] {
-    color: #ffdcac !important;
+    color: var(--ui-error) !important;
   }
   .studio iframe {
     width: 390px;
@@ -705,22 +705,22 @@
       .v3p-narrow,
       .v3c-hero
     ) {
-    background: #112449 !important;
+    background: var(--ui-panel) !important;
     border-color: var(--hair) !important;
     box-shadow: none !important;
-    color: white !important;
+    color: var(--ui-ink) !important;
   }
   .view-layer :is(.field, .v3p-f, .ca-dims, .v3p-drop, .dimensions, .cxr-hint) {
-    background: #192f58 !important;
+    background: var(--ui-field) !important;
     border: 1px solid var(--hair) !important;
     border-radius: 10px !important;
   }
   .view-layer :is(.field, .v3p-f) :is(input, textarea) {
     background: transparent !important;
-    color: #fff !important;
+    color: var(--ui-ink) !important;
   }
   .view-layer :is(.field, .v3p-f):focus-within {
-    border-color: #bcd3ff !important;
+    border-color: var(--ui-accent) !important;
   }
   .view-layer
     :is(
@@ -738,15 +738,15 @@
     ),
   .hx .hx-num,
   .hx .hx-num svg {
-    color: #f7faff !important;
+    color: var(--ui-ink) !important;
     -webkit-text-fill-color: currentColor !important;
   }
   .view-layer :is(button.on, button.active, button[aria-pressed='true'], .calculate, button[type='submit']) {
-    background: #365c9c !important;
-    border-color: #97b7e9 !important;
+    background: var(--ui-hover) !important;
+    border-color: var(--ui-accent) !important;
   }
   .view-layer :is(.v3p-err, [role='alert']) {
-    color: #ffd2c5 !important;
+    color: var(--ui-error) !important;
   }
   .view-layer .v3-head,
   .view-layer .v3p-narrow,
@@ -755,14 +755,14 @@
     border-color: transparent !important;
   }
   .view-layer :is(.pg-card, .pg-ic, .pg-icon, .tl-ic) svg {
-    color: #b4d2ff !important;
+    color: var(--ui-accent) !important;
   }
   .hx .hx-num {
     border: 1px solid var(--hair) !important;
   }
   body .studio input[type='checkbox'] {
     appearance: auto !important;
-    accent-color: #aec6f1 !important;
+    accent-color: var(--ui-accent) !important;
     opacity: 1 !important;
     position: static !important;
     height: 16px !important;
@@ -773,13 +773,13 @@
     border-radius: 16px !important;
   }
   body .studio .primary {
-    color: #0e1c3e !important;
+    color: var(--ui-on-primary) !important;
   }
   body .studio .primary:hover {
-    background: #dce7ff !important;
+    background: var(--ui-primary-hover) !important;
   }
   body .studio .close {
-    color: white !important;
+    color: var(--ui-ink) !important;
   }
   body .studio select {
     appearance: auto !important;
@@ -799,7 +799,7 @@
   .am-menu .am-h,
   .sd-dockp :is(.sd-body, .sd-tools, .sd-dh),
   .se-ui :is(label, textarea) {
-    background: #152c56 !important;
+    background: var(--ui-panel) !important;
     border-color: var(--hair) !important;
     color: var(--paper) !important;
   }
@@ -807,11 +807,11 @@
     background: transparent !important;
   }
   body .ms-sheet .ms-panel * {
-    color: white !important;
+    color: var(--ui-ink) !important;
   }
   .am-menu .am-i:hover,
   .am-menu .am-i:focus-visible {
-    background: #29487b !important;
+    background: var(--ui-hover) !important;
   }
   .am-menu .am-i {
     border-radius: 8px !important;

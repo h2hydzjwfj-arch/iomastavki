@@ -89,7 +89,7 @@ function make({ portal, signSession, verifySession, site }) {
     pwFails.push(Date.now()); const n = recentFails();
     event(req, 'pwfail');
     if (n === 3) notify('⚠️ 3 неверных пароля администратора за час\n' + where(req), true);
-    if (n === 10) notify('🚨 Подбирают пароль администратора: 10 неверных попыток за час\n' + where(req), true);
+    if (n === 10) notify('🚨 10 неверных паролей администратора за час. Проверьте журнал входов.\n' + where(req), true);
   }
   // Пароль верный. Решаем: пустить сразу или спросить кодовое слово.
   // Возвращает null — ответ уже отправлен; иначе — пускать.

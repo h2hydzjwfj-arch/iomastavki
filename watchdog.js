@@ -43,16 +43,19 @@ function make(opts = {}) {
     const t = now(), prev = lastAlert.get(type) || 0;
     if (t - prev < COOLDOWN) return false;
     lastAlert.set(type, t); day.alerts++;
-    send('🚨 ТРЕВОГА\n' + text + '\n\n' + mskTime(t)).catch(() => {});
+    const title = {ratelimit:'Лимит запросов',scan:'Отклонённые запросы',bruteforce:'Проверка входа',error500:'Ошибка сайта'}[type] || 'Внимание';
+    send('IOMASTAVKA · ' + title + '\n' + text + '\n\n' + mskTime(t)).catch(() => {});
     return true;
   }
   const push = (map, key, t, win) => { const a = (map.get(key) || []).filter(x => t - x < win); a.push(t); map.set(key, a); if (map.size > 5000) map.delete(map.keys().next().value); return a.length; };
 
   // ---------- 1. подбор пароля ----------
-  function loginFail(req, login) {
+  function loginFail(req, login, admin = false) {
     const ip = ipOf(req), t = now(); day.loginFails++;
+    // Guard already records admin failures and sends the owner a lock action at thresholds.
+    if (admin) return;
     const n = push(fails, ip, t, LOGIN_WINDOW);
-    if (n >= LOGIN_FAILS) { day.suspects.add(ip); alert('bruteforce', `Неудачные попытки входа: ${n} неудачных входа подряд с одного адреса.\nIP: ${ip}\nЛогин: ${clean(login) || '(пусто)'}`); }
+    if (n >= LOGIN_FAILS) { day.suspects.add(ip); alert('bruteforce', `За последние 15 минут с одного адреса не удалось войти ${n} раз.\nIP: ${ip}\nЛогин: ${clean(login) || '(пусто)'}`); }
   }
   function loginOk(req) { day.logins++; fails.delete(ipOf(req)); }
 

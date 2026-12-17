@@ -110,3 +110,13 @@ test('Публикация, контроль версий, права досту
   assert.equal((await mfa('disable', enabled.data.recovery[2])).status, 200);
   assert.equal((await login()).data.role, 'admin');
 });
+test('Вход администратора отслеживает Guard, повторные уведомления клиентского монитора исключены', () => {
+  const messages=[];
+  const w=require('../watchdog').make({send: text=>messages.push(text)});
+  const req={ip:'local'};
+  for(let i=0;i<3;i++)w.loginFail(req,'admin',true);
+  assert.equal(messages.length,0);
+  for(let i=0;i<3;i++)w.loginFail(req,'client');
+  assert.equal(messages.length,1);
+  assert.match(messages[0],/Проверка входа/);
+});

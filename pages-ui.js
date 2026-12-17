@@ -79,49 +79,15 @@
     window.addEventListener(ev, function (e) { if (e.target && e.target.classList && e.target.classList.contains('view-layer')) e.stopImmediatePropagation(); }, true);
   });
 
-  // ---------- тёмная тема: всё, что осталось светлым, — в тёмную гамму ----------
-  function rgb(s) { var m = String(s || '').match(/rgba?\(([^)]+)\)/); if (!m) return null; var p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; }
-  function lum(c) { return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255; }
-  function isDark() { var t = document.querySelector('.topbar'); var c = t && rgb(getComputedStyle(t).backgroundColor); if (c && c.a > 0.5) return lum(c) < 0.35; c = rgb(getComputedStyle(document.body).backgroundColor); return !!(c && c.a > 0.5 && lum(c) < 0.35); }
-  var marked = [];
-  function undo() { marked.forEach(function (el) { el.style.removeProperty('background-color'); el.style.removeProperty('background-image'); el.style.removeProperty('color'); el.style.removeProperty('-webkit-text-fill-color'); el.style.removeProperty('border-color'); el.style.removeProperty('stroke'); el.removeAttribute('data-dk'); }); marked = []; }
-  var SKIP = 'img,svg,svg *,video,canvas,iframe,.hx-pick3 button,.hx-steps,.hx-steps li,.rb-btn,.hx-steps b,.cx-badge,[class*="avatar"],.hx-av,.status-dot,.trk-dot';
-  function darken() {
-    if (!isDark()) { if (marked.length) undo(); return; }
-    var roots = [document.querySelector('.view-layer.open'), document.querySelector('.rb-panel:not([hidden])'), document.querySelector('.cx-ov')].filter(Boolean);
-    roots.forEach(function (root) {
-      var list = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
-      for (var i = 0; i < list.length; i++) {
-        var el = list[i]; if (el.closest('.cx-btn.primary,.tl-go,.v3p-savebtn,.v3p-cta,#calculate,button[type=submit]') || el.matches(SKIP) || el.hasAttribute('data-dk')) continue;
-        var cs = getComputedStyle(el), bg = rgb(cs.backgroundColor), fg = rgb(cs.color), hit = false;
-        var accent = bg && bg.a > 0.5 && (Math.max(bg.r, bg.g, bg.b) - Math.min(bg.r, bg.g, bg.b)) > 60; // кнопки цвета действия не трогаем
-        if (bg && bg.a > 0.5 && !accent && lum(bg) > 0.82) {
-          var field = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-          el.style.setProperty('background-color', field ? 'var(--m-field, #3E3E42)' : 'var(--m-surf, #333336)', 'important');
-          el.style.setProperty('background-image', 'none', 'important');
-          el.style.setProperty('border-color', 'var(--m-line, #47474C)', 'important'); hit = true;
-        }
-        var fill = rgb(cs.webkitTextFillColor || cs.getPropertyValue('-webkit-text-fill-color'));
-        if ((fg && lum(fg) < 0.3 || fill && fill.a > 0.5 && lum(fill) < 0.3) && !accent) { el.style.setProperty('color', 'var(--m-ink, #F1F1F2)', 'important'); el.style.setProperty('-webkit-text-fill-color', 'var(--m-ink, #F1F1F2)', 'important'); hit = true; }
-        if (hit) { el.setAttribute('data-dk', ''); marked.push(el); }
-      }
-    });
-  }
-  // иконки: тёмная обводка в тёмной теме → светлая
-  function icons() {
-    if (!isDark()) return;
-    Array.prototype.forEach.call(document.querySelectorAll('.view-layer.open svg'), function (sv) {
-      if (sv.closest('.hx-steps,.rb-btn') || sv.hasAttribute('data-dk')) return;
-      var c = rgb(getComputedStyle(sv).stroke); if (c && c.a > 0.5 && lum(c) < 0.3) { sv.style.setProperty('stroke', 'currentColor', 'important'); sv.style.setProperty('color', 'var(--m-ink, #F1F1F2)', 'important'); sv.setAttribute('data-dk', ''); marked.push(sv); }
-    });
-  }
-  var t = 0; function soon() { clearTimeout(t); t = setTimeout(function () { all(); darken(); icons(); }, 160); }
+  // Theme colors are inherited from CSS. Never overwrite application styles after paint.
   function start() {
-    if (!document.querySelector('.io-bg')) { var bg = document.createElement('div'); bg.className = 'io-bg'; bg.setAttribute('aria-hidden', 'true'); document.body.insertBefore(bg, document.body.firstChild); } // мягкий фон-перелив
-    all(); darken();
-    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (!ms[i].target.closest || !ms[i].target.closest('[data-dk]') || ms[i].type === 'childList') { soon(); return; } })
-      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-    document.addEventListener('ioma:themechange', function () { undo(); soon(); });
+    all();
+    let queued = false;
+    new MutationObserver(records => {
+      if(queued || !records.some(r => r.target.closest?.('.view-layer'))) return;
+      queued = true;
+      requestAnimationFrame(() => {queued = false; all()});
+    }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

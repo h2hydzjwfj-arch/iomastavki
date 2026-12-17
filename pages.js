@@ -59,13 +59,16 @@
     var p = byPath[location.pathname.replace(/\/+$/, '') || '/'];
     if (!p) return;
     // разделы для администратора и кабинета ждут, пока станет известна роль (иначе откроется «Вход»)
-    var needsRole = p[1] === 'workView' || p[1] === 'cabinetView' || p[1] === 'accountView', t0 = Date.now();
+    var needsRole = ['workView','cabinetView','accountView','etrnView','russiaView','phoneView','terminalView','propisView','forwardersView','newsView','trackView'].includes(p[1]), t0 = Date.now();
     (function go() {
+      if(location.pathname.replace(/\/+$/, '') !== p[0])return;
       var known = /\brole-(admin|client|guest)\b/.test(document.body.className);
       if (needsRole && !known && Date.now() - t0 < 4000) return setTimeout(go, 120);
       fromPop = true; openPage(p); if (current() === last) fromPop = false; titleFor(current());
     })();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 0); }); else setTimeout(start, 0);
+  // A deferred script can already see 'interactive' before the remaining view scripts run.
+  if (document.readyState === 'complete') start();
+  else document.addEventListener('DOMContentLoaded',start,{once:true});
   window.IOMA_PAGES = { list: PAGES, open: function (path) { var p = byPath[path]; openPage(p); } };
 })();

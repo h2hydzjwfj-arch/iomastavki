@@ -317,12 +317,12 @@ function renderIndex(p, req) {
     function removeSession(key){try{w.sessionStorage.removeItem(String(key));return true}catch(e){return false}}
     w.safeGetStorage=getStorage;w.safeSetStorage=setStorage;w.safeRemoveStorage=removeStorage;
     w.safeGetSession=getSession;w.safeSetSession=setSession;w.safeRemoveSession=removeSession;
-    var mode=getStorage('iomastavka_theme3','light');if(mode!=='dark')mode='light';
+    var mode=getStorage('iomastavka_theme3','dark');if(mode!=='light')mode='dark';
     d.documentElement.setAttribute('data-ioma-theme',mode);d.documentElement.classList.toggle('ioma-theme-dark',mode==='dark');
     var skin=getStorage('ioma_skin','');
     if((w.__IOMA_ACCENT&&w.__IOMA_ACCENT.toUpperCase()!=='#C96442')||(skin&&skin!=='classic')){d.documentElement.classList.add('io-pre');setTimeout(function(){d.documentElement.classList.remove('io-pre')},2500)}
   })(window,document)</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
-  const bodyBoot = `<script nonce="${nonce}">(function(){var h=document.documentElement,b=document.body,t=h.getAttribute('data-ioma-theme')||'light';b.classList.add('night');b.classList.toggle('manual-dark',t==='dark');b.classList.toggle('manual-light',t!=='dark')})()</script>`;
+  const bodyBoot = `<script nonce="${nonce}">(function(){var h=document.documentElement,b=document.body,t=h.getAttribute('data-ioma-theme')||'dark';b.classList.add('night');b.classList.toggle('manual-dark',t==='dark');b.classList.toggle('manual-light',t!=='dark')})()</script>`;
   return BASE.replace('<link rel="preload"', pre + '<link rel="preload"').replace('<body class="night">', '<body class="night">' + bodyBoot).replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
@@ -352,7 +352,7 @@ app.get('/type/:family/:file',(req,res)=>{
  if(!['lora','manrope'].includes(family)||!new RegExp('^'+family+'-(latin|cyrillic)-(400|500|600|700)-(normal|italic)\\.woff2$').test(file))return res.sendStatus(404);
  res.sendFile(path.join(ROOT,'node_modules','@fontsource',family,'files',file),{maxAge:'30d'});
 });
-for (const f of ['studio.js','marine.css','freight.css','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js', 'b2b-clean.css', 'design-system-2026.css', 'neon.css','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
+for (const f of ['studio.js','marine.css','freight.css','route-planner.css','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js', 'b2b-clean.css', 'design-system-2026.css', 'neon.css','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
@@ -568,6 +568,8 @@ app.get('/api/geocode', async (req,res) => {
   const asiaCodes=new Set(['cn','kr','in']);
   if(!q)return res.json({ok:true,results:[]});
   const local=PLACES.search(q, scope==='asia'||scope==='china'?'asia':'russia', 12).filter(x=>scope==='asia'||scope==='china'?x.country_code==='CN':x.country_code==='RU');
+  // The route picker searches our CN/RU gazetteer before using external services.
+  if(req.query.local==='1')return res.json({ok:true,results:local});
   try{
     const cc=scope==='asia'||scope==='china'?'cn,kr,in':country;
     const url=`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=ru&limit=20${cc?`&countrycodes=${encodeURIComponent(cc)}`:''}&q=${encodeURIComponent(q)}`;
@@ -724,7 +726,7 @@ app.post('/api/login', loginLimiter, (req,res) => {
   const asAdmin = !login || login === 'admin' || (adminEmail && login === adminEmail);
   if (asAdmin) { if (portal.adminPasswordOk(password)) payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 }; }
   else { const u = portal.findClient(login, password); if (u) payload = { role: 'client', uid: u.id, name: u.name, sv: u.sv || 0 }; }
-  if (!payload) { portal.log(req, 'login_fail', { contact: maskLogin(login) }); WATCH.loginFail(req, maskLogin(login)); if (asAdmin) GUARD.passwordFail(req); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
+  if (!payload) { portal.log(req, 'login_fail', { contact: maskLogin(login) }); WATCH.loginFail(req, maskLogin(login), asAdmin); if (asAdmin) GUARD.passwordFail(req); return res.status(401).json({ ok:false, error:'Неверный логин или пароль' }); }
   if (payload.role !== 'admin' && GUARD.locked()) return res.status(503).json({ ok: false, error: 'Сайт временно закрыт. Попробуйте позже.' });
   // Администратор: кодовое слово спрашиваем только при подозрении (новое устройство, подбор пароля, блокировка).
   let info = null;
@@ -743,6 +745,7 @@ app.post('/api/login/code', codeLimiter, (req, res) => GUARD.checkCode(req, res,
   const payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 };
   const ttl = remember ? 7 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
   res.cookie('auth', signSession(payload, Date.now(), ttl), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: ttl, path: '/' });
+  WATCH.loginOk(req);
   portal.log(req, 'login', { role: 'admin', name: 'Администратор', result: 'дополнительная проверка' });
 }));
 app.get('/api/security/guard', (req, res) => { if (portal.roleOf(req).role !== 'admin') return res.status(401).json({ ok: false }); res.json(Object.assign({ ok: true }, GUARD.status())); });

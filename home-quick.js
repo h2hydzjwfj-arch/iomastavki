@@ -1,102 +1,251 @@
-/* IOMASTAVKA — главная: справа живой маршрут (машинка едет из Китая в Россию), ниже — расчёт строкой, как поиск билетов,
-   и сразу карточки «Авто / ЖД / Авиа…» с ориентиром цены и срока. «Подробнее» открывает полный расчёт с этими данными. */
+/* One-screen shipping planner. Only the server prices an offer. */
 (function () {
   'use strict';
-  var MODE = { auto: 'Авто', rail: 'ЖД', sea: 'Море', air: 'Авиа', multimodal: 'Море + ЖД' };
-  var KIND = { ltl_auto: 'Авто, сборный', ftl_auto: 'Авто, машина целиком', lcl_rail: 'ЖД, сборный', fcl_rail: 'ЖД, контейнер', lcl_sea: 'Море, сборный', fcl_sea: 'Море, контейнер', air: 'Авиа' };
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
-  function route() {
-    return '<figure class="hr2" aria-label="Путь груза из Китая в Россию">'
-      + '<svg viewBox="0 0 940 420" role="img" aria-label="Иу — Забайкальск — Москва" preserveAspectRatio="xMidYMid meet">'
-      + '<g class="hr2-dots" aria-hidden="true">' + [[160,80],[200,120],[260,90],[320,60],[380,110],[440,70],[560,60],[620,160],[680,200],[740,160],[860,140],[200,360],[300,340],[420,300],[560,260],[700,300],[820,260],[520,350],[640,380],[260,200]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2"/>'; }).join('') + '</g>'
-      + '<path class="hr2-path" id="hr2p" d="M 120 300 C 260 260, 330 170, 470 150 S 700 120, 820 90" fill="none"/>'
-      + '<circle class="hr2-ping" cx="120" cy="300" r="11"/><circle class="hr2-a" cx="120" cy="300" r="6"/>'
-      + '<circle class="hr2-b" cx="470" cy="150" r="5"/>'
-      + '<circle class="hr2-ping hr2-ping2" cx="820" cy="90" r="11"/><circle class="hr2-c" cx="820" cy="90" r="6"/>'
-      + '<g class="hr2-t"><text x="96" y="336" data-hr="from">Иу</text><text x="96" y="356" class="hr2-s">склад в Китае</text>'
-      + '<text x="440" y="186">Забайкальск</text><text x="440" y="206" class="hr2-s">граница и таможня</text>'
-      + '<text x="790" y="66" data-hr="to">Москва</text><text x="790" y="124" class="hr2-s">ваш склад</text></g>'
-      + '<g class="hr2-car"><rect x="-15" y="-10" width="30" height="20" rx="5"/><rect class="hr2-load" x="-9" y="-4" width="18" height="8" rx="2"/>'
-      + '<animateMotion dur="7s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 .05 .35 1"><mpath href="#hr2p"/></animateMotion></g>'
-      + '</svg><figcaption class="hr2-chips" data-hr="chips"><span>Авто</span><span>ЖД</span><span>Море + ЖД</span><span>Авиа</span></figcaption></figure>';
-  }
-  function bar() {
-    return '<form class="hs" autocomplete="off" aria-label="Расчёт доставки">'
-      + '<label class="hs-f"><span>Откуда</span><input name="f" list="hqFrom" placeholder="Иу, Китай"></label>'
-      + '<label class="hs-f"><span>Куда</span><input name="t" list="hqTo" placeholder="Москва"></label>'
-      + '<label class="hs-f"><span>Вес, кг</span><input name="w" inputmode="decimal" placeholder="например, 500"></label>'
-      + '<label class="hs-f"><span>Объём, м³</span><input name="v" inputmode="decimal" placeholder="например, 2"></label>'
-      + '<button type="submit" class="hs-go">Рассчитать</button>'
-      + '<datalist id="hqFrom"></datalist><datalist id="hqTo"></datalist></form>'
-      + '<p class="hs-note">Укажите вес или объём. Ставка предварительная, точную стоимость подтвердит логист.</p>'
-      + '<div class="hs-res" aria-live="polite"></div>';
-  }
-  function cards(r, q) {
-    var list = (r.options || []).slice().sort(function (a, b) { return (a.kind === r.recommended ? -1 : 0) - (b.kind === r.recommended ? -1 : 0); }).slice(0, 3);
-    if (!list.length) return '<p class="hs-empty">Для этого маршрута нужен расчёт менеджера — оставьте заявку, ответим быстро.</p>';
-    var maxD = Math.max.apply(null, list.map(function (o) { return (o.days || [0, 0])[1] || 0; })) || 1;
-    return '<div class="hs-cards">' + list.map(function (o, i) {
-      var best = o.kind === r.recommended, tag = best ? 'Оптимально' : (o.tags || []).indexOf('fast') >= 0 || o.mode === 'air' ? 'Быстрее' : (o.tags || []).indexOf('cheap') >= 0 ? 'Дешевле' : '';
-      var d = o.days || [], w = Math.max(8, Math.round(((d[1] || 0) / maxD) * 100));
-      return '<article class="hs-card' + (best ? ' best' : '') + '" style="animation-delay:' + (i * 70) + 'ms"><div class="hs-ch"><b>' + esc(KIND[o.kind] || MODE[o.mode] || o.kind) + '</b><span>' + esc(tag) + '</span></div>'
-        + '<div class="hs-sum">' + fmt(o.price) + ' <small>' + esc(o.currency === 'USD' ? '$' : o.currency) + '</small></div>'
-        + '<div class="hs-days"><span>Срок · ' + esc(d.join('–')) + ' дней</span><i><b style="width:' + w + '%"></b></i></div>'
-        + '<button type="button" class="hs-kp" data-kind="' + esc(o.kind) + '">Подробнее</button></article>';
-    }).join('') + '</div>';
-  }
-  function openFull(q) {
-    var set = function (id, v) { var el = document.getElementById(id); if (el && v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } };
-    var open = document.querySelector('[data-open-view="calculator"]'); if (open) open.click();
-    setTimeout(function () {
-      set('fromCity', q.from); set('toCity', q.to); set('weight', q.weight);
-      ['fromSuggestions', 'toSuggestions'].forEach(function (id) { var b = document.getElementById(id); if (b) { b.classList.remove('open'); b.innerHTML = ''; } });
-      if (q.weight) { var c = document.getElementById('calculate'); if (c) c.click(); }
-    }, 350);
-  }
   function init() {
-    var hx = document.querySelector('.hx'), inner = hx && hx.querySelector('.hx-in'); if (!inner || inner.querySelector('.hs')) return; // карта на главной убрана — справа панель «инвойс + отслеживание»
-    var row = document.createElement('div'); row.className = 'hs-row'; row.innerHTML = bar(); const host = document.getElementById(new URLSearchParams(location.search).get('layout') === 'quote' ? 'frInline' : 'frContent');
-    (host || inner).appendChild(row);
-    hx.classList.add('hx2');
-    var f = row.querySelector('.hs'), res = row.querySelector('.hs-res'), last = null;
-    var label = function () { var a = hx.querySelector('[data-hr=from]'), b = hx.querySelector('[data-hr=to]'); if (a) a.textContent = f.f.value.trim() || 'Китай'; if (b) b.textContent = f.t.value.trim() || 'Россия'; };
-    f.f.addEventListener('input', label); f.t.addEventListener('input', label);
-    f.addEventListener('submit', function (e) {
+    const byId = id => document.getElementById(id);
+    const form = byId('rtQuote');
+    if (!form) return;
+    const dialog = byId('frDialog'), content = byId('frContent'), about = byId('rtAbout');
+    const transport = byId('rtMode'), notice = byId('rtNotice');
+    const T = s => window.IOMA_T?.(s) || s;
+    window.IOMA_T_ADD?.({
+      'Расчёт доставки':['Shipping estimate','运费估算','Taşıma ücreti','Fracht berechnen','Estimer le transport'],
+      'По инвойсу':['Use invoice','按发票','Fatura ile','Per Rechnung','Sur facture'],
+      'О доставке':['How it works','配送说明','Nasıl işler','So funktioniert es','Livraison'],
+      'Связаться с логистом':['Contact logistics','联系物流师','İletişim','Kontakt','Nous contacter'],
+      'Выберите транспорт':['Choose transport','选择运输方式','Taşıma türü','Transport wählen','Mode de transport'],
+      'Все виды':['All modes','全部','Tümü','Alle','Tous'],
+      'Сравнить все ставки':['Compare all rates','比较全部运价','Tüm fiyatlar','Alle Tarife vergleichen','Comparer les tarifs'],
+      'Город в Китае':['City in China','中国城市','Çin şehri','Stadt in China','Ville en Chine'],
+      'Город в России':['City in Russia','俄罗斯城市','Rusya şehri','Stadt in Russland','Ville en Russie'],
+      'Предварительный расчёт':['Estimated cost','预估费用','Tahmini maliyet','Kostenschätzung','Estimation'],
+      'Сравнение ставок':['Compare rates','比较运价','Fiyat karşılaştırma','Tarifvergleich','Comparatif'],
+      'Срок и стоимость уточнит логист.':['Our team will confirm the price and transit time.','价格和时效以物流专员确认为准。','Süre ve fiyat daha sonra onaylanır.','Preis und Laufzeit werden bestätigt.','Le délai et le tarif seront confirmés.'],
+      'Укажите вес или объём груза.':['Enter weight or volume.','请输入重量或体积。','Ağırlık veya hacim girin.','Gewicht oder Volumen angeben.','Indiquez le poids ou le volume.'],
+      'Море + ЖД':['Sea + rail','海铁联运','Deniz + tren','See + Bahn','Mer + rail'],
+      'Море':['Sea','海运','Deniz','See','Mer'],
+      'Авиа':['Air','空运','Hava','Luft','Air'],
+      'ЖД':['Rail','铁路','Tren','Bahn','Rail'],
+      'Авто':['Road','公路','Kara','Lkw','Route'],
+      'Чат':['Chat','聊天','Sohbet','Chat','Chat'],
+      'Поиск города':['Search cities','搜索城市','Şehir ara','Stadt suchen','Rechercher une ville'],
+      'Без таможенных платежей и терминальных расходов.':['Excludes customs and terminal fees.','不含关税和码头费。','Gümrük ve terminal hariç.','Ohne Zoll- und Terminalgebühren.','Hors frais de douane et de terminal.'],
+      'Для базовых тарифов указан ориентир до Москвы. Доставку до вашего города рассчитаем отдельно.':['Base rates cover delivery to Moscow. Onward delivery is quoted separately.','基本运价仅至莫斯科。后续运输另计。','Temel ücret Moskova’ya kadardır. Devamı ayrı hesaplanır.','Basistarife gelten bis Moskau. Weitertransport separat.','Tarifs de base jusqu’à Moscou. Transport ultérieur en supplément.'],
+      'Введите число больше нуля.':['Enter a positive number.','请输入正数。','Pozitif bir sayı girin.','Positive Zahl eingeben.','Indiquez un nombre positif.'],
+      'Город не найден. Проверьте название.':['No city found. Check the spelling.','找不到城市，请检查拼写。','Şehir bulunamadı.','Stadt nicht gefunden.','Ville introuvable.'],
+      'Поиск недоступен. Попробуйте ещё раз.':['Search unavailable. Try again.','搜索暂不可用，请重试。','Aramayı tekrar deneyin.','Suche nicht verfügbar.','Recherche indisponible.'],
+      'Расчётный объём':['Estimated volume','估算体积','Tahmini hacim','Geschätztes Volumen','Volume estimé'],
+      'дн.':['days','天','gün','Tage','j.']
+    });
+    const modes = {air:'Авиа', sea:'Море', rail:'ЖД', auto:'Авто', all:'Все виды'};
+    const icons = {
+      air:'<path fill="currentColor" stroke="none" d="M22.8 12c0-1.1-1.4-1.6-2.8-1.6h-5.8l-5-8.3H7l2.4 8.3-5.1.5-2-2.5H1l1 3.6-1 3.6h1.3l2-2.5 5.1.5L7 21.9h2.2l5-8.3H20c1.4 0 2.8-.5 2.8-1.6Z"/>',
+      sea:'<path d="M3 17l-1-5 10-3 10 3-1 5M5 11V6h14v5M10 6V3h4v3M12 9v8M2 20q2.5 2 5 0t5 0 5 0 5 0"/>',
+      rail:'<rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 10h14M12 2v8M8 18l-3 4m11-4 3 4M8 14h1m6 0h1"/>',
+      auto:'<path d="M6 17H2V5h12v12H9m5-9h5l3 5v4h-2m-6 0h2"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+      all:'<path d="M3 6h18M3 12h13M3 18h8"/>'
+    };
+    const icon = key => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>';
+    const el = (name, cls, text) => {
+      const node = document.createElement(name);
+      if (cls) node.className = cls;
+      if (text != null) node.textContent = text;
+      return node;
+    };
+    const button = (label, cls, click) => {
+      const b = el('button', cls, T(label)); b.type='button'; b.onclick=click; return b;
+    };
+    const tabs = [...document.querySelectorAll('.rt-tabs button')];
+    const cities = {from:'Шанхай', to:'Москва'};
+    let mode = 'air', lead = null, abort;
+    window.IOMA_PLANNER = {takeLead(){const data=lead; lead=null; return data;}};
+    function cancel() { abort?.abort(); abort = null; }
+    function open(title, page) {
+      cancel();
+      abort = new AbortController();
+      byId('frHeading').textContent = T(title);
+      content.replaceChildren();
+      dialog.dataset.page = page;
+      about.hidden = page!=='info' && page!=='contact';
+      content.hidden = !about.hidden;
+      if(!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
+      byId('frClose').focus({preventScroll:true});
+      return abort.signal;
+    }
+    dialog.addEventListener('close',()=>{if(!dialog.open)cancel()});
+    // The global router handles clicks during document capture and stops propagation.
+    window.addEventListener('click',e=>{
+      if(dialog.open && dialog.contains(e.target) && e.target.closest('[data-open-view]'))dialog.close();
+    },true);
+    dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()});
+    byId('rtContact').onclick=()=>open('Обсудить поставку','contact');
+    byId('rtInfo').onclick=()=>open('О доставке','info');
+    byId('rtChat').onclick=()=>window.IOMA_ROBOT?.open();
+    tabs.forEach((tab,i)=>{
+      tab.onclick=()=>{
+        for (const t of tabs) {
+          const on=tab===t;
+          t.setAttribute('aria-selected',String(on));
+          t.tabIndex=on?0:-1;
+          byId(t.getAttribute('aria-controls')).hidden=!on;
+        }
+      };
+      tab.onkeydown=e=>{
+        const target={ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
+        if(target!=null){e.preventDefault();tabs[target].focus();tabs[target].click()}
+      };
+    });
+    function setMode(key){
+      mode=key;
+      transport.querySelector('span').textContent=T(modes[key]);
+      transport.querySelector('i').innerHTML=icon(key);
+      transport.setAttribute('aria-label',T('Выберите транспорт')+' · '+T(modes[key]));
+      form.dataset.mode=key;
+    }
+    setMode(mode);
+    transport.onclick=()=>{
+      open('Выберите транспорт','mode');
+      for(const [key,name] of Object.entries(modes)){
+        const b=button(key==='all'?'Сравнить все ставки':name,'rt-choice',()=>{setMode(key);dialog.close()});
+        b.setAttribute('aria-pressed',String(key===mode));
+        b.insertAdjacentHTML('afterbegin',icon(key));
+        content.append(b);
+      }
+    };
+    const popular={
+      from:['Шанхай','Гуанчжоу','Шэньчжэнь','Иу','Нинбо','Циндао','Пекин','Тяньцзинь'],
+      to:['Москва','Санкт-Петербург','Владивосток','Новосибирск','Екатеринбург','Казань','Краснодар','Нижний Новгород']
+    };
+    for(const trigger of form.querySelectorAll('[data-city]')){
+      const key=trigger.dataset.city;
+      trigger.onclick=()=>{
+        const signal=open(key==='from'?'Город в Китае':'Город в России','city');
+        const input=el('input','rt-search'), list=el('div','rt-cities');
+        input.type='search';input.autocomplete='off';input.maxLength=80;
+        input.placeholder=T('Поиск города');input.setAttribute('aria-label',input.placeholder);
+        list.setAttribute('aria-live','polite');
+        content.append(input,list);
+        let timer,selection;
+        const show=items=>{
+          list.replaceChildren();
+          for(const city of items){
+            const b=button('','rt-choice',()=>{
+              cities[key]=city.name;
+              trigger.querySelector('strong').textContent=city.name;
+              trigger.dataset.size=city.name.length>14?'long':city.name.length>8?'medium':'short';
+              dialog.close();
+            });
+            b.dataset.noI18n='';b.textContent=city.name;
+            if(city.admin1 && city.admin1!==city.name)b.append(el('small','',city.admin1));
+            b.setAttribute('aria-pressed',String(city.name===cities[key]));
+            list.append(b);
+          }
+        };
+        const defaults=()=>show(popular[key].map(name=>({name})));
+        defaults();input.focus();
+        input.onkeydown=e=>{
+          if(e.key==='Enter'||e.key==='ArrowDown'){
+            e.preventDefault();const first=list.querySelector('button');
+            if(first)e.key==='Enter'?first.click():first.focus();
+          }
+        };
+        list.onkeydown=e=>{
+          if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+            e.preventDefault();(e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||input)?.focus();
+          }
+        };
+        input.oninput=()=>{
+          clearTimeout(timer);
+          selection?.abort();
+          const query=input.value.trim();
+          if(!query)return defaults();
+          list.textContent='…';
+          const request=selection=new AbortController();
+          timer=setTimeout(async()=>{
+            try{
+              const from=key==='from';
+              const url='/api/geocode?scope='+(from?'asia&country=cn':'russia&country=ru')+'&q='+encodeURIComponent(query);
+              const find=async local=>{
+                const r=await fetch(url+(local?'&local=1':''),{signal:request.signal});
+                const data=await r.json();
+                if(!r.ok)throw Error(data.error);
+                return data.results.filter(x=>x.name&&x.country_code?.toUpperCase()===(from?'CN':'RU'));
+              };
+              let items=await find(true);
+              if(!items.length&&query.length>1)items=await find(false);
+              if(request.signal.aborted)return;
+              show(items.slice(0,12));
+              if(!items.length)list.textContent=T('Город не найден. Проверьте название.');
+            }catch(err){if(!request.signal.aborted)list.textContent=T('Поиск недоступен. Попробуйте ещё раз.')}
+          },230);
+        };
+        signal.addEventListener('abort',()=>{clearTimeout(timer);selection?.abort()},{once:true});
+      };
+    }
+    const fields=[form.elements.weight,form.elements.volume];
+    fields.forEach(field=>{
+      field.onfocus=()=>field.select();
+      field.oninput=()=>{notice.textContent='';fields.forEach(f=>f.removeAttribute('aria-invalid'))};
+    });
+    const format = number => Number(number).toLocaleString('ru-RU',{maximumFractionDigits:4});
+    function ask(q,offer){
+      lead={...q,mode:offer?.mode || (q.transport==='all'?'':q.transport),
+        estimate:offer ? format(offer.price)+' '+offer.currency+' · '+offer.days.join('–')+' '+T('дн.') : ''};
+      dialog.close();
+      document.querySelector('#frContact [data-open-view="leadView"]').click();
+    }
+    async function estimate(q) {
+      const signal=open(q.transport==='all'?'Сравнение ставок':'Предварительный расчёт','rates');
+      const cargo = [q.from+' → '+q.to,q.weight?format(q.weight)+' '+T('кг'):'',q.volume?format(q.volume)+' м³':''].filter(Boolean);
+      const summary=el('p','rt-summary',cargo.join('  ·  '));summary.dataset.noI18n='';
+      const result=el('div','rt-rates',T('Считаем…'));result.setAttribute('role','status');
+      content.append(summary,result);
+      try {
+        const response=await fetch('/api/estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),signal});
+        const data=await response.json();
+        if(signal.aborted)return;
+        if(!response.ok||!data.ok||!data.options?.length){
+          result.textContent=data.error||T('Расчёт временно недоступен.');
+          content.append(button('Оставить заявку','rt-choice',()=>ask(q)));
+        }else{
+          result.replaceChildren();
+          for(const o of data.options){
+            const name=o.mode==='sea'&&!/далее авто/.test(o.note||'')?'Море + ЖД':modes[o.mode];
+            const unit=o.kind.startsWith('fcl')?' · '+o.units+' × 40′':o.kind==='ftl_auto'?' · FTL':o.mode==='air'?'':o.mode==='auto'?' · LTL':' · LCL';
+            const row=el('div','rt-rate');
+            const desc=el('div','',T(name)+unit);
+            desc.append(el('small','',o.days.join('–')+' '+T('дн.')));
+            const price=el('b','',format(o.price)+' '+o.currency);
+            row.append(desc,price,button('Оставить заявку','rt-action',()=>ask(q,o)));
+            result.append(row);
+          }
+          if(data.assumedVolume)content.append(el('p','',T('Расчётный объём')+' ≈ '+format(data.volume)+' м³'));
+          const regional=q.to!=='Москва' && data.options.some(o=>o.source==='tariff');
+          if(regional)content.append(el('p','rt-caption',T('Для базовых тарифов указан ориентир до Москвы. Доставку до вашего города рассчитаем отдельно.')));
+          content.append(el('p','rt-caption',T('Без таможенных платежей и терминальных расходов.')+' '+T('Срок и стоимость уточнит логист.')));
+        }
+        if(q.transport!=='all')content.append(button('Сравнить все ставки','rt-choice',()=>{setMode('all');estimate({...q,transport:'all'})}));
+      }catch(err){
+        if(!signal.aborted){
+          result.textContent=T('Не удалось получить ставки. Проверьте соединение.');
+          content.append(button('Повторить','rt-choice',()=>estimate(q)));
+        }
+      }
+    }
+    form.onsubmit=e=>{
       e.preventDefault();
-      var q = { from: f.f.value.trim(), to: f.t.value.trim(), weight: Number(String(f.w.value).replace(',', '.')) || 0, volume: Number(String(f.v.value).replace(',', '.')) || 0, source: 'home' };
-      if (!q.from || !q.to) { res.innerHTML = '<p class="hs-empty">Укажите, откуда и куда везём.</p>'; return; }
-      if (![q.weight,q.volume].every(n=>Number.isFinite(n)&&n>=0) || (!q.weight && !q.volume)) { f.w.focus(); res.innerHTML = '<p class="hs-empty">Укажите вес или объём — посчитаем.</p>'; return; }
-      var go = f.querySelector('.hs-go'); go.disabled = true; go.textContent = 'Считаем…'; last = q;
-      fetch('/api/estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(q) })
-        .then(function (r) { return r.json(); })
-        .then(function (r) {
-          if (!r || !r.ok) { res.innerHTML = '<p class="hs-empty">' + esc((r && r.error) || 'Не получилось посчитать — попробуйте ещё раз.') + '</p>'; return; }
-          res.innerHTML = cards(r, q);res.scrollIntoView({block:'nearest'});
-          var ch = hx.querySelector('[data-hr=chips]'); if (ch) ch.innerHTML = (r.options || []).slice(0, 4).map(function (o) { return '<span>' + esc(MODE[o.mode] || o.mode) + ' · ' + esc((o.days || []).join('–')) + ' дн.</span>'; }).join('');
-        })
-        .catch(function () { res.innerHTML = '<p class="hs-empty">Связь прервалась — нажмите «Рассчитать» ещё раз.</p>'; })
-        .then(function () { go.disabled = false; go.textContent = 'Рассчитать'; });
-    });
-    res.addEventListener('click', function (e) { var b = e.target.closest('.hs-kp'); if (b && last) {document.getElementById('frDialog')?.close();openFull(last);} });
+      notice.textContent='';
+      const values=fields.map(f=>f.value.trim().replace(',','.'));
+      let invalid=values.findIndex(v=>v!==''&&(!/^(?:\d+\.?\d*|\.\d+)$/.test(v)||!Number.isFinite(+v)||+v<=0));
+      if(invalid<0&&values.every(v=>!v))invalid=0;
+      if(invalid>=0){
+        fields[invalid].setAttribute('aria-invalid','true');fields[invalid].focus();
+        notice.textContent=T(values[invalid]?'Введите число больше нуля.':'Укажите вес или объём груза.');return;
+      }
+      estimate({...cities,weight:+values[0],volume:+values[1],transport:mode,source:'home'});
+    };
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-})();
-/* подсказки быстрого расчёта — из полного справочника сервера (Китай и Россия, порты, переходы) */
-(function () {
-  var t = 0;
-  function hook(id, list, scope) {
-    var i = document.querySelector('input[list="' + list + '"]'), dl = document.getElementById(list); if (!i || !dl || i.dataset.live) return; i.dataset.live = '1';
-    i.addEventListener('input', function () {
-      var q = i.value.trim(); clearTimeout(t); if (q.length < 2) return;
-      t = setTimeout(function () {
-        fetch('/api/geocode?q=' + encodeURIComponent(q) + '&scope=' + scope).then(function (r) { return r.json(); }).then(function (d) {
-          if (i.value.trim() !== q || !d || !d.results) return;
-          dl.innerHTML = d.results.slice(0, 12).map(function (x) { var o = document.createElement('option'); o.value = x.name; o.label = [x.admin1, x.country].filter(Boolean).join(' · '); return o.outerHTML; }).join('');
-        }).catch(function () {});
-      }, 250);
-    });
-  }
-  function go() { hook('hqFromI', 'hqFrom', 'asia'); hook('hqToI', 'hqTo', 'russia'); }
-  go(); setTimeout(go, 1500);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+  else init();
 })();

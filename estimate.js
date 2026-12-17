@@ -106,6 +106,11 @@ function estimate(q, t, baseRate) {
     for (let i = out.length - 1; i >= 0; i--) if (out[i].mode === 'auto' || out[i].mode === 'rail') out.splice(i, 1);
     out.forEach(o => { if (o.mode === 'sea' && !/Владивосток|Магадан/.test(o.note || '')) o.note = (o.note ? o.note + ' · ' : '') + 'морем через Владивосток, далее авто до адреса'; });
   }
+  // Apply route restrictions before selecting a mode and ranking available offers.
+  if (q.transport && q.transport !== 'all') {
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].mode !== q.transport) out.splice(i, 1);
+    if (!out.length) return { ok: false, error: 'По этому маршруту такой транспорт недоступен. Выберите другой вид доставки.' };
+  }
   if (!out.length) return { ok: false, error: 'Для такого груза нужен индивидуальный расчёт — оставьте заявку' };
   // EXW: локальные расходы по Китаю. Не добавляем туда, где они уже есть: ориентир 40' ЖД посчитан по ставкам EXW,
   // ставки агентов из базы уже пересчитаны в EXW (FOB + N $ / доставка до хаба) или записаны как EXW.

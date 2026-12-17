@@ -9,7 +9,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
 
 (async () => {
   const srv = await startServer(Number(process.env.UI_PORT || 3998)); const B = srv.base;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {});
   const errors = [];
   async function ctx(opts = {}) {
     const c = await browser.newContext({ viewport: { width: 1350, height: 860 }, bypassCSP: true, ...opts }) // CSP проверяется отдельно (security-a); здесь — функции, а проверки Playwright по строке требуют eval;
@@ -20,20 +20,34 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
   const shot = (p, n) => p.screenshot({ path: path.join(OUT, n + '.png') });
   try {
     const { p } = await ctx();
-    await step('Гость: в обоих режимах видны загрузка и один основной призыв', async () => {
-      for (const mode of ['light','dark']) {
-        await p.evaluate(m=>window.IOMA_THEME.set(m),mode);
+    await step('Главная: смена темы сохраняет геометрию, расчёт учитывает транспорт', async () => {
+      await p.waitForSelector('#quickStart:visible');
+      await p.evaluate(()=>document.fonts.ready);
+      const positions=()=>p.evaluate(()=>['.brand','#v3theme','.rt-tabs','[data-city=from]','#rtMode','[data-city=to]','#quickStart','.rt-links'].map(selector=>{
+        const {x,y,width,height}=document.querySelector(selector).getBoundingClientRect();
+        return [x,y,width,height].map(Math.round);
+      }));
+      const start=await positions();
+      const colors=new Set();
+      for(const mode of ['light','dark']){
+        await p.click('#v3theme');
         await p.waitForTimeout(300);
-        await p.waitForSelector('#quickStart:visible');
-        const status=await p.evaluate(()=>({
-          count: [...document.querySelectorAll('.fr-main')].filter(el=>el.offsetWidth).length,
-          upload:document.querySelector('.fr-file').getBoundingClientRect().height,
-          background:getComputedStyle(document.body).backgroundImage,
-          brand:getComputedStyle(document.querySelector('.brand span')).color,
-          button:getComputedStyle(document.querySelector('#quickStart')).color
-        }));
-        if(status.count!==1||status.upload<44||!status.background.includes('14, 28, 62')||status.brand!=='rgb(247, 250, 255)'||status.button!=='rgb(16, 34, 74)')throw Error(JSON.stringify(status));
+        if(await p.evaluate(()=>window.IOMA_THEME.current())!==mode)throw Error('Неверная тема');
+        if(JSON.stringify(start)!==JSON.stringify(await positions()))throw Error('Сдвиг в режиме '+mode);
+        colors.add(await p.evaluate(()=>getComputedStyle(document.body).backgroundImage));
+        await p.click('#invoiceTab');
+        if(await p.isVisible('#quickStart') || !await p.isVisible('[data-hx-drop]'))throw Error('Одновременно видны несколько вкладок');
+        await p.click('#shippingTab');
       }
+      if(colors.size!==2)throw Error('Фон не меняется');
+      await p.click('#rtMode');
+      await p.click('#frContent button:has-text("Море")');
+      await p.click('#quickStart');
+      await p.waitForSelector('.rt-rate');
+      if(!await p.locator('.rt-rate').evaluateAll(rows=>rows.length && rows.every(r=>r.innerText.includes('Море'))))throw Error('Не учтён выбор моря');
+      await p.click('#frContent > .rt-choice');
+      await p.waitForFunction(()=>document.querySelectorAll('.rt-rate').length===4);
+      await p.keyboard.press('Escape');
     });
     await step('Тема и язык работают при блокировке localStorage/sessionStorage', async () => {
       const blocked = await browser.newContext({ viewport: { width: 1350, height: 860 }, bypassCSP: true });
@@ -84,7 +98,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
           for (const width of [360, 390, 430, 768, 1440]) {
             await p.setViewportSize({ width, height: 900 });
             const metrics = await p.evaluate(() => {
-              const selectors = ['.topbar', '#hx', '#hx .hx-in', '#hx .hx-panel'];
+              const selectors = ['.topbar', '#hx', '#hx .hx-in', '#rtQuote', '#quickStart', '.rt-links'];
               return {
                 width: window.innerWidth,
                 documentWidth: document.documentElement.scrollWidth,
@@ -146,6 +160,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
       await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
+      if(!/ЖД/.test(await p.innerText('#result .result-meta')))throw Error('Выбранная ЖД заменена другим транспортом');
       const quoteActions = await p.evaluate(() => ['.v3p-cta','.v3p-savebtn'].map(selector => {
         const el = document.querySelector('#result .result-price-window ' + selector);
         if (!el) return { selector, missing: true };
@@ -174,11 +189,16 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.reload(); await p.waitForFunction(() => document.getElementById('fromCity').value === 'Shanghai', null, { timeout: 5000 });
     });
     await step('Гость: главная — выбор направления и вход для отслеживания открывает страницу', async () => {
-      await p.evaluate(() => window.__iomaCloseViews()); await p.waitForSelector('.hx-panel [data-hx-drop]');
+      await p.evaluate(() => window.__iomaCloseViews()); await p.click('#invoiceTab'); await p.waitForSelector('.hx-panel [data-hx-drop]');await p.click('#rtInfo');
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 2) throw new Error('главная прокручивается на ' + over + ' px');
       await p.click('.hx-pick [data-hx="buy"]'); await p.waitForFunction(() => /Выкуп и доставка/.test(document.querySelector('.hx-h1').textContent));
       await p.click('.hx-pick [data-hx="cn"]'); await p.waitForFunction(() => /из\sКитая/.test(document.querySelector('.hx-h1').textContent));
-      await shot(p, '03b_home');
+      await p.click('#frClose'); await p.click('#shippingTab'); await shot(p, '03b_home');await p.click('#trackingTab');
+      await p.click('#rtContact');
+      await p.click('#frContact button');
+      await p.waitForSelector('#leadView.open');
+      if(await p.isVisible('#frDialog'))throw Error('Форма заявки перекрыта окном контактов');
+      await p.evaluate(()=>window.__iomaCloseViews());
       await p.click('#frLogin'); await p.waitForSelector('#loginView.open');
       await p.evaluate(() => window.__iomaCloseViews());
     });

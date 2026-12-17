@@ -249,6 +249,7 @@ document.addEventListener('click',function(e){
  e.preventDefault();const explicit=t.getAttribute('data-theme');
  setTheme(explicit==='light'||explicit==='dark'?explicit:(document.body.classList.contains('manual-dark')?'light':'dark'));
 },true);
+setTheme.change=0;
 setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','dark'):'dark');
 window.IOMA_THEME={set:setTheme,toggle:toggleTheme,current:()=>document.body.classList.contains('manual-dark')?'dark':'light'};
 
@@ -366,6 +367,15 @@ function openAgentImporter(){
 
 function setTheme(mode){
  mode=mode==='dark'?'dark':'light';const dark=mode==='dark',html=document.documentElement;
+ if(html.getAttribute('data-ioma-theme')!==mode){
+   html.classList.add('theme-switching');
+   const token=++setTheme.change;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+     if(token===setTheme.change)html.classList.remove('theme-switching');
+   }));
+ }
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.content=dark?'#0e1c3e':'#f8fbff';
  html.setAttribute('data-ioma-theme',mode);html.classList.toggle('ioma-theme-dark',dark);
  document.body.classList.toggle('manual-dark',dark);document.body.classList.toggle('manual-light',!dark);
  if(window.safeSetStorage)window.safeSetStorage('iomastavka_theme3',mode);
@@ -444,19 +454,54 @@ function cityMatches(q,target){
 function renderSuggestions(box,list,input,target){
  box.innerHTML='';
  list.forEach(c=>{const d=document.createElement('button');d.type='button';const title=c[lang==='zh'?2:lang==='ru'?0:1]||c[0];const sub=c[8]?.address|| (c[3]?`${c[3]} · ${c[4]||''}`:'');const correction=(c[8]&&c[8].correction)?`<em class=city-correction>Возможно, вы имели в виду «${escapeHtml(c[8].correction)}»?</em>`:'';d.innerHTML=`<strong>${escapeHtml(title)}</strong><small>${escapeHtml(sub)}</small>${correction}`;d.onclick=()=>{input.value=lang==='zh'?c[2]:lang==='en'?c[1]:c[0];box.classList.remove('open');if(target==='asia')selectedCities.from=c;else selectedCities.to=c;autoDistance()};box.appendChild(d)});
- if(box)box.classList.toggle('open',list.length>0)
+ if(box)box.classList.toggle('open',list.length>0&&document.activeElement===input)
 }
 function inputIdForTarget(target){return target==='asia'?'fromCity':'toCity'}
-function setupAutocomplete(inputId,boxId,target){const input=$('#'+inputId),box=$('#'+boxId);if(!input||!box)return;input.addEventListener('input',()=>{const q=input.value.trim();if(inputId==='fromCity')selectedCities.from=null;else selectedCities.to=null;renderSuggestions(box,cityMatches(q,target),input,target);if(q.length>=1)fetchGeo(q,target,box,input)});input.addEventListener('focus',()=>{const q=input.value.trim();renderSuggestions(box,q?cityMatches(q,target):[],input,target)});}
-async function fetchGeo(q,target,box,input){
+function setupAutocomplete(inputId,boxId,target){
+ const input=$('#'+inputId),box=$('#'+boxId);
+ if(!input||!box)return;
+ let timer, controller;
+ function stop(){
+   clearTimeout(timer);
+   controller?.abort();
+   box.classList.remove('open');
+ }
+ function refresh(){
+   stop();
+   const q=input.value.trim();
+   renderSuggestions(box,q?cityMatches(q,target):[],input,target);
+   if(q.length<2||document.activeElement!==input)return;
+   timer=setTimeout(()=>{controller=new AbortController();fetchGeo(q,target,box,input,controller.signal)},280);
+ }
+ input.addEventListener('input',()=>{
+   selectedCities[inputId==='fromCity'?'from':'to']=null;
+   refresh();
+ });
+ input.addEventListener('focus',refresh);
+ input.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&box.classList.contains('open')){e.stopPropagation();stop()}
+   if(e.key==='ArrowDown'&&box.classList.contains('open')){e.preventDefault();box.querySelector('button')?.focus()}
+ });
+ box.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){e.stopPropagation();input.focus();stop()}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+     e.preventDefault();
+     (e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||input)?.focus();
+   }
+ });
+ input.parentElement.addEventListener('focusout',e=>{
+   if(!input.parentElement.contains(e.relatedTarget))stop();
+ });
+}
+async function fetchGeo(q,target,box,input,signal){
   const local=cityMatches(q,target); renderSuggestions(box,local,input,target);
   try{
     const endpoint=q.length>=4?`/api/geocode?q=${encodeURIComponent(q)}&scope=${target}`:`/api/cities?q=${encodeURIComponent(q)}&country=${/^(asia|china)$/i.test(String(target||''))?'ASIA':'RU'}`;
-    const r=await fetch(endpoint,{cache:'no-store'}); const data=await r.json(); if(input.value.trim()!==q)return;
+    const r=await fetch(endpoint,{cache:'no-store',signal}); const data=await r.json(); if(signal.aborted||document.activeElement!==input||input.value.trim()!==q)return;
     const remote=(data.results||[]).map(x=>{const label=x.display_name||x.name||'';const name=x.name||label.split(',')[0];const arr=[name,x.nameEn||name,x.nameZh||name,x.admin1||'',x.country||'',x.country_code,x.latitude,x.longitude];if(label&&label!==name)arr[8]={address:label};return arr});
     let merged=[...local,...remote]; const seen=new Set(); merged=merged.filter(v=>{const k=normalize(`${v[0]}|${v[1]}`);if(seen.has(k))return false;seen.add(k);return true});
     renderSuggestions(box,merged.slice(0,20),input,target);
-  }catch{ renderSuggestions(box,local,input,target); }
+  }catch{ /* Local results remain available offline. */ }
 }
 setupAutocomplete('fromCity','fromSuggestions','asia');setupAutocomplete('toCity','toSuggestions','russia');
 

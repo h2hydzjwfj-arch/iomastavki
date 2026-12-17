@@ -39,58 +39,14 @@
   };
 
   /* ---------------- 1. подсказки в пустых полях ---------------- */
-  var CN = ['Китай', 'China', '中国'], TW = ['Тайвань', 'Taiwan', '台湾'], JP = ['Япония', 'Japan', '日本'], KR = ['Корея', 'Korea', '韩国'];
-  function city(k, c) { return function () { var R = window.IOMA_RMAP, n = R ? R.name(k, lang()) : k; return c ? n + (lang() === 'zh' ? '，' : ', ') + T(c) : n; }; }
-  function txt(a) { return function () { return T(a); }; }
-  var PH = {
-    fromCity: [city('yw', CN), city('sh', CN), city('gz', CN), city('sz', CN), city('nb', CN), city('qd', CN), city('bj', CN), city('sel', KR), city('pus', KR), txt(['Мумбаи, Индия', 'Mumbai, India', '印度孟买'])],
-    toCity: [city('msk'), city('spb'), city('ekb'), city('kzn'), city('nsk'), city('krd'), city('vvo')],
-    weight: [txt(['Введите вес, кг', 'Enter weight, kg', '输入重量，公斤']), txt(['например, 1 200', 'e.g. 1,200', '例如 1200']), txt(['например, 350', 'e.g. 350', '例如 350'])],
-    pieces: [txt(['Укажите количество мест', 'Number of packages', '填写件数']), txt(['например, 6 коробок', 'e.g. 6 boxes', '例如 6 箱']), txt(['например, 2 паллеты', 'e.g. 2 pallets', '例如 2 托盘'])]
-  };
-  var PHS = {};
-  function phMount(id, delay) {
-    var inp = document.getElementById(id); if (!inp || PHS[id]) return;
-    var f = inp.closest('.field') || inp.parentElement; f.classList.add('cx-phf');
-    var el = document.createElement('span'); el.className = 'cx-ph'; el.setAttribute('aria-hidden', 'true');
-    inp.insertAdjacentElement('afterend', el);
-    var p = PHS[id] = { id: id, inp: inp, el: el, i: 0, delay: delay };
-    // свой серый текст браузера убираем навсегда: старый код ставил туда «0», «1» и города — и они проступали под нашей подсказкой
-    if (inp.placeholder) inp.setAttribute('aria-placeholder', inp.placeholder);
-    inp.removeAttribute('placeholder');
-    try { Object.defineProperty(inp, 'placeholder', { configurable: true, get: function () { return ''; }, set: function () {} }); } catch (e) {}
-    new MutationObserver(function () { if (inp.getAttribute('placeholder')) inp.removeAttribute('placeholder'); }).observe(inp, { attributes: true, attributeFilter: ['placeholder'] });
-    ['input', 'change', 'focus', 'blur'].forEach(function (ev) { inp.addEventListener(ev, function () { phSync(p); }); });
-    phShow(p, false); phPlace(p); phSync(p);
+  // A single native placeholder remains aligned at all text sizes and on focus.
+  function phLang() {
+    const placeholders={fromCity:T(['Шанхай','Shanghai','上海']),toCity:T(['Москва','Moscow','莫斯科']),weight:'500',pieces:'1'};
+    for (const [id,value] of Object.entries(placeholders)) {
+      const field=document.getElementById(id);
+      if(field)field.placeholder=value;
+    }
   }
-  function phPlace(p) {
-    var inp = p.inp, cs = getComputedStyle(inp), pl = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), pt = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth);
-    var s = p.el.style; s.left = (inp.offsetLeft + pl) + 'px'; s.top = (inp.offsetTop + pt) + 'px';
-    s.width = Math.max(0, inp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) + 'px';
-    s.height = Math.max(0, inp.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) + 'px';
-    s.fontSize = cs.fontSize; s.lineHeight = s.height;
-  }
-  function phShow(p, anim) {
-    var list = PH[p.id], t = list[p.i % list.length](), old = p.el.querySelector('.cx-ph-t:not(.out)');
-    if (old && old.textContent === t) return;
-    var n = document.createElement('span'); n.className = 'cx-ph-t'; n.textContent = t;
-    if (old) { if (anim && !reduce) { old.classList.add('out'); setTimeout(function () { old.remove(); }, 900); n.classList.add('in'); } else old.remove(); }
-    $$('.cx-ph-t.out', p.el).forEach(function (x) { if (x !== old) x.remove(); });
-    p.el.appendChild(n);
-  }
-  function phSync(p) { p.el.classList.toggle('off', !!p.inp.value); p.el.classList.toggle('foc', document.activeElement === p.inp); }
-  var phT = 0;
-  function phTick() {
-    phT++;
-    if (document.hidden || !isOpen()) return;
-    Object.keys(PHS).forEach(function (id) {
-      var p = PHS[id]; phSync(p); if (p.inp.value) return;
-      if (phT % 3 !== 0) return; // все поля меняются одновременно, раз в 3 секунды
-      p.i++; phShow(p, true);
-    });
-  }
-  function phAll() { Object.keys(PHS).forEach(function (id) { var p = PHS[id]; phPlace(p); phSync(p); }); }
-  function phLang() { Object.keys(PHS).forEach(function (id) { var p = PHS[id], o = p.el.querySelector('.cx-ph-t:not(.out)'); if (o) o.remove(); phShow(p, false); }); }
 
   /* ---------------- 2. маршрут ---------------- */
   var CHIP2MAP = { auto: 'road', rail: 'rail', sea: 'sea', air: 'air' };
@@ -250,7 +206,7 @@
     ['fromSuggestions', 'toSuggestions'].forEach(function (id) { var s = document.getElementById(id); if (s) { s.innerHTML = ''; s.classList.remove('show', 'open', 'visible'); } });
     var m = { road: 'auto', auto: 'auto', truck: 'auto', rail: 'rail', sea: 'sea', multi: 'sea', air: 'air' }[o.mode];
     if (m && window.__v3setMode) window.__v3setMode(m, true);
-    phAll(); draw(true);
+    draw(true);
     var miss = REQ.filter(function (id) { return !filled(id); })[0]; var f = miss && document.getElementById(miss);
     if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }, 120);
   }
@@ -268,8 +224,7 @@
     more();
     ADV = document.getElementById('v3advice');
     if (ADV) new MutationObserver(function () { var d = card && $('.cxr-more', card); if (d) d.hidden = !ADV.textContent.trim(); }).observe(ADV, { childList: true });
-    phMount('fromCity', 0); phMount('toCity', 1); phMount('weight', 2); phMount('pieces', 1);
-    setInterval(phTick, 1000);
+    phLang();
     // пустые обязательные поля — подсвечиваем вместо пустого «нужно ещё чуть-чуть»
     document.addEventListener('click', function (e) {
       if (!(e.target.closest && e.target.closest('#calculate'))) return;
@@ -283,11 +238,10 @@
     var tm = 0; ['fromCity', 'toCity', 'weight', 'pieces'].forEach(function (id) { var e = document.getElementById(id); if (!e) return; e.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(function () { draw(); staleCheck(); }, 220); }); e.addEventListener('change', function () { draw(); staleCheck(); }); });
     var dg = $('#v3dg'); dg && dg.addEventListener('click', function () { setTimeout(staleCheck, 0); });
     // значения, вставленные программно (подсказки городов, восстановленный расчёт), — догоняем раз в секунду
-    setInterval(function () { if (isOpen()) { draw(); staleCheck(); Object.keys(PHS).forEach(function (id) { phSync(PHS[id]); }); } }, 1000);
+    setInterval(function () { if (isOpen()) { draw(); staleCheck(); } }, 1000);
     var drawnLang = lang(); new MutationObserver(function () { if (lang() === drawnLang) return; drawnLang = lang(); lastKey = ''; draw(true); phLang(); var b = $('.cx-more-b'); b && b._lbl && b._lbl(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-    var rz = 0; window.addEventListener('resize', function () { phAll(); clearTimeout(rz); rz = setTimeout(refit, 150); });
-    var view = document.getElementById('calculatorView'); if (view) new MutationObserver(function () { if (isOpen()) setTimeout(function () { phAll(); draw(); state(); }, 60); }).observe(view, { attributes: true, attributeFilter: ['class'] });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(phAll);
+    var rz = 0; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(refit, 150); });
+    var view = document.getElementById('calculatorView'); if (view) new MutationObserver(function () { if (isOpen()) setTimeout(function () { draw(); state(); }, 60); }).observe(view, { attributes: true, attributeFilter: ['class'] });
     state(); draw(true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

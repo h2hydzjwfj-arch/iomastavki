@@ -25,3 +25,17 @@ test('без ограничений по весу: тяжёлый груз — �
   for (const k of ['air', 'ltl_auto', 'lcl_rail', 'lcl_sea', 'fcl_rail', 'ftl_auto']) assert.ok(opt(r, k), k);
   const small = E.estimate({ weight: 5, volume: 0.02 }, t); assert.ok(opt(small, 'lcl_sea') && opt(small, 'air'));
 });
+test('выбор транспорта ограничивает варианты до расчёта рекомендации', () => {
+  const cargo = {from:'Шанхай', to:'Москва', weight:500, volume:2};
+  const all = E.estimate({...cargo,transport:'all'},t);
+  assert.equal(all.options.length,4);
+  for (const transport of ['sea','air','auto','rail']) {
+    const r=E.estimate({...cargo, transport},t);
+    assert.ok(r.ok);
+    assert.ok(r.options.every(o=>o.mode===transport));
+    assert.equal(r.recommended,r.options[0].kind);
+    assert.equal(r.options[0].price,all.options.find(o=>o.mode===transport).price);
+  }
+  assert.equal(E.estimate({...cargo,to:'Магадан',transport:'rail'},t).ok,false);
+  assert.equal(E.estimate({...cargo,transport:'unknown'},t).ok,false);
+});
