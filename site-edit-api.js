@@ -30,7 +30,7 @@ function setup(app, ctx) {
   try { const multer = require('multer'); up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024 } }); } catch { /* в тестах без multer */ }
   const dir = path.join(DATA_DIR || 'data', 'media');
   const bad = (res, error, code = 400) => res.status(code).json({ ok: false, error });
-  const load = () => { const d = store.load(); d.settings = d.settings || {}; const e = d.settings.siteEdits || {}; return { d, prev: JSON.stringify(e), e: { design:e.design||{}, texts: e.texts || {}, media: Array.isArray(e.media) ? e.media : [], hidden: Array.isArray(e.hidden) ? e.hidden : [], layout: Array.isArray(e.layout) ? e.layout : [] } }; };
+  const load = () => { const d = store.load(); d.settings = d.settings || {}; const e = d.settings.siteEdits || {}; return { d, prev: JSON.stringify(e), e: { companyCard:e.companyCard||null, design:e.design||{}, texts: e.texts || {}, media: Array.isArray(e.media) ? e.media : [], hidden: Array.isArray(e.hidden) ? e.hidden : [], layout: Array.isArray(e.layout) ? e.layout : [] } }; };
   // каждое изменение — новая версия; прежняя уходит в историю (40 последних), к любой можно вернуться
   let curWhat = '', curBy = '';
   const save = (d, e, prev) => {
@@ -42,6 +42,18 @@ function setup(app, ctx) {
 
   app.get('/api/site/edits', (req, res) => { const { e } = load(); res.set('Cache-Control', 'no-store'); res.json({ ok: true, ...e }); });
 
+  app.post('/api/site/edits/company',admin,(req,res)=>{
+    const {d,e,prev}=load(), body=req.body||{};
+    if(body.remove===true)e.companyCard=null;
+    else{
+      const name=clean(body.name).trim(),inn=clean(body.inn).trim(),ogrn=clean(body.ogrn).trim();
+      if(!name||name.length>160||!/^([0-9]{10}|[0-9]{12})$/.test(inn)||
+        (ogrn&&!/^([0-9]{13}|[0-9]{15})$/.test(ogrn)))return bad(res,'Проверьте название, ИНН и ОГРН');
+      e.companyCard={name,inn,ogrn};
+    }
+    mark(req,'Реквизиты на сайте');save(d,e,prev);
+    res.json({ok:true,companyCard:e.companyCard});
+  });
   app.post('/api/site/edits/design',admin,(req,res)=>{
     const {d,e,prev}=load(),b=req.body||{};
     const key=String(b.key||'');

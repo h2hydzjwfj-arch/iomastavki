@@ -330,6 +330,16 @@
     return data;
   }
   const ready = send(url).then((data) => {
+    const legal=document.querySelector('#frLegal');
+    if(legal && data.companyCard){
+      for(const [key,label] of [['name','Наименование'],['inn','ИНН'],['ogrn','ОГРН / ОГРНИП']]){
+        if(!data.companyCard[key])continue;
+        const dt=document.createElement('dt'),dd=document.createElement('dd');
+        dt.textContent=label;dd.textContent=data.companyCard[key];dd.dataset.noI18n='';
+        legal.querySelector('dl').append(dt,dd);
+      }
+      legal.hidden=false;
+    }
     published = data.design || {};
     E = data;
     OPS = data.layout || [];

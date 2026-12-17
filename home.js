@@ -62,6 +62,8 @@
     'Доставка грузов из Китая в Россию':['Freight from China to Russia','中国至俄罗斯货运','Çin’den Rusya’ya taşımacılık','Von China nach Russland','De la Chine à la Russie'],
     'Доставка грузов из Европы в Россию':['Freight from Europe to Russia','欧洲至俄罗斯货运','Avrupa’dan Rusya’ya taşımacılık','Von Europa nach Russland','De l’Europe à la Russie'],
     'Выкуп и доставка товара из Китая':['Purchasing and shipping from China','中国采购及运输','Çin’den satın alma ve teslimat','Einkauf und Lieferung aus China','Achat et livraison depuis la Chine'],
+    'Примеры перевозок':['Shipment examples','运输案例','Taşıma örnekleri','Transportbeispiele','Exemples de transport'],
+    'Все кейсы →':['All shipments →','所有案例 →','Tüm örnekler →','Alle Beispiele →','Tous les exemples →'],
     'Европа':['Europe','欧洲','Avrupa','Europa','Europe'],
     'Выкуп товара':['Purchasing','商品采购','Satın alma','Einkauf','Achat'],
     'Отправить на расчёт':['Send for a quote','发送报价请求','Teklif iste','Angebot anfordern','Demander un devis'],
@@ -240,6 +242,27 @@
       + (c.value ? '<span class="cs-val"><small>' + esc(T('Стоимость груза')) + '</small><em>' + esc(money(c.value)) + '</em></span>' : '')
       + (c.from || c.to ? '<small class="cs-route">' + esc([c.from, c.to].filter(Boolean).join(' → ')) + '</small>' : '') + '</span><i aria-hidden="true">→</i></button>';
   }
+  function showExamples(items){
+    const section=$('#frExamples'),list=$('#frRoutes');
+    if(!section||!list)return;
+    list.replaceChildren();
+    for(const c of items.filter(x=>x.goods&&x.from&&x.to).slice(0,2)){
+      const button=document.createElement('button');
+      button.type='button';button.className='fr-route';
+      if(c.photo){
+        const image=new Image();image.loading='lazy';image.alt='';image.src=c.photo;image.onerror=()=>image.remove();button.append(image)
+      }
+      const info=document.createElement('span'),title=document.createElement('b'),meta=document.createElement('small');
+      title.textContent=c.goods;
+      const mass=c.actualWeight||c.weight;
+      meta.textContent=[c.from+' → '+c.to,MODE_RU[c.transport],mass?weight(mass):''].filter(Boolean).join(' · ');
+      info.append(title,meta);button.append(info);
+      button.addEventListener('click',()=>caseModal(c));
+      list.append(button)
+    }
+    section.hidden=!list.childElementCount
+  }
+  if($('#frExamples'))fetch('/api/cases').then(r=>r.ok?r.json():null).then(d=>{if(Array.isArray(d?.items))showExamples(d.items)}).catch(()=>{});
   function renderCases() {
     var b = $('#casesBody'); if (!b) return;
     b.innerHTML = '<p class="pg-load">…</p>';
@@ -250,6 +273,7 @@
       });
     }).then(function (d) {
       CASES = Array.isArray(d.items) ? d.items : [];
+      showExamples(CASES);
       var known = {}; CASES.forEach(function (c) { known[String(c.goods || '').toLowerCase()] = 1; });
       var more = (Array.isArray(d.goods) ? d.goods : []).filter(function (g) { return !known[String(g).toLowerCase()]; });
       var head = '<header class="pg-h"><span class="pg-ey">Кейсы</span><h2>Что мы уже привезли</h2><p>Нажмите на груз — покажем, как ехал: вес, объём, стоимость груза и транспорт.</p>' + (role() === 'admin' ? '<button type="button" class="hx-btn hx-btn-l pg-add" data-case-add>+ Кейс</button>' : '') + '</header>';

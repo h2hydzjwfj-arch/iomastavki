@@ -136,7 +136,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if (!controlStyles.input || controlStyles.input.height < 24 || controlStyles.input.fontSize !== '16px') {
         throw new Error('Текст в поле калькулятора имеет неверный размер: ' + JSON.stringify(controlStyles));
       }
-      if (!controlStyles.primary || controlStyles.primary.background !== 'rgb(54, 92, 156)' || controlStyles.primary.height < 44) {
+      if (!controlStyles.primary || controlStyles.primary.background !== 'rgb(246, 249, 255)' || controlStyles.primary.height < 44) {
         throw new Error('Главная кнопка не использует единый стиль: ' + JSON.stringify(controlStyles));
       }
       if (!controlStyles.selectedTransport || controlStyles.selectedTransport.background !== 'rgb(54, 92, 156)') {

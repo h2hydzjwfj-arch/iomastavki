@@ -135,7 +135,7 @@
  <p>Локально — Lora, Manrope и Onest. Шрифты из каталога Google Fonts загружаются по мере использования. Латиница и кириллица сохраняются в кэше сервера. У отдельных семейств браузер имитирует жирный шрифт и курсив.</p>
  </div>
  <div class="row"><button class="primary" id="save">Опубликовать</button><button id="reset">Сбросить</button><button id="cancel">Отмена</button></div>
- <div class="row"><button id="blocks">Блоки</button><button id="texts">Тексты и фото</button><button id="history">История</button></div>`;
+ <div class="row"><button id="blocks">Блоки</button><button id="texts">Тексты и фото</button><button id="history">История</button><button id="cardLink">Реквизиты</button></div>`;
       const scope = $('#scope'),
         search = $('input[type=search]'),
         font = $('#font'),
@@ -306,6 +306,25 @@
         box.close();
         window.IOMA_EDIT.start();
       };
+      $('#cardLink').onclick=run(async()=>{
+        const card=(await pub.ready).companyCard||{};
+        cleanup();
+        $('h2').textContent='Реквизиты компании';
+        root.innerHTML=`<p>Эти сведения будут видны всем посетителям на главной. Проверьте их перед публикацией.</p>
+         <form><label>Полное название<input name="name" maxlength="160" required></label>
+         <label>ИНН<input name="inn" inputmode="numeric" maxlength="12" required></label>
+         <label>ОГРН или ОГРНИП (по желанию)<input name="ogrn" inputmode="numeric" maxlength="15"></label>
+         <button class="primary">Опубликовать</button><button type="button" id="removeLegal">Убрать с сайта</button></form>`;
+        const form=$('form');
+        for(const k of ['name','inn','ogrn'])form.elements[k].value=card[k]||'';
+        async function saveCard(data){
+          await pub.request('/api/site/edits/company',data);
+          location.reload()
+        }
+        form.onsubmit=e=>{e.preventDefault();run(()=>saveCard(Object.fromEntries(new FormData(form))))()};
+        $('#removeLegal').hidden=!card.name;
+        $('#removeLegal').onclick=run(()=>saveCard({remove:true}));
+      });
       $('#history').onclick = () => {
         box.close();
         window.IOMA_DEV.history('dev');

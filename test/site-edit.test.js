@@ -27,3 +27,18 @@ test('правки сайта: каждая — версия в истории; 
   assert.strictEqual(e.texts['#hx>p:nth-of-type(1)'], undefined);
   assert.match((await s.call('GET', '/api/site/edits/history')).items[0].what, /Возврат к версии/);
 });
+
+test('Публичные реквизиты содержат только явно выбранные поля и поддерживают откат', async () => {
+  const s = app(), path = '/api/site/edits';
+  const save = body => s.call('POST', path + '/company', body);
+  const read = async () => (await s.call('GET', path)).companyCard;
+  assert.equal(await read(), null);
+  assert.equal((await save({name:'Тест',inn:'not-a-number'})).ok,false);
+  const fields = {name:'Тест',inn:'1234567890',ogrn:''};
+  await save({...fields, secret:'private'});
+  assert.deepStrictEqual(await read(),fields);
+  await save({remove:true});
+  assert.equal(await read(),null);
+  await s.call('POST', path+'/restore',{id:'last'});
+  assert.deepStrictEqual(await read(),fields);
+});

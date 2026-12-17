@@ -92,7 +92,7 @@
     roots.forEach(function (root) {
       var list = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
       for (var i = 0; i < list.length; i++) {
-        var el = list[i]; if (el.matches(SKIP) || el.hasAttribute('data-dk')) continue;
+        var el = list[i]; if (el.closest('.cx-btn.primary,.tl-go,.v3p-savebtn,.v3p-cta,#calculate,button[type=submit]') || el.matches(SKIP) || el.hasAttribute('data-dk')) continue;
         var cs = getComputedStyle(el), bg = rgb(cs.backgroundColor), fg = rgb(cs.color), hit = false;
         var accent = bg && bg.a > 0.5 && (Math.max(bg.r, bg.g, bg.b) - Math.min(bg.r, bg.g, bg.b)) > 60; // кнопки цвета действия не трогаем
         if (bg && bg.a > 0.5 && !accent && lum(bg) > 0.82) {
