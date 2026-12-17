@@ -40,6 +40,11 @@ app.use(cookieParser());
 let SENT = null; // «сторож»: перебор, массовый сбор, служебные файлы (sentinel.js), создаётся после portal
 // «Цифровой сторож» (watchdog.js): тревоги и ночная сводка в Telegram администратору
 const WATCH = require('./watchdog').make({
+  visibility(value){
+    const d=portal.store.load();
+    if(value){d.settings.githubVisibility=value;portal.store.save(d)}
+    return d.settings.githubVisibility;
+  },
   repo: process.env.GITHUB_REPO || 'h2hydzjwfj-arch/iomastavki',
   send: t => { const c = process.env.TELEGRAM_CHAT_ID; if (!c || !portal.tg || !portal.tg.ready || !portal.tg.ready()) throw new Error('tg off'); return portal.tg.send(c, t); },
   storage: () => (portal.store.kind === 'supabase' || /supa/i.test(String(portal.store.kind || ''))) ? 'Supabase' : 'локально (' + (portal.store.kind || 'файл') + ')',
@@ -75,12 +80,17 @@ function bestRate({ from, to, mode, distance, container }) {
   return m[0] || null;
 }
 const AI_CHAIN = require('./ai-providers').make(); // исключительно бесплатные маршруты, без платного Responses API
-const portal = require('./portal').setup(app, { disloc: x => OPS ? OPS.applyDisloc(x) : null, guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), rateList: (f, t, m) => { try { return ensureRateDb().records.filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && Number(r.rate) > 0 && rateRouteMatches(r, f, t, m)); } catch { return []; } }, mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), ratesOn: d => cbrRatesOn(d), ratesSeries: (c, f, t) => cbrSeries(c, f, t), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
+const portal = require('./portal').setup(app, { renewAdmin(res,sv){
+  const ttl=8*3600000;
+  res.cookie('auth',signSession({role:'admin',name:'Администратор',sv},Date.now(),ttl),{httpOnly:true,secure:true,sameSite:'lax',maxAge:ttl,path:'/'});
+}, disloc: x => OPS ? OPS.applyDisloc(x) : null, guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), rateList: (f, t, m) => { try { return ensureRateDb().records.filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && Number(r.rate) > 0 && rateRouteMatches(r, f, t, m)); } catch { return []; } }, mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), ratesOn: d => cbrRatesOn(d), ratesSeries: (c, f, t) => cbrSeries(c, f, t), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
   agents: () => { try { const r = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agents.json'), 'utf8')); return Array.isArray(r) && r.length ? r : BUILTIN_AGENTS; } catch { return BUILTIN_AGENTS; } },
   // Разбор документов и помощник используют только бесплатную цепочку AI_CHAIN.
   ai: AI_CHAIN });
 GUARD = require('./guard').make({ portal, signSession, verifySession, site: (process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, '') });
 GUARD.install(app);
+require('./workflow').setup(app,portal);
+require('./typefaces').setup(app,portal,DATA_DIR);
 SENT = require('./sentinel').make({
   store: portal.store, isAdmin: req => isAdminReq(req),
   sessionKey: req => { const c = req.cookies && req.cookies.auth; return c ? crypto.createHash('sha256').update(String(c)).digest('hex').slice(0, 16) : ''; },
@@ -242,8 +252,7 @@ function verifyPassword(password) {
 }
 function auth(req, res, next) {
   // Раньше пропускала любая кука auth=1, которую можно подделать. Теперь нужна подписанная сессия.
-  const sess = verifySession(req.cookies?.auth);
-  if (sess && sess.role === 'admin') return next();
+  if (isAdminReq(req)) return next();
   return res.status(401).json({ ok: false, error: 'Unauthorized' });
 }
 
@@ -262,7 +271,7 @@ const PAGE_SEO = {
 let INDEX_HTML = null;
 // Разметка служебных разделов (CRM «Работа», экспедиторы и их ставки, пункты меню администратора)
 // отдаётся только с сессией администратора — гости и клиенты не получают её даже в исходном коде страницы.
-const ADMIN_JS = new Set(['crm-ui.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'crm-rates-ui.js', 'crm-fact-ui.js', 'crm-format.js', 'fact.js', 'contract.js', 'tnved-ui.js', 'etrn-assist-ui.js', 'ops-ui.js', 'reminders-ui.js', 'journal-ui.js', 'site-edit.js', 'site-dev.js']);
+const ADMIN_JS = new Set(['studio.js','crm-ui.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'crm-rates-ui.js', 'crm-fact-ui.js', 'crm-format.js', 'fact.js', 'contract.js', 'tnved-ui.js', 'etrn-assist-ui.js', 'ops-ui.js', 'reminders-ui.js', 'journal-ui.js', 'site-edit.js', 'site-dev.js']);
 const ADMIN_SECTIONS = ['workView', 'forwardersView'];
 function cutSection(html, id) {
   const start = html.indexOf(`<section id="${id}"`); if (start < 0) return html;
@@ -276,14 +285,14 @@ function publicIndex(html) {
   out = out.replace(/<script src="\/([a-z0-9.-]+\.js)(\?[^"]*)?"[^>]*><\/script>/g, (m, f) => ADMIN_JS.has(f) ? '' : m);
   return out.replace(/<button\b[^>]*\bdata-roles="admin"[^>]*>[\s\S]*?<\/button>/g, '').replace(/<button id="agentImportButton"[^>]*>[\s\S]*?<\/button>/, '');
 }
-function isAdminReq(req) { const s = req && verifySession(req.cookies && req.cookies.auth); return !!(s && s.role === 'admin'); }
+function isAdminReq(req) { return !!req && portal.roleOf(req).role === 'admin'; }
 // Скрипты рабочего места (CRM, расчёт маржи, факт, ЭТрН, журнал, правка сайта) — только администратору.
 // Гостям и клиентам их нет ни в разметке, ни по прямой ссылке: формулы наценок и маржи — коммерческая тайна.
 app.use((req, res, next) => {
   const f = req.path.slice(1); if (!ADMIN_JS.has(f)) return next();
   res.set('Vary', 'Cookie');
   if (!isAdminReq(req)) return res.status(404).type('text').send('Not found');
-  const set = res.set.bind(res); res.set = (k, v) => set(k, String(k).toLowerCase() === 'cache-control' ? 'private, max-age=3600' : v);
+  const set = res.set.bind(res); res.set = (k, v) => set(k, String(k).toLowerCase() === 'cache-control' ? 'private, no-store' : v);
   next();
 });
 function renderIndex(p, req) {
@@ -338,7 +347,12 @@ app.get('/kb.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'
 app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
 app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
 // Новые модули главной и кабинета: карта-калькулятор, трекинг груза, динамика курса, экскурсия, журнал
-for (const f of ['i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js', 'b2b-clean.css', 'design-system-2026.css', 'neon.css','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
+app.get('/type/:family/:file',(req,res)=>{
+ const {family,file}=req.params;
+ if(!['lora','manrope'].includes(family)||!new RegExp('^'+family+'-(latin|cyrillic)-(400|500|600|700)-(normal|italic)\\.woff2$').test(file))return res.sendStatus(404);
+ res.sendFile(path.join(ROOT,'node_modules','@fontsource',family,'files',file),{maxAge:'30d'});
+});
+for (const f of ['studio.js','marine.css','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js', 'b2b-clean.css', 'design-system-2026.css', 'neon.css','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
@@ -724,11 +738,12 @@ app.post('/api/login', loginLimiter, (req,res) => {
   res.json({ ok:true, role: payload.role, name: payload.name });
 });
 const codeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много попыток. Попробуйте позже.' } });
+require('./mfa').setup(app,portal,rateLimit({windowMs:900000,max:12}));
 app.post('/api/login/code', codeLimiter, (req, res) => GUARD.checkCode(req, res, remember => {
   const payload = { role: 'admin', name: 'Администратор', sv: (portal.store.load().settings || {}).adminSv || 0 };
   const ttl = remember ? 7 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
   res.cookie('auth', signSession(payload, Date.now(), ttl), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: ttl, path: '/' });
-  portal.log(req, 'login', { role: 'admin', name: 'Администратор', result: 'с кодовым словом' });
+  portal.log(req, 'login', { role: 'admin', name: 'Администратор', result: 'дополнительная проверка' });
 }));
 app.get('/api/security/guard', (req, res) => { if (portal.roleOf(req).role !== 'admin') return res.status(401).json({ ok: false }); res.json(Object.assign({ ok: true }, GUARD.status())); });
 const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много регистраций. Попробуйте позже.' } });

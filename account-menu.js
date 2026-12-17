@@ -22,7 +22,7 @@
   var btn, menu, me = { name: '', email: '' }, loaded = '';
 
   function items() {
-    if (role() === 'admin') return [['profile', 'user', 'Профиль и пароль'], ['company', 'gear', 'Настройки компании'], ['wallet', 'wallet', 'Мои средства'], ['edit', 'pen', 'Редактировать сайт'], ['dev', 'grid', 'Разработчик: блоки'], ['site', 'pulse', 'Состояние сайта'], ['robot', 'robot', 'Робот-помощник'], ['-'], ['out', 'out', 'Выйти']];
+    if (role() === 'admin') return [['profile', 'user', 'Профиль и пароль'], ['company', 'gear', 'Настройки компании'], ['wallet', 'wallet', 'Мои средства'], ['studio','pen','Дизайн и шрифты'], ['analytics','pulse','Аналитика и задачи'], ['mfa','gear','Двухфакторный вход'], ['edit', 'pen', 'Текст и медиа'], ['dev', 'grid', 'Разработчик: блоки'], ['site', 'pulse', 'Состояние сайта'], ['robot', 'robot', 'Робот-помощник'], ['-'], ['out', 'out', 'Выйти']];
     return [['ships', 'box', 'Мои грузы'], ['profile', 'user', 'Профиль'], ['notify', 'bell', 'Уведомления'], ['-'], ['out', 'out', 'Выйти']];
   }
   function draw() {
@@ -50,6 +50,7 @@
     var b = e.target.closest('[data-am]'); if (!b) return; var k = b.dataset.am; close();
     if (k === 'out') { var lo = document.getElementById('logoutButton'); if (lo) lo.click(); else fetch('/api/logout', { method: 'POST' }).finally(function () { location.href = '/'; }); return; }
     if (k === 'edit') { if (window.IOMA_EDIT) window.IOMA_EDIT.toggle(); return; }
+    if(['studio','analytics','mfa'].includes(k))return window.Studio.open(k);
     if (k === 'dev') { if (window.IOMA_DEV) window.IOMA_DEV.toggle(); return; }
     if (k === 'profile') return profile();
     if (k === 'site' || k === 'notify') return go('accountView');

@@ -49,6 +49,7 @@ function make({ store, notify, isAdmin, sessionKey, now = () => Date.now(), limi
   function isBlocked(ip) { const b = blocked.get(ip); if (!b) return null; if (b.until < now()) { blocked.delete(ip); return null; } return b; }
   function tooMany(res, sec, why) {
     res.set('Retry-After', String(Math.max(1, Math.round(sec))));
+    if(res.locals)res.locals.sentinelLimited=true;
     return res.status(429).json({ ok: false, error: 'Слишком много запросов. Подождите немного и попробуйте снова.', why });
   }
 

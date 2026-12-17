@@ -102,7 +102,7 @@
         }
       }
     };
-    [].forEach.call(document.styleSheets, function (sh) { try { walk(sh.cssRules || []); } catch (e) {} });
+    [].forEach.call(document.styleSheets, function (sh) { if((sh.href||'').includes('/marine.css')||sh.ownerNode?.id==='publishedStyle')return; try { walk(sh.cssRules || []); } catch (e) {} });
   }
   var CHANGED = [], TINT = false;
   function i18n() {

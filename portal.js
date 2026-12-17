@@ -512,7 +512,7 @@ function setup(app, opts) {
     const db = store.load(); db.settings = db.settings || {};
     if (r.role === 'admin') {
       if (!adminPasswordOk(String(b.current || ''), envAdminCheck)) return res.status(403).json({ ok: false, error: 'Текущий пароль неверный' });
-      db.settings.adminHash = hashPassword(b.next); store.save(db); return res.json({ ok: true });
+      db.settings.adminSv=(db.settings.adminSv||0)+1; db.settings.adminHash = hashPassword(b.next); store.save(db); opts.renewAdmin?.(res,db.settings.adminSv); return res.json({ ok: true });
     }
     if (r.role !== 'client') return res.status(401).json({ ok: false, error: 'Войдите' });
     const u = db.users.find(x => x.id === r.uid);
@@ -570,7 +570,7 @@ function setup(app, opts) {
     const b = req.body || {}; if (!okPw(b.password)) return res.status(400).json({ ok: false, error: 'Новый пароль — от 8 символов' });
     const db = store.load(); const h = sha(String(b.token || ''));
     const ar = db.settings && db.settings.adminReset;
-    if (ar && ar.h === h && ar.exp > Date.now()) { db.settings.adminHash = hashPassword(b.password); delete db.settings.adminReset; store.save(db); return res.json({ ok: true, role: 'admin' }); }
+    if (ar && ar.h === h && ar.exp > Date.now()) { db.settings.adminSv=(db.settings.adminSv||0)+1; db.settings.adminHash = hashPassword(b.password); delete db.settings.adminReset; store.save(db); return res.json({ ok: true, role: 'admin' }); }
     const u = db.users.find(x => x.reset && x.reset.h === h && x.reset.exp > Date.now());
     if (!u) return res.status(400).json({ ok: false, error: 'Ссылка устарела. Запросите восстановление ещё раз.' });
     u.hash = hashPassword(b.password); delete u.reset; u.pwChangedAt = Date.now(); store.save(db); res.json({ ok: true });
@@ -737,6 +737,7 @@ function setup(app, opts) {
     const src = { map: 'Карта на главной', calc: 'Калькулятор', home: 'Главная' }[String(b.source || '')] || 'Калькулятор';
     if (!r.ok) { log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), result: 'Не посчитано: ' + (r.error || ''), source: src }); return res.status(400).json(r); }
     const best = r.options.find(o => o.kind === r.recommended) || r.options[0];
+    const stats=store.load();stats.settings.estimates=(stats.settings.estimates||0)+1;store.save(stats);
     log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: r.weight, volume: r.volume, places: num(b.places), dangerous: !!r.dangerous,
       mode: best && best.mode, option: best && KIND_RU[best.kind], price: best && best.price, currency: 'USD', days: best && best.days.join('–'),
       result: r.options.map(o => `${KIND_RU[o.kind] || o.kind}: ${o.price} $ (${o.days.join('–')} дн.)`).join('; '), source: src });
@@ -774,6 +775,7 @@ function setup(app, opts) {
     };
     const db = store.load(); db.quotes = db.quotes || []; db.quotes.unshift(q); db.quotes = db.quotes.slice(0, 5000);
     if (who.role === 'admin' && b.dealId) { const deal = (db.deals || []).find(x => x.id === str(b.dealId, 40)); if (deal) { q.dealId = deal.id; deal.activity = deal.activity || []; deal.activity.push({ id: newId(4), at: q.createdAt, type: 'quote', by: 'Администратор', text: `${q.number}: ${q.price} ${q.currency}${q.basis ? ' · ' + q.basis : ''}${q.transitDays ? ' · ' + q.transitDays + ' дн.' : ''}` }); deal.updatedAt = q.createdAt; if (['Новая заявка', 'Запрос', 'Расчёт'].includes(deal.stage)) deal.stage = 'КП отправлено'; } }
+    if(q.dealId){const deal=db.deals.find(x=>x.id===q.dealId);if(deal)require('./workflow').advance(db,deal)}
     let delivered = { telegram: false, email: false };
     if (who.role === 'client') {
       const u = db.users.find(x => x.id === who.uid);

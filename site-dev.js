@@ -14,10 +14,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function isAdmin() { return document.body.classList.contains('role-admin'); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function api(url, body, isForm) {
-    return fetch(url, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body && !isForm ? { 'Content-Type': 'application/json' } : {}, body: body ? (isForm ? body : JSON.stringify(body)) : undefined })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.ok === false) throw new Error(d.error || 'Ошибка ' + r.status); return d; }); });
-  }
+  const api=window.Publication.request;
   var ours = function (el) { return el.classList && (el.classList.contains('se-media') || el.classList.contains('se-block') || el.classList.contains('sd-ui') || el.classList.contains('se-ui')); };
 
   // ---------- адрес блока: от ближайшего id; новые блоки — blk:<id> ----------
@@ -107,9 +104,16 @@
   }
   function later() { clearTimeout(timer); timer = setTimeout(apply, 150); }
   function load() { return api('/api/site/edits').then(function (d) { OPS = Array.isArray(d.layout) ? d.layout : []; apply(); }).catch(function () {}); }
-  function save(msg) {
-    return api('/api/site/edits/layout', { ops: OPS, what: msg || 'Блоки' }).then(function () { say(msg || 'Сохранено — видно всем посетителям'); }).catch(function (e) { say('Не сохранилось: ' + e.message); });
+  let dirty=false;
+  function save(){dirty=true;say('Черновик • нажмите «Сохранить» для публикации');return Promise.resolve()}
+  function publish(){
+    if(!dirty)return say('Нет изменений');
+    const snapshot=JSON.stringify(OPS);
+    api('/api/site/edits/layout',{ops:OPS,what:'Изменения блоков'}).then(()=>{
+      dirty=JSON.stringify(OPS)!==snapshot;say(dirty?'Есть новые изменения':'Опубликовано')
+    }).catch(e=>say(e.message))
   }
+  window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=''}});
   function push(o, msg) { OPS.push(o); return save(msg); }
 
   // ---------- интерфейс ----------
@@ -128,6 +132,8 @@
     var tl = $('.sd-tools', bar);
     tl.appendChild(btn('↶ Назад', undo, '', 'Отменить последнее изменение сайта'));
     tl.appendChild(btn('История', function () { history('dev'); }, '', 'Все версии сайта — можно вернуть любую'));
+    tl.appendChild(btn('Сохранить',publish,'sd-main'));
+    tl.appendChild(btn('Шрифт',()=>window.Studio.open('studio',sel)));
     tl.appendChild(btn('Готово', stop, 'sd-main'));
     document.body.appendChild(bar); empty(); say(hint());
     document.addEventListener('mousemove', onMove, true);
@@ -137,13 +143,16 @@
   }
   function empty() { var b = bar && $('.sd-body', bar); if (b) b.innerHTML = '<div class="sd-empty"><b>Выберите блок на странице</b><span>Наведите — блок подсветится, нажмите — здесь появятся настройки. «+» над и под блоком — новый блок.</span></div>'; }
   function stop() {
-    if (!on) return; select(null); on = false; document.body.classList.remove('sd-on', 'sd-pick'); document.documentElement.classList.remove('sd-dock');
+    if (!on) return;
+    if(dirty){if(confirm('Сбросить неопубликованные изменения блоков?')){dirty=false;location.reload()}return}
+    select(null); on = false; document.body.classList.remove('sd-on', 'sd-pick'); document.documentElement.classList.remove('sd-dock');
     document.removeEventListener('mousemove', onMove, true); document.removeEventListener('click', onClick, true); document.removeEventListener('keydown', onKey, true);
     if (hov) hov.classList.remove('sd-hov'); hov = null; bar && bar.remove(); bar = null;
   }
   function setPick(v) { pick = v; document.body.classList.toggle('sd-pick', v); bar._seg[0].classList.toggle('on', v); bar._seg[1].classList.toggle('on', !v); if (!v) select(null); if (hov) { hov.classList.remove('sd-hov'); hov = null; } say(hint()); }
   // «Назад» — сайт возвращается к версии до последнего изменения (тексты, фото и блоки)
   function undo() {
+    if(dirty){if(confirm('Сбросить черновик блоков?')){dirty=false;location.reload()}return}
     if (!confirm('Вернуть сайт к версии до последнего изменения?')) return;
     api('/api/site/edits/restore', { id: 'last' }).then(function () { reopen(); }).catch(function (e) { say(e.message); });
   }

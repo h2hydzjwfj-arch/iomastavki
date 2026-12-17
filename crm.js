@@ -124,7 +124,7 @@ function setup(app, ctx) {
     if (src.activityText) deal.activity.push({ id: newId(4), at, type: src.activityType || 'lead', by: by || 'Сайт', text: txt(src.activityText, 8000) });
     clientsDb(d); linkClient(d, deal);
     for (const h of hooks.onCreate) { try { h(deal, d); } catch (e) { console.error('deal hook', e.message); } }
-    d.deals.unshift(deal); d.deals = d.deals.slice(0, 20000); store.save(d);
+    if(deal.leadId)require('./workflow').advance(d,deal); d.deals.unshift(deal); d.deals = d.deals.slice(0, 20000); store.save(d);
     return deal;
   }
   function brief(d, x) {
@@ -209,6 +209,7 @@ function setup(app, ctx) {
         x.activity.push({ id: newId(4), at, type: 'note', by: who(req), text: (v ? '✓ ' : '↺ ') + label + (v ? '' : ' — снова не готово'), internal: true });
       }
     }
+    if (b.stage) require('./workflow').advance(d,x);
     x.updatedAt = at; store.save(d); res.json({ ok: true, item: { ...x, status: statusOf(x) } });
   });
   // в архив (восстановление — POST /restore), навсегда — DELETE /permanent

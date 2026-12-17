@@ -6,16 +6,31 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const fonts=require('./font-catalog.json');
+const revision=s=>crypto.createHash('sha256').update(s).digest('hex');
+function matches(ext,b){
+ const magic={jpg:'ffd8ff',png:'89504e470d0a1a0a',gif:'47494638',webm:'1a45dfa3'};
+ if(magic[ext])return b.subarray(0,magic[ext].length/2).toString('hex')===magic[ext];
+ if(ext==='webp')return b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';
+ return b.toString('ascii',4,8)==='ftyp'&&(ext==='avif'? /^(avif|avis)$/:/^(iso.|mp4.|qt  |M4V |avc1|dash)/).test(b.toString('ascii',8,12));
+}
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 const KEY = /^[#\w\-:>().\s]{1,400}$/;
 
 function setup(app, ctx) {
   const { store, admin, cloud, DATA_DIR } = ctx;
+  if(app.use)app.use('/api/site/edits',(req,res,next)=>{
+    const current=()=>revision(JSON.stringify(store.load().settings?.siteEdits||{}));
+    if(req.method==='POST'&&req.headers['x-site-version']!==current())return res.status(409).json({error:'Версия изменилась. Обновите страницу перед сохранением.'});
+    const json=res.json.bind(res);
+    res.json=body=>{res.set('X-Site-Version',current());return json(body)};
+    next();
+  });
   let up = ctx.upload;
   try { const multer = require('multer'); up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024 } }); } catch { /* в тестах без multer */ }
   const dir = path.join(DATA_DIR || 'data', 'media');
   const bad = (res, error, code = 400) => res.status(code).json({ ok: false, error });
-  const load = () => { const d = store.load(); d.settings = d.settings || {}; const e = d.settings.siteEdits || {}; return { d, prev: JSON.stringify(e), e: { texts: e.texts || {}, media: Array.isArray(e.media) ? e.media : [], hidden: Array.isArray(e.hidden) ? e.hidden : [], layout: Array.isArray(e.layout) ? e.layout : [] } }; };
+  const load = () => { const d = store.load(); d.settings = d.settings || {}; const e = d.settings.siteEdits || {}; return { d, prev: JSON.stringify(e), e: { design:e.design||{}, texts: e.texts || {}, media: Array.isArray(e.media) ? e.media : [], hidden: Array.isArray(e.hidden) ? e.hidden : [], layout: Array.isArray(e.layout) ? e.layout : [] } }; };
   // каждое изменение — новая версия; прежняя уходит в историю (40 последних), к любой можно вернуться
   let curWhat = '', curBy = '';
   const save = (d, e, prev) => {
@@ -27,6 +42,18 @@ function setup(app, ctx) {
 
   app.get('/api/site/edits', (req, res) => { const { e } = load(); res.set('Cache-Control', 'no-store'); res.json({ ok: true, ...e }); });
 
+  app.post('/api/site/edits/design',admin,(req,res)=>{
+    const {d,e,prev}=load(),b=req.body||{};
+    const key=String(b.key||'');
+    if(!KEY.test(key)||['constructor','prototype','__proto__'].includes(key))return bad(res,'Выберите область');
+    if(b.reset)delete e.design[key];
+    else{
+      if(typeof b.font!=='string'||(!['','Onest'].includes(b.font)&&!Object.hasOwn(fonts,b.font)))return bad(res,'Неизвестный шрифт');
+      if(![0,300,400,500,600,700,800,900].includes(b.weight)||!['','normal','italic'].includes(b.style)||!['','fade','rise','none'].includes(b.motion)||!['','sea','ink','sky'].includes(b.bg)||![0,12,14,16,18,20,24,28,32,40,48,56,64].includes(b.size))return bad(res,'Проверьте параметры');
+      e.design[key]={font:b.font,weight:b.weight,style:b.style,motion:b.motion,bg:b.bg,size:b.size,underline:!!b.underline};
+    }
+    mark(req,'Оформление');save(d,e,prev);res.json({ok:true});
+  });
   // текст: { key, text } — пустой text возвращает исходный
   app.post('/api/site/edits/text', admin, (req, res) => {
     const key = String((req.body || {}).key || ''); if (!KEY.test(key)) return bad(res, 'Не удалось определить место на странице');
@@ -61,7 +88,7 @@ function setup(app, ctx) {
   // загрузка файла для нового блока (без привязки к месту)
   app.post('/api/site/edits/upload', admin, up ? up.single('file') : (q, r, n) => n(), async (req, res) => {
     const f = req.file; if (!f || !f.buffer || !f.buffer.length) return bad(res, 'Выберите файл');
-    const ext = TYPES[f.mimetype]; if (!ext) return bad(res, 'Подходят JPG, PNG, WebP, GIF, MP4, WebM и MOV');
+    const ext = TYPES[f.mimetype]; if (!ext || !matches(ext,f.buffer)) return bad(res, 'Подходят JPG, PNG, WebP, GIF, MP4, WebM и MOV');
     const id = crypto.randomBytes(8).toString('hex') + '.' + ext;
     try { if (cloud) await cloud.put('media/' + id, f.buffer, f.mimetype); else { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, id), f.buffer); } }
     catch (err) { return bad(res, 'Файл не сохранился: ' + String(err.message || err).slice(0, 120), 502); }
@@ -95,13 +122,15 @@ function setup(app, ctx) {
     const b = req.body || {}, key = String(b.key || ''), pos = b.pos === 'before' ? 'before' : 'after';
     if (!KEY.test(key)) return bad(res, 'Не удалось определить место на странице');
     const f = req.file; if (!f || !f.buffer || !f.buffer.length) return bad(res, 'Выберите файл');
-    const ext = TYPES[f.mimetype]; if (!ext) return bad(res, 'Подходят JPG, PNG, WebP, GIF, MP4, WebM и MOV');
+    const ext = TYPES[f.mimetype]; if (!ext || !matches(ext,f.buffer)) return bad(res, 'Подходят JPG, PNG, WebP, GIF, MP4, WebM и MOV');
     const id = crypto.randomBytes(8).toString('hex') + '.' + ext;
     try {
       if (cloud) await cloud.put('media/' + id, f.buffer, f.mimetype);
       else { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, id), f.buffer); }
     } catch (err) { return bad(res, 'Файл не сохранился: ' + String(err.message || err).slice(0, 120), 502); }
-    const { d, e, prev } = load(); mark(req, 'Фото или видео');
+    const { d, e, prev } = load();
+    if(req.headers&&req.headers['x-site-version']!==revision(prev))return bad(res,'Версия изменилась, обновите страницу',409);
+    mark(req, 'Фото или видео');
     const item = { id, key, pos, type: /^video/.test(f.mimetype) ? 'video' : 'image', alt: clean(b.alt).slice(0, 200), width: Math.min(100, Math.max(20, Number(b.width) || 100)), at: new Date().toISOString() };
     e.media.push(item); save(d, e, prev); res.json({ ok: true, item });
   });
@@ -109,7 +138,7 @@ function setup(app, ctx) {
   app.post('/api/site/edits/media/:id', admin, (req, res) => {
     const { d, e, prev } = load(); mark(req, 'Фото или видео'); const m = e.media.find(x => x.id === req.params.id); if (!m) return bad(res, 'Не найдено', 404);
     const b = req.body || {};
-    if (b.remove) { e.media = e.media.filter(x => x !== m); save(d, e, prev); if (cloud) cloud.del('media/' + m.id).catch(() => {}); else fs.rm(path.join(dir, m.id), () => {}); return res.json({ ok: true }); }
+    if (b.remove) { e.media = e.media.filter(x => x !== m); save(d, e, prev); /* Файл нужен для восстановления сохранённых версий. */ return res.json({ ok: true }); }
     if (b.width != null) m.width = Math.min(100, Math.max(20, Number(b.width) || 100));
     if (b.alt != null) m.alt = clean(b.alt).slice(0, 200);
     save(d, e, prev); res.json({ ok: true, item: m });

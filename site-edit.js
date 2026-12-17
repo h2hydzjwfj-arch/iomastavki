@@ -10,10 +10,7 @@
 
   function $(s, r) { return (r || document).querySelector(s); }
   function isAdmin() { return document.body.classList.contains('role-admin'); }
-  function api(url, body, isForm) {
-    return fetch(url, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body && !isForm ? { 'Content-Type': 'application/json' } : {}, body: body ? (isForm ? body : JSON.stringify(body)) : undefined })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.ok === false) throw new Error(d.error || 'Ошибка ' + r.status); return d; }); });
-  }
+  const api=window.Publication.request;
 
   // ---------- адрес элемента: от ближайшего блока с id ----------
   function keyOf(el) {
@@ -61,7 +58,7 @@
     if (applying) return; applying = true;
     try {
       Object.keys(E.texts).forEach(function (k) { var el = find(k); if (el && el !== cur) setText(el, E.texts[k]); });
-      document.querySelectorAll('.se-hid').forEach(function (el) { if (E.hidden.indexOf(el.dataset.seKey) < 0) el.classList.remove('se-hid'); });
+      document.querySelectorAll('.se-hid').forEach(function (el) { if (el.dataset.seKey && E.hidden.indexOf(el.dataset.seKey) < 0) el.classList.remove('se-hid'); });
       E.hidden.forEach(function (k) { var el = find(k); if (el) { el.dataset.seKey = k; el.classList.add('se-hid'); } });
       var seen = {};
       E.media.forEach(function (m) {

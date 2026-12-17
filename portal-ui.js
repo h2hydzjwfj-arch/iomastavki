@@ -44,7 +44,7 @@
     api('/api/login',{method:'POST',body:{login:lf.login.value,password:lf.password.value,remember:lf.remember.checked}}).then(function(d){
       if(d.need==='code'){ // второй ключ администратора
         if(!cf){cf=document.createElement('label');cf.className='v3p-f';cf.id='v3codeF';cf.innerHTML='<span>Кодовое слово</span><input type="password" autocomplete="off" required>';b.parentNode.insertBefore(cf,b)}
-        cf.hidden=false;var ci=cf.querySelector('input');ci.value='';ci.focus();err.textContent='';b.disabled=false;return}
+        cf.querySelector('span').textContent=d.message||'Кодовое слово';cf.hidden=false;var ci=cf.querySelector('input');ci.value='';ci.focus();err.textContent='';b.disabled=false;return}
       goIn(d.role)}).catch(function(x){err.textContent=x.message;b.disabled=false})});
 
   /* ---------- заявка ---------- */

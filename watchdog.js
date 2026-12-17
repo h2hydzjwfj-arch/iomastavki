@@ -6,7 +6,7 @@
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const COOLDOWN = 15 * MIN;                 // антиспам: одна тревога одного типа — не чаще раза в 15 минут
 const LOGIN_FAILS = 3, LOGIN_WINDOW = 15 * MIN;
-const DENIED_MAX = 5, DENIED_WINDOW = 5 * MIN;
+const DENIED_MAX = 25, DENIED_WINDOW = 5 * MIN;
 const GH_EVERY = HOUR, DB_EVERY = 5 * MIN;
 const MSK = 3 * HOUR;                      // Москва: UTC+3 круглый год
 
@@ -22,10 +22,10 @@ function make(opts = {}) {
   const started = now();
   const lastAlert = new Map();               // тип угрозы → время последней тревоги
   const fails = new Map();                   // ip → [время неудачного входа]
-  const denied = new Map();                  // ip → [время 401/403]
+  const limited = new Map(); const denied = new Map();                  // ip → [время 401/403]
   const timers = [];
   let day = fresh();
-  let dbDown = false;
+  let dbDown = false, githubStatus='unknown';
 
   function fresh() { return { calcs: 0, invoices: 0, logins: 0, loginFails: 0, limited: 0, denied: 0, alerts: 0, errors: new Map(), suspects: new Set() }; }
 
@@ -52,7 +52,7 @@ function make(opts = {}) {
   function loginFail(req, login) {
     const ip = ipOf(req), t = now(); day.loginFails++;
     const n = push(fails, ip, t, LOGIN_WINDOW);
-    if (n >= LOGIN_FAILS) { day.suspects.add(ip); alert('bruteforce', `Подбор пароля: ${n} неудачных входа подряд с одного адреса.\nIP: ${ip}\nЛогин: ${clean(login) || '(пусто)'}`); }
+    if (n >= LOGIN_FAILS) { day.suspects.add(ip); alert('bruteforce', `Неудачные попытки входа: ${n} неудачных входа подряд с одного адреса.\nIP: ${ip}\nЛогин: ${clean(login) || '(пусто)'}`); }
   }
   function loginOk(req) { day.logins++; fails.delete(ipOf(req)); }
 
@@ -65,10 +65,20 @@ function make(opts = {}) {
       try {
         const p = String(req.originalUrl || req.url || '').split('?')[0], s = res.statusCode, ip = ipOf(req), t = now();
         if (req.method === 'POST' && s < 400) { if (CALC.test(p)) day.calcs++; if (isUpload && INVOICE.test(p)) day.invoices++; }
-        if (s === 429) { day.limited++; day.suspects.add(ip); alert('ratelimit', `Возможный парсинг или DDoS: сработал лимит запросов (429).\nIP: ${ip}\nАдрес: ${req.method} ${clean(p)}`); }
-        if ((s === 401 || s === 403) && p.startsWith('/api/') && p !== '/api/login' && p !== '/api/me') {
-          day.denied++; const n = push(denied, ip, t, DENIED_WINDOW);
-          if (n > DENIED_MAX) { day.suspects.add(ip); alert('scan', `Возможный парсинг или сканирование: ${n} обращений к закрытым разделам без входа за 5 минут.\nIP: ${ip}\nПоследний адрес: ${req.method} ${clean(p)} → ${s}`); }
+        // Sentinel сообщает о блокировках сам. Повторы запросов после истечения сессии не являются признаком атаки.
+        if (s === 429) {
+          day.limited++;
+          if (p.startsWith('/api/') && !p.startsWith('/api/login') && !res.locals?.sentinelLimited) {
+            const n = push(limited, ip, t, DENIED_WINDOW);
+            if (n >= DENIED_MAX) alert('ratelimit', 'За 5 минут получено ' + n + ' ответов 429 с одного адреса. Проверьте частоту запросов. IP: ' + ip);
+          }
+        }
+        if ((s === 401 || s === 403) && p.startsWith('/api/') && !/^\/api\/(login|me)(\/|$)/.test(p)) {
+          day.denied++;
+          if(s===403 && !req.cookies?.auth){
+            const n = push(denied, ip, t, DENIED_WINDOW);
+            if(n>=DENIED_MAX){day.suspects.add(ip);alert('scan','За 5 минут отклонено ' + n + ' запросов без сессии (403). IP: '+ip)}
+          }
         }
         if (s >= 500) error(`${req.method} ${p} → ${s}`, res.locals && res.locals.errorMessage);
       } catch {}
@@ -85,10 +95,17 @@ function make(opts = {}) {
     const repo = String(env.GITHUB_REPO || opts.repo || '').replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '');
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
     try {
-      // без токена: 200 — репозиторий виден всем, 404 — закрыт
+      // без токена: 200 — репозиторий виден всем, 404 — не виден без авторизации
       const r = await fetchFn('https://api.github.com/repos/' + repo, { headers: { 'User-Agent': 'iomastavka-watchdog', Accept: 'application/vnd.github+json' } });
-      if (r && r.status === 200) { alert('github', '🚨 СРОЧНО: Репозиторий GitHub стал публичным! Переведите его в Private\n' + 'https://github.com/' + repo + '/settings'); return 'public'; }
-      return r && r.status === 404 ? 'private' : 'unknown';
+      if (!r || ![200,404].includes(r.status))return 'unknown';
+      const visibility=r.status===200?'public':'unlisted';
+      const previous=opts.visibility?.()||githubStatus;
+      githubStatus=visibility;
+      if(previous!==visibility){
+        opts.visibility?.(visibility);
+        if(visibility==='public'&&previous==='unlisted')alert('github','Репозиторий снова доступен без авторизации. Проверьте настройки GitHub: https://github.com/'+repo+'/settings');
+      }
+      return visibility;
     } catch { return 'unknown'; }
   }
 
@@ -119,6 +136,7 @@ function make(opts = {}) {
       'Сервер: работает ' + uptime(t),
       'Хранилище: ' + (store || '—') + (dbDown ? ' (Supabase сейчас недоступна)' : ''),
       '',
+      'GitHub: ' + ({public:'репозиторий публичный',unlisted:'не виден без авторизации'}[githubStatus] || 'нет данных'),
       'Расчётов: ' + d.calcs,
       'Разобрано инвойсов: ' + d.invoices,
       'Входов: ' + d.logins + ', неудачных: ' + d.loginFails,

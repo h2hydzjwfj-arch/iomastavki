@@ -11,6 +11,7 @@ function make({ portal, signSession, verifySession, site }) {
   const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
   const S = () => (portal.store.load().settings || {});
   const owner = () => String(process.env.TELEGRAM_CHAT_ID || '');
+  const usedChallenges=new Map();
   const pwFails = [];                         // время неверных паролей администратора
   const code = { fails: 0, until: 0 };         // неверные кодовые слова
   const ipOf = req => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
@@ -95,15 +96,15 @@ function make({ portal, signSession, verifySession, site }) {
   function passwordOk(req, res, remember) {
     const st = S(), isLocked = locked(), newDev = !knownDevice(req), attack = recentFails() >= 3;
     const suspicious = isLocked || newDev || attack;
-    if (isLocked && !st.adminCodeHash) { event(req, 'blocked'); notify('🚨 Вход с верным паролем при заблокированном сайте — не пущен\n' + where(req)); res.status(503).json({ ok: false, error: 'Сайт заблокирован. Снять блокировку можно в Telegram: напишите боту «разблокировать».' }); return null; }
-    if (suspicious && st.adminCodeHash) {
+    if (isLocked && !st.adminCodeHash && !st.mfa) { event(req, 'blocked'); notify('🚨 Вход с верным паролем при заблокированном сайте — не пущен\n' + where(req)); res.status(503).json({ ok: false, error: 'Сайт заблокирован. Снять блокировку можно в Telegram: напишите боту «разблокировать».' }); return null; }
+    if (st.mfa || (suspicious && st.adminCodeHash)) {
       if (codeLocked()) { res.status(429).json({ ok: false, error: 'Вход администратора временно заблокирован. Попробуйте через 30 минут.' }); return null; }
       const why = isLocked ? 'сайт заблокирован' : attack ? 'перед этим были неверные пароли' : 'новое устройство';
-      const t = signSession({ role: 'pending2', remember: !!remember, why }, Date.now(), 5 * MIN);
+      const t = signSession({ role: 'pending2', nonce:crypto.randomUUID(), sv: st.adminSv || 0, mfa: !!st.mfa, remember: !!remember, why }, Date.now(), 5 * MIN);
       res.cookie('auth2', t, { httpOnly: true, secure: true, sameSite: 'strict', maxAge: 5 * MIN, path: '/api/login' });
       event(req, 'askcode', { why });
-      notify('🟠 Верный пароль администратора, ждём кодовое слово (' + why + ')\n' + where(req), true);
-      res.json({ ok: true, need: 'code', message: 'Подтвердите вход кодовым словом' });
+      if(!st.mfa) notify('🟠 Верный пароль администратора, ждём кодовое слово (' + why + ')\n' + where(req), true);
+      res.json({ ok: true, need: 'code', mfa: !!st.mfa, message: st.mfa ? 'Код приложения или резервный код' : 'Подтвердите вход кодовым словом' });
       return null;
     }
     return { how: 'пароль', newDev };
@@ -118,16 +119,20 @@ function make({ portal, signSession, verifySession, site }) {
     const t = req.cookies && req.cookies.auth2, s = t ? verifySession(t) : null;
     if (!s || s.role !== 'pending2') return res.status(401).json({ ok: false, error: 'Сначала введите логин и пароль' });
     const st = S(), c = String((req.body || {}).code || '');
-    if (!st.adminCodeHash || !portal.verifyHash(c.trim().toLowerCase(), st.adminCodeHash)) {
+    if(usedChallenges.has(s.nonce)||!s.nonce||s.sv!==(st.adminSv||0)||s.mfa!==!!st.mfa)return res.status(401).json({ok:false,error:'Войдите заново'});
+    if (st.mfa ? !require('./mfa').consume(st.mfa,c) : !st.adminCodeHash || !portal.verifyHash(c.trim().toLowerCase(), st.adminCodeHash)) {
       code.fails++; portal.log(req, 'login_fail', { contact: 'admin: кодовое слово' }); event(req, 'codefail');
-      if (code.fails >= 5) { code.until = Date.now() + 30 * MIN; code.fails = 0; res.clearCookie('auth2', { path: '/api/login' }); notify('🚨 Кто-то знает пароль администратора, но 5 раз ошибся в кодовом слове. Вход закрыт на 30 минут.\n' + where(req), true); return res.status(429).json({ ok: false, error: 'Вход администратора заблокирован на 30 минут.' }); }
-      if (code.fails === 2) notify('⚠️ Неверное кодовое слово при входе администратора\n' + where(req), true);
-      return res.status(401).json({ ok: false, error: 'Неверное кодовое слово' });
+      if (code.fails >= 5) { code.until = Date.now() + 30 * MIN; code.fails = 0; res.clearCookie('auth2', { path: '/api/login' }); notify('🚨 Кто-то знает пароль администратора, но 5 раз ошибся при подтверждении. Вход закрыт на 30 минут.\n' + where(req), true); return res.status(429).json({ ok: false, error: 'Вход администратора заблокирован на 30 минут.' }); }
+      if (code.fails === 2) notify('⚠️ Неверный код подтверждения при входе администратора\n' + where(req), true);
+      return res.status(401).json({ ok: false, error: 'Неверный код подтверждения' });
     }
+    for (const [id,exp] of usedChallenges)if(exp<Date.now())usedChallenges.delete(id);
+    usedChallenges.set(s.nonce,s.exp);
+    if(st.mfa){const db=portal.store.load();db.settings.mfa=st.mfa;portal.store.save(db)}
     code.fails = 0; pwFails.length = 0; res.clearCookie('auth2', { path: '/api/login' });
     const wasLocked = locked(); if (wasLocked) unlock('вход с паролем и кодовым словом', req);
     issue(!!s.remember);
-    loggedIn(req, res, { how: 'пароль + кодовое слово (' + (s.why || 'проверка') + ')', newDev: !knownDevice(req) });
+    loggedIn(req, res, { how: st.mfa ? 'пароль + 2FA' : 'пароль + кодовое слово (' + (s.why || 'проверка') + ')', newDev: !knownDevice(req) });
     res.json({ ok: true, role: 'admin', name: 'Администратор', unlocked: wasLocked || undefined });
   }
 
