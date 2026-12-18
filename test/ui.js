@@ -455,6 +455,26 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     });
     const M = await ctx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await step('Телефон: главная', async () => { await M.p.waitForSelector('.hx'); await shot(M.p, '13_mobile_home'); });
+    await step('Телефон: длинные названия городов остаются читаемыми',async()=>{
+      const page=M.p;
+      await page.evaluate(()=>document.fonts.ready);
+      for(const width of [320,390,768,1024,1366]){
+        await page.setViewportSize({width,height:780});
+        const split=await page.evaluate(()=>{
+          const names=[];
+          for(const [from,to] of [['Гуанчжоу','Москва'],['Шэньчжэнь','Екатеринбург'],['Тяньцзинь','Владивосток']]){
+            window.IOMA_PLANNER.update({from,to});
+            for(const el of document.querySelectorAll('#rtQuote [data-city] strong')){
+              if(el.scrollWidth>el.clientWidth+1||el.offsetHeight>parseFloat(getComputedStyle(el).lineHeight)*1.2)names.push(el.textContent);
+            }
+          }
+          return names;
+        });
+        if(split.length)throw Error(width+'px — '+split.join(', '));
+      }
+      await page.setViewportSize({width:390,height:844});
+      await page.evaluate(()=>window.IOMA_PLANNER.update({from:'Шанхай',to:'Москва'}));
+    });
     await step('Телефон: новости и гид', async () => { await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await shot(M.p, '14_mobile_news'); await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await shot(M.p, '15_mobile_kb'); });
     await step('Нет ошибок JavaScript на страницах', async () => { if (errors.length) throw new Error(errors.slice(0, 3).join(' | ')); });
   } finally {

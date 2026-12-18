@@ -117,11 +117,49 @@
       from:['Шанхай','Гуанчжоу','Шэньчжэнь','Иу','Нинбо','Циндао','Пекин','Тяньцзинь'],
       to:['Москва','Санкт-Петербург','Владивосток','Новосибирск','Екатеринбург','Казань','Краснодар','Нижний Новгород']
     };
+    // Measure actual glyphs, including custom fonts. Keep both cities at the
+    // same size, lending some space to the longer name before shrinking text.
+    const journey=form.querySelector('.rt-journey');
+    const cityLabels=[...journey.querySelectorAll('[data-city] strong')];
+    let measuredWidth=0;
+    function fitCities(){
+      const width=journey.clientWidth;
+      if(!width)return;
+      measuredWidth=width;
+      const style=journey.style;
+      for(const name of ['--city-type','--city-start','--city-end'])style.removeProperty(name);
+      journey.classList.add('measuring');
+      const available=width-journey.querySelector('.rt-path').offsetWidth-2*parseFloat(getComputedStyle(journey).columnGap);
+      const range=document.createRange();
+      const sizes=cityLabels.map(label=>{
+        range.selectNodeContents(label);
+        const px=parseFloat(getComputedStyle(label).fontSize);
+        const field=label.parentElement;
+        const arrow=getComputedStyle(field,'::after');
+        const edge=parseFloat(getComputedStyle(field).columnGap)+parseFloat(arrow.width)+4;
+        return {text:range.getBoundingClientRect().width,edge,px};
+      });
+      journey.classList.remove('measuring');
+      if(available<=0||sizes.every(s=>s.text+s.edge<=available/2))return;
+      const [a,b]=sizes;
+      const ratio=Math.min(.66,Math.max(.34,a.text/(a.text+b.text)));
+      const first=a.edge+(available-a.edge-b.edge)*ratio;
+      const scale=Math.min(1,(first-a.edge)/a.text,(available-first-b.edge)/b.text);
+      if(!Number.isFinite(scale)||scale<=0)return;
+      style.setProperty('--city-start',first+'fr');
+      style.setProperty('--city-end',(available-first)+'fr');
+      style.setProperty('--city-type',Math.max(15,Math.floor(scale*a.px*.965*10)/10)+'px');
+    }
+    const resizeCities=new ResizeObserver(()=>{if(measuredWidth!==journey.clientWidth)fitCities()});
+    resizeCities.observe(journey);
+    document.fonts.ready.then(fitCities);
+    document.fonts.addEventListener('loadingdone',fitCities);
+    byId('shippingTab').addEventListener('click',fitCities);
     function setCity(key,name){
       const trigger=form.querySelector('[data-city="'+key+'"]');
       cities[key]=name;
       trigger.querySelector('strong').textContent=name;
-      trigger.dataset.size=name.length>14?'long':name.length>8?'medium':'short';
+      fitCities();
     }
     Object.assign(window.IOMA_PLANNER,{
       current:()=>({...cities,mode,weight:form.elements.weight.value,volume:form.elements.volume.value}),

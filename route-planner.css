@@ -118,13 +118,12 @@
   #hx .rt-tabs [aria-selected=true]::after {transform:scaleX(1)!important}
   #hx .rt-stage {display:grid!important;align-items:center!important;min-width:0!important;padding:4dvh 0 10dvh!important}
   #hx #rtQuote:not([hidden]) {display:grid!important; gap:clamp(42px,10dvh,136px)!important; padding:0!important; margin:0!important; border:0!important; background:none!important;min-width:0!important}
-  #hx .rt-journey {display:grid!important;grid-template-columns: minmax(0,1fr) clamp(170px,24vw,480px) minmax(0,1fr)!important;gap:2vw!important;align-items:center!important}
+  #hx .rt-journey {display:grid!important;grid-template-columns: minmax(0,var(--city-start,1fr)) clamp(170px,24vw,480px) minmax(0,var(--city-end,1fr))!important;gap:2vw!important;align-items:center!important}
   #hx [data-city] {display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;column-gap:.22em!important;row-gap:.1em!important;align-items:center!important;justify-self:start!important;text-align:left!important;max-width:100%!important;font-size:clamp(54px,6.25vw,120px)!important}
   #hx [data-city=from] {justify-self:end!important}
   #hx [data-city] span {grid-column:1/-1!important;color:var(--ui-muted)!important;font:500 clamp(16px,1.45vw,26px)/1.15 Manrope,sans-serif!important;letter-spacing:-.02em!important}
-  #hx [data-city] strong {font:400 1em/1.05 Lora,Georgia,serif!important;letter-spacing:-.041em!important;white-space:normal!important;overflow-wrap:anywhere!important;color:var(--ui-ink)!important}
-  #hx [data-size=medium] strong {font-size:.64em!important}
-  #hx [data-size=long] strong {font-size:.49em!important}
+  #hx [data-city] strong {font:400 var(--city-type,1em)/1.08 Lora,Georgia,serif!important;letter-spacing:-.041em!important;white-space:normal!important;overflow-wrap:anywhere!important;color:var(--ui-ink)!important}
+  #hx .rt-journey.measuring [data-city] strong {white-space:nowrap!important}
   #hx [data-city]::after,#hx #rtMode span::after {
     display:block!important; content:""!important; width:.18em!important;height:.18em!important;
     border:solid currentColor!important;border-width:0 .032em .032em 0!important;
@@ -218,7 +217,7 @@
     @keyframes rt-appear {from{opacity:0;transform:translateX(-7px)}}
   }
   @media(max-width:1000px){
-    #hx .rt-journey {grid-template-columns: minmax(0,1fr) 21vw minmax(0,1fr)!important}
+    #hx .rt-journey {grid-template-columns: minmax(0,var(--city-start,1fr)) 21vw minmax(0,var(--city-end,1fr))!important}
     #hx [data-city]{font-size:6.5vw!important}
   }
   @media(max-width:740px) {
@@ -246,13 +245,16 @@
     #hx #rtAbout #frSteps .hx-steps {grid-template-columns:1fr!important}
   }
   @media(max-width:540px){
-    #hx .rt-journey {grid-template-columns:minmax(0,1fr) 16vw minmax(0,1fr)!important}
+    #hx .rt-journey {grid-template-columns:minmax(0,var(--city-start,1fr)) 16vw minmax(0,var(--city-end,1fr))!important}
     #hx [data-city] {font-size:7.7vw!important}
     #hx .rt-path>svg {opacity:.55}
     #hx #rtMode span {gap:5px!important;font-size:12px!important}
     #hx #rtMode {min-width:54px!important}
-    #hx [data-size=long] strong {font-size:max(.5em,15px)!important}
     #hx .rt-path {height:40px!important}
+  }
+  @media(max-width:355px){
+    #hx .rt-links :is(button,a) {font-size:13px!important}
+    #hx .rt-links #rtChat {padding-inline:4px 9px!important}
   }
   @media(max-height:700px){
     :root {--ui-head:64px}
