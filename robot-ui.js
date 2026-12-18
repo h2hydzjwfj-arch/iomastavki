@@ -13,7 +13,7 @@
     if (opt.form) o.body = opt.form; else if (opt.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opt.body); }
     return fetch(url, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (r.status === 401 || r.status === 403) throw new Error('Вы вышли из аккаунта — войдите снова'); if (!r.ok || d.ok === false) throw new Error(d.error || 'Ошибка ' + r.status); return d; }); });
   }
-  var ROBOT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="rb-ant" d="M16 3.5v4"/><circle class="rb-ant-c" cx="16" cy="3" r="1.6"/><rect x="6" y="8" width="20" height="16" rx="6"/><circle class="rb-eye" cx="12" cy="15.5" r="2"/><circle class="rb-eye" cx="20" cy="15.5" r="2"/><path d="M12.5 20.5h7"/><path d="M3.5 14v4M28.5 14v4"/></svg>';
+  var ROBOT = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="7.5" width="24" height="17" rx="8"/><path d="M11 24.5 8 28v-4.8M16 7V4"/><circle cx="16" cy="3" r="1.25" fill="currentColor"/><path class="rm-eyes" d="M12 14v3m8-3v3"/></svg>';
   var CLIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1l8.6-8.6a3.4 3.4 0 014.8 4.8l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.7-7.7"/></svg>';
   var SEND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>';
   var MODES = [['', '—'], ['auto', 'Авто'], ['rail', 'ЖД'], ['sea', 'Море + ЖД'], ['air', 'Авиа']];
@@ -27,12 +27,14 @@
   function pos() { try { var p=JSON.parse((window.safeGetStorage?window.safeGetStorage(KEY,'null'):'null')||'null'); if(p&&isFinite(p.x)&&isFinite(p.y))return p; } catch(e) {} return null; }
   function clamp(x, y) { var z = (btn && btn.offsetWidth) || SIZE; return { x: Math.max(8, Math.min(window.innerWidth - z - 8, x)), y: Math.max(8, Math.min(window.innerHeight - z - 8, y)) }; }
   function setPos(x, y) { var p = clamp(x, y); btn.style.left = p.x + 'px'; btn.style.top = p.y + 'px'; btn.style.right = 'auto'; btn.style.bottom = 'auto'; return p; }
-  function placeDefault() { var p = pos(); if (p) setPos(p.rx != null ? window.innerWidth * p.rx : p.x, p.ry != null ? window.innerHeight * p.ry : p.y); else { var mob = window.innerWidth < 640, sz = mob ? 46 : (btn.offsetWidth || SIZE), m = mob ? 14 : 24; setPos(window.innerWidth - sz - m, window.innerHeight - sz - m); } }
+  function placeDefault() { var p = pos(); if (p) setPos(p.rx != null ? window.innerWidth * p.rx : p.x, p.ry != null ? window.innerHeight * p.ry : p.y); else { var mob = window.innerWidth < 640, sz = btn.offsetWidth || SIZE, m = mob ? 14 : 24; setPos(window.innerWidth - sz - m, window.innerHeight - sz - m); } }
   function save() { var r=btn.getBoundingClientRect(); if(window.safeSetStorage)window.safeSetStorage(KEY,JSON.stringify({x:r.left,y:r.top,rx:r.left/window.innerWidth,ry:r.top/window.innerHeight})); }
 
   function build() {
-    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rb-btn'; btn.setAttribute('aria-label', 'Робот-помощник'); btn.title = 'Робот-помощник — перетащите, куда удобно';
-    btn.innerHTML = ROBOT + '<i class="rb-dot" aria-hidden="true"></i>';
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rb-btn'; btn.setAttribute('aria-label','Роман — открыть чат с помощником');btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');
+    btn.title='Роман · помощник по сайту и доставке';
+    $('.rm-face', $('#rtChat')).innerHTML=ROBOT;
+    btn.innerHTML = ROBOT;
     document.body.appendChild(btn); placeDefault();
     btn.addEventListener('pointerdown', function (e) { if (e.button !== 0) return; var r = btn.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, bx: r.left, by: r.top, moved: false }; try { btn.setPointerCapture(e.pointerId); } catch (er) {} });
     btn.addEventListener('pointermove', function (e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) > 6) { drag.moved = true; btn.classList.add('drag'); } if (drag.moved) { setPos(drag.bx + dx, drag.by + dy); if (panel && !panel.hidden) placePanel(); } });
@@ -44,16 +46,16 @@
 
   var UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>';
   function buildPanel() {
-    panel = document.createElement('div'); panel.className = 'rb-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Робот-помощник');
-    panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Робот-помощник</b></div>' + (isAdmin() ? '<button type="button" class="rb-memory-open" data-memory-open title="Память, правила и шаблоны">Память</button><button type="button" class="rb-exp" title="Экспорт чата — скачать и скопировать переписку" aria-label="Экспорт чата"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>' : '') + '<button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
+    panel = document.createElement('div'); panel.className = 'rb-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label','Роман — помощник по логистике');panel.id='romanPanel';panel.dataset.seSkip='1';
+    panel.innerHTML = '<div class="rb-h"><span class="rb-ava">' + ROBOT + '</span><div class="rb-ht"><b>Роман</b><small>Помощник по логистике</small></div>' + (isAdmin() ? '<button type="button" class="rb-memory-open" data-memory-open title="Память, правила и шаблоны">Память</button><button type="button" class="rb-exp" title="Экспорт чата — скачать и скопировать переписку" aria-label="Экспорт чата"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>' : '') + '<button type="button" class="rb-x" aria-label="Закрыть">×</button></div>'
       + '<div class="rb-log" aria-live="polite"></div>'
       // внизу одна строка: скрепка · поле · круглая кнопка ↑
       + '<form class="rb-in"><div class="rb-file" hidden></div><div class="rb-row"><label class="rb-att" title="Приложить инвойс, упаковочный лист, фото или скриншот" aria-label="Приложить файл">' + CLIP + '<input type="file" hidden accept=".xlsx,.xls,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp,.json"></label>'
-      + '<textarea rows="1" placeholder="Сообщение или файл"></textarea><button type="submit" class="rb-send" aria-label="Отправить">' + UP + '</button></div></form>'
+      + '<textarea rows="1" aria-label="Сообщение Роману" placeholder="Напишите Роману…"></textarea><button type="submit" class="rb-send" aria-label="Отправить">' + UP + '</button></div></form>'
       + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div><span class="rb-grip tl" title="Потяните, чтобы изменить размер"></span><span class="rb-grip br" title="Потяните, чтобы изменить размер"></span>';
     document.body.appendChild(panel);
-    log = $('.rb-log', panel); ta = $('textarea', panel); fileIn = $('input[type=file]', panel);
-    $('.rb-x', panel).addEventListener('click', function () { toggle(); });
+    log = $('.rb-log', panel);log.dataset.noTr='';log.dataset.noI18n=''; ta = $('textarea', panel); fileIn = $('input[type=file]', panel);
+    $('.rb-x', panel).addEventListener('click', dismiss);
     var ex = $('.rb-exp', panel); if (ex) ex.addEventListener('click', exportChat);
     var mem = $('.rb-memory-open', panel); if (mem) mem.addEventListener('click', function () { memoryPanel(); });
     $$('.rb-grip', panel).forEach(function (g) { g.addEventListener('pointerdown', function (e) { startResize(e, g.classList.contains('tl')); }); });
@@ -94,7 +96,7 @@
     return ['Адрес: ' + location.pathname, h ? 'Раздел: ' + h.textContent.trim() : '', tab ? 'Вкладка: ' + tab.textContent.trim() : '', sub ? 'Подраздел: ' + sub.textContent.trim() : '', pg ? 'Список разбит на страницы: ' + pg.textContent.trim() : ''].filter(Boolean).join('; ').slice(0, 400);
   }
   function exportChat() {
-    var L = ['Переписка с роботом-помощником IOMASTAVKA', 'Страница: ' + location.pathname, 'Время: ' + new Date().toLocaleString('ru-RU'), ''];
+    var L = ['Роман · переписка на сайте IOMASTAVKA', 'Страница: ' + location.pathname, 'Время: ' + new Date().toLocaleString('ru-RU'), ''];
     $$('.rb-m', log).forEach(function (m) { if (m.querySelector('.rb-typing') || m.classList.contains('took')) return; var t = (m.innerText || '').trim(); if (!t) return; L.push((m.classList.contains('me') ? 'Я' : 'Робот') + ':'); L.push(t); L.push(''); });
     if (L.length <= 4) { say('<p>Переписка пока пустая — экспортировать нечего.</p>'); return; }
     var txt = L.join('\n'), a = document.createElement('a');
@@ -105,7 +107,13 @@
   function flash(t) { var b = $('.rb-exp', panel); if (!b) return; b.setAttribute('data-done', t); b.classList.add('done'); setTimeout(function () { b.classList.remove('done'); }, 1800); }
   function placePanel() {
     var z = size(), r = (btn.offsetWidth ? btn : document.getElementById("rtChat") || btn).getBoundingClientRect(), W = Math.min(z ? z.w : 410, window.innerWidth - 16), vw = window.innerWidth, vh = window.innerHeight;
-    if (vw < 560) { panel.style.cssText = 'left:8px;right:8px;width:auto;bottom:8px;top:auto;max-height:' + Math.round(vh * .82) + 'px'; return; }
+    if (vw <= 560 || vh < 440) {
+      const vv=window.visualViewport;
+      const h=Math.min((vv?.height||vh)-16,600);
+      const top=(vv?.offsetTop||0)+(vv?.height||vh)-h-8;
+      panel.style.cssText='--win-h:'+h+'px;--win-y:'+top+'px;left:8px;right:8px;width:auto;bottom:auto;top:'+top+'px;height:'+h+'px;max-height:'+h+'px';
+      return;
+    }
     var up = r.top - 18, down = vh - r.bottom - 18, onRight = r.left + r.width / 2 > vw / 2, side = onRight ? r.left - 12 : vw - r.right - 12;
     // мало места сверху и снизу, но есть сбоку — окно рядом с кнопкой, во всю высоту
     if (Math.max(up, down) < 560 && side >= W + 8) {
@@ -117,12 +125,26 @@
     var maxH = Math.max(320, Math.min(z ? z.h : 680, z ? vh - 16 : (below ? down : up)));
     panel.style.cssText = 'width:' + W + 'px;left:' + left + 'px;right:auto;max-height:' + maxH + 'px;' + (z ? 'height:' + maxH + 'px;' : '') + (below ? 'top:' + Math.min(vh - maxH - 8, r.bottom + 10) + 'px;bottom:auto' : 'bottom:' + Math.max(8, vh - r.top + 10) + 'px;top:auto');
   }
+  function dismiss(){
+    if(!panel||panel.hidden)return;
+    toggle();
+    (btn.offsetWidth?btn:$('#rtChat')).focus({preventScroll:true});
+  }
   function toggle() {
     if (!panel) buildPanel();
     var open = panel.hidden; panel.hidden = !open; btn.classList.toggle('on', open);
+    [btn,$('#rtChat')].forEach(b=>{b.setAttribute('aria-expanded',String(open));b.setAttribute('aria-controls',panel.id)});
     var dim = document.querySelector('.rb-dim'); if (!dim) { dim = document.createElement('div'); dim.className = 'rb-dim'; dim.addEventListener('click', function () { if (panel && !panel.hidden) toggle(); }); document.body.appendChild(dim); }
-    dim.classList.toggle('on', open && window.innerWidth < 560); document.documentElement.style.overflow = open && window.innerWidth < 560 ? 'hidden' : '';
-    if (open) { placePanel(); status(); setTimeout(function () { ta.focus(); }, 60); }
+    dim.classList.toggle('on',open);document.documentElement.classList.toggle('rm-open',open);
+    if(open){
+      placePanel();status();
+      requestAnimationFrame(()=>{
+        if(panel.hidden)return;
+        log.scrollTop=log.scrollHeight;
+        if(matchMedia('(pointer:fine)').matches)ta.focus({preventScroll:true});
+        else $('.rb-x',panel).focus({preventScroll:true});
+      });
+    }
   }
   function status() {
     if (!isAdmin()) { aiOn = true; return; } api('/api/robot').then(function (d) { aiOn = !!d.ai; }).catch(function () {});
@@ -139,10 +161,35 @@
     return { remove: function () { timers.forEach(clearTimeout); clearInterval(tick); el.remove(); var ms = Date.now() - t0; if (ms >= 1000) say('<span class="rb-took">Думал ' + dur(ms) + '</span>', 'took'); } };
   }
   function dur(ms) { var x = Math.round(ms / 1000), m = Math.floor(x / 60); return m ? m + ' мин ' + (x % 60) + ' с' : x + ' с'; }
-  function hello() { /* без приветственных простыней: окно открывается пустым */ }
+  function reply(text,choices){
+    const box=say(fmt(text));
+    if(choices?.length){
+      const actions=document.createElement('div');actions.className='rm-choices';
+      choices.forEach(label=>{
+        const b=document.createElement('button');b.type='button';b.textContent=label;
+        b.onclick=()=>runCommand(label);
+        actions.append(b);
+      });
+      box.append(actions);
+    }
+    log.scrollTop=log.scrollHeight;return box;
+  }
+  function hello(){
+    const m=reply('Здравствуйте! Я Роман, виртуальный помощник. Открою нужный раздел, помогу с доставкой или изменю параметры расчёта.',
+      ['Открой проверку кода','Покажи маршрут','Покажи команды']);
+    m.classList.add('rm-hello');
+  }
+  function runCommand(text){
+    const me=say(esc(text),'me');
+    const handled=window.IOMA_ROMAN.command(text,{reply,close:()=>{if(!panel.hidden)toggle()}},logistOn);
+    if(!handled)me.remove();
+    return handled;
+  }
 
-  function send() {
+  function send(serverChoice=false) {
     var text = ta.value.trim(); if (!text && !file) { ta.focus(); return; }
+    if(!file&&!serverChoice&&runCommand(text)){ta.value='';grow();return}
+    if(!file&&!serverChoice)text=text.replace(/^роман[,! ]+\s*/i,'');
     // бывшие кнопки — теперь команды администратора
     if (isAdmin() && !file && /^(правки сайта|покажи правки|история правок|отменить правку|мои правки)[.!?]?$/i.test(text)) { ta.value = ''; grow(); say(esc(text), 'me'); siteEdits(); return; }
     if (isAdmin() && !file && /^(для claude|список для claude|очередь для claude|пожелания)[.!?]?$/i.test(text)) { ta.value = ''; grow(); say(esc(text), 'me'); wishes(); return; }
@@ -158,7 +205,8 @@
     // данные о грузе (вес/объём + маршрут, тендер, заявка) — всегда расчёт ставки; сделку в CRM создаём, только если об этом прямо попросили
     var CARGO = /(\d[\d\s.,]*\s*(кг|kg)|вес\s*\(?кг)[\s\S]*(м³|м3|cbm|объ[её]м)|(м³|м3|объ[её]м)[\s\S]*\d[\d\s.,]*\s*(кг|kg)/i, ROUTEW = /откуда|куда|пункт (отправ|назнач)|адрес (отправ|назнач)|страна (отправ|назнач)|exw|fob|fca|cif|dap|ddp|инкотермс|incoterms|тендер|из\s+[А-ЯЁA-Z]|в\s+[А-ЯЁA-Z]/i, TOCRM = /сделк|в crm|в црм|в срм|в работу|заведи|создай|добавь (груз|в)/i;
     var cargoText = !sent.file && CARGO.test(sent.text) && ROUTEW.test(sent.text) && !TOCRM.test(sent.text);
-    var toLogist = !isAdmin() || cargoText || (logistOn && !isJson) || (sent.file && !isJson && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
+    var explicitEdit=/^(замени|измени текст|добавь агента|исправь текст|поменяй текст|запомни|создай сделку)/i.test(sent.text);
+    var toLogist = !isAdmin() || cargoText || (logistOn && !isJson && !explicitEdit) || (sent.file && !isJson && (DOCS.test(sent.file.name) || !sent.text || CALC.test(sent.text))) || (!sent.file && CALC.test(sent.text) && /кг|м³|м3|инвойс|груз/i.test(sent.text));
     if (toLogist) { logist(sent, wait); return; }
     api('/api/robot/parse', { method: 'POST', form: fd }).then(function (d) {
       if (d.redirect === 'logist') { logist(sent, wait); return; }
@@ -335,7 +383,7 @@
 
   function onLog(e) {
     if (memoryAction(e)) return;
-    var qs = e.target.closest('[data-send]'); if (qs) { var box = qs.closest('.rb-quick'); if (box) box.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); qs.classList.add('on'); ta.value = qs.dataset.send; send(); return; }
+    var qs = e.target.closest('[data-send]'); if (qs) { var box = qs.closest('.rb-quick'); if (box) box.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); qs.classList.add('on'); ta.value = qs.dataset.send; send(true); return; }
     var cp = e.target.closest('[data-copy]'); if (cp) { var pre = cp.parentNode.querySelector('pre'); try { navigator.clipboard.writeText(pre.textContent); cp.textContent = 'Скопировано'; setTimeout(function () { cp.textContent = 'Скопировать'; }, 1500); } catch (er) {} return; }
     var ex = e.target.closest('[data-ex]'); if (ex) { ta.value = ex.dataset.ex; grow(); ta.focus(); return; }
     var c = e.target.closest('.rb-card'); if (!c) return;
@@ -391,18 +439,30 @@
     var on = true; // робот виден всем: администратору — управление сайтом, клиенту и гостю — ИИ-логист
     if (on && !btn) build();
     if (btn) btn.hidden = !on;
+    if(btn && btn.offsetWidth && !btn.dataset.placed){placeDefault();btn.dataset.placed='1'}
     if (!on && panel && !panel.hidden) toggle();
   }
   function init() { sync(); new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   // клик вне окна робота — окно прячется, переписка остаётся
   document.addEventListener('pointerdown', function (e) {
     if (!panel || panel.hidden || !btn) return; var t = e.target;
-    if (!t || !t.isConnected || panel.contains(t) || btn.contains(t) || (t.closest && t.closest('.io-toast,.rb-keep'))) return;
+    if (!t || !t.isConnected || panel.contains(t) || btn.contains(t) || $('#rtChat').contains(t) || (t.closest && t.closest('.io-toast,.rb-keep'))) return;
     toggle();
   }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panel && !panel.hidden) toggle(); });
+  window.addEventListener('keydown',function(e){
+    if(!panel||panel.hidden)return;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismiss()}
+    if(e.key==='Tab'&&innerWidth<560){
+      const controls=$$('button:not(:disabled),textarea,input,a[href],select',panel).filter(el=>el.offsetWidth);
+      const edge=e.shiftKey?controls[0]:controls.at(-1);
+      if(document.activeElement===edge){e.preventDefault();(e.shiftKey?controls.at(-1):controls[0]).focus()}
+    }
+  },true);
+  function fit(){if(panel&&!panel.hidden)placePanel()}
+  window.visualViewport?.addEventListener('resize',fit);
+  window.visualViewport?.addEventListener('scroll',fit);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.IOMA_ROBOT = { open: function () { if (!btn) return; if (!panel || panel.hidden) toggle(); }, rules: null,
+  window.IOMA_ROBOT = { toggle, open: function () { if (!btn) return; if (!panel || panel.hidden) toggle(); }, rules: null,
     // главная: «Рассчитать по инвойсу» — открыть робота с файлом и сразу отправить
     attach: function (f, text) { if (!btn) build(); if (!panel || panel.hidden) toggle(); setFile(f); if (text && !ta.value) ta.value = text; send(); } };
 })();

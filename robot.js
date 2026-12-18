@@ -316,7 +316,7 @@ function setup(app, ctx) {
     items = items.slice(0, 6).map(x => ({ id: newId(4), kind: x.kind, data: x.data }));
     // для агента — есть ли уже такой
     for (const it of items) if (it.kind === 'agent' || it.kind === 'rates') { const ex = find(d, it.data); if (ex) it.exists = { id: ex.id, company: ex.company }; }
-    res.json({ ok: true, items, ai, aiError, answer, note: items.length ? '' : 'Не понял, что сделать. Примеры: «Добавь агента …», КП агента со ставками, «Груз 1200 кг из Иу в Москву», «Замени «…» на «…»», «Сделай акцент #D35400».' });
+    res.json({ ok: true, items, ai, aiError, answer, note: items.length ? '' : 'Не понял, что сделать. Примеры: «Добавь агента …», КП агента со ставками, «Груз 1200 кг из Иу в Москву», «Замени «…» на «…»», «Сделай акцент #204983».' });
   });
 
   // живые данные сайта для ответа: настройки контракта, сколько агентов и ставок

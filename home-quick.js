@@ -81,7 +81,7 @@
     dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()});
     byId('rtContact').onclick=()=>open('Обсудить поставку','contact');
     byId('rtInfo').onclick=()=>open('О доставке','info');
-    byId('rtChat').onclick=()=>window.IOMA_ROBOT?.open();
+    byId('rtChat').onclick=()=>window.IOMA_ROBOT?.toggle();
     tabs.forEach((tab,i)=>{
       tab.onclick=()=>{
         for (const t of tabs) {
@@ -117,6 +117,25 @@
       from:['Шанхай','Гуанчжоу','Шэньчжэнь','Иу','Нинбо','Циндао','Пекин','Тяньцзинь'],
       to:['Москва','Санкт-Петербург','Владивосток','Новосибирск','Екатеринбург','Казань','Краснодар','Нижний Новгород']
     };
+    function setCity(key,name){
+      const trigger=form.querySelector('[data-city="'+key+'"]');
+      cities[key]=name;
+      trigger.querySelector('strong').textContent=name;
+      trigger.dataset.size=name.length>14?'long':name.length>8?'medium':'short';
+    }
+    Object.assign(window.IOMA_PLANNER,{
+      current:()=>({...cities,mode,weight:form.elements.weight.value,volume:form.elements.volume.value}),
+      popular,
+      update(patch,submit=false){
+        byId('shippingTab').click();
+        for(const key of ['from','to'])if(patch[key])setCity(key,patch[key]);
+        if(Object.hasOwn(modes,patch.mode))setMode(patch.mode);
+        for(const key of ['weight','volume'])if(patch[key]!=null){
+          const input=form.elements[key];input.value=patch[key];input.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+        if(submit)form.requestSubmit();
+      }
+    });
     for(const trigger of form.querySelectorAll('[data-city]')){
       const key=trigger.dataset.city;
       trigger.onclick=()=>{
@@ -131,9 +150,7 @@
           list.replaceChildren();
           for(const city of items){
             const b=button('','rt-choice',()=>{
-              cities[key]=city.name;
-              trigger.querySelector('strong').textContent=city.name;
-              trigger.dataset.size=city.name.length>14?'long':city.name.length>8?'medium':'short';
+              setCity(key,city.name);
               dialog.close();
             });
             b.dataset.noI18n='';b.textContent=city.name;

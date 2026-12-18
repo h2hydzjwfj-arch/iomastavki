@@ -49,6 +49,34 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.waitForFunction(()=>document.querySelectorAll('.rt-rate').length===4);
       await p.keyboard.press('Escape');
     });
+    await step('Роман: приветствие, переход на ТН ВЭД, изменение и сравнение ставок',async()=>{
+      const send=async text=>{await p.fill('#romanPanel .rb-in textarea',text);await p.press('#romanPanel .rb-in textarea','Enter')};
+      await p.click('#rtChat');
+      await p.waitForSelector('#romanPanel .rm-hello:has-text("Роман")');
+      await send('Роман, открой мне страницу проверка кода');
+      await p.waitForSelector('#customsView.open');await p.waitForSelector('#romanPanel',{state:'hidden'});
+      await p.click('.rb-btn');await send('Поставь море, 800 кг и 3,5 м³ из Гуанчжоу в Москву');
+      await p.waitForSelector('#rtQuote[data-mode=sea]');
+      const q=await p.evaluate(()=>IOMA_PLANNER.current());
+      if(q.from!=='Гуанчжоу'||q.to!=='Москва'||q.weight!=='800'||q.volume!=='3.5')throw Error('Маршрут '+JSON.stringify(q));
+      await p.click('#rtChat');await send('Замени корабль на самолёт');
+      await p.waitForSelector('#rtQuote[data-mode=air]');
+      await p.click('#rtChat');await send('Роман, замени самолёт на корабль');
+      await p.waitForSelector('#rtQuote[data-mode=sea]');
+      await p.click('#rtChat');await send('Сравни ставки');
+      await p.waitForSelector('#frDialog[open] .rt-rate');await p.keyboard.press('Escape');
+      await p.goto(B+'/');await p.waitForSelector('body.role-guest');
+    });
+    await step('Роман: нет прав на CRM, нет потери черновика',async()=>{
+      await p.click('#rtChat');await p.fill('#romanPanel textarea','Открой CRM');await p.press('#romanPanel textarea','Enter');
+      if(await p.isVisible('#workView')||!await p.isVisible('#romanPanel'))throw Error('Открылась CRM');
+      await p.click('.rb-x');await p.evaluate(()=>IOMA_PAGES.open('/zayavka'));
+      await p.fill('#v3leadForm [name=contact]','draft');
+      await p.click('.rb-btn');await p.fill('#romanPanel textarea','Открой проверку кода');await p.press('#romanPanel textarea','Enter');
+      await p.click('#v3ask [data-ask=stay]');
+      if(!await p.isVisible('#leadView')||(await p.inputValue('#v3leadForm [name=contact]'))!=='draft')throw Error('Пропал черновик');
+      await p.goto(B+'/');await p.waitForSelector('body.role-guest');
+    });
     await step('Тема и язык работают при блокировке localStorage/sessionStorage', async () => {
       const blocked = await browser.newContext({ viewport: { width: 1350, height: 860 }, bypassCSP: true });
       const page = await blocked.newPage();
@@ -383,12 +411,20 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if (!/ЭТрН/.test(await p.textContent('#etrnRoot'))) throw new Error('помощник ЭТрН не открылся');
       await shot(p, '08c_etrn_guide');
     });
-    await step('Админ: личный кабинет — страница с разделами, настройки и оформление', async () => {
-      await A.p.click('.v3-acc'); await A.p.waitForSelector('#hubView.open [data-hub=settings]'); await shot(A.p, '08a_admin_hub');
-      await A.p.click('#hubView [data-hub=settings]'); await A.p.waitForSelector('#settingsView.open [data-set=pw]');
-      // оформление одно — «Неон» (светлый и тёмный режим кнопкой в шапке), выбора тем больше нет
-      if (await A.p.$('#settingsView [data-set=look]')) throw new Error('вкладка «Оформление» не должна показываться');
-      if (!(await A.p.evaluate(() => document.documentElement.classList.contains('skin-neon')))) throw new Error('нет оформления «Неон»'); await shot(A.p, '08_admin_settings');
+    await step('Админ: профиль и вложенные настройки не переключают страницу',async()=>{
+      const p=A.p,url=p.url();
+      await p.click('.v3-acc');await p.waitForSelector('#accountPanel[open] [data-am=settings]');
+      await shot(p,'08a_admin_hub');
+      await p.click('[data-am=settings]');await p.click('[data-am=pw]');
+      await p.waitForSelector('#accountPanel [data-pwk-rep]');
+      if(await p.locator('#accountPanel').evaluate(el=>el.scrollWidth>el.clientWidth+1))throw Error('Форма пароля обрезана');
+      await shot(p,'08_admin_settings');await p.keyboard.press('Escape');
+      await p.click('[data-am=company]');await p.waitForSelector('#accountPanel [name=site]');
+      await p.click('[data-am=back]');await p.click('[data-am=look]');
+      await p.click('[data-am=light]');await p.click('[data-am=waves]');
+      if(!await p.evaluate(()=>IOMA_THEME.current()==='light'&&!IOMA_WAVES.enabled()))throw Error('Тема или волны');
+      await p.click('[data-am=waves]');await p.click('[data-am=dark]');await p.click('[data-am=close]');
+      if(p.url()!==url||await p.isVisible('#accountPanel'))throw Error('Переход при настройке аккаунта');
     });
 
     const C = await ctx();
@@ -396,7 +432,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', 'ui@ci.test'); await C.p.fill('#v3loginForm [name=password]', clientPw);
       await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
     });
-    await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'hubView'); await C.p.click('#hubView [data-hub=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
+    await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'hubView'); await C.p.click('#accountPanel [data-am=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
     await step('Клиент: расчёт сохраняется как КП автоматически', async () => {
       await C.p.evaluate(() => window.__iomaOpenView('calculator')); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '300');
       await C.p.fill('#length', '600'); await C.p.fill('#width', '400'); await C.p.fill('#height', '400');
@@ -404,11 +440,11 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await shot(C.p, '11_client_quotes');
     });
     await step('Клиент: настройки — профиль с датой рождения и смена пароля', async () => {
-      await C.p.click('.v3-acc'); await C.p.waitForSelector('#hubView.open [data-hub=settings]'); await C.p.click('#hubView [data-hub=settings]');
-      await C.p.waitForSelector('#settingsView.open [data-f=acc] [name=name]'); await C.p.fill('#settingsView [name=birthday]', '1990-05-17');
-      await C.p.click('#settingsView [data-f=acc] [type=submit]'); await C.p.waitForSelector('#settingsView .io-msg.ok');
-      await C.p.click('#settingsView [data-set=pw]'); await C.p.fill('#settingsView [data-f=pw] [name=current]', clientPw); await C.p.fill('#settingsView [data-f=pw] [name=next]', 'ui-new-pass-1'); await C.p.fill('#settingsView [data-f=pw] [data-pwk-rep]', 'ui-new-pass-1');
-      await C.p.click('#settingsView [data-f=pw] [type=submit]'); await C.p.waitForSelector('#settingsView .io-msg.ok:has-text("Пароль изменён")'); await shot(C.p, '12_client_account');
+      await C.p.click('.v3-acc'); await C.p.click('[data-am=settings]'); await C.p.click('[data-am=profile]');
+      await C.p.waitForSelector('#accountPanel [data-f=profile] [name=name]'); await C.p.fill('#accountPanel [name=birthday]', '1990-05-17');
+      await C.p.click('#accountPanel [data-f=profile] [type=submit]'); await C.p.waitForSelector('#accountPanel .ac-msg:has-text("Сохранено")');
+      await C.p.click('[data-am=back]');await C.p.click('[data-am=pw]'); await C.p.fill('#accountPanel [data-f=pw] [name=current]', clientPw); await C.p.fill('#accountPanel [data-f=pw] [name=next]', 'ui-new-pass-1'); await C.p.fill('#accountPanel [data-f=pw] [data-pwk-rep]', 'ui-new-pass-1');
+      await C.p.click('#accountPanel [data-f=pw] [type=submit]'); await C.p.waitForSelector('#accountPanel .ac-msg:has-text("Пароль изменён")'); await shot(C.p, '12_client_account');
     });
     const Rg = await ctx();
     await step('Новый клиент сам создаёт кабинет и попадает в «Мои грузы»', async () => {

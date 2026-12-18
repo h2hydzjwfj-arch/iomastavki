@@ -1,114 +1,202 @@
-/* IOMASTAVKA — меню аккаунта в шапке: одна кнопка с аватаром вместо «А» и «Выйти».
-   Администратор: профиль и пароль, настройки компании, мои средства, состояние сайта, робот-помощник, выход.
-   Клиент: коротко — мои грузы, профиль (окно поверх страницы), уведомления, выход.
-   Меню закрывается после выбора, щелчком мимо или Esc; окно профиля — только крестиком. */
+/* Compact account popover. All personal settings stay over the current view. */
 (function () {
   'use strict';
   function $(s, r) { return (r || document).querySelector(s); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function T(s) { return window.IOMA_T ? window.IOMA_T(s) : s; }
   function role() { var c = document.body.className; return /role-admin/.test(c) ? 'admin' : /role-client/.test(c) ? 'client' : 'guest'; }
-  function api(url, opt) {
-    opt = opt || {}; var o = { method: opt.method || 'GET', credentials: 'same-origin', headers: {} };
-    if (opt.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opt.body); }
-    return fetch(url, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.ok === false) throw new Error(d.error || 'Ошибка ' + r.status); return d; }); });
-  }
   var I = {
     user: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20a7.5 7.5 0 0115 0"/>', gear: '<path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
     grid: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7"/>', wallet: '<path d="M3 7a2 2 0 012-2h13v4M3 7v11a2 2 0 002 2h15V9H5a2 2 0 01-2-2zM16 14.5h.01"/>', pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>', robot: '<rect x="5" y="8" width="14" height="11" rx="4"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M10 16h4"/>',
     box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/>', bell: '<path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2 2 0 004 0"/>', out: '<path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 16l-4-4 4-4M6 12h10"/>', chev: '<path d="M6 9l6 6 6-6"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>'; }
-  var btn, menu, me = { name: '', email: '' }, loaded = '';
-
-  function items() {
-    if (role() === 'admin') return [['profile', 'user', 'Профиль и пароль'], ['company', 'gear', 'Настройки компании'], ['wallet', 'wallet', 'Мои средства'], ['studio','pen','Дизайн и шрифты'], ['analytics','pulse','Аналитика и задачи'], ['mfa','gear','Двухфакторный вход'], ['edit', 'pen', 'Текст и медиа'], ['dev', 'grid', 'Разработчик: блоки'], ['site', 'pulse', 'Состояние сайта'], ['robot', 'robot', 'Робот-помощник'], ['-'], ['out', 'out', 'Выйти']];
-    return [['ships', 'box', 'Мои грузы'], ['profile', 'user', 'Профиль'], ['notify', 'bell', 'Уведомления'], ['-'], ['out', 'out', 'Выйти']];
+  Object.assign(I,{
+    back:'<path d="M20 12H4m7-7-7 7 7 7"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',
+    next:'<path d="m9 6 6 6-6 6"/>',check:'<path d="m5 12 5 5L20 6"/>',
+    lang:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q8 9 0 18-8-9 0-18"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+    moon:'<path d="M20 14A9 9 0 0110 3a9 9 0 1010 11Z"/>',
+    lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3M12 14v3"/>',
+    work:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12q9 3 18 0M12 12v3"/>',
+    waves:'<path d="M2 8q3-3 6 0t6 0 7 0M2 15q3-3 6 0t6 0 7 0"/>'
+  });
+  window.IOMA_T_ADD?.({
+    'Мой аккаунт':['My account','我的账户','Hesabım','Mein Konto','Mon compte'],
+    'Администратор':['Administrator','管理员','Yönetici','Administrator','Administrateur'],
+    'Личные данные':['Personal information','个人资料','Kişisel bilgiler','Persönliche Daten','Données personnelles'],
+    'Уведомления и сервисы':['Notifications and services','通知与服务','Bildirimler ve hizmetler','Mitteilungen und Dienste','Notifications et services'],
+    'Настройки компании':['Company settings','公司设置','Şirket ayarları','Firmeneinstellungen','Paramètres de la société'],
+    'Двухфакторный вход':['Two-factor authentication','双重验证','İki faktörlü doğrulama','Zwei-Faktor-Anmeldung','Double authentification'],
+    'Управление сайтом':['Site management','网站管理','Site yönetimi','Website verwalten','Gestion du site'],
+    'Язык интерфейса':['Interface language','界面语言','Arayüz dili','Anzeigesprache','Langue de l’interface'],
+    'Тёмное':['Dark','深色','Koyu','Dunkel','Sombre'],
+    'Светлое':['Light','浅色','Açık','Hell','Clair'],
+    'Волны на главной':['Waves on the home page','首页波浪','Ana sayfa dalgaları','Wellen auf der Startseite','Vagues sur l’accueil'],
+    'Тёмная тема':['Dark theme','深色主题','Koyu tema','Dunkles Design','Thème sombre'],
+    'Светлая тема':['Light theme','浅色主题','Açık tema','Helles Design','Thème clair'],
+    'Дизайн и шрифты':['Design and fonts','设计和字体','Tasarım ve yazı tipleri','Design und Schriftarten','Design et polices'],
+    'Текст и медиа':['Text and media','文本与媒体','Metin ve medya','Texte und Medien','Textes et médias'],
+    'Блоки страницы':['Page sections','页面区块','Sayfa bölümleri','Seitenabschnitte','Sections de page'],
+    'Состояние сервисов':['Service status','服务状态','Hizmet durumu','Dienststatus','État des services'],
+    'Аналитика и задачи':['Analytics and tasks','分析与任务','Analizler ve görevler','Analysen und Aufgaben','Analyses et tâches'],
+    'Мои предложения':['My quotes','我的报价','Tekliflerim','Meine Angebote','Mes devis'],
+    'Мои средства':['Finances','我的资金','Finans','Finanzen','Finances'],
+    'Новый расчёт':['New estimate','新报价','Yeni hesaplama','Neuer Kostenvoranschlag','Nouvelle estimation'],
+    'Помощник Роман':['Roman, assistant','助手 Roman','Asistan Roman','Assistent Roman','Assistant Roman'],
+    'Подтвердите смену почты паролем':['Enter your password to change your email','输入密码以更改邮箱','E-postayı değiştirmek için parolanızı girin','Passwort für E-Mail-Änderung','Mot de passe pour changer d’adresse'],
+    'Почта для входа':['Sign-in email','登录邮箱','Giriş e-postası','Anmelde-E-Mail','E-mail de connexion'],
+    'Новый пароль от 8 символов':['New password (at least 8 characters)','新密码（至少8个字符）','Yeni parola (en az 8 karakter)','Neues Passwort (mindestens 8 Zeichen)','Nouveau mot de passe (8 caractères minimum)']
+  });
+  const titles={root:'Мой аккаунт',settings:'Настройки',profile:'Личные данные',pw:'Сменить пароль',site:'Управление сайтом',company:'Настройки компании',look:'Оформление',lang:'Язык интерфейса',notify:'Уведомления'};
+  let btn,menu,me={},stack=[],accountRole='',requestId=0;
+  const admin=()=>role()==='admin';
+  const theme=()=>window.IOMA_THEME.current();
+  const languages=()=>[...document.querySelectorAll('.lx-menu .lang[data-lang]')];
+  const langName=()=>languages().find(b=>b.dataset.lang===document.documentElement.lang)?.querySelector('b').textContent||'Русский';
+  function items(key){
+    const dark=theme()==='dark';
+    if(key==='root')return [
+      ...(admin()?[['work','work','Работа'],['wallet','wallet','Мои средства'],['site','grid',titles.site]]:
+        [['ships','box','Мои грузы'],['kp','pen','Мои предложения'],['calc','grid','Новый расчёт'],['lead','work','Оставить заявку']]),
+      null,['settings','gear',titles.settings],['look',dark?'moon':'sun',titles.look,dark?'Тёмное':'Светлое'],
+      ['lang','lang','Язык',langName()],null,['robot','robot','Помощник Роман'],['out','out','Выйти']
+    ];
+    if(key==='settings')return [
+      ...(admin()?[['company','work',titles.company]]:[['profile','user',titles.profile]]),
+      ['pw','lock',titles.pw],...(admin()?[['mfa','lock','Двухфакторный вход']]:[]),
+      ['notify','bell',admin()?'Уведомления и сервисы':titles.notify],
+      null,['look',dark?'moon':'sun',titles.look],['lang','lang',titles.lang]
+    ];
+    if(key==='site' && admin())return [['studio','pen','Дизайн и шрифты'],['edit','user','Текст и медиа'],['dev','grid','Блоки страницы'],null,['analytics','pulse','Аналитика и задачи'],['notify','bell','Состояние сервисов']];
+    if(key==='look')return [['dark','moon','Тёмная тема','',dark],['light','sun','Светлая тема','',!dark],null,['waves','waves','Волны на главной','',window.IOMA_WAVES.enabled()]];
+    if(key==='lang')return languages().map(b=>['lng-'+b.dataset.lang,'lang',b.querySelector('b').textContent,'',b.dataset.lang===document.documentElement.lang]);
+    return [];
   }
-  function draw() {
-    var r = role(), nm = r === 'admin' ? (me.name || 'Администратор') : (me.name || 'Клиент'), sub = r === 'admin' ? T('Администратор') + ' · iomastavka' : (me.email || T('Клиент'));
-    menu.innerHTML = '<div class="am-h"><span class="am-ava">' + esc(initial(nm)) + '</span><span class="am-who"><b>' + esc(nm) + '</b><small>' + esc(sub) + '</small></span></div>'
-      + items().map(function (x) { return x[0] === '-' ? '<i class="am-sep" role="separator"></i>' : '<button type="button" role="menuitem" class="am-i' + (x[0] === 'out' ? ' am-out' : '') + '" data-am="' + x[0] + '">' + ic(x[1]) + '<span>' + esc(T(x[2])) + '</span></button>'; }).join('');
+  function row(item) {
+    if(!item)return '<hr>';
+    const [key,icon,title,sub,active]=item;
+    return '<button class="ac-row" type="button" data-am="'+esc(key)+'"'+(active!==undefined?' aria-pressed="'+active+'"':'')+'>'+ic(icon)+'<span>'+esc(T(title))+'</span>'+
+      (sub?'<small>'+esc(T(sub))+'</small>':'')+(key==='waves'?'<i class="ac-switch"></i>':active?ic('check'):titles[key]?ic('next'):'')+'</button>';
   }
-  function initial(n) { return (String(n || '?').trim()[0] || '?').toUpperCase(); }
-  function place() { var r = btn.getBoundingClientRect(), w = menu.offsetWidth || 280; menu.style.top = (r.bottom + 10) + 'px'; menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px'; }
-  function open() {
-    if (!menu) { menu = document.createElement('div'); menu.className = 'am-menu'; menu.setAttribute('role', 'menu'); menu.hidden = true; document.body.appendChild(menu); menu.addEventListener('click', pick); }
-    draw(); menu.hidden = false; place(); requestAnimationFrame(function () { menu.classList.add('on'); }); btn.setAttribute('aria-expanded', 'true'); btn.classList.add('open');
-    var f = $('.am-i', menu); f && f.focus({ preventScroll: true });
-    refresh();
+  function identity(){
+    const name=me.name||T(admin()?'Администратор':'Клиент');
+    const init=String(name).trim().slice(0,1).toUpperCase();
+    $('#v3accInit').textContent=init;
+    const who=$('.ac-who',menu);if(!who)return;
+    const now=new Date(),today=('0'+(now.getMonth()+1)).slice(-2)+'-'+('0'+now.getDate()).slice(-2);
+    who.innerHTML='<i>'+esc(init)+'</i><div><strong>'+esc(name)+'</strong><small>'+esc(me.birthday?.slice(5)===today?T('С днём рождения!'):admin()?'iomastavka':me.email||T('Клиент'))+'</small></div>';
   }
-  function close() { if (!menu || menu.hidden) return; menu.classList.remove('on'); menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open'); }
-  function refresh() {
-    var r = role(); if (loaded === r) return; loaded = r;
-    api('/api/account').then(function (a) { me.name = a.role === 'admin' ? (a.name || 'Администратор') : a.name || ''; me.email = a.email || ''; me.acc = a; label(); if (menu && !menu.hidden) draw(); }).catch(function () { loaded = ''; });
+  function place(){
+    if(!menu.open)return;
+    const r=btn.getBoundingClientRect();
+    const top=Math.max(8,Math.min(r.bottom+10,innerHeight-224));
+    menu.style.setProperty('--ac-top',top+'px');
+    menu.style.setProperty('--ac-right',Math.max(8,Math.min(innerWidth-r.right,innerWidth-menu.offsetWidth-8))+'px');
   }
-  function label() { var n = $('.am-name', btn); if (n) n.textContent = role() === 'admin' ? T('Администратор') : (me.name || T('Кабинет')).split(' ')[0]; }
-
-  function go(view, then) { if (window.__v3open) window.__v3open(view); else if (window.__iomaOpenView) window.__iomaOpenView(view); if (then) setTimeout(then, 380); }
-  function pick(e) {
-    var b = e.target.closest('[data-am]'); if (!b) return; var k = b.dataset.am; close();
-    if (k === 'out') { var lo = document.getElementById('logoutButton'); if (lo) lo.click(); else fetch('/api/logout', { method: 'POST' }).finally(function () { location.href = '/'; }); return; }
-    if (k === 'edit') { if (window.IOMA_EDIT) window.IOMA_EDIT.toggle(); return; }
-    if(['studio','analytics','mfa'].includes(k))return window.Studio.open(k);
-    if (k === 'dev') { if (window.IOMA_DEV) window.IOMA_DEV.toggle(); return; }
-    if (k === 'profile') return profile();
-    if (k === 'site' || k === 'notify') return go('accountView');
-    if (k === 'ships') return go('cabinetView');
-    if (k === 'robot') { if (window.IOMA_ROBOT) window.IOMA_ROBOT.open(); return; }
-    if (k === 'company') return go('workView', function () { var t = $('#workView .cx-nav [data-tab="settings"]'); t && t.click(); setTimeout(function () { var s = $('#cxSetBar [data-sub="company"]'); s && s.click(); }, 250); });
-    if (k === 'wallet') return go('workView', function () { var t = $('#workView .cx-nav [data-tab="wallet"]'); t && t.click(); });
+  async function load(key,box){
+    try{
+      const data=await window.IOMA_HUB.request(key==='company'?'/api/company':'/api/account');
+      if(!box.isConnected)return;
+      if(key!=='company'){me=data;identity()}
+      box.replaceChildren();
+      window.IOMA_HUB.details(box,key,key==='company'?data.company:data,
+        updated=>{if(updated){me=updated;identity()}else if(box.isConnected)draw()},tab=>{
+          if(close())window.IOMA_GO('/rabota',()=>window.CX.show(tab));
+        });
+    }catch(e){if(box.isConnected)box.textContent=e.message}
   }
-
-  /* окно профиля: клиенту — имя, телефон, почта и пароль; администратору — пароль */
-  function profile() {
-    if (!window.CX || !window.CX.modal) return go('accountView');
-    var a = me.acc || {}, client = role() === 'client';
-    var h = (client ? '<form class="am-form" data-f="prof"><div class="am-two"><label><span>' + T('Имя') + '</span><input name="name" value="' + esc(a.name || '') + '" autocomplete="name"></label><label><span>' + T('Телефон') + '</span><input name="phone" value="' + esc(a.phone || '') + '" autocomplete="tel"></label></div>'
-      + '<label><span>' + T('Почта (логин для входа)') + '</span><input name="email" type="email" value="' + esc(a.email || '') + '" autocomplete="email"></label><label class="am-cur" hidden><span>' + T('Текущий пароль — нужен для смены почты') + '</span><input name="currentPassword" type="password" autocomplete="current-password"></label>'
-      + '<p class="am-err" role="alert"></p><button type="submit" class="am-go">' + T('Сохранить') + '</button></form>' : '<p class="am-note">' + T('Вход администратора — по паролю. Здесь его можно сменить.') + '</p>')
-      + '<details class="am-pw"' + (client ? '' : ' open') + '><summary>' + T('Сменить пароль') + '</summary><form class="am-form" data-f="pw"><div class="am-two"><label><span>' + T('Текущий пароль') + '</span><input name="current" type="password" autocomplete="current-password" required></label><label><span>' + T('Новый пароль (от 8 символов)') + '</span><input name="next" type="password" autocomplete="new-password" minlength="8" required></label></div><p class="am-err" role="alert"></p><p class="am-ok"></p><button type="submit" class="am-go">' + T('Сменить пароль') + '</button></form></details>';
-    var md = window.CX.modal(client ? T('Профиль') : T('Профиль и пароль'), h, false);
-    md.el.classList.add('am-modal');
-    var pf = $('[data-f=prof]', md.el), orig = (a.email || '').toLowerCase();
-    if (pf) {
-      pf.email.addEventListener('input', function () { $('.am-cur', pf).hidden = pf.email.value.trim().toLowerCase() === orig; });
-      pf.addEventListener('submit', function (e) {
-        e.preventDefault(); var er = $('.am-err', pf); er.textContent = ''; var body = { name: pf.name.value, phone: pf.phone.value };
-        if (pf.email.value.trim().toLowerCase() !== orig) { body.email = pf.email.value; body.currentPassword = pf.currentPassword.value; }
-        api('/api/account', { method: 'PATCH', body: body }).then(function (d) { me.name = d.item.name; me.email = d.item.email; me.acc = Object.assign(me.acc || {}, d.item); orig = d.item.email; label(); if (window.CX.toast) window.CX.toast(T('Сохранено')); md.close(); }).catch(function (x) { er.textContent = x.message; });
-      });
-    }
-    var pw = $('[data-f=pw]', md.el);
-    pw.addEventListener('submit', function (e) {
-      e.preventDefault(); var er = $('.am-err', pw), ok = $('.am-ok', pw); er.textContent = ''; ok.textContent = '';
-      api('/api/account/password', { method: 'POST', body: { current: pw.current.value, next: pw.next.value } }).then(function () { pw.reset(); ok.textContent = T('Пароль изменён'); }).catch(function (x) { er.textContent = x.message; });
-    });
-    setTimeout(function () { var f = $('input', md.el); f && f.focus(); }, 80);
+  function draw(focusKey){
+    const key=stack.at(-1), root=key==='root';
+    const title=root?'<div class="ac-who" data-no-tr data-no-i18n></div>':'<button type="button" data-am="back" aria-label="'+esc(T('Назад'))+'">'+ic('back')+'</button><strong>'+esc(T(titles[key]))+'</strong>';
+    const form=['profile','pw','company','notify'].includes(key);
+    menu.innerHTML='<section><header>'+title+'<button type="button" data-am="close" aria-label="'+esc(T('Закрыть'))+'">'+ic('close')+'</button></header>'+
+      (form?'<div class="ac-fields">'+esc(T('Загружаю…'))+'</div>':'<nav>'+items(key).map(row).join('')+'</nav>')+'</section>';
+    menu.setAttribute('aria-label',T(titles[key]));menu.dataset.page=key;
+    identity();
+    if(form)load(key,$('.ac-fields',menu));
+    if(!menu.open)menu.showModal();
+    place();menu.scrollTop=0;
+    (menu.querySelector('[data-am="'+focusKey+'"]')||$('.ac-row',menu)||$('[data-am=back]',menu)).focus({preventScroll:true});
   }
-
-  function init() {
-    btn = $('.v3-acc'); if (!btn) return;
+  function canLeave(){
+    return !$('form[data-dirty="1"]',menu)||confirm(T('Выйти без сохранения изменений?'));
+  }
+  function close(force=false){
+    if(!menu.open)return true;
+    if(!force&&!canLeave())return false;
+    menu.close();menu.replaceChildren();btn.setAttribute('aria-expanded','false');
+    return true;
+  }
+  function open(key='root'){
+    if(role()==='guest'){window.IOMA_GO('/vhod');return}
+    if(key==='profile'&&admin())key='settings';
+    if(!Object.hasOwn(titles,key)||(!admin()&&['site','company'].includes(key)))key='root';
+    if(menu.open&&!canLeave())return;
+    stack=key==='root'?['root']:['root',key];btn.setAttribute('aria-expanded','true');draw();
+  }
+  function back(){
+    if(stack.length===1)return close();
+    if(canLeave())draw(stack.pop());
+  }
+  function pick(e){
+    const key=e.target.closest('[data-am]')?.dataset.am;
+    if(!key)return;
+    if(key==='back')return back();
+    if(key==='close')return close();
+    if(Object.hasOwn(titles,key)){stack.push(key);draw();return}
+    if(key==='light'||key==='dark'){window.IOMA_THEME.set(key);draw(key);return}
+    if(key==='waves'){window.IOMA_WAVES.set(!window.IOMA_WAVES.enabled());draw(key);return}
+    if(key.startsWith('lng-')){languages().find(b=>b.dataset.lang===key.slice(4))?.click();draw(key);return}
+    if(!close())return;
+    if(key==='out')return $('#logoutButton').click();
+    if(key==='robot')return window.IOMA_ROBOT.open();
+    if(key==='work'||key==='wallet')return window.IOMA_GO('/rabota',()=>{if(key==='wallet')window.CX.show('wallet')});
+    if(key==='kp'||key==='ships')return window.IOMA_GO('/kabinet',()=>$('#v3cabTabs [data-ctab='+(key==='kp'?'quotes':'ships')+']')?.click());
+    if(key==='calc'||key==='lead')return window.IOMA_GO(key==='calc'?'/raschet':'/zayavka');
+    if(!admin())return;
+    if(['studio','analytics','mfa'].includes(key))return window.Studio.open(key);
+    if(key==='edit')window.IOMA_EDIT.toggle();
+    if(key==='dev')window.IOMA_DEV.toggle();
+  }
+  function sync(){
+    if(accountRole===role())return;
+    accountRole=role();me={};close(true);
+    const id=++requestId;
+    if(accountRole==='guest')return;
+    window.IOMA_HUB.request('/api/account').then(data=>{
+      if(id!==requestId||data.role!==role())return;
+      me=data;identity();
+      if(me.skin&&window.IOMA_SITE?.skin&&me.skin!==window.IOMA_SITE.skin())window.IOMA_SITE.skin(me.skin);
+    }).catch(()=>{});
+  }
+  function init(){
+    btn=$('.v3-acc');if(!btn)return;
     document.body.classList.add('am-on');
-    btn.removeAttribute('data-open-view'); btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
-    btn.insertAdjacentHTML('beforeend', '<span class="am-name"></span>' + ic('chev').replace('<svg', '<svg class="am-chev"'));
-    // перехватываем раньше общего обработчика data-open-view: вместо страницы «Аккаунт» — меню
-    window.addEventListener('click', function (e) {
-      var t = e.target.closest && e.target.closest('.v3-acc');
-      if (t) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); if (window.IOMA_HUB) { close(); window.IOMA_HUB.open(); return; } if (menu && !menu.hidden) close(); else open(); return; } // кабинет — отдельной страницей
-      if (menu && !menu.hidden && !menu.contains(e.target)) close();
-    }, true);
-    document.addEventListener('keydown', function (e) {
-      if (!menu || menu.hidden) return;
-      if (e.key === 'Escape') { close(); btn.focus(); return; }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var all = Array.prototype.slice.call(menu.querySelectorAll('.am-i')), i = all.indexOf(document.activeElement); i = e.key === 'ArrowDown' ? (i + 1) % all.length : (i - 1 + all.length) % all.length; all[i].focus(); }
+    btn.removeAttribute('data-open-view');
+    menu=document.createElement('dialog');menu.id='accountPanel';menu.dataset.seSkip='1';
+    document.body.append(menu);
+    btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-controls',menu.id);
+    btn.setAttribute('aria-expanded','false');
+    btn.addEventListener('click',()=>open());
+    window.addEventListener('click',e=>{
+      const t=e.target.closest?.('[data-open-view=hubView],[data-open-view=settingsView]');
+      if(t){e.preventDefault();e.stopImmediatePropagation();$('#frMenu[open]')?.close();open(t.dataset.openView==='hubView'?'root':'settings')}
+    },true);
+    menu.addEventListener('click',e=>{if(e.target===menu)close();else pick(e)});
+    menu.addEventListener('cancel',e=>{e.preventDefault();back()});
+    menu.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();back();return}
+      if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+      const rows=[...menu.querySelectorAll('.ac-row')];if(!rows.length)return;
+      e.preventDefault();
+      const i=rows.indexOf(document.activeElement);
+      rows[e.key==='Home'?0:e.key==='End'?rows.length-1:(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length].focus();
     });
-    window.addEventListener('resize', function () { if (menu && !menu.hidden) place(); });
-    window.addEventListener('scroll', function () { if (menu && !menu.hidden) place(); }, true);
-    new MutationObserver(function () { var r = role(); if (r !== loaded) { loaded = loaded && r !== loaded ? '' : loaded; me = { name: '', email: '' }; label(); if (r !== 'guest') refresh(); close(); } }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    new MutationObserver(function () { label(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-    label(); if (role() !== 'guest') refresh();
+    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('resize',place);
+    sync();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.IOMA_ACC = { open: function () { if (btn) open(); }, profile: profile };
+  window.IOMA_ACC={open,profile:()=>open('profile')};
+  document.addEventListener('DOMContentLoaded',init,{once:true});
 })();

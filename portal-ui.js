@@ -18,7 +18,7 @@
   function setRole(r,name){role=r||'guest';me.name=name||'';window.__v3role=role;
     document.body.classList.remove('role-guest','role-client','role-admin');document.body.classList.add('role-'+role);var ai=$('#v3accInit');if(ai)ai.textContent=role==='admin'?'A':(String(name||'?').trim()[0]||'?').toUpperCase();
     setTimeout(function(){window.dispatchEvent(new Event('resize'))},30);
-    if(role==='admin')loadLeadCount();
+    if(role==='admin'){loadLeadCount();window.dispatchEvent(new Event('ioma:admin-ready'))}
   }
   api('/api/me').then(function(d){setRole(d.role,d.name);if(d.storage==='local'){var h=$('#workView .v3-head');if(h&&!$('.v3p-warn',h)){var w=document.createElement('p');w.className='v3p-warn';w.textContent='⚠ Хранилище временное — данные сотрутся при перезапуске. Подключите Supabase в Render.';h.appendChild(w);fetch('/api/health').then(function(r){return r.json()}).then(function(j){if(j&&j.storageIssue)w.textContent='⚠ Хранилище временное — данные сотрутся при перезапуске. Причина: '+j.storageIssue+'.'}).catch(function(){})}}}).catch(function(){setRole('guest')});
 
@@ -340,9 +340,20 @@
     var o=t.closest('[data-open-view]');if(o){var cur=openId();var map={calculator:'calculatorView',news:'newsView',assistant:'assistantView',forwarders:'forwardersView',customsView:'customsView'};var n=o.getAttribute('data-open-view');return (map[n]||n)!==cur}
     return false}
   function showAsk(info,go){pending={info:info,go:go};$('#v3askP').textContent=info.p;$('[data-ask=save]',ask).textContent=info.saveText||'Сохранить';ask.hidden=false;setTimeout(function(){$('[data-ask=save]',ask).focus()},30)}
+  // Account and assistant actions must respect the same draft prompt as nav links.
+  window.IOMA_GO=function(path,after){
+    const target=window.IOMA_PAGES.list.find(p=>p[0]===path);
+    if(!target && path!=='/')return;
+    const run=()=>{
+      if((target?.[1]||'')!==openId())window.IOMA_PAGES.open(path);
+      if((target?.[1]||'')===openId())after?.();
+    };
+    const info=dirtyInfo();
+    if(ask&&info&&openId()!==target?.[1])showAsk(info,run);else run();
+  };
   window.addEventListener('click',function(e){if(bypass||!ask)return;if(!leaving(e.target))return;var info=dirtyInfo();if(!info)return;
     e.preventDefault();e.stopImmediatePropagation();var t=e.target;showAsk(info,function(){bypass=true;try{t.click()}finally{bypass=false}})},true);
-  window.addEventListener('keydown',function(e){if(e.key!=='Escape'||!ask)return;if(!ask.hidden){e.stopImmediatePropagation();ask.hidden=true;pending=null;return}var info=dirtyInfo();if(!info)return;e.stopImmediatePropagation();showAsk(info,function(){window.__iomaCloseViews&&window.__iomaCloseViews()})},true);
+  window.addEventListener('keydown',function(e){if(e.key!=='Escape'||!ask||document.querySelector('dialog[open],.rb-panel:not([hidden])'))return;if(!ask.hidden){e.stopImmediatePropagation();ask.hidden=true;pending=null;return}var info=dirtyInfo();if(!info)return;e.stopImmediatePropagation();showAsk(info,function(){window.__iomaCloseViews&&window.__iomaCloseViews()})},true);
   ask&&ask.addEventListener('click',function(e){var b=e.target.closest('[data-ask]');if(!b&&(e.target!==ask||window.__iomaDownOn!==ask))return;var a=b?b.dataset.ask:'stay',p=pending;
     if(a==='stay'||!p){ask.hidden=true;pending=null;return}
     if(a==='leave'){ask.hidden=true;pending=null;discard(openId());p.go();return}
