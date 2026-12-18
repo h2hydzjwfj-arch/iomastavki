@@ -33,8 +33,8 @@
  function tuple(p){return [p.name,p.en,p.aliases.find(a=>/[\u3400-\u9fff]/.test(a))||p.name,p.region,p.country,p.cc,p.lat,p.lon,{id:p.id,address:label(p)}]}
  function label(p){return [p.region,p.cc.toUpperCase(),p.kind,p.lat!=null?Number(p.lat).toFixed(2)+'°, '+Number(p.lon).toFixed(2)+'°':''].filter(Boolean).join(' · ')}
  const base=rows.filter(r=>!r.custom);
- function sync(extra){
-   rows.splice(0,rows.length,...base,...extra);
+ function sync(extra,full=false){
+   rows.splice(0,rows.length,...(full?extra:[...base,...extra]));
    byId.clear();index.length=0;window.IOMA_CITIES.length=0;
    for(const p of rows){
      byId.set(p.id,p);index.push([p,[p.name,p.en,...p.aliases].map(norm),norm(p.region)]);

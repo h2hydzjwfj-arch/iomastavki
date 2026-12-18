@@ -346,98 +346,156 @@
     }
     run({ studio: design, analytics }[mode])();
   }
-  async function handbook(box){
-    const request=window.IOMA_HUB.request;
-    let chapter=0,limit=30,kind='',data;
-    const titles=['01. География','02. Ставки','03. Методология ВЭД','04. История изменений'];
-    function node(parent,tag,text,click){
+  async function handbook(onClose){
+    if(document.querySelector('#knowledgeBook[open]'))return;
+    const request=window.IOMA_HUB.request, previous=document.activeElement;
+    const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Книга знаний');
+    document.body.append(box);
+    let chapter=0,limit=30,kind='',data,dirty=false,working=false;
+    const titles=['География','Ставки','Методология ВЭД','Глоссарий и спецтребования','История изменений'];
+    const kinds=['place','rate','rule','glossary'];
+    function node(parent,tag,text='',click){
       const e=document.createElement(tag);e.textContent=text;
       if(click){e.type='button';e.onclick=click}
       parent.append(e);return e;
     }
-    box.replaceChildren();
-    const info=node(box,'small','Загружаю справочник…');
-    const input=node(box,'input','');input.type='search';input.placeholder='Поиск во всех главах';input.setAttribute('aria-label',input.placeholder);
-    const nav=node(box,'div','');nav.className='book-index';
-    const filters=node(box,'div','');filters.className='book-filters';
-    const content=node(box,'div','');content.className='book-pages';content.setAttribute('data-no-i18n','');
+    function button(parent,text,action){return node(parent,'button',text,action)}
+    function leave(action){if(working)return;if(dirty&&!window.confirm('Выйти без сохранения изменений?'))return;dirty=false;action()}
+    function close(){leave(()=>box.close())}
+    box.addEventListener('cancel',e=>{e.preventDefault();close()});
+    box.addEventListener('close',()=>{box.remove();if(onClose)onClose();else previous?.focus({preventScroll:true})},{once:true});
+    const head=node(box,'header');head.className='book-head';
+    const heading=node(head,'div');node(heading,'h2','Книга знаний');const info=node(heading,'small','Загружаю…');
+    const x=button(head,'×',close);x.setAttribute('aria-label','Закрыть книгу');x.className='book-close';
+    const layout=node(box,'div');layout.className='book-layout';
+    const aside=node(layout,'aside');aside.className='book-sidebar';
+    const input=node(aside,'input');input.type='search';input.placeholder='Поиск по всей книге';input.setAttribute('aria-label',input.placeholder);
+    node(aside,'h3','Оглавление');
+    const nav=node(aside,'nav');nav.className='book-index';
+    titles.forEach((t,i)=>button(nav,t,()=>leave(()=>select(i))));
+    const outline=node(aside,'div');outline.className='book-outline';outline.setAttribute('aria-label','Параграфы главы');
+    const add=button(aside,'+ Новый параграф / правило',()=>leave(()=>{select(2);editor(2)}));add.className='book-primary';
+    const main=node(layout,'section');main.className='book-main';
+    const notice=node(main,'p');notice.className='book-notice';notice.setAttribute('role','status');
+    const filters=node(main,'div');filters.className='book-filters';
+    const content=node(main,'div');content.className='book-pages';
     const norm=x=>String(x).toLowerCase().replace(/ё/g,'е');
     const date=x=>x?new Date(x).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'';
-    function select(i){chapter=i;input.value='';kind='';limit=30;draw()}
-    titles.forEach((t,i)=>node(nav,'button',t,()=>select(i)));
+    const groups=()=>[data.catalog||window.IOMA_PLACES,data.tariffs,[...data.systemMethods.map((text,i)=>({id:'system-'+i,text,system:true})),...data.rules],data.glossary,data.log];
+    function select(i){chapter=i;input.value='';kind='';limit=30;draw();main.scrollTop=0}
+    function showMessage(s){notice.textContent=s||''}
+    function recordSummary(parent,label,raw){
+      const section=node(parent,'section');node(section,'strong',label);
+      let value;try{value=JSON.parse(raw)}catch{node(section,'p',raw);return}
+      if(!value||typeof value!=='object'){node(section,'p',String(value??'—'));return}
+      const dict={name:'Название',en:'Латиница',region:'Регион',country:'Страна',kind:'Тип',term:'Термин',definition:'Расшифровка',procedure:'Действия',cost:'Ориентир',keywords:'Ключевые слова',codes:'Коды ТН ВЭД',visibility:'Доступ',title:'Название',text:'Текст',from:'Откуда',to:'Куда',company:'Экспедитор',rate:'Ставка',currency:'Валюта',mode:'Транспорт',basis:'Единица',container:'Контейнер',status:'Статус',validFrom:'Начало',validUntil:'Окончание',lat:'Широта',lon:'Долгота',aliases:'Другие названия'};
+      const list=node(section,'dl');list.className='book-diff';
+      for(const [k,v] of Object.entries(value)){if(!dict[k])continue;node(list,'dt',dict[k]);node(list,'dd',Array.isArray(v)?v.join(', '):String(v??'—'))}
+      if(!list.childElementCount)node(section,'p',raw);
+    }
+    function renderRow(line,r,i){
+      if(i===0){node(line,'strong',r.name+' · '+r.country);node(line,'small',IOMA_CATALOG.label(r)+' · '+r.id)}
+      if(i===1){node(line,'strong',r.description);node(line,'small',[r.from||'Начало не задано',r.until||'Срок не задан',r.source,r.id].join(' · '))}
+      if(i===2){node(line,'strong',r.title||'Методика расчёта');node(line,'p',r.text);if(r.system)node(line,'small','Параметры калькулятора · справочно')}
+      if(i===3){
+        node(line,'strong',r.term+' — '+r.definition);node(line,'p',r.procedure);
+        if(r.cost)node(line,'p','Ориентир: '+r.cost);
+        node(line,'small',[(r.visibility==='public'?'Доступно клиентам':'Только администратору'),...r.keywords,...r.codes].join(' · '));
+      }
+      if(i===4){node(line,'strong','v'+r.revision+' · '+r.action);node(line,'small',date(r.at)+' МСК · '+r.actor+' · '+r.id);const detail=node(line,'details');node(detail,'summary','Что изменилось');recordSummary(detail,'Было',r.before);recordSummary(detail,'Стало',r.after)}
+    }
     function draw(){
       if(!data)return;
-      const query=norm(input.value.trim());
-      filters.replaceChildren();content.replaceChildren();
-      [...nav.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(!query&&chapter===i)));
-      const places=window.IOMA_PLACES;
-      const groups=[places,data.tariffs,data.methods,data.log];
-      const match=r=>!query||norm(typeof r==='string'?r:Object.values(r).join(' ')).includes(query);
+      const query=norm(input.value.trim()),all=groups();
+      filters.replaceChildren();content.replaceChildren();outline.replaceChildren();
+      [...nav.children].forEach((b,i)=>{b.textContent=titles[i]+' · '+all[i].length.toLocaleString('ru-RU');b.setAttribute('aria-pressed',String(!query&&chapter===i))});
       if(!query&&chapter<2){
-        const get=r=>chapter?r.status:r.kind;
-        const counts=new Map();
-        for(const r of groups[chapter])counts.set(get(r),(counts.get(get(r))||0)+1);
-        for(const [k,n] of counts){
-          const b=node(filters,'button',k+' · '+n,()=>{kind=kind===k?'':k;limit=30;draw()});
-          b.setAttribute('aria-pressed',String(kind===k));
-        }
+        const get=r=>chapter?r.status:r.kind,counts=new Map();
+        for(const r of all[chapter])counts.set(get(r),(counts.get(get(r))||0)+1);
+        for(const [k,n] of counts){const b=button(filters,k+' · '+n,()=>{kind=kind===k?'':k;limit=30;draw()});b.setAttribute('aria-pressed',String(kind===k))}
       }
-      groups.forEach((items,i)=>{
+      all.forEach((items,i)=>{
         if(!query&&i!==chapter)return;
-        const rows=items.filter(r=>match(r)&&(!kind||kind===r.status||kind===r.kind));
+        const rows=items.filter(r=>(!query||norm(JSON.stringify(r)).includes(query))&&(!kind||kind===r.status||kind===r.kind));
         if(query&&!rows.length)return;
-        node(content,'h3',titles[i]+' · '+rows.length);
-        if(!rows.length)node(content,'p',i===3?'Изменений через справочник пока нет.':'Записей нет.');
+        const title=node(content,'div');title.className='book-section-head';node(title,'h3',titles[i]+' · '+rows.length);
+        if(i<4){const b=button(title,'+ Добавить запись',()=>leave(()=>editor(i)));b.className='book-primary'}
+        if(!rows.length)node(content,'p',i===4?'Изменений через справочник пока нет.':'Записей нет.');
         for(const r of rows.slice(0,limit)){
-          const line=node(content,'article','');
-          if(i===0){
-            node(line,'strong',r.name+' · '+r.country);
-            node(line,'small',IOMA_CATALOG.label(r)+' · '+r.id);
-          }else if(i===1){
-            node(line,'strong',r.description);
-            node(line,'small',[r.from||'Начало не задано',r.until||'Срок не задан',r.source,r.id].join(' · '));
-            if(r.status!=='Ориентир')node(line,'button','История ставки',()=>{input.value=r.id;kind='';draw()});
-          }else if(i===2)node(line,'p',r);
-          else{
-            node(line,'strong','v'+r.revision+' · '+r.action);
-            node(line,'small',date(r.at)+' МСК · '+r.actor+' · '+r.id);
-            node(line,'p',r.before+' → '+r.after);
-            if(r.revision===data.revision)node(line,'button','Откатить последнюю версию',async e=>{
-              const b=e.currentTarget;b.disabled=true;
-              try{
-                const p=await request('/api/knowledge/preview','POST',{undo:r.revision});
-                line.replaceChildren();node(line,'p',p.id+' · '+p.before+' → '+p.after);
-                node(line,'button','Подтвердить откат',async ev=>{
-                  ev.currentTarget.disabled=true;
-                  try{const res=await request('/api/knowledge/commit','POST',{token:p.token});await refresh();if(res.warning)info.textContent=res.warning}
-                  catch(err){info.textContent=err.message}
-                });
-                node(line,'button','Отмена',draw);
-              }catch(err){info.textContent=err.message;b.disabled=false}
-            });
+          const line=node(content,'article');renderRow(line,r,i);
+          if(!query&&[2,3].includes(i)){
+            const link=button(outline,r.title||r.term||(['Объёмный вес','Таможенная стоимость','Пошлины','НДС и сборы','Выкуп'][Number(r.id.split('-').at(-1))]||'Методика'),()=>line.scrollIntoView({block:'start',behavior:'instant'}));link.className='book-outline-link';
           }
+          const actions=node(line,'div');actions.className='book-actions';
+          if(i<4&&!r.system){button(actions,'Редактировать',()=>leave(()=>editor(i,r,line)));button(actions,'Удалить / архивировать',()=>leave(()=>preview({edit:{kind:kinds[i],action:'archive',id:r.id}},line)))}
+          if(i===1&&!r.system)button(actions,'История ставки',()=>{input.value=r.id;kind='';draw()});
+          if(i===4&&r.revision===data.revision)button(actions,'Откатить последнюю версию',()=>leave(()=>preview({undo:r.revision},line)));
         }
-        if(rows.length>limit)node(content,'button','Показать ещё',()=>{limit+=30;draw()});
+        if(rows.length>limit)button(content,'Показать ещё',()=>{limit+=30;draw()});
       });
       if(!content.childElementCount)node(content,'p','Совпадений нет. Проверьте название или ID.');
     }
+    const spec=[
+      [['name','Название'],['en','Название на латинице'],['cc','Страна (cn / ru / in / kr)'],['region','Регион'],['kind','Тип (город / порт / район)'],['lat','Широта'],['lon','Долгота'],['aliases','Другие названия, через запятую','area']],
+      [['from','Откуда'],['to','Куда'],['company','Экспедитор'],['rate','Ставка'],['currency','Валюта', ['USD','EUR','CNY','RUB']],['mode','Транспорт',['air','sea','rail','auto','multimodal','rail_port']],['basis','Единица ставки',['container','shipment','kg','m3','weight','volume','ton','pallet']],['container','Контейнер'],['validFrom','Действует с (ГГГГ-ММ-ДД)'],['validUntil','Действует до (ГГГГ-ММ-ДД)'],['status','Статус',['active','draft','archived']]],
+      [['title','Название параграфа'],['text','Правило / пояснение','area']],
+      [['term','Термин или сокращение'],['definition','Расшифровка','area'],['procedure','Алгоритм действий','area'],['cost','Ориентир стоимости','area'],['keywords','Ключевые слова, через запятую','area'],['codes','Префиксы кодов ТН ВЭД, через запятую','area'],['visibility','Кому доступен термин',['admin','public']]]
+    ];
+    function editor(i,r,line){
+      showMessage('');
+      if(!line){select(i);line=document.createElement('article');content.prepend(line)}
+      line.replaceChildren();line.classList.add('book-edit');
+      node(line,'h4',r?'Редактирование записи':'Новая запись');
+      if(i===2)node(line,'small','Справочное пояснение для администратора. Формулы калькулятора здесь не изменяются.');
+      if(i===3)node(line,'small','Публичные определения Роман может цитировать клиентам. Для коммерческих данных выберите admin. Ценовые ориентиры требуют проверки.');
+      const form=node(line,'form');form.className='book-form';
+      const values=i===1?{basis:'container',...r?.record,status:r?(['draft','archived'].includes(r.record?.status)?r.record.status:r.status==='Архив'?'archived':'active'):'draft'}:r||{};
+      for(const [key,label,type] of spec[i]){
+        const wrap=node(form,'label');node(wrap,'span',label);
+        const el=node(wrap,type==='area'?'textarea':Array.isArray(type)?'select':'input');el.name=key;
+        if(Array.isArray(type))type.forEach(v=>{const opt=node(el,'option',v);opt.value=v});
+        const val=values[key];if(val!=null)el.value=Array.isArray(val)?val.join(', '):val;
+        if(type==='area')el.rows=3;
+      }
+      const actions=node(form,'div');actions.className='book-actions';
+      const save=node(actions,'button','Сохранить');save.type='submit';save.className='book-primary';
+      button(actions,'Отмена',()=>{dirty=false;draw()});
+      dirty=true;
+      form.onsubmit=e=>{e.preventDefault();preview({edit:{kind:kinds[i],action:r?'edit':'add',id:r?.id,fields:Object.fromEntries(new FormData(form))}},line)};
+      line.scrollIntoView({block:'nearest'});form.querySelector('input,textarea,select')?.focus({preventScroll:true});
+    }
+    async function preview(body,line){
+      if(working)return;working=true;showMessage('');line.querySelector('.book-preview')?.remove();
+      try{
+        const p=await request('/api/knowledge/preview','POST',body);
+        const panel=node(line,'div');panel.className='book-preview';
+        node(panel,'strong','Новая версия · '+p.action);
+        recordSummary(panel,'Было',p.before);recordSummary(panel,'Станет',p.after);
+        const b=button(panel,'Подтвердить и сохранить',async()=>{
+          if(working)return;working=true;b.disabled=true;
+          try{const res=await request('/api/knowledge/commit','POST',{token:p.token});dirty=false;await refresh();showMessage(res.warning||'Сохранено · версия '+res.revision)}
+          catch(err){showMessage(err.message);b.disabled=false}
+          finally{working=false}
+        });b.className='book-primary';
+        button(panel,'Отмена',()=>{panel.remove();if(!body.edit||body.edit.action==='archive')dirty=false});
+        dirty=true;b.focus({preventScroll:true});
+      }catch(err){showMessage(err.message)}
+      finally{working=false}
+    }
     async function refresh(){
       data=await request('/api/knowledge');
-      const t=data.defaults;
       const rows=[['air','Авиа'],['ltl_auto','Авто'],['lcl_rail','ЖД'],['lcl_sea','Море'],['fcl_rail','Контейнер ЖД'],['ftl_auto','Фура']];
-      for(const [key,label] of rows){
-        const r=t[key];
-        if(!r)continue;
-        const price=r.price?r.price+' USD за единицу':[r.perKg+' USD/кг',r.perM3&&r.perM3+' USD/м³',r.minUsd&&'минимум '+r.minUsd+' USD',r.minM3&&'от '+r.minM3+' м³'].filter(Boolean).join(' · ');
-        data.tariffs.push({id:key,status:'Ориентир',description:label+' · '+price,source:'Параметры калькулятора'});
+      for(const [key,label] of rows){const r=data.defaults[key];if(!r)continue;
+        const price=r.price?r.price+' USD за единицу':[r.perKg+' USD/кг',r.perM3&&r.perM3+' USD/м³',r.minUsd&&'минимум '+r.minUsd+' USD'].filter(Boolean).join(' · ');
+        data.tariffs.push({id:key,system:true,status:'Ориентир',description:label+' · '+price,source:'Параметры калькулятора'});
       }
-      window.IOMA_CATALOG.sync(data.places);
-      const count=status=>data.tariffs.filter(r=>r.status===status).length;
-      info.textContent='Версия '+data.revision+' · '+window.IOMA_PLACES.length.toLocaleString('ru-RU')+' пунктов · Ставки: '+count('Активна')+' действующих, '+count('Архив')+' в архиве';
+      IOMA_CATALOG.sync(data.catalog||data.places,!!data.catalog);
+      info.textContent='Версия '+data.revision+' · '+IOMA_PLACES.length.toLocaleString('ru-RU')+' пунктов · '+data.tariffs.filter(r=>r.status==='Активна').length+' действующих ставок · '+data.tariffs.filter(r=>r.status==='Архив').length+' архивных';
       draw();
     }
-    input.oninput=()=>{limit=30;kind='';draw()};
-    await refresh();
+    input.oninput=()=>{if(dirty){dirty=false;if(!window.confirm('Отменить редактирование и начать поиск?')){dirty=true;input.value='';return}}limit=30;kind='';draw()};
+    box.showModal();input.focus();
+    try{await refresh()}catch(err){showMessage(err.message)}
   }
   window.Studio = { open, security, handbook };
 })();

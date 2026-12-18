@@ -46,7 +46,7 @@ function make(store) {
     ).join('\n') + '\n\nЗабыть: «Забудь 3» или «Забудь <слово>».';
   }
   function context(query, opt = {}) {
-    const out = require('./handbook').context(opt.admin);
+    const out = require('./handbook').context(opt.admin,query);
     // Commercial facts are versioned. Personal notes cannot override rates or rules.
     let personal = '';
     const role = opt.admin ? 'admin' : (opt.role === 'staff' ? 'staff' : (opt.role === 'client' ? 'client' : 'guest'));

@@ -270,6 +270,7 @@ function setup(app, ctx) {
     let file = null; try { file = fileText(req.file); } catch (e) { return bad(res, 'Не удалось прочитать файл: ' + e.message); }
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
     if (req.file && ctx.keepFile) try { ctx.keepFile({ name: Buffer.from(req.file.originalname || 'файл', 'latin1').toString('utf8'), size: req.file.size, from: 'site', text: file && file.text || '' }); } catch {}
+    const glossary=require('./handbook').glossaryReply([text,file?.text].filter(Boolean).join('\n'),true);
     // «привет», «спасибо», «как дела» — мгновенно, без нейросети
     if (!file && require('./assistant').isSmallTalk(text)) { const t0 = require('./assistant').smallReply(text, (db().settings || {}).adminName || 'Рома', false); if (t0) return res.json({ ok: true, items: [], answer: t0 }); }
     // «Проанализируй сайт, какие ошибки?» — проверка по настоящим данным и настройкам
@@ -297,6 +298,7 @@ function setup(app, ctx) {
       const n = K().remember(body, (req.who && req.who.name) || 'Администратор', 'site', { title: file ? file.name : '' });
       return res.json({ ok: true, items: [], answer: n ? 'Запомнил' + (n.pub ? ' (можно говорить клиентам)' : '') + '. Бот в Telegram тоже это знает.' : 'Что запомнить? Напишите после «Запомни:».' });
     }
+    if(glossary)return res.json({ok:true,items:[],answer:glossary});
     const all = [text, file && file.text].filter(Boolean).join('\n\n');
     const d = db(); let items = [], ai = 'none', aiError = '';
     // обычный вопрос (не команда сайту) — сразу отвечаем, без лишнего шага разбора: так быстрее

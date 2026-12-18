@@ -99,7 +99,6 @@
   }
   async function load(key,box){
     try{
-      if(key==='book'&&admin())return await window.Studio.handbook(box);
       if(key==='mfa'&&admin())return await window.Studio.security(box);
       const data=await window.IOMA_HUB.request(key==='company'?'/api/company':'/api/account');
       if(!box.isConnected)return;
@@ -159,6 +158,7 @@
     if(key==='profile'&&admin())key='settings';
     if(!Object.hasOwn(titles,key)||(!admin()&&['site','company','mfa','book'].includes(key)))key='root';
     if(menu.open&&!canLeave(()=>open(key)))return;
+    if(key==='book'&&admin()){const restore=menu.open;close(true);return window.Studio.handbook(restore?()=>open('settings'):null)}
     stack=key==='root'?['root']:['root',key];btn.setAttribute('aria-expanded','true');draw();
   }
   function back(){
@@ -171,6 +171,7 @@
     if(!key)return;
     if(key==='back')return back();
     if(key==='close')return close();
+    if(key==='book')return open('book');
     if(Object.hasOwn(titles,key)){stack.push(key);draw();return}
     if(key==='light'||key==='dark'){window.IOMA_THEME.set(key);draw(key);return}
     if(key==='waves'){window.IOMA_WAVES.set(!window.IOMA_WAVES.enabled());draw(key);return}

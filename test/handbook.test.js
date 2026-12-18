@@ -55,3 +55,50 @@ test('Восстановление снимка при прерывании об
  await book.init({cloud,dir});assert.equal(book.version(),1);
  assert.equal(JSON.parse(remote.get('state/change-log.json')).revision,1);
 });
+
+test('Книга знаний: ручное редактирование, глоссарий, инвойс, роли и откат',async t=>{
+ const s=await startServer(3973);t.after(()=>s.proc.kill());
+ async function req(url,body,cookie=''){
+   const r=await fetch(s.base+'/api/'+url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',cookie},body:body?JSON.stringify(body):undefined});
+   return {status:r.status,cookie:r.headers.get('set-cookie')?.split(';')[0],...await r.json()};
+ }
+ const admin=(await req('login',{login:'admin',password:ADMIN_PASS})).cookie;
+ const query=async(text,cookie='')=>req('logist',{text},cookie);
+ const edit={kind:'glossary',action:'add',fields:{term:'КВТ-РЕГ',definition:'Контроль версии теста',procedure:'Сверить паспорт партии',cost:'Ориентир 123 ₽',keywords:'контроль тестовой партии',codes:'987654',visibility:'public'}};
+ assert.equal((await req('knowledge/preview',{edit})).status,401);
+ const p=await req('knowledge/preview',{edit},admin);assert.ok(p.token,p.error);
+ assert.doesNotMatch((await query('Что такое КВТ-РЕГ?')).answer||'',/Сверить паспорт партии/);
+ assert.equal((await req('knowledge/commit',{token:p.token},admin)).revision,1);
+ const answer=(await query('Что такое КВТ-РЕГ?')).answer;
+ assert.match(answer,/Контроль версии теста/);assert.match(answer,/Сверить паспорт партии/);assert.match(answer,/123 ₽/);
+ assert.match((await req('robot/parse',{text:'Что такое КВТ-РЕГ?'},admin)).answer,/Книга знаний v1/);
+ assert.match((await query('Код 9876543210')).answer,/Контроль версии теста/);
+ assert.match((await query('Код 9876 54 32 10')).answer,/Контроль версии теста/);
+ const form=new FormData();form.append('text','Проверьте инвойс');form.append('file',new Blob(['Инвойс: контроль тестовой партии'],{type:'text/plain'}),'invoice.txt');
+ const file=await fetch(s.base+'/api/logist',{method:'POST',body:form});
+ assert.match((await file.json()).answer||'',/Сверить паспорт партии/);
+ const book=await req('knowledge',null,admin),term=book.glossary.find(r=>r.term===edit.fields.term);
+ assert.equal(term.id,p.id);assert.equal(book.log[0].revision,1);
+ const change=await req('knowledge/preview',{edit:{...edit,action:'edit',id:term.id,fields:{...edit.fields,visibility:'admin',cost:'Новая сумма 456 ₽'}}},admin);
+ assert.equal((await req('knowledge/commit',{token:change.token},admin)).revision,2);
+ assert.doesNotMatch((await query('Что такое КВТ-РЕГ?')).answer||'',/456 ₽/);
+ assert.match((await query('Что такое КВТ-РЕГ?',admin)).answer,/456 ₽/);
+ const undo=await req('knowledge/preview',{undo:2},admin);
+ assert.equal((await req('knowledge/commit',{token:undo.token},admin)).revision,3);
+ assert.match((await query('КВТ-РЕГ')).answer,/123 ₽/);
+ const city=book.catalog.find(r=>r.name==='Тангу');
+ const remove=await req('knowledge/preview',{edit:{kind:'place',action:'archive',id:city.id}},admin);
+ assert.ok(remove.token,remove.error);assert.equal((await req('knowledge/commit',{token:remove.token},admin)).revision,4);
+ assert.ok(!(await req('knowledge',null,admin)).catalog.some(r=>r.id===city.id));
+ assert.equal((await req('estimate',{fromId:city.id,to:'Москва',weight:100,volume:1})).status,400);
+ const rate=(await req('knowledge',null,admin)).tariffs[0];
+ const manual=await req('knowledge/preview',{edit:{kind:'rate',action:'edit',id:rate.id,fields:{...rate.record,rate:4321,status:'active'}}},admin);
+ assert.ok(manual.token,manual.error);
+ assert.equal((await req('knowledge/commit',{token:manual.token},admin)).revision,5);
+ const rec=(await req('knowledge',null,admin)).tariffs.find(r=>r.id===rate.id);
+ assert.equal(rec.record.rate,4321);
+ const newRule=await req('knowledge/preview',{edit:{kind:'rule',action:'add',fields:{title:'Тест абзаца',text:'Ручной параграф'}}},admin);
+ assert.equal((await req('knowledge/commit',{token:newRule.token},admin)).revision,6);
+ assert.ok((await req('knowledge',null,admin)).rules.some(r=>r.text==='Ручной параграф'));
+
+});

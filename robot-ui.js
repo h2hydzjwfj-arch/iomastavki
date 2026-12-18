@@ -186,8 +186,19 @@
     return handled;
   }
 
-  function send(serverChoice=false) {
+  let lookupBusy=false;
+  async function send(serverChoice=false) {
     var text = ta.value.trim(); if (!text && !file) { ta.focus(); return; }
+    // The live glossary must win over generic hard-coded hints (including HS-code questions).
+    if(lookupBusy)return;
+    if(!file&&!serverChoice&&!/^(?:роман[,! ]+)?(?:открой|покажи|перейди|замени|измени|обнови|поставь|включи|выключи|добавь|удали|архивируй|подтвердить|отмена|запомни|создай|посчитай|рассчитай)(?:\s|$)/iu.test(text)&&!/\d\s*(?:кг|kg|м³|м3|тонн)/iu.test(text)){
+      lookupBusy=true;
+      let answer='';
+      try{answer=(await api('/api/glossary/lookup',{method:'POST',body:{text}})).answer}catch{}
+      finally{lookupBusy=false}
+      if(file||ta.value.trim()!==text)return;
+      if(answer){say(esc(text),'me');hist.push({role:'user',text},{role:'assistant',text:answer});ta.value='';grow();reply(answer);return}
+    }
     if(!file&&!serverChoice&&runCommand(text)){ta.value='';grow();return}
     if(!file&&!serverChoice)text=text.replace(/^роман[,! ]+\s*/i,'');
     // бывшие кнопки — теперь команды администратора

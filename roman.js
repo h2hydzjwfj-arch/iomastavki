@@ -60,7 +60,7 @@
         const token=preview.token;preview=null;
         const done=await api('/api/knowledge/commit','POST',{token});
         reply('Сохранено в справочнике. Версия '+done.revision+'. '+done.warning);
-        const d=await api('/api/knowledge');window.IOMA_CATALOG.sync(d.places);
+        const d=await api('/api/knowledge');window.IOMA_CATALOG.sync(d.catalog||d.places,!!d.catalog);
         return;
       }
       preview=null;

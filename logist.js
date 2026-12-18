@@ -413,7 +413,7 @@ function make(ctx) {
     return /^(в|до|из)\s+\S+/i.test(t) && t.length <= 60;
   }
 
-  async function message({ req, who, text, files, calcId, history }) {
+  async function message({ req, who, text, files, calcId, history, onExtract }) {
     let c = calcId && find(calcId); if (c && c.uid && who.uid && c.uid !== who.uid) c = null;
     if (c && c.closed) c = null;
     // «отмена», «не надо считать», «передумал» — сразу останавливаемся
@@ -475,6 +475,7 @@ function make(ctx) {
       let facts;
       const known = c && c.facts ? '\n\nУже известно по расчёту: ' + JSON.stringify(Object.assign({}, c.facts, { items: (c.facts.items || []).slice(0, 5) })).slice(0, 2500) : '';
       try { facts = await extract(files, text, hist + known); } catch (e) { return reply({ answer: 'Не получилось прочитать' + (files.length ? ' документ' : ' сообщение') + (who.role === 'admin' ? ' (' + String(e.message || e).slice(0, 160) + ')' : '') + '. ' + (files.length ? 'Пришлите инвойс в PDF, Excel или чётким фото.' : 'Напишите, пожалуйста, иначе: откуда, куда, вес или объём и как везти.') }); }
+      if(onExtract&&files.length)onExtract((facts.items||[]).map(x=>[x.name,x.code].filter(Boolean).join(' ')).join('\n'));
       // явные ответы — без ИИ: «нет стоимости», «0», «не важна»
       const tt = String(text || '').trim();
       if (c && c.facts && !files.length && /^(0|0[.,]0+)$|нет\s+стоимост|без\s+стоимост|стоимост\S*\s+(нет|не\s+важн|не\s+знаю|неизвестн)|не\s+важн/i.test(tt)) facts.noValue = true;
@@ -603,7 +604,12 @@ function setup(app, ctx) {
       let history = []; try { history = typeof b.history === 'string' ? JSON.parse(b.history) : (b.history || []); } catch {}
       const text = String(b.text || '').slice(0, 4000);
       if (!text && !fs.length) return res.status(400).json({ ok: false, error: 'Напишите сообщение или приложите инвойс' });
-      let out = await L.message({ req, who, text, files: fs, calcId: String(b.calcId || ''), history });
+      const terms=[text,...fs.map(f=>f.text)];
+      let g=require('./handbook').glossaryReply(terms.filter(Boolean).join('\n'),who.role==='admin');
+      if(g&&!fs.length&&!/рассчитай|посчитай|груз.*(?:кг|тонн)|достав.*(?:кг|тонн)/iu.test(text))return res.json({ok:true,calcId:b.calcId||null,answer:g});
+      let out = await L.message({ req, who, text, files: fs, calcId: String(b.calcId || ''), history, onExtract: extracted=>terms.push(extracted) });
+      g=require('./handbook').glossaryReply(terms.filter(Boolean).join('\n'),who.role==='admin');
+      if(g)out.answer=[out.answer,g].filter(Boolean).join('\n\n');
       // клиент выбрал другой язык сайта — робот отвечает на нём (числа, суммы и коды не меняются)
       const lang = String(b.lang || ''), I = require('./hooks').i18n;
       if (I && lang && lang !== 'ru') { try { out = await I.reply(lang, out); } catch {} }

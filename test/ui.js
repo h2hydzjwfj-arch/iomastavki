@@ -613,12 +613,40 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await shot(p,'08a_admin_hub');
       await p.click('[data-am=settings]');await p.click('[data-am=book]');
       await p.waitForSelector('.book-pages article');
-      await p.fill('[data-page=book] input[type=search]','Тангу');
+      await p.fill('#knowledgeBook input[type=search]','Тангу');
       if(!(await p.innerText('.book-pages')).includes('Тяньцзинь'))throw Error('Нет пункта и региона');
       await p.click('.book-index button:nth-child(3)');
       if(!(await p.innerText('.book-pages')).includes('ТН ВЭД'))throw Error('Нет главы с методологией');
-      await p.click('[data-am=back]');await p.click('[data-am=back]');
-      await p.click('[data-am=settings]');await p.click('[data-am=pw]');
+      await p.click('.book-index button:nth-child(4)');
+      await p.click('#knowledgeBook .book-section-head button');
+      await p.fill('#knowledgeBook [name=term]','UI-ТЕРМИН');
+      await p.fill('#knowledgeBook [name=definition]','Проверка интерфейса');
+      await p.fill('#knowledgeBook [name=procedure]','Сверить документы');
+      await p.fill('#knowledgeBook [name=cost]','Не установлена');
+      await p.fill('#knowledgeBook [name=codes]','987654');
+      await p.click('#knowledgeBook .book-form button[type=submit]');
+      await p.getByRole('button',{name:'Подтвердить и сохранить'}).click();
+      await p.waitForFunction(()=>document.querySelector('#knowledgeBook .book-notice').textContent.includes('Сохранено'));
+      await p.fill('#knowledgeBook input[type=search]','UI-ТЕРМИН');
+      if(!(await p.innerText('.book-pages')).includes('Проверка интерфейса'))throw Error('Термин не сохранился');
+      const viewport=p.viewportSize();
+      for(const theme of ['dark','light']){
+        await p.evaluate(theme=>IOMA_THEME.set(theme),theme);
+        for(const width of [1366,390]){
+          await p.setViewportSize({width,height:width===390?844:900});
+          if(await p.locator('#knowledgeBook').evaluate(el=>el.getBoundingClientRect().width<innerWidth*.85||el.scrollWidth>el.clientWidth+2))throw Error('Книга знаний обрезана');
+          await shot(p,'book_'+theme+'_'+width);
+        }
+      }
+      await p.setViewportSize(viewport);await p.evaluate(()=>IOMA_THEME.set('dark'));
+      await p.click('#knowledgeBook .book-close');await p.waitForSelector('#accountPanel[open]');
+      await p.click('[data-am=close]');await p.evaluate(()=>IOMA_ROBOT.open());
+      await p.fill('#romanPanel textarea','Что значит код ТН ВЭД 9876543210?');
+      await p.press('#romanPanel textarea','Enter');
+      await p.waitForSelector('#romanPanel .rb-log :text("Проверка интерфейса")');
+      await p.click('#romanPanel .rb-x');await p.evaluate(()=>IOMA_ACC.open('settings'));await p.waitForSelector('#accountPanel[open]');
+
+      await p.click('[data-am=pw]');
       await p.waitForSelector('#accountPanel [data-pwk-rep]');
       if(await p.locator('#accountPanel').evaluate(el=>el.scrollWidth>el.clientWidth+1))throw Error('Форма пароля обрезана');
       await shot(p,'08_admin_settings');await p.keyboard.press('Escape');

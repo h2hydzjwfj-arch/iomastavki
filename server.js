@@ -560,7 +560,7 @@ const CITY_ALIASES = {
  'нинбо':['Ningbo','CN','Чжэцзян','宁波'],'ханчжоу':['Hangzhou','CN','Чжэцзян','杭州'],
  'чжуншань':['Zhongshan','CN','Гуандун','中山'],'сучжо́у':['Suzhou','CN','Цзянсу','苏州']
 };
-app.get('/geo-data.js',(req,res)=>res.type('js').send('window.IOMA_PLACES='+JSON.stringify(PLACES.catalog)+';'));
+app.get('/geo-data.js',(req,res)=>res.set('Cache-Control','no-store').type('js').send('window.IOMA_PLACES='+JSON.stringify(PLACES.catalog)+';'));
 app.get('/api/cities', async (req,res) => {
   const q=String(req.query.q||'').trim(), country=String(req.query.country||'CN').toUpperCase(), limit=Math.min(100,Math.max(1,Number(req.query.limit)||30));
   const ASIA_CODES_SERVER=new Set(['CN','KR','IN']);
@@ -832,7 +832,7 @@ app.put('/api/rates', auth, (req,res) => {
 });
 
 app.post('/api/agents/import', auth, async (req,res) => {
-  if(!AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Не подключена бесплатная нейросеть. Платные API не используются.'});
+
   const text=String(req.body?.text||'').trim();
   if(!text) return res.status(400).json({ok:false,error:'Пустой текст'});
   const system=`Ты извлекаешь данные экспедиторов из текста КП, писем, прайс-листов и контактных листов. Верни ТОЛЬКО валидный JSON-массив объектов без markdown. Поля каждого объекта: company, contact, phone, email, site, modes, transport, notes. modes допускаются только rail, road, air, sea, multimodal. transport — массив строк на языке исходного текста. Не придумывай данные. Если один и тот же человек/компания встречается несколько раз, объедини очевидные дубли. Если данных нет, оставь пустую строку/массив.`;
@@ -985,6 +985,9 @@ app.post('/api/ai', aiFiles, async (req,res) => {
   if(!AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Не подключена бесплатная нейросеть. Платные API не используются.'});
   const files=(req.files||[]).slice(0,6).map(f=>({name:Buffer.from(f.originalname||'file','latin1').toString('utf8'),mime:f.mimetype,buf:f.buffer}));
   let message=String(req.body?.message||'').trim();
+  let glossary=book.glossaryReply([message,...(req.files||[]).map(f=>{try{return require('./robot').fileText(f)?.text}catch{return ''}})].filter(Boolean).join('\n'),true);
+  if(glossary&&!files.length)return res.json({ok:true,text:glossary});
+  if(!AI_CHAIN.enabled())return glossary?res.json({ok:true,text:glossary}):res.status(503).json({ok:false,error:'Не подключена бесплатная нейросеть. Платные API не используются.'});
   const history=(Array.isArray(req.body?.history)?req.body.history:(jsonish(req.body?.history)||[])).slice(-10);
   const context=jsonish(req.body?.context)||{};
   if(!message&&!files.length) return res.status(400).json({ok:false,error:'Empty message'});
@@ -997,6 +1000,7 @@ app.post('/api/ai', aiFiles, async (req,res) => {
         est=portal.runEstimate({from:d.loadingCityRu||d.loading||'',to:d.destinationCityRu||context.to||'Москва',weight:t.grossKg,volume:t.volumeM3,places:t.places,dangerous:!!d.isDangerous,incoterms:d.incoterms==='UNKNOWN'?'':d.incoterms},usd); }
       const pub=d?{supplierCity:d.loadingCityRu||d.loading||'',destination:d.destinationCityRu||'',incoterms:d.incoterms,currency:d.currency,items:(d.items||[]).slice(0,25).map(it=>({name:it.name,qty:it.qty,unit:it.unit,total:it.total,grossKg:it.grossKg,cartons:it.cartons,dims:it.dims})),totals:t,volumeCalculated:!!d.volumeCalculated,isDangerous:!!d.isDangerous,dangerHits:d.dangerHits||[]}:{error:r.reason||'не удалось прочитать документы'};
       const estPub=est&&est.ok?{incoterms:est.incoterms,exwApplied:est.exwApplied,exwFee:est.exwFee,assumedVolume:est.assumedVolume,options:est.options.map(o=>({kind:o.kind,mode:o.mode,priceUsd:o.price,days:o.days,chargeableKg:o.chargeableKg||null,chargedM3:o.chargedM3||null,note:o.note||''}))}:(est?{error:est.error}:null);
+      if(!glossary&&d)glossary=book.glossaryReply([message,...(d.items||[]).map(x=>[x.name,x.code,x.hsCode].filter(Boolean).join(' '))].join('\n'),true);
       docReport='\n\n=== JSON-ОТЧЁТ ПО ДОКУМЕНТАМ (docparse.js) ===\n'+JSON.stringify(pub)+'\n\n=== JSON-РАСЧЁТ (estimate.js, USD) ===\n'+JSON.stringify(estPub);
       if(!message) message='Посмотри документы и посчитай доставку.';
     }catch(e){ docReport='\n\nДокументы прочитать не удалось: '+String(e.message||e).slice(0,160); if(!message) message='Посмотри документы.'; }
@@ -1029,7 +1033,7 @@ app.post('/api/ai', aiFiles, async (req,res) => {
   try{ const text=String(await AI_CHAIN.run(input,{maxTokens:1800,timeoutMs:75000,fast:false})).replace(/\*\*/g,'').trim(); if(!text) throw new Error('Нейросеть не ответила');
     try{ portal.crm2.botLog({channel:'site',username:who.name||'Гость',visitor:String(req.get('x-ioma-visitor')||'').slice(0,40),q:message,a:text,ms:Date.now()-t0}); }catch{}
     if(files.length) notifyTg('Расчёт по инвойсу в чате ('+(who.name||'гость')+'):\n'+files.map(f=>'📎 '+f.name).join('\n')+'\n\n'+text.slice(0,1500));
-    return res.json({ok:true,text:/ставк|расч[её]т|стоимост|тариф/i.test(message)?text+'\nИсточник — Справочник v'+book.version():text}); }
+    return res.json({ok:true,text:[/ставк|расч[её]т|стоимост|тариф/i.test(message)?text+'\nИсточник — Справочник v'+book.version():text,glossary].filter(Boolean).join('\n\n')}); }
   catch(e){ return res.status(502).json({ok:false,error:e.message||'AI unavailable'}); }
 });
 
