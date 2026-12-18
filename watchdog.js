@@ -69,28 +69,30 @@ function make(opts = {}) {
         const p = String(req.originalUrl || req.url || '').split('?')[0], s = res.statusCode, ip = ipOf(req), t = now();
         if (req.method === 'POST' && s < 400) { if (CALC.test(p)) day.calcs++; if (isUpload && INVOICE.test(p)) day.invoices++; }
         // Sentinel сообщает о блокировках сам. Повторы запросов после истечения сессии не являются признаком атаки.
+        const routineAdmin=res.locals?.verifiedAdmin===true&&req.method==='GET'&&
+          /^\/api\/(me|account|reminders|rates|agents|journal|tasks|deals|crm\/[a-z-]+)$/.test(p);
         if (s === 429) {
           day.limited++;
-          if (p.startsWith('/api/') && !p.startsWith('/api/login') && !res.locals?.sentinelLimited) {
+          if (p.startsWith('/api/') && !p.startsWith('/api/login') && !res.locals?.sentinelLimited && !routineAdmin) {
             const n = push(limited, ip, t, DENIED_WINDOW);
             if (n >= DENIED_MAX) alert('ratelimit', 'За 5 минут получено ' + n + ' ответов 429 с одного адреса. Проверьте частоту запросов. IP: ' + ip);
           }
         }
         if ((s === 401 || s === 403) && p.startsWith('/api/') && !/^\/api\/(login|me)(\/|$)/.test(p)) {
           day.denied++;
-          if(s===403 && !req.cookies?.auth){
+          if(s===403 && !routineAdmin && !req.cookies?.auth){
             const n = push(denied, ip, t, DENIED_WINDOW);
             if(n>=DENIED_MAX){day.suspects.add(ip);alert('scan','За 5 минут отклонено ' + n + ' запросов без сессии (403). IP: '+ip)}
           }
         }
-        if (s >= 500) error(`${req.method} ${p} → ${s}`, res.locals && res.locals.errorMessage);
+        if (s >= 500) error(`${req.method} ${p} → ${s}`, res.locals && res.locals.errorMessage,s);
       } catch {}
     });
     next();
   }
-  function error(where, msg) {
+  function error(where, msg,status=500) {
     const k = clean(where).slice(0, 120); day.errors.set(k, (day.errors.get(k) || 0) + 1);
-    alert('error500', `Ошибка сервера (500).\n${k}${msg ? '\n' + clean(msg) : ''}`);
+    alert('error500', `Ошибка сервера (${status}).\n${k}${msg ? '\n' + clean(msg) : ''}`);
   }
 
   // ---------- 3. приватность репозитория GitHub ----------

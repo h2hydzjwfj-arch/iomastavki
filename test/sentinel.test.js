@@ -37,3 +37,16 @@ test('полная копия — только по одноразовому п�
   const r = await k.run(k.S.api, { path: '/api/ops/backup.json.gz', admin: true }); r.finish(200);
   assert.ok(k.db.settings.secEvents.some(e => e.kind === 'export' && e.who === 'admin'));
 });
+test('Express /api: после истечения сессии фоновые GET не вызывают блокировку, отказы по карточкам учитываются',async()=>{
+  const k=mk({failMax:4});
+  for(const path of ['/rates','/agents','/me','/account','/my/ships','/tasks','/deals','/reminders']){
+    const r=await k.run(k.S.api,{baseUrl:'/api',path});assert.ok(r.next);r.finish(401);
+  }
+  assert.equal(k.sent.length,0);assert.equal(k.S.list().length,0);
+  for(let i=0;i<4;i++)(await k.run(k.S.api,{baseUrl:'/api',path:'/deals/'+(100000+i)})).finish(403);
+  assert.equal(k.sent.length,1);assert.equal(k.S.list().length,1);
+});
+test('Express /api: выгрузка из сессии администратора остаётся в журнале',async()=>{
+  const k=mk();(await k.run(k.S.api,{baseUrl:'/api',path:'/journal/export',admin:true})).finish(200);
+  assert.equal(k.db.settings.secEvents[0].path,'/api/journal/export');
+});

@@ -375,7 +375,7 @@ function setTheme(mode){
    }));
  }
  const meta=document.querySelector('meta[name="theme-color"]');
- if(meta)meta.content=dark?'#09152d':'#f9fafc';
+ if(meta)meta.content=dark?'#09152d':'#f8f9fc';
  html.setAttribute('data-ioma-theme',mode);html.classList.toggle('ioma-theme-dark',dark);
  document.body.classList.toggle('manual-dark',dark);document.body.classList.toggle('manual-light',!dark);
  if(window.safeSetStorage)window.safeSetStorage('iomastavka_theme3',mode);
@@ -431,7 +431,7 @@ function setDimensionUnit(next){
  containerFitWarning();
 }
 function updateDimensionUnitUI(){
- $$('.unit-choice').forEach(b=>b.classList.toggle('active',b.dataset.unit===dimensionUnit));
+ $('#dimensionUnit').value=dimensionUnit;
  const title=$('#dimensionsTitle'); if(title) title.textContent=tr('dimensions')+(lang==='zh'?'，':', ')+unitLabel();
  setDimensionLabels();
 }
@@ -548,7 +548,7 @@ function containerFitWarning(){
  box.textContent=text;box.classList.toggle('hidden',!text);
 }
 ['length','width','height','pieces'].forEach(id=>$('#'+id)?.addEventListener('input',()=>{containerFitWarning();updateAutoVolume()}));
-$$('.unit-choice').forEach(b=>b.addEventListener('click',()=>setDimensionUnit(b.dataset.unit)));
+$('#dimensionUnit').addEventListener('change',e=>setDimensionUnit(e.target.value));
 updateDimensionUnitUI();
 containerFitWarning();
 const W6=(ru,en,zh,tr,de,fr)=>({ru,en,zh,tr,de,fr})[lang]||en;

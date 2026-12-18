@@ -80,6 +80,35 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if(await picker.isVisible())throw Error('Меню осталось открытым');
       await p.evaluate(()=>IOMA_PLANNER.update({from:'Шанхай',to:'Москва',mode:'air'}));
     });
+    await step('Язык, валюта и календарь в диалоге работают с клавиатуры',async()=>{
+      const {p:page,c}=await ctx();
+      try {
+        await page.focus('#v3theme');await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Home');await page.keyboard.press('Enter');
+        if(!await page.isVisible('#v3theme:focus')||await page.evaluate(()=>IOMA_THEME.current())!=='light')throw Error('Не выбрана тема');
+        await page.hover('#rtMode');await page.waitForSelector('#uiHint',{timeout:3300});
+        await page.click('.lx-btn');await page.keyboard.press('End');
+        if(!await page.isVisible('.lx-menu .lang:last-child:focus'))throw Error('Нет фокуса языка');
+        await page.keyboard.press('Escape');
+        if(!await page.isVisible('.lx-btn:focus[aria-expanded=false]'))throw Error('Не закрыт язык');
+        await page.goto(B+'/tnved');await page.waitForSelector('#customsView.open');
+        await page.click('#customsValueCur + .ui-sel');await shot(page,'select-currency');
+        await page.keyboard.press('End');await page.keyboard.press('Enter');
+        if(await page.inputValue('#customsValueCur')!=='RUB'||!await page.isVisible('#customsValueCur + .ui-sel:focus'))throw Error('Валюта не выбрана');
+        await page.evaluate(()=>{
+          const d=document.createElement('dialog');d.id='testCalendar';
+          d.innerHTML='<input type="date" min="2024-02-26" max="2024-02-29" value="2024-02-28"><select><optgroup label="A" disabled><option>1</option></optgroup><option>2</option></select>';
+          document.body.append(d);d.showModal();
+        });
+        await page.click('#testCalendar select + button');await page.keyboard.press('Home');await page.keyboard.press('Enter');
+        if(await page.inputValue('#testCalendar select')!=='2')throw Error('Выбран недоступный вариант');
+        await page.click('#testCalendar .ui-date');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');
+        if(await page.inputValue('#testCalendar input')!=='2024-02-29')throw Error('Граница даты');
+        await page.click('#testCalendar .ui-date');await page.keyboard.press('Escape');
+        if(!await page.isVisible('#testCalendar[open] .ui-date:focus')||await page.isVisible('#uiFloating'))throw Error('Escape закрыл родителя');
+        await page.evaluate(()=>document.querySelector('#testCalendar').remove());
+      } finally{await c.close();global.__pages=[p]}
+    });
     await step('Роман: приветствие, переход на ТН ВЭД, изменение и сравнение ставок',async()=>{
       const send=async text=>{await p.fill('#romanPanel .rb-in textarea',text);await p.press('#romanPanel .rb-in textarea','Enter')};
       await p.click('#rtChat');
@@ -97,6 +126,28 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.click('#rtChat');await send('Сравни ставки');
       await p.waitForSelector('#frDialog[open] .rt-rate');await p.keyboard.press('Escape');
       await p.goto(B+'/');await p.waitForSelector('body.role-guest');
+    });
+    await step('Роман: команды без ключа и отмена только собственных правок',async()=>{
+      const result=await p.evaluate(()=>{
+        const responses=[];
+        const command=q=>IOMA_ROMAN.command(q,{reply:s=>responses.push(s),close(){}},false);
+        const original=IOMA_PLANNER.current();
+        command('Поменяй самолёт на корабль');command('Измени вес на 800');
+        const route=IOMA_PLANNER.current();
+        command('Убери волны');const off=!IOMA_WAVES.enabled();command('Верни предыдущее изменение');
+        const on=IOMA_WAVES.enabled();command('Верни предыдущее изменение');
+        const previous=IOMA_PLANNER.current();
+        command('Где я сейчас?');command('Открой сделки');
+        IOMA_PLANNER.update(original);
+        return {route,off,on,original,previous,responses};
+      });
+      if(result.route.mode!=='sea'||result.route.weight!=='800'||!result.off||!result.on||
+          result.previous.weight!==result.original.weight||result.previous.mode!=='sea'||
+          !result.responses.at(-2).includes('Расчёт доставки')||!result.responses.at(-1).includes('администратору'))throw Error(JSON.stringify(result));
+      await p.evaluate(()=>IOMA_ROMAN.command('Рассчитай из Гуанчжоу в Москву',{reply(){},close(){}},false));
+      await p.waitForSelector('#frDialog[open] .rt-rate');
+      if(!(await p.innerText('.rt-summary')).includes('Гуанчжоу → Москва'))throw Error('Маршрут не распознан');
+      await p.keyboard.press('Escape');await p.goto(B+'/');await p.waitForSelector('body.role-guest');
     });
     await step('Роман: нет прав на CRM, нет потери черновика',async()=>{
       await p.click('#rtChat');await p.fill('#romanPanel textarea','Открой CRM');await p.press('#romanPanel textarea','Enter');
@@ -154,8 +205,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       try {
         for (const mode of ['light', 'dark']) {
           await p.evaluate(value => window.IOMA_THEME.set(value), mode);
-          for (const width of [320, 360, 390, 430, 768, 1440, 2560]) {
+          for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1366, 1440, 1920, 2560]) {
             await p.setViewportSize({ width, height: 900 });
+            await p.click('.lx-btn');await p.keyboard.press('Escape');
             const metrics = await p.evaluate(() => {
               const selectors = ['.topbar', '#hx', '#hx .hx-in', '#rtQuote', '#quickStart', '.rt-links'];
               return {
@@ -192,6 +244,31 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         await p.setViewportSize({ width: 1350, height: 860 });
       }
     });
+    await step('Палитра, контраст текста, поля и все виды транспорта',async()=>{
+      for(const theme of ['light','dark']){
+        const check=await p.evaluate(async theme=>{
+          IOMA_THEME.set(theme);await document.fonts.ready;
+          const css=getComputedStyle(document.documentElement);
+          function brightness(token){
+            const hex=css.getPropertyValue('--ui-'+token).trim().slice(1);
+            const values=(hex.length===3?[...hex].map(c=>c+c):hex.match(/../g)).map(c=>parseInt(c,16)/255);
+            return values.reduce((n,v,i)=>n+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),.05);
+          }
+          const ratio=(a,b)=>Math.max(brightness(a)/brightness(b),brightness(b)/brightness(a));
+          for(const bg of ['ground','end','panel','field']){
+            for(const fg of ['ink','muted','accent'])if(ratio(bg,fg)<4.5)return fg+' / '+bg;
+          }
+          if(ratio('primary','on-primary')<4.5||ratio('edge','field')<3)return 'кнопка или граница';
+          if(getComputedStyle(document.querySelector('#quickStart')).borderRadius==='0px')return 'радиус';
+        },theme);
+        if(check)throw Error(theme+' '+check);
+      }
+      for(const mode of ['air','sea','rail','auto','all']){
+        await p.click('#rtMode');await p.click('#rtPicker [data-mode='+mode+']');
+        if(await p.getAttribute('#rtQuote','data-mode')!==mode)throw Error(mode);
+      }
+      await p.evaluate(()=>IOMA_PLANNER.update({mode:'air'}));
+    });
     await step('Гость: главная и меню без закрытых разделов', async () => {
       await p.waitForSelector('.hx'); await shot(p, '01_guest_home');
       if (await p.isVisible('.v3-nav [data-open-view=workView]')) throw new Error('видно «Работа»');
@@ -227,6 +304,11 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         throw new Error('Выбор транспорта не использует активное состояние: ' + JSON.stringify(controlStyles));
       }
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
+      await p.fill('#length','1000');
+      await p.click('#dimensionUnit + button');await p.keyboard.press('End');await p.keyboard.press('Enter');
+      if(Number(await p.inputValue('#length'))!==1)throw Error('Ошибка перевода в метры');
+      await p.click('#dimensionUnit + button');await p.keyboard.press('Home');await p.keyboard.press('Enter');
+      if(Number(await p.inputValue('#length'))!==1000)throw Error('Ошибка перевода в мм');
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
       await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
@@ -397,7 +479,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Админ: робот-помощник — правка текста сайта видна гостю и отменяется', async () => {
       await A.p.waitForSelector('.rb-btn:not([hidden])'); await A.p.click('.rb-btn'); await A.p.waitForSelector('.rb-panel:not([hidden])');
       await A.p.fill('.rb-in textarea', 'Замени «Доставка грузов» на «Перевозка грузов с документами»'); await A.p.click('.rb-send');
-      await A.p.waitForSelector('.rb-card[data-kind=text] [data-go]', { timeout: 8000 }); await A.p.click('.rb-card[data-kind=text] [data-go]'); await A.p.waitForSelector('.rb-card[data-kind=text].done', { timeout: 8000 }); await shot(A.p, '08b_admin_robot');
+      await A.p.waitForSelector('.rb-card[data-kind=text] [data-go]', { timeout: 8000 });
+      if(!await A.p.isVisible('.rb-card[data-kind=text] [data-no]'))throw Error('Нет отмены предпросмотра');
+      await A.p.click('.rb-card[data-kind=text] [data-go]'); await A.p.waitForSelector('.rb-card[data-kind=text].done', { timeout: 8000 }); await shot(A.p, '08b_admin_robot');
 
       await A.p.click('.rb-memory-open'); await A.p.waitForSelector('.rb-memory .rb-mem-ai');
       const memTitle = 'CI memory ' + Date.now(), memContent = 'Проверка сохранения, утверждения, редакции и истории версий.';
@@ -454,15 +538,22 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await shot(p, '08c_etrn_guide');
     });
     await step('Админ: профиль и вложенные настройки не переключают страницу',async()=>{
-      const p=A.p,url=p.url();
+      const p=A.p;
+      await p.evaluate(()=>IOMA_ROMAN.command('Открой сделки',{reply(){},close(){}},false));
+      await p.waitForSelector('#workView.open #crmList');const url=p.url();
       await p.click('.v3-acc');await p.waitForSelector('#accountPanel[open] [data-am=settings]');
       await shot(p,'08a_admin_hub');
       await p.click('[data-am=settings]');await p.click('[data-am=pw]');
       await p.waitForSelector('#accountPanel [data-pwk-rep]');
       if(await p.locator('#accountPanel').evaluate(el=>el.scrollWidth>el.clientWidth+1))throw Error('Форма пароля обрезана');
       await shot(p,'08_admin_settings');await p.keyboard.press('Escape');
+      await p.click('[data-am=mfa]');await p.waitForSelector('#accountPanel[data-page=mfa] :is(input[type=password],p[role=status]:not(:empty))');
+      if(await p.isVisible('.studio[open]'))throw Error('Второй диалог 2FA');
+      await p.click('[data-am=back]');
       await p.click('[data-am=company]');await p.waitForSelector('#accountPanel [name=site]');
-      await p.click('[data-am=back]');await p.click('[data-am=look]');
+      await p.fill('#accountPanel [name=site]','https://example.org');await p.click('[data-am=back]');await p.click('[data-stay]');
+      if(await p.inputValue('#accountPanel [name=site]')!=='https://example.org')throw Error('Утерян черновик компании');
+      await p.click('[data-am=back]');await p.click('[data-discard]');await p.click('[data-am=look]');
       await p.click('[data-am=light]');await p.click('[data-am=waves]');
       if(!await p.evaluate(()=>IOMA_THEME.current()==='light'&&!IOMA_WAVES.enabled()))throw Error('Тема или волны');
       await p.click('[data-am=waves]');await p.click('[data-am=dark]');await p.click('[data-am=close]');
@@ -473,6 +564,15 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Клиент: вход', async () => {
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', 'ui@ci.test'); await C.p.fill('#v3loginForm [name=password]', clientPw);
       await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
+    });
+    await step('Клиент: Роман открывает только свои грузы и отказывает в доступе к сделкам',async()=>{
+      const page=C.p;
+      await page.evaluate(()=>IOMA_ROMAN.command('Покажи мои грузы',{reply(){},close(){}},false));
+      await page.waitForSelector('#cabinetView.open');
+      const denied=await page.evaluate(()=>{
+        let text='';IOMA_ROMAN.command('Открой сделки',{reply:s=>text=s,close(){}},false);return text;
+      });
+      if(!denied.includes('администратору')||await page.isVisible('#workView'))throw Error(denied);
     });
     await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'hubView'); await C.p.click('#accountPanel [data-am=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
     await step('Клиент: расчёт сохраняется как КП автоматически', async () => {

@@ -6,13 +6,13 @@ const RES = require('./resilience');
 const PROVIDERS = {
   openrouter: { env: ['OPENROUTER_API_KEY'], label: 'OpenRouter Free', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', files: false, images: true },
   groq: { env: ['GROQ_API_KEY'], label: 'Groq Free', freeFlag: 'GROQ_FREE_TIER_CONFIRMED', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'qwen/qwen3.8-27b', files: false, images: true },
-  gemini: { env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_AI_API_KEY'], label: 'Gemini Free', freeFlag: 'GEMINI_FREE_TIER_CONFIRMED', model: 'gemini-2.5-flash', files: true, images: true },
+  gemini: { env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_AI_API_KEY'], label: 'Gemini Free', freeFlag: 'GEMINI_FREE_TIER_CONFIRMED', model: 'gemini-3.5-flash-lite', files: true, images: true },
 };
 const DEFAULT_ORDER = ['openrouter', 'groq', 'gemini'];
 const VISION_ORDER = ['openrouter', 'groq', 'gemini'];
 const breakers = Object.create(null), PARKED = Object.create(null);
 const br = id => breakers[id] || (breakers[id] = RES.breaker({ limit: 3, coolMs: 120000 }));
-const keyOf = id => { const p = PROVIDERS[id]; if (!p) return ''; for (const e of p.env) if (process.env[e]) return process.env[e]; return ''; };
+const keyOf = id => { const p = PROVIDERS[id]; if (!p) return ''; for (const e of p.env) if (process.env[e]?.trim()) return process.env[e].trim(); return ''; };
 const confirmed = id => !PROVIDERS[id].freeFlag || process.env[PROVIDERS[id].freeFlag] === '1';
 const configured = id => !!keyOf(id) && confirmed(id);
 const unavailableReason = id => !keyOf(id) ? 'ключ не задан' : !confirmed(id) ? 'тариф Free не подтверждён' : '';
@@ -24,7 +24,7 @@ function providers() {
   return Object.keys(PROVIDERS).map(id => {
     const parked = Number(PARKED[id] || 0);
     return { id, label: PROVIDERS[id].label, files: PROVIDERS[id].files, images: PROVIDERS[id].images,
-      configured: configured(id), available: configured(id) && parked <= Date.now(),
+      configured: configured(id), available: configured(id) && parked <= Date.now() && br(id).allow(),
       state: parked > Date.now() ? 'quota_wait' : br(id).state(),
       parkedUntil: parked > Date.now() ? new Date(parked).toISOString() : '', info: unavailableReason(id) };
   });
@@ -48,7 +48,7 @@ function seconds(value) {
 function utcReset() { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 30); }
 function cooldownMs(id, e) {
   const h = name => e && e.headers && typeof e.headers.get === 'function' ? e.headers.get(name) : '';
-  const wait = seconds(h('retry-after')) || seconds(h('x-ratelimit-reset-requests')) || seconds(h('x-ratelimit-reset-tokens'));
+  const wait = seconds(h('retry-after')) || (e.status===429 ? seconds(h('x-ratelimit-reset-requests')) || seconds(h('x-ratelimit-reset-tokens')) : 0);
   if (wait > 0) return Math.min(Math.max(wait * 1000, 15000), 86400000);
   const msg = String(e && e.message || '').toLowerCase();
   if (/per[_ -]?day|daily|requestsperday|requests_per_day|free[_ -]?tier[_ -]?(requests|quota)|day limit|daily quota|free.*(usage|quota|limit)/i.test(msg) ||
@@ -60,9 +60,9 @@ function cooldownMs(id, e) {
 }
 async function post(url, headers, body, ms) {
   const r = await fetch(url, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
-  const raw = await r.text(); let d = {}; try { d = JSON.parse(raw); } catch {}
+  const raw = await r.text(); let d = {}; try { d = JSON.parse(raw)||{}; } catch {}
   if (!r.ok) {
-    const message = d.error && (d.error.message || d.error) || d.message || raw.slice(0, 300) || 'HTTP ' + r.status;
+    const message = d.error?.message || d.message || 'HTTP ' + r.status;
     throw Object.assign(new Error(String(message).slice(0, 500)), { status: r.status, headers: r.headers, payload: d });
   }
   return d;
@@ -92,9 +92,7 @@ function compatMessages(input, imageAllowed) {
   }));
 }
 async function compatible(id, key, input, opt) {
-  const p = PROVIDERS[id], url = id === 'cloudflare'
-    ? 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID || '') + '/ai/v1/chat/completions'
-    : p.url;
+  const p = PROVIDERS[id], url = p.url;
   const body = { model: p.model, max_tokens: opt.maxTokens || 3000, messages: compatMessages(input, p.images) };
   const d = await post(url, { Authorization: 'Bearer ' + key }, body, opt.ms);
   return String((((d.choices || [])[0] || {}).message || {}).content || '').trim();
@@ -124,8 +122,10 @@ function make() {
         br(id).success(); run.last = p.label; return answer;
       } catch (e) {
         const pause = cooldownMs(id, e); if (pause) PARKED[id] = Date.now() + pause;
-        br(id).failure({ status: e.status, error: String(e.message || e).slice(0, 180) });
-        tried.push(p.label + ': ' + String(e.message || e).slice(0, 120));
+        const reason=({401:'проверьте ключ',403:'нет доступа к модели',404:'модель недоступна',429:'лимит запросов',402:'исчерпана бесплатная квота'})[e.status]||
+          (e.name==='TimeoutError'?'истекло время ожидания':'не удалось получить ответ');
+        br(id).failure({status:e.status,error:reason});
+        tried.push(p.label+' — '+reason);
       }
     }
     const message = binary
@@ -135,7 +135,7 @@ function make() {
     throw Object.assign(new Error(message), { status: 503 });
   };
   const probe = async () => providers().map(p => ({ id: p.id, label: p.label, ok: p.configured && p.available,
-    info: p.info || (p.available ? 'готов к бесплатным запросам' : p.state === 'quota_wait' ? 'ожидает сброса бесплатной квоты' : 'временно недоступен') }));
+    info: p.info || (p.available ? 'ключ задан, соединение не проверялось' : p.state === 'quota_wait' ? 'ожидает сброса бесплатной квоты' : 'временно недоступен') }));
   return { enabled, providers, run, probe, state: () => ({ providers: providers() }) };
 }
 module.exports = { make, PROVIDERS, order, hasBinary, DEFAULT_ORDER, VISION_ORDER };

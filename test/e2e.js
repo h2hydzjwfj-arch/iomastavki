@@ -23,6 +23,11 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
     j._status = r.status; j._cookie = sc || ''; return j;
   }
   try {
+    await check('Тема и хранилище инициализируются один раз до загрузки CSS',async()=>{
+      const page=await (await fetch(B+'/')).text();
+      ok(page.split('w.safeGetStorage=getStorage').length===2);
+      ok(page.indexOf('w.safeGetStorage=getStorage')<page.indexOf('<link rel="stylesheet"'));
+    });
     // --- страницы и файлы
     await check('Главная открывается', async () => { const r = await fetch(B + '/'); ok(r.status === 200); ok((await r.text()).includes('iomastavka')); });
     for (const f of ['/app.js', '/styles.css', '/theme-v3.css', '/night.css', '/night.js', '/theme-v3.js', '/portal-ui.js', '/palettes.css', '/routes-kb.js', '/i18n-v3.js', '/kb.js', '/v4.css', '/geo-asia.js', '/map-calc.js', '/track.js', '/rates-dyn.js', '/tour.js', '/journal-ui.js', '/ved.js', '/crm.css', '/crm-kit.js', '/crm-ui.js', '/crm-calc-ui.js', '/crm-tasks-ui.js', '/crm-clients-ui.js', '/crm-sys-ui.js', '/tnved-ui.js', '/crm-rates-ui.js', '/fact.js', '/crm-fact-ui.js', '/ui.js', '/ui.css', '/home.js', '/home.css', '/routes-map.js', '/calc-ux.js', '/calc.css', '/robot-ui.js', '/robot.css', '/site-custom.js', '/account-menu.js', '/crm-format.js'])
@@ -39,6 +44,13 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
     for (const [m, u] of [['GET', '/api/agents'], ['GET', '/api/rates'], ['POST', '/api/ai'], ['POST', '/api/customs/check'], ['GET', '/api/leads'], ['GET', '/api/clients'], ['GET', '/api/quotes']])
       await check(`Гостю закрыто: ${m} ${u}`, async () => { const j = await call('g', m, u, m === 'POST' ? {} : undefined); ok(j._status === 401, 'код ' + j._status); });
     // ставки агентов — себестоимость: гостю и клиенту не отдаются совсем, цену им считает /api/estimate
+    await check('Ошибочное поле вложения не создаёт заявку и не вызывает 500',async()=>{
+      const f=new FormData();f.append('wrong',new Blob(['invalid']),'sample.txt');
+      const r=await call('g','POST','/api/leads/docs',f);ok(r._status===400&&r.ok===false&&!r.stack);
+    });
+    await check('Изменения от Романа запрещены гостям',async()=>{
+      ok((await call('g','POST','/api/robot/apply',{}))._status===401);
+    });
     await check('Гостю ставки агентов не отдаются', async () => {
       const j = await call('g', 'GET', '/api/rates/recommend?from=Shanghai&to=' + encodeURIComponent('Москва') + '&mode=rail');
       ok(j.ok && Array.isArray(j.matches) && j.matches.length === 0 && !j.range, JSON.stringify(j).slice(0, 200));
@@ -112,6 +124,11 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
       ok(j.ok && j.role === 'client'); ok(/Max-Age=2592000/i.test(j._cookie), 'кука не на 30 дней: ' + j._cookie);
     });
     await check('Клиент: видит свой груз', async () => { const j = await call('c', 'GET', '/api/my/shipments'); ok(j.items.length === 1 && j.items[0].status === 'transit'); });
+    await check('Клиент не получает права администратора через чат или загрузку ставок',async()=>{
+      for(const url of ['/api/robot/apply','/api/rates/import','/api/robot/parse']){
+        const r=await call('c','POST',url,{});ok(r._status===403,url+' '+r._status);
+      }
+    });
     await check('Клиент: скачивает документ', async () => { const d = (await call('c', 'GET', '/api/my/shipments')).items[0].docs[0]; const r = await call('c', 'GET', `/api/shipments/${sh.id}/docs/${d.id}`, undefined, true); ok(r.status === 200 && (await r.text()).startsWith('%PDF')); });
     await check('Клиенту закрыты заявки и чужие данные', async () => { ok((await call('c', 'GET', '/api/leads'))._status === 403); ok((await call('c', 'GET', '/api/agents'))._status === 403); });
     await check('Трекинг: этапы груза, город по России и адрес видны клиенту', async () => {

@@ -48,7 +48,9 @@
   const modes={sea:/(?:море|морем|морск|корабл|судно)/,air:/авиа|самолет|воздух/,auto:/авто|фур[ауеой]|машин/,rail:/ж[ .\/-]*д|железн|поезд/};
   const label={air:'авиа',sea:'море',rail:'ЖД',auto:'авто',all:'все виды транспорта'};
   const number=/(?:^|\s|,)([-+]?\d+(?:[.,]\d+)?)/;
+  const dictionaries=new Map();
   function cityNames(key){
+    if(dictionaries.has(key))return dictionaries.get(key);
     const cc=key==='from'?'cn':'ru';
     const names=new Map(window.IOMA_PLANNER.popular[key].map(x=>[norm(x),x]));
     for(const [name,en,,,,country] of window.IOMA_CITIES||[])if(country===cc){
@@ -61,6 +63,7 @@
       if(key==='from'&&/[бвгджзклмнпрстфхцчшщ]$/.test(n))names.set(n+'а',val);
       if(key==='from'&&n.endsWith('ь'))names.set(n.slice(0,-1)+'я',val);
     }
+    if(window.IOMA_CITIES?.length)dictionaries.set(key,names);
     return names;
   }
   function parseRoute(text){
@@ -113,11 +116,26 @@
   function describe(state){
     return state.from+' → '+state.to+' · '+label[state.mode]+(state.weight?' · '+state.weight+' кг':'')+(state.volume?' · '+state.volume+' м³':'');
   }
-  let previous=null;
+  // Only reversible, local changes. Never store chat, credentials or CRM records here.
+  const history=[];
+  let sessionRole;
+  function remember(kind,oldValue,newValue){
+    if(JSON.stringify(oldValue)===JSON.stringify(newValue))return;
+    history.push({kind,oldValue,newValue});
+    if(history.length>12)history.shift();
+  }
+  function currentPage(){
+    const id=document.querySelector('.view-layer.open')?.id;
+    if(!id)return byId('invoiceTab').ariaSelected==='true'?'Расчёт по инвойсу':
+      byId('trackingTab').ariaSelected==='true'?'Отслеживание груза':'Расчёт доставки';
+    return window.IOMA_PAGES?.list.find(row=>row[1]===id)?.[2]||'Текущий раздел';
+  }
   function command(input,chat,ongoing){
     let text=norm(input).replace(/^(?:(?:роман|привет|здравствуй(?:те)?|пожалуйста|можешь)[\s,!?.]+)+/,'').replace(/[.!?]+$/,'');
     if(/^(?:открой|откройте|покажи|перейди) /.test(text))text=text.replace(/[«»„“”"]/g,'');
     if(!text||text.length>360||/[«„“”"]/u.test(text))return false;
+    const role=admin()?'admin':guest()?'guest':'client';
+    if(role!==sessionRole){history.length=0;sessionRole=role}
     const {reply,close}=chat;
     const tell=(s,options)=>{reply(s,options);return true};
     const planner=window.IOMA_PLANNER;
@@ -126,12 +144,27 @@
       return tell('Здравствуйте! Я Роман, виртуальный помощник iomastavka. Могу открыть раздел, настроить маршрут или подсказать, как получить ставку.',['Покажи команды']);
     if(/^(спасибо|благодарю|спасибо тебе)$/.test(text))return tell('Пожалуйста! Если понадобится ещё один расчёт, я здесь.');
     if(/^(команды|что (ты )?умеешь|покажи команды|помощь|что ты можешь|помоги)$/.test(text))
-      return tell('Попробуйте команду «Открой проверку кода», «Поставь море, 800 кг и 3 м³» или «Включи светлую тему». Могу сравнить ставки по текущему маршруту и объяснить расчёт.'+(admin()?' Для правок сайта например, напишите — Замени «Старый текст» на «Новый текст». Перед публикацией я покажу вам правку.':''),['Открой проверку кода','Покажи маршрут','Как получить ставку?']);
+      return tell('Попробуйте команду «Открой проверку кода», «Поставь море, 800 кг и 3 м³» или «Включи светлую тему». Могу сравнить ставки. Команда «Верни предыдущее изменение» отменяет мои изменения маршрута, темы и волн.'+(admin()?' Для правок сайта напишите, например, Замени «Старый текст» на «Новый текст». Перед публикацией я покажу вам правку.':''),['Открой проверку кода','Покажи маршрут','Как получить ставку?']);
     if(/^(?:покажи |какой |какой сейчас |мой )?(?:текущий )?(маршрут|параметры груза|мой маршрут)$/.test(text))
       return tell('Сейчас на главной выбрано\n'+describe(planner.current()),['Сравни ставки','Открой главную']);
-    if(/^(отмени (правку маршрута|последнее изменение|изменение маршрута)|верни прежний маршрут|верни как было)$/.test(text)){
-      if(!previous)return tell('Пока нет изменений маршрута, которые я могу отменить.');
-      return show('/',()=>{planner.update(previous);previous=null;reply('Вернул предыдущие параметры.\n'+describe(planner.current()))});
+    if(/^(где я|где я сейчас|что открыто|на какой я странице|какая страница открыта)$/.test(text))
+      return tell('Сейчас открыт раздел «'+currentPage()+'».',['Покажи команды']);
+    if(/^(верни (предыдущее изменение|как было|прежний маршрут)|отмени (правку маршрута|последнее изменение|изменение маршрута|последнее действие)|отмени)$/.test(text)){
+      const routeOnly=/маршрут/.test(text);
+      const item=routeOnly?[...history].reverse().find(x=>x.kind==='route'):history.at(-1);
+      if(!item)return tell('Я могу отменять свои изменения маршрута, темы и волн в этом сеансе. Пока отменять нечего.');
+      const remove=()=>history.splice(history.indexOf(item),1);
+      if(item.kind==='route'){
+        const now=planner.current();
+        if(Object.keys(item.newValue).some(k=>now[k]!==item.newValue[k])){
+          remove();return tell('Параметры уже изменены вручную. Оставил их как есть.');
+        }
+        return show('/',()=>{planner.update(item.oldValue);remove();reply('Вернул параметры маршрута.\n'+describe(planner.current()))});
+      }
+      remove();
+      if(item.kind==='theme')window.IOMA_THEME.set(item.oldValue);
+      else waves.set(item.oldValue);
+      return tell(item.kind==='theme'?'Вернул прежнюю тему.':'Вернул прежнюю настройку волн.');
     }
     if(/^(как |где |зачем |что |какие |какой |чем |почему |что за |сколько |нужен )/.test(text)){
       if(/что такое (?:lcl|fcl)|чем (?:lcl|fcl)|сборн.*контейнер/.test(text))return tell('LCL — сборная отправка. В контейнере едут товары нескольких клиентов. При FCL вы бронируете целый контейнер. Для выбора сравните объём груза и расходы на обработку.',['Открой проверку вместимости']);
@@ -148,13 +181,17 @@
     const change=/^(?:замени|поставь|поменяй|меняй|измени|исправь|обнови|укажи|выбери|заполни|давай|сделай|смени|переключи|установи|включи|выключи|убери|отключи|покажи|скрой|хочу|добавь)(?: |$)/.test(text);
     if((change||nav)&&/волны|волну|анимаци|волны на фоне/.test(text)&&!/[«"„]/.test(text)){
       const on=!/^(убери|отключи|скрой|выключи)|без волн/.test(text);
+      remember('waves',waves.enabled(),on);
       waves.set(on);
       return tell(!on?'Убрал волны на этом устройстве.':reduced.matches?'Оставил волны неподвижными. На устройстве включено уменьшение движения.':'Включил волны на главной.',[on?'Убери волны':'Включи волны']);
     }
     if((change||nav||/^(светлая|темная) тема$/.test(text))&&/темн|светл/.test(text)&&/тем[аыу]|режим|оформлен/.test(text)&&!/[«"„]/.test(text)){
       const dark=/темн/.test(text)!==/^(отключи|выключи|убери)/.test(text);
+      remember('theme',window.IOMA_THEME.current(),dark?'dark':'light');
       window.IOMA_THEME.set(dark?'dark':'light');return tell('Включил '+(dark?'тёмную':'светлую')+' тему на этом устройстве.');
     }
+    if(nav&&!admin()&&/сделк|открой (?:мне )?(?:все )?грузы$|црм|срм|crm|список клиентов|настройк.*компани|реквизит.*компани|студию|управление сайтом|аналитику|двухфактор/.test(text))
+      return tell('Раздел доступен только администратору.',guest()?['Открой вход']:['Покажи мои грузы']);
     if(nav&&admin()&&/настройк.*компани|уведомлен/.test(text)){
       close();window.IOMA_ACC.open(/уведомлен/.test(text)?'notify':'company');return true;
     }
@@ -174,6 +211,9 @@
         const code=path==='/tnved'?text.replace(/\D/g,''):'';
         if(code&&code.length!==10)return tell('Для проверки нужен код из 10 цифр. Можно открыть форму и вписать его там.',['Открой проверку кода']);
         return show(path,()=>{
+          if(path==='/kabinet'&&/груз|кп/.test(text)){
+            byId('v3cabTabs')?.querySelector('[data-ctab='+(/кп/.test(text)?'quotes':'ships')+']')?.click();
+          }
           if(sub){if(path==='/rabota')window.CX.show(sub);else byId(sub).click()}
           if(code){byId('customsCode').value=code;byId('customsCode').dispatchEvent(new Event('input',{bubbles:true}))}
           reply('Открыл '+name+'.');
@@ -193,7 +233,9 @@
     }
     if((calc||patch.mode)&&!patch.from&&!patch.to&&/(?:^| )(?:из|город|маршрут|направлени) /.test(text))return tell('Не удалось определить города. Укажите их в форме на главной.',['Открой главную']);
     return show('/',()=>{
-      if(Object.keys(patch).length)previous=planner.current();
+      const before=planner.current();
+      const old=Object.fromEntries(Object.keys(patch).filter(k=>before[k]!==patch[k]).map(k=>[k,before[k]]));
+      if(Object.keys(old).length)remember('route',old,Object.fromEntries(Object.keys(old).map(k=>[k,patch[k]])));
       planner.update(patch,calc);
       reply((calc?'Запросил ставки.':'Изменил расчёт на главной.')+'\n'+describe(planner.current()),calc?[]:['Сравни ставки','Верни прежний маршрут']);
     });

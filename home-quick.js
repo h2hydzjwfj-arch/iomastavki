@@ -130,25 +130,11 @@
     }
     function positionPicker(){
       if(!anchor)return;
-      const r=anchor.getBoundingClientRect(), vv=window.visualViewport;
-      const left=vv?.offsetLeft||0, top=vv?.offsetTop||0;
-      const width=vv?.width||innerWidth, height=vv?.height||innerHeight;
-      const margin=10,gap=8,bottom=top+height-margin;
-      if(!r.width||r.bottom<top||r.top>bottom)return hidePicker();
-      const city=!!anchor.dataset.city;
-      const w=Math.min(city?304:262,width-2*margin);
-      const x=city?(anchor.dataset.city==='from'?r.left:r.right-w):r.left+(r.width-w)/2;
-      const above=r.top-top-margin-gap,below=bottom-r.bottom-gap;
-      const up=below<(city?304:260)&&above>below;
-      const room=up?above:below;
-      // With a soft keyboard or landscape phone the search must remain reachable.
-      const h=Math.min(city?338:276,Math.max(room,city?134:100),height-2*margin);
-      picker.style.width=w+'px';
-      picker.style.maxHeight=h+'px';
-      picker.style.left=Math.round(Math.max(left+margin,Math.min(x,left+width-margin-w)))+'px';
-      const y=up?r.top-gap-picker.offsetHeight:r.bottom+gap;
-      picker.style.top=Math.round(Math.max(top+margin,Math.min(y,bottom-picker.offsetHeight)))+'px';
-      picker.dataset.side=up?'top':'bottom';
+      const key=anchor.dataset.city;
+      if(!window.IOMA_UI.position(picker,anchor,{
+        width:key?304:262,height:key?338:276,minimum:key?134:100,
+        align:key==='from'?'left':key==='to'?'right':'center'
+      }))hidePicker();
     }
     function schedulePicker(){
       if(!anchor||frame)return;
@@ -320,7 +306,7 @@
           list.append(b);
         }
       };
-      const defaults=()=>show(popular[key].map(name=>({name})));
+      const defaults=()=>show([...new Set([cities[key],...popular[key]])].map(name=>({name})));
       defaults();
       revealPicker(trigger,title);
       focusOn(input);

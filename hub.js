@@ -113,7 +113,7 @@
       const body=Object.fromEntries(new FormData(form));
       if(key==='profile' && !body.currentPassword)delete body.email;
       const url={pw:'/api/account/password',company:'/api/company',profile:'/api/account'}[key];
-      save.disabled=true;msg.className='ac-msg';msg.textContent=T('Сохраняю…');
+      form.dataset.saving='1';save.disabled=true;msg.className='ac-msg';msg.textContent=T('Сохраняю…');
       const inputs=[...form.querySelectorAll('input:not(:disabled)')];inputs.forEach(i=>i.readOnly=true);
       try{
         const result=await request(url,key==='pw'?'POST':key==='company'?'PUT':'PATCH',body);
@@ -131,7 +131,7 @@
         form.dataset.dirty='';
         msg.textContent=T(key==='pw'?'Пароль изменён':'Сохранено');
       }catch(err){msg.classList.add('ac-error');msg.textContent=err.message}
-      finally{inputs.forEach(i=>i.readOnly=false);save.disabled=false}
+      finally{delete form.dataset.saving;inputs.forEach(i=>i.readOnly=false);save.disabled=false}
     };
     if(key==='company')action(box,'Реквизиты и сотрудники',()=>go('company'));
   }

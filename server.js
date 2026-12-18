@@ -323,7 +323,7 @@ function renderIndex(p, req) {
     if((w.__IOMA_ACCENT&&w.__IOMA_ACCENT.toUpperCase()!=='#C96442')||(skin&&skin!=='classic')){d.documentElement.classList.add('io-pre');setTimeout(function(){d.documentElement.classList.remove('io-pre')},2500)}
   })(window,document)</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
   const bodyBoot = `<script nonce="${nonce}">(function(){var h=document.documentElement,b=document.body,t=h.getAttribute('data-ioma-theme')||'dark';b.classList.add('night');b.classList.toggle('manual-dark',t==='dark');b.classList.toggle('manual-light',t!=='dark')})()</script>`;
-  return BASE.replace('<link rel="preload"', pre + '<link rel="preload"').replace('<body class="night">', '<body class="night">' + bodyBoot).replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
+  return BASE.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + pre).replace('<body class="night">', '<body class="night">' + bodyBoot).replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
     .replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="noindex,nofollow">`)
@@ -1012,6 +1012,12 @@ app.post('/api/ai', aiFiles, async (req,res) => {
   catch(e){ return res.status(502).json({ok:false,error:e.message||'AI unavailable'}); }
 });
 
+// Malformed uploads are validation failures. Do not expose parser errors or raise a 500 alert.
+app.use((err,req,res,next)=>{
+  if(res.headersSent||!(err instanceof multer.MulterError))return next(err);
+  const large=err.code==='LIMIT_FILE_SIZE';
+  res.status(large?413:400).json({ok:false,error:large?'Файл слишком большой. Выберите файл меньшего размера.':'Проверьте число файлов и поле загрузки.'});
+});
 app.use('/api', (req,res) => res.status(404).json({ error: 'not found' }));
 app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 — iomastavka</title><body style="font-family:system-ui;background:#F7F5EF;color:#1B2B26;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><div><h1 style="font-size:64px;margin:0;color:#2E7D5B">404</h1><p>Такой страницы нет.</p><a href="/" style="background:#E8A33D;color:#1B2B26;padding:12px 22px;border-radius:14px;text-decoration:none;font-weight:700">На главную</a></div>'));
 (async () => {

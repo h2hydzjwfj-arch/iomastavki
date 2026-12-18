@@ -11,9 +11,9 @@
   #accountPanel[open] {
     position:fixed!important;inset:var(--ac-top,74px) var(--ac-right,4vw) auto auto!important;
     box-sizing:border-box!important;margin:0!important;width:min(346px,100vw - 16px)!important;
-    padding:0!important;height:auto!important;max-height:calc(100dvh - var(--ac-top,74px) - 12px - env(safe-area-inset-bottom))!important;
+    padding:0!important;height:auto!important;max-height:calc(var(--ac-bottom,100dvh) - var(--ac-top,74px) - 12px - env(safe-area-inset-bottom))!important;
     overflow:auto!important;overscroll-behavior:contain;scrollbar-width:thin;
-    background:var(--ui-panel)!important;border:1px solid var(--ui-line)!important;border-radius:20px!important;
+    background:var(--ui-panel)!important;border:1px solid var(--ui-line)!important;border-radius:var(--panel-radius)!important;
     font:500 15px/1.45 Manrope,sans-serif!important;color:var(--ui-ink)!important;
     box-shadow:0 12px 44px #0719372e,0 3px 8px #07193714!important;color-scheme:var(--ui-scheme);
   }
@@ -48,8 +48,13 @@
   #accountPanel .ac-switch::before{content:'';display:block;border-radius:50%!important;background:var(--ui-ink);width:15px;height:15px}
   #accountPanel [aria-pressed=true] .ac-switch{background:var(--ui-primary)}
   #accountPanel [aria-pressed=true] .ac-switch::before{margin-left:auto;background:var(--ui-on-primary)}
-  #accountPanel .ac-fields,#accountPanel form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-  #accountPanel .ac-fields{padding:18px}
+  #accountPanel .ac-fields,#accountPanel form{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+  #accountPanel .ac-fields,#accountPanel .ac-confirm{padding:16px}
+  #accountPanel .ac-confirm,#accountPanel[data-page=mfa] .ac-fields section{display:grid;gap:12px;min-width:0}
+  #accountPanel button.danger{color:var(--ui-error)!important}
+  #accountPanel pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+  #accountPanel img{display:block;margin:8px auto}
+  #accountPanel .ac-fields p{overflow-wrap:anywhere}
   #accountPanel label{display:grid;gap:5px;font:550 13px Manrope,sans-serif;color:var(--ui-muted)}
   #accountPanel [hidden],#accountPanel p:empty{display:none!important}
   #accountPanel input{width:100%!important;min-width:0!important;font-size:16px!important;min-height:44px!important;padding:9px 12px!important}

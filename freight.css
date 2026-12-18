@@ -67,7 +67,7 @@
   .topbar :is(.v3-loginbtn, .v3-acc, .am-btn) {
     border: 1px solid var(--fr-line) !important;
     min-height: 44px !important;
-    border-radius: 28px !important;
+    border-radius: var(--control-radius) !important;
     padding-inline: 16px !important;
   }
   .topbar #v3accInit,
@@ -1106,7 +1106,7 @@
     border: 1px solid transparent !important;
     min-height: 44px !important;
     font-weight: 650 !important;
-    border-radius: 28px !important;
+    border-radius: var(--control-radius) !important;
   }
   :is(.view-layer, .cx-ov, .studio)
     :is(.cx-btn.primary, .primary, .tl-go, .v3p-savebtn, .v3p-cta, #calculate, button[type="submit"]):not(
@@ -1157,6 +1157,14 @@
   .cx-ov :is(input, textarea, select) {
     background: var(--field-blue) !important;
   }
+  :is(.view-layer,.cx-ov) .cx-btn.tertiary {
+    border:1px solid transparent!important;color:var(--ui-accent)!important;background:transparent!important;
+  }
+  :is(.view-layer,.cx-ov) .cx-btn.tertiary:hover{background:var(--ui-hover)!important}
+  :is(.view-layer,.cx-ov) .cx-btn.danger{
+    border:1px solid var(--ui-error)!important;background:transparent!important;color:var(--ui-error)!important
+  }
+  :is(.view-layer,.cx-ov) .cx-btn.danger:hover{background:color-mix(in srgb,var(--ui-error) 12%,var(--ui-panel))!important}
   .cx-ov .cx-btn.ghost,
   .view-layer .cx-btn.ghost {
     color: var(--ui-ink) !important;

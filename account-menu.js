@@ -48,7 +48,7 @@
     'Почта для входа':['Sign-in email','登录邮箱','Giriş e-postası','Anmelde-E-Mail','E-mail de connexion'],
     'Новый пароль от 8 символов':['New password (at least 8 characters)','新密码（至少8个字符）','Yeni parola (en az 8 karakter)','Neues Passwort (mindestens 8 Zeichen)','Nouveau mot de passe (8 caractères minimum)']
   });
-  const titles={root:'Мой аккаунт',settings:'Настройки',profile:'Личные данные',pw:'Сменить пароль',site:'Управление сайтом',company:'Настройки компании',look:'Оформление',lang:'Язык интерфейса',notify:'Уведомления'};
+  const titles={mfa:'Двухфакторный вход',root:'Мой аккаунт',settings:'Настройки',profile:'Личные данные',pw:'Сменить пароль',site:'Управление сайтом',company:'Настройки компании',look:'Оформление',lang:'Язык интерфейса',notify:'Уведомления'};
   let btn,menu,me={},stack=[],accountRole='',requestId=0;
   const admin=()=>role()==='admin';
   const theme=()=>window.IOMA_THEME.current();
@@ -90,12 +90,16 @@
   function place(){
     if(!menu.open)return;
     const r=btn.getBoundingClientRect();
-    const top=Math.max(8,Math.min(r.bottom+10,innerHeight-224));
+    const v=window.visualViewport;
+    const height=v?.height||innerHeight;
+    const top=(v?.offsetTop||0)+Math.max(8,Math.min(r.bottom+8,height-320));
+    menu.style.setProperty('--ac-bottom',((v?.offsetTop||0)+height)+'px');
     menu.style.setProperty('--ac-top',top+'px');
     menu.style.setProperty('--ac-right',Math.max(8,Math.min(innerWidth-r.right,innerWidth-menu.offsetWidth-8))+'px');
   }
   async function load(key,box){
     try{
+      if(key==='mfa'&&admin())return await window.Studio.security(box);
       const data=await window.IOMA_HUB.request(key==='company'?'/api/company':'/api/account');
       if(!box.isConnected)return;
       if(key!=='company'){me=data;identity()}
@@ -109,7 +113,7 @@
   function draw(focusKey){
     const key=stack.at(-1), root=key==='root';
     const title=root?'<div class="ac-who" data-no-tr data-no-i18n></div>':'<button type="button" data-am="back" aria-label="'+esc(T('Назад'))+'">'+ic('back')+'</button><strong>'+esc(T(titles[key]))+'</strong>';
-    const form=['profile','pw','company','notify'].includes(key);
+    const form=['profile','pw','company','notify','mfa'].includes(key);
     menu.innerHTML='<section><header>'+title+'<button type="button" data-am="close" aria-label="'+esc(T('Закрыть'))+'">'+ic('close')+'</button></header>'+
       (form?'<div class="ac-fields">'+esc(T('Загружаю…'))+'</div>':'<nav>'+items(key).map(row).join('')+'</nav>')+'</section>';
     menu.setAttribute('aria-label',T(titles[key]));menu.dataset.page=key;
@@ -119,25 +123,47 @@
     place();menu.scrollTop=0;
     (menu.querySelector('[data-am="'+focusKey+'"]')||$('.ac-row',menu)||$('[data-am=back]',menu)).focus({preventScroll:true});
   }
-  function canLeave(){
-    return !$('form[data-dirty="1"]',menu)||confirm(T('Выйти без сохранения изменений?'));
+  function canLeave(leaving=()=>close()){
+    if(menu.querySelector('[data-saving="1"]'))return false;
+    if(!menu.querySelector('[data-dirty="1"]'))return true;
+    if(menu.querySelector('.ac-confirm'))return false;
+    const ask=document.createElement('div');
+    ask.className='ac-confirm';ask.setAttribute('role','alertdialog');
+    ask.setAttribute('aria-label',T('Выйти без сохранения изменений?'));
+    ask.innerHTML='<p></p><button type="button" class="ac-save" data-stay></button><button type="button" class="danger" data-discard></button>';
+    const codes=menu.querySelector('[data-codes]');
+    ask.firstChild.textContent=T(codes?'После выхода резервные коды исчезнут. Вы сохранили их?':'Выйти без сохранения изменений?');
+    const stay=ask.querySelector('[data-stay]'),discard=ask.querySelector('[data-discard]');
+    stay.textContent=T(codes?'Вернуться к кодам':'Продолжить редактирование');
+    discard.textContent=T(codes?'Коды сохранены, выйти':'Выйти без сохранения');
+    const prev=document.activeElement,section=menu.firstElementChild,scroll=menu.scrollTop;
+    const action=leaving;
+    section.hidden=true;menu.append(ask);stay.focus();
+    stay.onclick=()=>{section.hidden=false;ask.remove();menu.scrollTop=scroll;prev?.focus({preventScroll:true})};
+    discard.onclick=()=>{
+      if(codes)return location.reload();
+      section.hidden=false;ask.remove();menu.querySelector('[data-dirty="1"]').dataset.dirty='';
+      action();
+    };
+    return false;
   }
   function close(force=false){
     if(!menu.open)return true;
     if(!force&&!canLeave())return false;
-    menu.close();menu.replaceChildren();btn.setAttribute('aria-expanded','false');
+    menu.close();menu.replaceChildren();btn.setAttribute('aria-expanded','false');btn.focus({preventScroll:true});
     return true;
   }
   function open(key='root'){
     if(role()==='guest'){window.IOMA_GO('/vhod');return}
     if(key==='profile'&&admin())key='settings';
-    if(!Object.hasOwn(titles,key)||(!admin()&&['site','company'].includes(key)))key='root';
-    if(menu.open&&!canLeave())return;
+    if(!Object.hasOwn(titles,key)||(!admin()&&['site','company','mfa'].includes(key)))key='root';
+    if(menu.open&&!canLeave(()=>open(key)))return;
     stack=key==='root'?['root']:['root',key];btn.setAttribute('aria-expanded','true');draw();
   }
   function back(){
     if(stack.length===1)return close();
-    if(canLeave())draw(stack.pop());
+    if($('.ac-confirm',menu))return $('[data-stay]',menu).click();
+    if(canLeave(back))draw(stack.pop());
   }
   function pick(e){
     const key=e.target.closest('[data-am]')?.dataset.am;
@@ -155,7 +181,7 @@
     if(key==='kp'||key==='ships')return window.IOMA_GO('/kabinet',()=>$('#v3cabTabs [data-ctab='+(key==='kp'?'quotes':'ships')+']')?.click());
     if(key==='calc'||key==='lead')return window.IOMA_GO(key==='calc'?'/raschet':'/zayavka');
     if(!admin())return;
-    if(['studio','analytics','mfa'].includes(key))return window.Studio.open(key);
+    if(['studio','analytics'].includes(key))return window.Studio.open(key);
     if(key==='edit')window.IOMA_EDIT.toggle();
     if(key==='dev')window.IOMA_DEV.toggle();
   }
@@ -195,6 +221,8 @@
     });
     new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
     window.addEventListener('resize',place);
+    window.visualViewport?.addEventListener('resize',place);
+    window.visualViewport?.addEventListener('scroll',place);
     sync();
   }
   window.IOMA_ACC={open,profile:()=>open('profile')};

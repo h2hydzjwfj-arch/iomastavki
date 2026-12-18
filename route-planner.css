@@ -3,45 +3,47 @@
   :root {
     --ui-scheme: dark;
     --ui-ground: #09152d;
-    --ui-end: #1c4086;
-    --ui-back: radial-gradient(ellipse 85% 60% at 50% 100%, #2451a877, transparent 100%), linear-gradient(180deg, var(--ui-ground), #0e2046 46%, var(--ui-end));
+    --ui-end: #173971;
+    --ui-back: radial-gradient(ellipse 85% 60% at 50% 100%, #2451a853, transparent 100%), linear-gradient(180deg, var(--ui-ground), #0e2046 46%, var(--ui-end));
     --ui-ink: #f5f8ff;
-    --ui-muted: #b9ccea;
-    --ui-accent: #a7ceff;
+    --ui-muted: #b5c5df;
+    --ui-accent: #91b9ff;
     --ui-focus: #a7deff;
     --ui-line: #aec6ef42;
-    --ui-edge: #849ec4;
-    --ui-panel: #12284d;
+    --ui-edge: #95acd1;
+    --ui-panel: #152c50;
     --ui-field: #192f54;
-    --ui-hover: #284974;
-    --ui-selected: #1c3966;
+    --ui-hover: #203c65;
+    --ui-selected: #18325a;
     --ui-float-shadow: 0 10px 35px #020e2766,0 2px 5px #0002;
     --ui-primary: #f6f9ff;
     --ui-on-primary: #10224a;
     --ui-primary-hover: #d7e8ff;
     --ui-error: #ffc9cc;
     --ui-success: #a1e9d8;
-    --control-radius: 12px;
+    --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;
+    --control-radius:var(--space-3);--panel-radius:var(--space-4);
+    --ui-safe-top:env(safe-area-inset-top,0px);
     --ui-head: clamp(72px,10dvh,100px);
     --ui-gutter: clamp(24px,3.8vw,85px);
   }
   :root[data-ioma-theme="light"] {
     --ui-scheme: light;
-    --ui-ground: #f9fafc;
+    --ui-ground: #f8f9fc;
     --ui-end: #e1eaf8;
     --ui-back: linear-gradient(180deg, var(--ui-ground), #ffffff 36%, #fafbfe 69%, var(--ui-end));
-    --ui-ink: #111e36;
-    --ui-muted: #40516b;
-    --ui-accent: #174ba5;
+    --ui-ink: #101828;
+    --ui-muted: #475467;
+    --ui-accent: #1946a0;
     --ui-focus: #1252b2;
-    --ui-line: #a3b2ca80;
-    --ui-edge: #71829c;
+    --ui-line: #dce3ee;
+    --ui-edge: #687993;
     --ui-panel: #fff;
     --ui-field: #f5f7fb;
     --ui-hover: #e7eefb;
     --ui-selected: #edf3ff;
     --ui-float-shadow: 0 10px 34px #152e551a,0 2px 6px #152e550e;
-    --ui-primary: #17459a;
+    --ui-primary: #1946a0;
     --ui-on-primary: #fff;
     --ui-primary-hover: #103777;
     --ui-error: #a31b39;
@@ -59,8 +61,8 @@
     background:var(--ui-field) !important;
     border:1px solid var(--ui-edge) !important;
     color:var(--ui-ink) !important;
-    min-height:42px !important;
-    padding:9px 12px !important;
+    min-height:var(--ui-h) !important;
+    padding:var(--space-2) var(--space-3) !important;
     line-height:1.35 !important;
   }
   body .view-layer :is(.field,.v3p-f) :is(input:not([type=checkbox],[type=radio]),textarea,select){
@@ -68,6 +70,13 @@
     min-height:32px !important; padding: 3px 0 !important;
   }
   body .view-layer :is(.field,.v3p-f):focus-within {border-color:var(--ui-focus)!important}
+  body :is(button,input,textarea,select)[aria-invalid=true]{border-color:var(--ui-error)!important}
+  body :is(button,input,textarea,select):disabled {cursor:not-allowed!important}
+  body button:is(.busy,[aria-busy=true]){cursor:progress!important}
+  body :is(.cx-btn,.ac-save,.v3p-btn,.rt-action,.rb-go):active:not(:disabled){filter:brightness(.93);transform:none!important}
+  body :is(.cx-btn,.ac-save,.v3p-btn,.rt-action,.rb-go){min-height:var(--ui-h)!important;text-wrap:pretty;white-space:normal}
+  body :is(.cx-ov,.view-layer) :is(table,td,th,.cx-money){font-variant-numeric:tabular-nums;font-size:14px;line-height:1.45}
+  body :is(.view-layer,.cx-ov,.rb-panel) :is(button,label,p){text-wrap:pretty;word-break:normal}
   body :is(input,textarea,select) {caret-color:var(--ui-ink)!important;accent-color:var(--ui-accent)!important}
   body :is(input,textarea)::placeholder {color:var(--ui-muted)!important;opacity:1!important}
   body :is(.view-layer,.cx-ov,dialog,.rb-panel) :is(.view-close,.cx-x,.close,#frClose), body .topbar :is(#v3theme,#frMenuButton) {
@@ -82,8 +91,8 @@
   :root[data-ioma-theme=dark] #v3theme .m,:root[data-ioma-theme=light] #v3theme .s {display:none!important}
   :root[data-ioma-theme=dark] #v3theme .s,:root[data-ioma-theme=light] #v3theme .m {display:block!important;visibility:visible!important}
   .topbar {
-    box-sizing:border-box!important;min-height:var(--ui-head)!important;height:var(--ui-head)!important;
-    padding:0 var(--ui-gutter)!important; margin:0!important; background:var(--ui-ground)!important;
+    box-sizing:border-box!important;min-height:calc(var(--ui-head) + var(--ui-safe-top))!important;height:calc(var(--ui-head) + var(--ui-safe-top))!important;
+    padding:var(--ui-safe-top) max(var(--ui-gutter),env(safe-area-inset-right),env(safe-area-inset-left)) 0!important; margin:0!important; background:var(--ui-ground)!important;
     backdrop-filter:none!important;transform:none!important;
   }
   body:not(.view-open) .topbar {position:relative!important;inset:auto!important;background:transparent!important}
@@ -92,9 +101,9 @@
   body:not(.view-open) #homeView {display:block!important}
   #hx, #hx .hx-in {opacity:1!important;animation:none!important;transition:none!important}
   #hx .hx-in {
-    width: calc(100% - 2 * var(--ui-gutter))!important;
+    width: calc(100% - 2 * max(var(--ui-gutter),env(safe-area-inset-left),env(safe-area-inset-right)))!important;
     display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto 1fr auto!important;gap:0!important;align-items:stretch!important;
-    min-height:calc(100dvh - var(--ui-head))!important;
+    min-height:calc(100dvh - var(--ui-head) - var(--ui-safe-top))!important;
     padding-top:clamp(12px,4.7dvh,60px)!important;
   }
   #hx .rt-visually-hidden {position:absolute!important;clip-path:inset(50%)!important;width:1px!important;height:1px!important;overflow:hidden!important;margin:0!important}
@@ -192,10 +201,10 @@
   #rtPicker[hidden]{display:none!important}
   #rtPicker {
     position:fixed;inset:auto;margin:0;z-index:5200;box-sizing:border-box;
-    max-width:calc(100vw - 20px);height:auto;padding:7px;
+    max-width:calc(100vw - 20px);height:auto;padding:var(--space-2);
     overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
     color-scheme:var(--ui-scheme);color:var(--ui-ink)!important;background:var(--ui-panel)!important;
-    border:1px solid var(--ui-line)!important;border-radius:17px!important;
+    border:1px solid var(--ui-line)!important;border-radius:var(--panel-radius)!important;
     box-shadow:var(--ui-float-shadow)!important;
     font:550 15px/1.4 Manrope,sans-serif;
   }
@@ -326,7 +335,7 @@
     #hx .hx-in {padding-top:10px!important}
     #hx .rt-stage {padding:24px 0 42px!important}
     #hx #rtQuote {gap:clamp(25px,7dvh,48px)!important}
-    #hx .rt-links {padding:6px 0!important}
+    #hx .rt-links {padding:6px 0 max(6px,env(safe-area-inset-bottom))!important}
   }
 }
 @layer planner {
@@ -357,7 +366,7 @@
   .view-layer :is(.sv-i,.cs-frame.empty,.tl-ic,.pg-ic) svg {color:var(--ui-ink)!important;stroke:currentColor!important}
   .view-layer :is(.terminal-warning,.v3p-warn) {border:1px solid var(--ui-edge)!important;padding:10px 12px!important;font-size:14px!important}
   .view-layer :is(.sv-c,.tl-card,.cx-kc,.cs-c,.v3p-form,.tl-out,.directory-panel,.agent-card,.k,.kb-pulse,.result-price-window,.v3c-params,.v3o,.cs-frame,.cs-m,.kb-times,.kb-docs,.kb-routes,.v3c-hero,.tl-lock,.v3p-kp,.tl-res-row,.nw-h,.v3p-ship,.v3p-card,.tl-box,.news-card,.pg-card,.customs-shell) {
-    border-radius:16px!important; box-shadow:none!important;
+    border-radius:var(--panel-radius)!important; box-shadow:none!important;
     background:var(--ui-panel)!important;border-color:var(--ui-line)!important;
   }
   .view-layer :is(.sv-c,.cs-c) {border:1px solid var(--ui-line)!important}
@@ -397,7 +406,7 @@
   .rb-panel .rb-send svg * {stroke:var(--ui-on-primary)!important}
   .view-layer .kb-st, #cxTermsVal {background:var(--ui-hover)!important;color:var(--ui-ink)!important;-webkit-text-fill-color:currentColor!important;border-radius:8px!important}
   .view-layer :is(.kb-pulse,.cs-mode,.cx-link,.nw-cat,.terminal-warning) * {color:inherit!important;-webkit-text-fill-color:currentColor!important}
-  .view-layer :is(.cxr-map,.cxr-ghost) {border-radius:16px!important}
+  .view-layer :is(.cxr-map,.cxr-ghost) {border-radius:var(--panel-radius)!important}
   #frDialog .rt-summary {overflow-wrap:anywhere!important}
   @media(min-width:950px) and (max-height:900px){
     #servicesView .pg-shell, #casesView .pg-shell {padding-block:14px!important}

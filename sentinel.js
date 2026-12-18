@@ -43,6 +43,7 @@ function make({ store, notify, isAdmin, sessionKey, now = () => Date.now(), limi
   function block(ip, why, ms, info) {
     blocked.set(ip, { until: now() + ms, why });
     event('block', Object.assign({ ip, why, minutes: Math.round(ms / MIN) }, info || {}));
+    for(const [key,at] of ALERT)if(now()-at>30*MIN)ALERT.delete(key);
     const last = ALERT.get(ip) || 0;
     if (now() - last > 30 * MIN && notify) { ALERT.set(ip, now()); notify(`🛡 Сторож: временно ограничен адрес ${ip} на ${Math.round(ms / MIN)} мин.\nПричина: ${why}${info && info.path ? '\nПуть: ' + info.path : ''}\nСнять блокировку: «Работа» → «Безопасность».`); }
   }
@@ -67,29 +68,35 @@ function make({ store, notify, isAdmin, sessionKey, now = () => Date.now(), limi
   }
   // на /api: лимиты и счёт отказов
   function api(req, res, next) {
-    if (isAdmin(req)) { watchExport(req, res, 'admin'); return next(); }
-    const ip = ipOf(req), sk = sessionKey(req), r = req.method + ' ' + route(req.path);
+    // Express removes the mount prefix inside app.use('/api', ...); capture it before finish.
+    const path=(req.baseUrl||'')+req.path;
+    if (isAdmin(req)) {
+      if(res.locals)res.locals.verifiedAdmin=true;
+      watchExport(req,res,'admin',path);
+      return next();
+    }
+    const ip = ipOf(req), sk = sessionKey(req), r = req.method + ' ' + route(path);
     if (count('ip:' + ip, MIN) > L.perIpMin) { block(ip, 'слишком частые запросы', 5 * MIN, { path: r }); return tooMany(res, 300, 'частые запросы'); }
     if (sk && count('s:' + sk, MIN) > L.perSessMin) return tooMany(res, 60, 'частые запросы');
     if (/:id|:file/.test(r) && count('r:' + ip + ':' + r, MIN) > L.perRouteMin) { event('rate', { ip, path: r }); return tooMany(res, 60, 'частые открытия карточек'); }
-    if (HEAVY.test(req.path) && count('h:' + ip, MIN) > L.heavyMin) { event('rate', { ip, path: r }); return tooMany(res, 60, 'много файлов подряд'); }
+    if (HEAVY.test(path) && count('h:' + ip, MIN) > L.heavyMin) { event('rate', { ip, path: r }); return tooMany(res, 60, 'много файлов подряд'); }
     res.on('finish', () => {
       // 401 на «пробных» запросах страницы (кто я, ставки и агенты для администратора) — норма для гостя, не считаем
-      if (res.statusCode === 404 || res.statusCode === 403 || (res.statusCode === 401 && !SOFT.test(req.path))) {
+      if (res.statusCode === 404 || res.statusCode === 403 || (res.statusCode === 401 && !(req.method==='GET'&&SOFT.test(path)))) {
         const n = count('f:' + ip, L.failWin);
         if (n === Math.ceil(L.failMax / 2)) event('suspect', { ip, path: r, fails: n });
         if (n >= L.failMax && !isBlocked(ip)) block(ip, 'повторные ответы 401, 403 или 404 (' + n + ' за ' + Math.round(L.failWin / MIN) + ' мин)', L.blockMs, { path: r });
       }
     });
-    watchExport(req, res, sk ? 'client' : 'guest');
+    watchExport(req, res, sk ? 'client' : 'guest',path);
     next();
   }
-  function watchExport(req, res, who) {
-    if (req.method !== 'GET' || !EXPORT.test(req.path)) return;
+  function watchExport(req, res, who,path) {
+    if (req.method !== 'GET' || !EXPORT.test(path)) return;
     let bytes = 0; const w = res.write, e = res.end;
     res.write = function (c, ...a) { if (c) bytes += c.length || 0; return w.call(this, c, ...a); };
     res.end = function (c, ...a) { if (c && typeof c !== 'function') bytes += c.length || 0; return e.call(this, c, ...a); };
-    res.on('finish', () => { if (res.statusCode === 200) event('export', { who, ip: ipOf(req), path: route(req.path), kb: Math.round(bytes / 1024) }); });
+    res.on('finish', () => { if (res.statusCode === 200) event('export', { who, ip: ipOf(req), path: route(path), kb: Math.round(bytes / 1024) }); });
   }
 
   // полный бэкап — только по одноразовому пропуску после повторного ввода пароля (2 минуты)

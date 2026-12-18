@@ -120,3 +120,15 @@ test('Вход администратора отслеживает Guard, пов
   assert.equal(messages.length,1);
   assert.match(messages[0],/Проверка входа/);
 });
+test('Сводка учитывает обычные запросы админа без повторных тревог, массовые отказы гостям не теряются',()=>{
+  const messages=[],w=require('../watchdog').make({send:s=>messages.push(s)});
+  function event(statusCode,verifiedAdmin,url='/api/tasks'){
+    const res=Object.assign(new EventEmitter(),{statusCode,locals:{verifiedAdmin}});
+    w.middleware({method:'GET',url,ip:'local'},res,()=>{});res.emit('finish');
+  }
+  for(let i=0;i<30;i++){event(429,true);event(403,true)}
+  assert.equal(messages.length,0);
+  for(let i=0;i<30;i++)event(429,false);
+  assert.equal(messages.length,1);
+  event(502,false,'/api/currency');assert.match(messages[1],/502/);
+});

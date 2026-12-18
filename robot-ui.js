@@ -300,12 +300,12 @@
       var typeNames = { preference: 'Предпочтение', rule: 'Правило', workflow: 'Процесс', template: 'Шаблон', reference: 'Справка' };
       var ready = providers.filter(function (p) { return p.available; });
       var aiRows = providers.map(function (p) {
-        var state = p.available ? 'Доступна · бесплатный маршрут' : p.state === 'quota_wait' ? 'Квота временно исчерпана' : p.info ? 'Не активна: ' + p.info : 'Временно недоступна';
+        var state = p.available ? 'Настроена · бесплатный тариф' : p.state === 'quota_wait' ? 'Квота временно исчерпана' : p.info ? 'Не активна: ' + p.info : 'Временно недоступна';
         return '<div class="rb-mem-provider"><span>' + esc(p.label) + '</span><small class="' + (p.available ? 'ok' : 'off') + '">' + esc(state) + '</small></div>';
       }).join('');
       var aiPanel = '<div class="rb-mem-ai"><div class="rb-mem-ai-head"><b>ИИ · только бесплатные модели</b><span class="' + (ready.length ? 'ok' : 'off') + '">' +
-        (ready.length ? ready.length + ' доступно' : 'сейчас не подключён') + '</span></div><p>' +
-        (ready.length ? 'При исчерпании квоты помощник попробует следующий доступный бесплатный маршрут.' : 'Платные API отключены. Перед включением Groq или Gemini нужно подтвердить, что в аккаунте действует тариф Free без списаний.') +
+        (ready.length ? ready.length + ' настроено' : 'сейчас не подключён') + '</span></div><p>' +
+        (ready.length ? 'При исчерпании квоты помощник попробует следующий доступный бесплатный маршрут.' : 'Команды сайта и справка работают локально. Для ответов модели нужен серверный ключ OpenRouter, Groq или Gemini. Для Groq и Gemini также нужно подтвердить бесплатный тариф.') +
         '</p><details><summary>Состояние провайдеров</summary><div class="rb-mem-providers">' + (aiRows || '<small>Статусы не получены</small>') + '</div></details></div>';
       var typeOptions = '<option value="rule">Правило</option><option value="preference">Предпочтение</option><option value="workflow">Рабочий процесс</option><option value="template">Шаблон</option><option value="reference">Справочная информация</option>';
       var visibilityOptions = '<option value="owner">Только мне</option><option value="team">Команде</option><option value="client">Клиентам</option>';
@@ -389,11 +389,14 @@
     var c = e.target.closest('.rb-card'); if (!c) return;
     if (e.target.closest('[data-no]')) { c.classList.add('gone'); setTimeout(function () { c.remove(); }, 250); return; }
     var go = e.target.closest('[data-go]'); if (go) {
+      if(!isAdmin()||go.disabled)return;
+      const cancel=c.querySelector('[data-no]');
+      if(cancel)cancel.disabled=true;
       go.disabled = true; go.textContent = 'Применяю…';
       api('/api/robot/apply', { method: 'POST', body: { kind: c.dataset.kind, data: collect(c) } }).then(function (d) {
         c.classList.add('done'); c.innerHTML = '<div class="rb-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>' + esc(d.message).replace(/\n/g, '<br>') + '</span>' + (d.dealId ? '<button type="button" data-deal="' + esc(d.dealId) + '">Открыть</button>' : '') + '</div>';
         if (d.open === 'site' && window.IOMA_SITE) window.IOMA_SITE.reload();
-      }).catch(function (er) { go.disabled = false; go.textContent = 'Применить'; var p = $('.rb-cerr', c) || c.appendChild(Object.assign(document.createElement('p'), { className: 'rb-cerr' })); p.textContent = er.message; });
+      }).catch(function (er) { if(cancel)cancel.disabled=false; go.disabled = false; go.textContent = 'Применить'; var p = $('.rb-cerr', c) || c.appendChild(Object.assign(document.createElement('p'), { className: 'rb-cerr' })); p.textContent = er.message; });
       return;
     }
     var dl = e.target.closest('[data-deal]'); if (dl) openDeal(dl.dataset.deal);

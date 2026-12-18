@@ -51,10 +51,8 @@ html body .v3p-warn:not(#_){background:rgba(192,57,43,.07)!important;color:#8E2A
 html body .cx-green:not(#_){color:#2E8B57!important;-webkit-text-fill-color:#2E8B57!important}
 
 /* ===================== Единый стиль IOMASTAVKA =====================
-   Шрифт — Onest (один на весь сайт). Белый фон, чёрный текст, оранжевый только для действий и активного состояния.
-   Одна залитая кнопка, одна контурная. Без градиентов, свечений и цветных плашек под иконками. */
-@font-face{font-family:'Onest';src:url('/fonts/Onest.ttf') format('truetype');font-weight:100 900;font-style:normal;font-display:swap}
-:root{--io-acc:#C96442;--io-acc-d:#B5583A;--io-ink:#111;--io-mut:#6E6E73;--io-line:#E7E7E9;--io-soft:#F4F4F5;--m-font:'Onest',system-ui,-apple-system,sans-serif}
+   Основные цвета и размеры берём из темы. */
+:root{--io-acc:var(--ui-accent);--io-acc-d:var(--ui-primary);--io-ink:var(--ui-ink);--io-mut:var(--ui-muted);--io-line:var(--ui-line);--io-soft:var(--ui-field);--m-font:var(--ui-font)}
 html body,html body :is(h1,h2,h3,h4,h5,h6,p,span,b,strong,em,small,label,a,button,summary,input,select,textarea,li,td,th,div,i,.brand,.hx-h1,.hx-h1 *):not(code):not(pre):not(kbd):not(svg):not(svg *):not(#_){font-family:'Onest',system-ui,-apple-system,sans-serif!important}
 
 /* залитая кнопка — одна на весь сайт */
@@ -153,11 +151,7 @@ html body .v3p-cols>section:not(#_){min-width:0;container-type:inline-size}
 html body a.v3p-zip:not(#_):not(#_){max-width:100%;white-space:nowrap}
 
 /* =========================================================================
-   STRICT — строгий деловой вид: прямые углы, без анимаций и декоративных теней,
-   один цвет действия (--io-acc), ровная сетка. Подключается последним.
-   ========================================================================= */
-html body *:not(svg):not(svg *):not(#_):not(#_),html body *::before,html body *::after{border-radius:0!important}
-html body :is(button,input:not([type=radio]):not([type=checkbox]),select,textarea,.cx-btn,.calculate,.chip,.rb-q,.v3p-status,.tag,a.v3p-zip):not(.rb-btn):not(#_):not(#_):not(#_){border-radius:2px!important}
+   Круглая форма сохраняется для аватаров и индикаторов. */
 html body :is(.rb-btn,.hx-av,.status-dot,.trk-dot,.rb-dot,.rb-typing i,.cx-badge,.live-pill i,input[type=radio],[class*="avatar"],.acct-av,.ac-av,.v3-acc-av,.ss-av):not(#_):not(#_):not(#_){border-radius:50%!important}
 /* движение: никаких прыжков и пульсаций — только быстрая смена цвета и прозрачности */
 html body *:not(.rb-typing i):not(.io-bg):not(.cx-ph-t):not(#_),html body *::before,html body *::after{animation:none!important}

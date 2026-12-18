@@ -209,7 +209,7 @@
     if (/^(length|width|height)$/.test(t.id)) t.closest('.ca-dims') && t.closest('.ca-dims').classList.remove('ca-need');
   });
   document.addEventListener('change', function (e) { if (e.target.id === 'caSame') { same = e.target.checked; draw(); refresh(); } });
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.unit-choice')) setTimeout(function () { draw(); refresh(); }, 30); }, true);
+  document.getElementById('dimensionUnit')?.addEventListener('change', function () { draw(); refresh(); });
   // без габаритов не считаем: подсвечиваем и показываем, что заполнить
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#calculate'); if (!b || !missing()) return;

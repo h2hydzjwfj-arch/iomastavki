@@ -151,8 +151,8 @@ html:root body .lx-btn{all:unset;box-sizing:border-box;display:inline-flex;align
 .lx-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5}
 .lx-btn .lx-chev{width:11px;height:11px;stroke-width:1.8;opacity:.6;transition:transform .25s}
 .lx.open .lx-chev{transform:rotate(180deg)}
-.lx-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:1600;min-width:190px;padding:6px;border-radius:18px;background:#111B44;border:1px solid rgba(244,248,255,.12);box-shadow:0 20px 50px rgba(0,0,0,.45);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .2s,transform .25s var(--ui-ease,ease),visibility 0s .25s}
-.lx.open .lx-menu{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .25s var(--ui-ease,ease)}
+.lx-menu{display:none;position:fixed;z-index:1600;min-width:190px;padding:6px;border-radius:18px;background:#111B44;border:1px solid rgba(244,248,255,.12);box-shadow:0 20px 50px rgba(0,0,0,.45);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .2s,transform .25s var(--ui-ease,ease),visibility 0s .25s}
+.lx.open .lx-menu{display:block;opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .25s var(--ui-ease,ease)}
 html:root body .lx-menu .lang{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 12px;border-radius:12px;color:#F4F8FF;cursor:pointer;font-size:15px}
 .lx-menu .lang small{color:rgba(244,248,255,.5);font-size:12px}
 .lx-menu .lang:hover{background:rgba(93,149,255,.16)}

@@ -27,28 +27,29 @@
     ov.innerHTML = '<div class="cx-modal' + (opts.wide ? ' wide' : '') + (opts.side ? ' side' : '') + '"><div class="cx-mh"><b>' + esc(title) + '</b><button type="button" class="cx-x" aria-label="Закрыть" title="Закрыть">×</button></div><div class="cx-mb"></div>' + (foot !== false ? '<div class="cx-mf"></div>' : '') + '</div>';
     var box = $('.cx-mb', ov); if (typeof body === 'string') box.innerHTML = body; else if (body) box.appendChild(body);
     var mf = $('.cx-mf', ov); if (mf) { if (typeof foot === 'string') mf.innerHTML = foot; else mf.innerHTML = '<button type="button" class="cx-btn ghost" data-cx="close">Закрыть</button>'; }
-    var down = null;
-    ov.addEventListener('pointerdown', function (e) { down = e.target; });
+    const returnTo=document.activeElement;
+    ov.setAttribute('aria-label',title);
+    if(!opts.wide&&box.querySelectorAll('input:not([type=hidden]),select,textarea').length>=5)ov.firstChild.classList.add('side');
     ov.addEventListener('click', function (e) { if (e.target.closest('.cx-x,[data-cx=close]')) close(); }); // щелчок мимо окна ничего не закрывает
-    function close() { if (opts.onClose && opts.onClose() === false) return; ov.classList.remove('on'); setTimeout(function () { ov.remove(); }, 160); stack = stack.filter(function (x) { return x !== api2; }); }
+    function close() { if (!stack.includes(api2))return; if (opts.onClose && opts.onClose() === false) return; ov.classList.remove('on'); setTimeout(function () { ov.remove(); }, 160); stack = stack.filter(function (x) { return x !== api2; }); if(returnTo?.isConnected)returnTo.focus({preventScroll:true}); }
     var api2 = { el: ov, body: box, foot: mf, close: close };
     document.body.appendChild(ov); requestAnimationFrame(function () { ov.classList.add('on'); });
     stack.push(api2);
-    setTimeout(function () { var f = $('[autofocus],input:not([type=hidden]):not([readonly]),textarea,select', box); if (f && !opts.noFocus) try { f.focus(); } catch (e) {} }, 60);
+    setTimeout(function () { var f = $('[autofocus],input:not([type=hidden]):not([readonly]),textarea,select', box); if (stack.at(-1)===api2 && !opts.noFocus) try { (f?.__ui?.btn||f||$('.cx-x',ov)).focus(); } catch (e) {} }, 60);
     return api2;
   }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && stack.length) { stack[stack.length - 1].close(); e.stopPropagation(); } }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && stack.length && !document.querySelector('dialog[open]')) { stack[stack.length - 1].close(); e.stopPropagation(); } }, true);
   function confirmBox(text, okLabel, danger) {
     return new Promise(function (resolve) {
       var done = false;
-      var m = modal('Подтверждение', '<p class="cx-confirm">' + esc(text) + '</p>', '<button type="button" class="cx-btn ghost" data-cx="close">Отмена</button><button type="button" class="cx-btn ' + (danger ? 'danger' : 'primary') + '" data-ok>' + esc(okLabel || 'Да') + '</button>', { onClose: function () { if (!done) resolve(false); } });
+      var m = modal('Подтверждение', '<p class="cx-confirm">' + esc(text) + '</p>', '<button type="button" class="cx-btn tertiary" data-cx="close">Отмена</button><button type="button" class="cx-btn ' + (danger ? 'danger' : 'primary') + '" data-ok>' + esc(okLabel || 'Да') + '</button>', { onClose: function () { if (!done) resolve(false); } });
       $('[data-ok]', m.el).addEventListener('click', function () { done = true; resolve(true); m.close(); });
     });
   }
   function promptBox(title, label, value) {
     return new Promise(function (resolve) {
       var done = false;
-      var m = modal(title, '<label class="cx-f"><span>' + esc(label) + '</span><input type="text" data-v value="' + esc(value || '') + '"></label>', '<button type="button" class="cx-btn ghost" data-cx="close">Отмена</button><button type="button" class="cx-btn primary" data-ok>Сохранить</button>', { onClose: function () { if (!done) resolve(null); } });
+      var m = modal(title, '<label class="cx-f"><span>' + esc(label) + '</span><input type="text" data-v value="' + esc(value || '') + '"></label>', '<button type="button" class="cx-btn tertiary" data-cx="close">Отмена</button><button type="button" class="cx-btn primary" data-ok>Сохранить</button>', { onClose: function () { if (!done) resolve(null); } });
       var inp = $('[data-v]', m.el), ok = function () { done = true; resolve(inp.value.trim()); m.close(); };
       $('[data-ok]', m.el).addEventListener('click', ok); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') ok(); });
     });

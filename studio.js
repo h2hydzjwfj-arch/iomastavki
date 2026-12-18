@@ -13,46 +13,14 @@
     if (!r.ok || d.error) throw Error(d.error || 'Ошибка запроса');
     return d;
   }
-  function open(mode, selected) {
-    active?.close();
-    const box = document.createElement('dialog');
-    active = box;
-    box.className = 'studio sd-ui se-ui';
-    box.dataset.seSkip = '1';
-    const title = { studio: 'Дизайн и шрифты', analytics: 'Аналитика и задачи', mfa: 'Двухфакторный вход' }[
-      mode
-    ];
-    box.innerHTML =
-      '<button class="close" aria-label="Закрыть">×</button><h2></h2><section></section><p role="status"></p>';
-    document.body.append(box);
-    const $ = (s) => box.querySelector(s),
-      root = $('section'),
-      message = (t) => ($('[role=status]').textContent = t);
-    $('h2').textContent = title;
-    let cleanup = () => {},
-      refresh = false;
-    box.onclose = () => {
-      cleanup();
-      box.remove();
-      if (refresh) location.reload();
-    };
-    $('.close').onclick = () => box.close();
-    box.showModal();
-    const run = (fn) => async (e) => {
-      const b = e?.currentTarget;
-      if (b) b.disabled = true;
-      try {
-        message('');
-        await fn();
-      } catch (err) {
-        message(err.message);
-      } finally {
-        if (b) b.disabled = false;
-      }
-    };
-    async function security() {
+  async function security(box) {
+      box.innerHTML='<section></section><p role="status"></p>';
+      const $=selector=>box.querySelector(selector),root=$('section');
+      const message=text=>{$('[role=status]').textContent=text};
+      box.oninput=()=>box.dataset.dirty='1';
       const url = '/api/security/mfa',
         m = await request(url);
+      if(!box.isConnected)return;
       if (!m.active && !m.available)
         return message('Задайте постоянный SESSION_SECRET в Render перед подключением.');
       root.innerHTML =
@@ -67,7 +35,11 @@
         code = $('section label[hidden]');
       code.hidden = !m.active;
       btn.textContent = m.active ? 'Отключить 2FA' : 'Получить QR-код';
-      btn.onclick = run(async () => {
+      btn.className='ac-save';
+      btn.onclick=async()=>{
+        if(btn.disabled)return;
+        btn.disabled=true;box.dataset.saving='1';message('');
+        try {
         const action = m.active ? 'disable' : code.hidden ? 'start' : 'confirm';
         if (action === 'disable' && !confirm('Отключить вход по одноразовому коду?')) return;
         const result = await request(url, {
@@ -84,15 +56,55 @@
           code.querySelector('input').focus();
           return;
         }
-        refresh = true;
+        box.dataset.dirty='1';box.dataset.codes='1';
         root.innerHTML = '<p></p><pre></pre><button class="primary">Перейти ко входу</button>';
         $('section p').textContent = result.recovery
           ? 'Вход защищён. Сохраните эти одноразовые резервные коды отдельно от телефона. После закрытия окна они исчезнут. Для входа дождитесь следующего кода приложения.'
           : '2FA отключена. Войдите заново.';
         $('pre').textContent = (result.recovery || []).join('\n');
-        $('section button').onclick = () => box.close();
-      });
-    }
+        $('section button').className='ac-save';
+        $('section button').onclick = () => location.reload();
+        }catch(err){message(err.message)}
+        finally{delete box.dataset.saving;btn.disabled=false}
+      };
+  }
+  function open(mode, selected) {
+    if(mode==='mfa')return window.IOMA_ACC.open('mfa');
+    active?.close();
+    const box = document.createElement('dialog');
+    active = box;
+    box.className = 'studio sd-ui se-ui';
+    box.dataset.seSkip = '1';
+    const title = { studio: 'Дизайн и шрифты', analytics: 'Аналитика и задачи', mfa: 'Двухфакторный вход' }[
+      mode
+    ];
+    box.innerHTML =
+      '<button class="close" aria-label="Закрыть">×</button><h2></h2><section></section><p role="status"></p>';
+    document.body.append(box);
+    const $ = (s) => box.querySelector(s),
+      root = $('section'),
+      message = (t) => ($('[role=status]').textContent = t);
+    $('h2').textContent = title;
+    let cleanup = () => {};
+    box.onclose = () => {
+      cleanup();
+      box.remove();
+
+    };
+    $('.close').onclick = () => box.close();
+    box.showModal();
+    const run = (fn) => async (e) => {
+      const b = e?.currentTarget;
+      if (b) b.disabled = true;
+      try {
+        message('');
+        await fn();
+      } catch (err) {
+        message(err.message);
+      } finally {
+        if (b) b.disabled = false;
+      }
+    };
     async function analytics(data) {
       const url = '/api/studio/analytics',
         d = data || (await request(url));
@@ -332,7 +344,7 @@
       if (selected) target(selected);
       else load();
     }
-    run({ studio: design, analytics, mfa: security }[mode])();
+    run({ studio: design, analytics }[mode])();
   }
-  window.Studio = { open };
+  window.Studio = { open, security };
 })();

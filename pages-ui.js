@@ -95,11 +95,11 @@
    Курсы ЦБ в калькуляторе: клик по дате — календарь в стиле сайта, курсы на выбранный день. */
 (function () {
   'use strict';
-  var DD = '.hover-select, .sg, .lx, [data-sg], [data-lx]';
-  var MENU = '.hover-menu, .sg-menu, .lx-menu';
+  var DD = '.hover-select, .sg, [data-sg]';
+  var MENU = '.hover-menu, .sg-menu';
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t.closest) return;
-    var item = t.closest('.hover-item, .sg-menu button, .sg-menu a, .lx-menu button, .lx-menu .lang');
+    var item = t.closest('.hover-item, .sg-menu button, .sg-menu a');
     if (item) {
       var box = item.closest(DD); if (!box) return;
       box.classList.add('ui-shut'); box.classList.remove('open');
@@ -109,11 +109,11 @@
       box.addEventListener('pointerleave', off);
       return;
     }
-    var opener = t.closest('.fake-select, .sg-btn, .lx-btn'); if (opener) { var b = opener.closest(DD); if (b) b.classList.remove('ui-shut'); }
+    var opener = t.closest('.fake-select, .sg-btn'); if (opener) { var b = opener.closest(DD); if (b) b.classList.remove('ui-shut'); }
   }, true);
   document.addEventListener('pointerdown', function (e) {
     var t = e.target; if (!t.closest) return;
-    Array.prototype.forEach.call(document.querySelectorAll('.hover-menu.open, .sg.open, .lx.open, .acct-menu.open, .acct.open, .cc-pop'), function (m) {
+    Array.prototype.forEach.call(document.querySelectorAll('.hover-menu.open, .sg.open, .acct-menu.open, .acct.open, .cc-pop'), function (m) {
       var host = m.classList.contains('cc-pop') ? m : (m.closest(DD) || m);
       if (host.contains(t) || (m.classList.contains('cc-pop') && t.closest('#currencyDate, .cc-trig'))) return;
       if (m.classList.contains('cc-pop')) { m.remove(); return; }
@@ -179,7 +179,7 @@
     bar.addEventListener('click', go);
     bar.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') go(e); });
   }
-  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; close(); Array.prototype.forEach.call(document.querySelectorAll('.suggestions.open, .hover-menu.open, .sg.open, .lx.open'), function (m) { m.classList.remove('open'); }); });
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; close(); Array.prototype.forEach.call(document.querySelectorAll('.suggestions.open, .hover-menu.open, .sg.open'), function (m) { m.classList.remove('open'); }); });
   window.addEventListener('resize', close);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();

@@ -76,3 +76,24 @@ test('проверка провайдеров не расходует беспл
     assert.ok(out.some(x => x.id === 'openrouter' && x.ok)); assert.equal(calls, 0);
   } finally { global.fetch = oldFetch; restore(); }
 });
+test('Бесплатные провайдеры: переход к следующему, статус недоступного ключа, без утечки ответа',async()=>{
+  const restore=cleanAiEnv(),old=global.fetch;
+  process.env.OPENROUTER_API_KEY='  test-key  ';
+  process.env.GEMINI_API_KEY='test-google';process.env.GEMINI_FREE_TIER_CONFIRMED='1';
+  const calls=[];
+  try {
+    global.fetch=async(url,opts)=>{
+      calls.push(url);
+      if(url.includes('openrouter')){
+        assert.equal(opts.headers.Authorization,'Bearer test-key');
+        return {ok:false,status:401,text:async()=>'{"error":{"message":"private-data"}}'};
+      }
+      assert.match(url,/gemini-3.5-flash-lite:generateContent/);
+      assert.equal(opts.headers['x-goog-api-key'],'test-google');
+      return {ok:true,text:async()=>JSON.stringify({candidates:[{content:{parts:[{text:'ответ'}]}}]})};
+    };
+    const ai=AIP.make();assert.equal(await ai.run('вопрос'),'ответ');assert.equal(calls.length,2);
+    assert.equal(ai.providers().find(p=>p.id==='openrouter').available,false);
+    assert.doesNotMatch(JSON.stringify(ai.state()),/private-data|test-key|test-google/);
+  }finally{global.fetch=old;restore()}
+});
