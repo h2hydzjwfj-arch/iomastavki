@@ -375,7 +375,7 @@ function setTheme(mode){
    }));
  }
  const meta=document.querySelector('meta[name="theme-color"]');
- if(meta)meta.content=dark?'#0e1c3e':'#f8fbff';
+ if(meta)meta.content=dark?'#09152d':'#f9fafc';
  html.setAttribute('data-ioma-theme',mode);html.classList.toggle('ioma-theme-dark',dark);
  document.body.classList.toggle('manual-dark',dark);document.body.classList.toggle('manual-light',!dark);
  if(window.safeSetStorage)window.safeSetStorage('iomastavka_theme3',mode);

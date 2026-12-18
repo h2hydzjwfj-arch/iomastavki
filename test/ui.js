@@ -41,13 +41,44 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       }
       if(colors.size!==2)throw Error('Фон не меняется');
       await p.click('#rtMode');
-      await p.click('#frContent button:has-text("Море")');
+      await p.click('#rtPicker [data-mode=sea]');
       await p.click('#quickStart');
       await p.waitForSelector('.rt-rate');
       if(!await p.locator('.rt-rate').evaluateAll(rows=>rows.length && rows.every(r=>r.innerText.includes('Море'))))throw Error('Не учтён выбор моря');
       await p.click('#frContent > .rt-choice');
       await p.waitForFunction(()=>document.querySelectorAll('.rt-rate').length===4);
       await p.keyboard.press('Escape');
+    });
+    await step('Маршрут: выбор транспорта и города без модального окна, клавиатура и поиск',async()=>{
+      const picker=p.locator('#rtPicker');
+      const checkClosed=async selector=>{
+        if(await picker.isVisible()||!await p.locator(selector).evaluate(el=>el===document.activeElement&&el.getAttribute('aria-expanded')==='false'))throw Error('Меню не закрылось или потерян фокус '+selector);
+      };
+      await p.evaluate(()=>IOMA_PLANNER.update({mode:'air'}));
+      await p.click('#rtMode');
+      if(await p.isVisible('dialog[open]')||!await picker.locator('[data-mode=air][aria-selected=true]').isVisible())throw Error('Не отмечен текущий вид транспорта');
+      await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');
+      await checkClosed('#rtMode');
+      if(await p.evaluate(()=>IOMA_PLANNER.current().mode)!=='sea')throw Error('Не выбран морской транспорт');
+      await p.click('#rtMode');
+      await p.keyboard.press('Escape');
+      await checkClosed('#rtMode');
+      await p.click('[data-city=from]');
+      if(await p.isVisible('dialog[open]')||!await picker.locator('input:focus').isVisible())throw Error('Поиск города не получил фокус');
+      await p.keyboard.press('ArrowDown');await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');
+      await checkClosed('[data-city=from]');
+      await p.click('[data-city=to]');
+      await picker.locator('input').fill('Казан');
+      await picker.locator('.rt-option:has-text("Казань")').first().waitFor({timeout:8000});
+      await p.keyboard.press('Enter');
+      await checkClosed('[data-city=to]');
+      const q=await p.evaluate(()=>IOMA_PLANNER.current());
+      if(q.from!=='Гуанчжоу'||q.to!=='Казань'||q.mode!=='sea')throw Error('Неверный маршрут '+JSON.stringify(q));
+      await p.click('#rtMode');await p.click('[data-city=to]');
+      if(await picker.getAttribute('data-kind')!=='to')throw Error('Новое меню не заменило старое');
+      await p.click('#rtQuote [name=weight]');
+      if(await picker.isVisible())throw Error('Меню осталось открытым');
+      await p.evaluate(()=>IOMA_PLANNER.update({from:'Шанхай',to:'Москва',mode:'air'}));
     });
     await step('Роман: приветствие, переход на ТН ВЭД, изменение и сравнение ставок',async()=>{
       const send=async text=>{await p.fill('#romanPanel .rb-in textarea',text);await p.press('#romanPanel .rb-in textarea','Enter')};
@@ -123,7 +154,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       try {
         for (const mode of ['light', 'dark']) {
           await p.evaluate(value => window.IOMA_THEME.set(value), mode);
-          for (const width of [360, 390, 430, 768, 1440]) {
+          for (const width of [320, 360, 390, 430, 768, 1440, 2560]) {
             await p.setViewportSize({ width, height: 900 });
             const metrics = await p.evaluate(() => {
               const selectors = ['.topbar', '#hx', '#hx .hx-in', '#rtQuote', '#quickStart', '.rt-links'];
@@ -143,6 +174,17 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
             }
             const outside = metrics.boxes.find(box => box.missing || box.left < -2 || box.right > width + 2);
             if (outside) throw new Error(mode + ' ' + width + 'px: элемент выходит за экран: ' + JSON.stringify(outside));
+            if([320,390,1440].includes(width)){
+              const panels=new Set();
+              for(const trigger of ['#rtMode','[data-city=from]','[data-city=to]']){
+                await p.click(trigger);
+                const box=await p.locator('#rtPicker').boundingBox();
+                if(!box||box.x<0||box.y<0||box.x+box.width>width+1||box.y+box.height>901||box.width>320)throw Error('Меню вне экрана '+trigger+' '+width);
+                panels.add(await p.locator('#rtPicker').evaluate(node=>getComputedStyle(node).backgroundColor));
+                await p.keyboard.press('Escape');
+              }
+              if(panels.size!==1)throw Error('Разные цвета меню в теме '+mode);
+            }
           }
         }
       } finally {

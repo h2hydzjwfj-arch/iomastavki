@@ -39,7 +39,7 @@
     });
     const modes = {air:'Авиа', sea:'Море', rail:'ЖД', auto:'Авто', all:'Все виды'};
     const icons = {
-      air:'<path fill="currentColor" stroke="none" d="M22.8 12c0-1.1-1.4-1.6-2.8-1.6h-5.8l-5-8.3H7l2.4 8.3-5.1.5-2-2.5H1l1 3.6-1 3.6h1.3l2-2.5 5.1.5L7 21.9h2.2l5-8.3H20c1.4 0 2.8-.5 2.8-1.6Z"/>',
+      air:'<path d="M22.8 12c0-1.1-1.4-1.6-2.8-1.6h-5.8l-5-8.3H7l2.4 8.3-5.1.5-2-2.5H1l1 3.6-1 3.6h1.3l2-2.5 5.1.5L7 21.9h2.2l5-8.3H20c1.4 0 2.8-.5 2.8-1.6Z"/>',
       sea:'<path d="M3 17l-1-5 10-3 10 3-1 5M5 11V6h14v5M10 6V3h4v3M12 9v8M2 20q2.5 2 5 0t5 0 5 0 5 0"/>',
       rail:'<rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 10h14M12 2v8M8 18l-3 4m11-4 3 4M8 14h1m6 0h1"/>',
       auto:'<path d="M6 17H2V5h12v12H9m5-9h5l3 5v4h-2m-6 0h2"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
@@ -61,6 +61,7 @@
     window.IOMA_PLANNER = {takeLead(){const data=lead; lead=null; return data;}};
     function cancel() { abort?.abort(); abort = null; }
     function open(title, page) {
+      hidePicker();
       cancel();
       abort = new AbortController();
       byId('frHeading').textContent = T(title);
@@ -84,6 +85,7 @@
     byId('rtChat').onclick=()=>window.IOMA_ROBOT?.toggle();
     tabs.forEach((tab,i)=>{
       tab.onclick=()=>{
+        hidePicker();
         for (const t of tabs) {
           const on=tab===t;
           t.setAttribute('aria-selected',String(on));
@@ -104,15 +106,137 @@
       form.dataset.mode=key;
     }
     setMode(mode);
-    transport.onclick=()=>{
-      open('Выберите транспорт','mode');
+    // A nonmodal picker stays by its trigger. Quotes and contacts keep their own dialog.
+    const picker=el('div','rt-picker');
+    picker.id='rtPicker';
+    picker.hidden=true;
+    picker.dataset.seSkip='';
+    if(typeof picker.showPopover==='function')picker.setAttribute('popover','manual');
+    document.body.append(picker);
+    let anchor, pickerAbort, frame=0;
+    const focusOn=node=>node?.focus({preventScroll:true});
+    function hidePicker(restore=false){
+      if(!anchor)return;
+      const last=anchor;
+      anchor=null;
+      last.setAttribute('aria-expanded','false');
+      pickerAbort.abort();
+      cancelAnimationFrame(frame);
+      frame=0;
+      if(picker.matches('[popover]'))picker.hidePopover();
+      picker.hidden=true;
+      picker.replaceChildren();
+      if(restore&&last.isConnected)focusOn(last);
+    }
+    function positionPicker(){
+      if(!anchor)return;
+      const r=anchor.getBoundingClientRect(), vv=window.visualViewport;
+      const left=vv?.offsetLeft||0, top=vv?.offsetTop||0;
+      const width=vv?.width||innerWidth, height=vv?.height||innerHeight;
+      const margin=10,gap=8,bottom=top+height-margin;
+      if(!r.width||r.bottom<top||r.top>bottom)return hidePicker();
+      const city=!!anchor.dataset.city;
+      const w=Math.min(city?304:262,width-2*margin);
+      const x=city?(anchor.dataset.city==='from'?r.left:r.right-w):r.left+(r.width-w)/2;
+      const above=r.top-top-margin-gap,below=bottom-r.bottom-gap;
+      const up=below<(city?304:260)&&above>below;
+      const room=up?above:below;
+      // With a soft keyboard or landscape phone the search must remain reachable.
+      const h=Math.min(city?338:276,Math.max(room,city?134:100),height-2*margin);
+      picker.style.width=w+'px';
+      picker.style.maxHeight=h+'px';
+      picker.style.left=Math.round(Math.max(left+margin,Math.min(x,left+width-margin-w)))+'px';
+      const y=up?r.top-gap-picker.offsetHeight:r.bottom+gap;
+      picker.style.top=Math.round(Math.max(top+margin,Math.min(y,bottom-picker.offsetHeight)))+'px';
+      picker.dataset.side=up?'top':'bottom';
+    }
+    function schedulePicker(){
+      if(!anchor||frame)return;
+      frame=requestAnimationFrame(()=>{frame=0;positionPicker()});
+    }
+    function revealPicker(trigger,title){
+      anchor=trigger;
+      trigger.setAttribute('aria-expanded','true');
+      picker.setAttribute('aria-label',T(title));
+      picker.setAttribute('role',trigger===transport?'listbox':'dialog');
+      picker.dataset.kind=trigger.dataset.city||'mode';
+      picker.hidden=false;
+      picker.showPopover?.();
+      positionPicker();
+    }
+    function row(name,active,choose){
+      const b=button(name,'rt-option',()=>{choose();hidePicker(true)});
+      b.setAttribute('role','option');
+      b.setAttribute('aria-selected',String(active));
+      b.tabIndex=-1;
+      return b;
+    }
+    function openMode(){
       for(const [key,name] of Object.entries(modes)){
-        const b=button(key==='all'?'Сравнить все ставки':name,'rt-choice',()=>{setMode(key);dialog.close()});
-        b.setAttribute('aria-pressed',String(key===mode));
+        const b=row(key==='all'?'Сравнить все ставки':name,key===mode,()=>setMode(key));
+        b.dataset.mode=key;
         b.insertAdjacentHTML('afterbegin',icon(key));
-        content.append(b);
+        picker.append(b);
       }
-    };
+      revealPicker(transport,'Выберите транспорт');
+      const active=picker.querySelector('[aria-selected=true]');
+      focusOn(active);
+      active.scrollIntoView({block:'nearest'});
+    }
+    function togglePicker(trigger){
+      const same=anchor===trigger;
+      hidePicker(same);
+      if(same)return;
+      pickerAbort=new AbortController();
+      if(trigger===transport)openMode();
+      else openCity(trigger,pickerAbort.signal);
+    }
+    for(const trigger of [transport,...form.querySelectorAll('[data-city]')]){
+      trigger.setAttribute('aria-controls',picker.id);
+      trigger.setAttribute('aria-expanded','false');
+      trigger.onclick=()=>togglePicker(trigger);
+      trigger.onkeydown=e=>{
+        if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+          e.preventDefault();
+          if(anchor!==trigger)togglePicker(trigger);
+        }
+      };
+    }
+    function outside(e){
+      if(anchor&&!anchor.contains(e.target)&&!picker.contains(e.target))hidePicker();
+    }
+    window.addEventListener('pointerdown',outside,true);
+    window.addEventListener('focusin',outside,true);
+    window.addEventListener('click',outside,true);
+    window.addEventListener('resize',schedulePicker);
+    window.addEventListener('scroll',schedulePicker,true);
+    window.visualViewport?.addEventListener('resize',schedulePicker);
+    window.visualViewport?.addEventListener('scroll',schedulePicker);
+    new ResizeObserver(schedulePicker).observe(picker);
+    new MutationObserver(()=>{
+      if(anchor&&(form.hidden||document.body.classList.contains('view-open')))hidePicker();
+    }).observe(document.body,{attributes:true,attributeFilter:['class']});
+    picker.addEventListener('keydown',e=>{
+      if(e.isComposing)return;
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hidePicker(true);return}
+      if(e.key==='Tab'){
+        // Let the browser move to the previous/next control in the original form.
+        hidePicker(true);
+        return;
+      }
+      const rows=[...picker.querySelectorAll('[role=option]')],i=rows.indexOf(e.target);
+      const input=picker.querySelector('input');
+      if(input===e.target&&e.key==='Enter'){e.preventDefault();rows[0]?.click();return}
+      if(!rows.length||(input===e.target&&['Home','End'].includes(e.key)))return;
+      const next={
+        ArrowDown:rows[(i+1)%rows.length],
+        ArrowUp:i===0&&input?input:rows[i<=0?rows.length-1:i-1],
+        Home:rows[0],End:rows.at(-1)
+      }[e.key];
+      if(!next?.focus)return;
+      e.preventDefault();focusOn(next);
+      next.scrollIntoView({block:'nearest'});
+    });
     const popular={
       from:['Шанхай','Гуанчжоу','Шэньчжэнь','Иу','Нинбо','Циндао','Пекин','Тяньцзинь'],
       to:['Москва','Санкт-Петербург','Владивосток','Новосибирск','Екатеринбург','Казань','Краснодар','Нижний Новгород']
@@ -174,69 +298,58 @@
         if(submit)form.requestSubmit();
       }
     });
-    for(const trigger of form.querySelectorAll('[data-city]')){
+    function openCity(trigger,signal){
       const key=trigger.dataset.city;
-      trigger.onclick=()=>{
-        const signal=open(key==='from'?'Город в Китае':'Город в России','city');
-        const input=el('input','rt-search'), list=el('div','rt-cities');
-        input.type='search';input.autocomplete='off';input.maxLength=80;
-        input.placeholder=T('Поиск города');input.setAttribute('aria-label',input.placeholder);
-        list.setAttribute('aria-live','polite');
-        content.append(input,list);
-        let timer,selection;
-        const show=items=>{
-          list.replaceChildren();
-          for(const city of items){
-            const b=button('','rt-choice',()=>{
-              setCity(key,city.name);
-              dialog.close();
-            });
-            b.dataset.noI18n='';b.textContent=city.name;
-            if(city.admin1 && city.admin1!==city.name)b.append(el('small','',city.admin1));
-            b.setAttribute('aria-pressed',String(city.name===cities[key]));
-            list.append(b);
-          }
-        };
-        const defaults=()=>show(popular[key].map(name=>({name})));
-        defaults();input.focus();
-        input.onkeydown=e=>{
-          if(e.key==='Enter'||e.key==='ArrowDown'){
-            e.preventDefault();const first=list.querySelector('button');
-            if(first)e.key==='Enter'?first.click():first.focus();
-          }
-        };
-        list.onkeydown=e=>{
-          if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-            e.preventDefault();(e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||input)?.focus();
-          }
-        };
-        input.oninput=()=>{
-          clearTimeout(timer);
-          selection?.abort();
-          const query=input.value.trim();
-          if(!query)return defaults();
-          list.textContent='…';
-          const request=selection=new AbortController();
-          timer=setTimeout(async()=>{
-            try{
-              const from=key==='from';
-              const url='/api/geocode?scope='+(from?'asia&country=cn':'russia&country=ru')+'&q='+encodeURIComponent(query);
-              const find=async local=>{
-                const r=await fetch(url+(local?'&local=1':''),{signal:request.signal});
-                const data=await r.json();
-                if(!r.ok)throw Error(data.error);
-                return data.results.filter(x=>x.name&&x.country_code?.toUpperCase()===(from?'CN':'RU'));
-              };
-              let items=await find(true);
-              if(!items.length&&query.length>1)items=await find(false);
-              if(request.signal.aborted)return;
-              show(items.slice(0,12));
-              if(!items.length)list.textContent=T('Город не найден. Проверьте название.');
-            }catch(err){if(!request.signal.aborted)list.textContent=T('Поиск недоступен. Попробуйте ещё раз.')}
-          },230);
-        };
-        signal.addEventListener('abort',()=>{clearTimeout(timer);selection?.abort()},{once:true});
+      const title=key==='from'?'Город в Китае':'Город в России';
+      const input=el('input','rt-search'), list=el('div','rt-cities');
+      input.type='search';input.autocomplete='off';input.maxLength=80;
+      input.placeholder=T('Поиск города');input.setAttribute('aria-label',input.placeholder);
+      list.setAttribute('aria-live','polite');
+      list.id='rtCityList';
+      list.setAttribute('role','listbox');
+      list.setAttribute('aria-label',T(title));
+      input.setAttribute('aria-controls',list.id);
+      picker.append(input,list);
+      let timer,selection;
+      const show=items=>{
+        list.replaceChildren();
+        for(const city of items){
+          const b=row('',city.name===cities[key],()=>setCity(key,city.name));
+          b.dataset.noI18n='';b.textContent=city.name;
+          if(city.admin1 && city.admin1!==city.name)b.append(el('small','',city.admin1));
+          list.append(b);
+        }
       };
+      const defaults=()=>show(popular[key].map(name=>({name})));
+      defaults();
+      revealPicker(trigger,title);
+      focusOn(input);
+      input.oninput=()=>{
+        clearTimeout(timer);
+        selection?.abort();
+        const query=input.value.trim();
+        if(!query)return defaults();
+        list.textContent=T('Поиск города')+'…';
+        const request=selection=new AbortController();
+        timer=setTimeout(async()=>{
+          try{
+            const from=key==='from';
+            const url='/api/geocode?scope='+(from?'asia&country=cn':'russia&country=ru')+'&q='+encodeURIComponent(query);
+            const find=async local=>{
+              const r=await fetch(url+(local?'&local=1':''),{signal:request.signal});
+              const data=await r.json();
+              if(!r.ok)throw Error(data.error);
+              return data.results.filter(x=>x.name&&x.country_code?.toUpperCase()===(from?'CN':'RU'));
+            };
+            let items=await find(true);
+            if(!request.signal.aborted&&!items.length&&query.length>1)items=await find(false);
+            if(request.signal.aborted)return;
+            show(items.slice(0,12));
+            if(!items.length)list.textContent=T('Город не найден. Проверьте название.');
+          }catch(err){if(!request.signal.aborted)list.textContent=T('Поиск недоступен. Попробуйте ещё раз.')}
+        },230);
+      };
+      signal.addEventListener('abort',()=>{clearTimeout(timer);selection?.abort()},{once:true});
     }
     const fields=[form.elements.weight,form.elements.volume];
     fields.forEach(field=>{

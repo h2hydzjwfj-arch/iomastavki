@@ -1526,7 +1526,9 @@
 }
 @layer freight{
  html:root, body{
-   background:var(--ui-end) var(--fr-back) top center / 100% 100svh no-repeat scroll!important;
+   background-color:var(--ui-end)!important;background-image:var(--fr-back)!important;
+   background-position:top center!important;background-size:100% 100svh!important;
+   background-repeat:no-repeat!important;background-attachment:scroll!important;
  }
  #hx .fr-route::after{content:""!important;width:12px!important;height:12px!important;border-right:1.5px solid!important;border-top:1.5px solid!important;background:linear-gradient(135deg,transparent 46%,currentColor 46% 54%,transparent 54%)!important}
 }
