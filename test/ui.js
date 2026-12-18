@@ -543,6 +543,13 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.waitForSelector('#workView.open #crmList');const url=p.url();
       await p.click('.v3-acc');await p.waitForSelector('#accountPanel[open] [data-am=settings]');
       await shot(p,'08a_admin_hub');
+      await p.click('[data-am=settings]');await p.click('[data-am=book]');
+      await p.waitForSelector('.book-pages article');
+      await p.fill('[data-page=book] input[type=search]','Тангу');
+      if(!(await p.innerText('.book-pages')).includes('Тяньцзинь'))throw Error('Нет пункта и региона');
+      await p.click('.book-index button:nth-child(3)');
+      if(!(await p.innerText('.book-pages')).includes('ТН ВЭД'))throw Error('Нет главы с методологией');
+      await p.click('[data-am=back]');await p.click('[data-am=back]');
       await p.click('[data-am=settings]');await p.click('[data-am=pw]');
       await p.waitForSelector('#accountPanel [data-pwk-rep]');
       if(await p.locator('#accountPanel').evaluate(el=>el.scrollWidth>el.clientWidth+1))throw Error('Форма пароля обрезана');
@@ -582,7 +589,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await shot(C.p, '11_client_quotes');
     });
     await step('Клиент: настройки — профиль с датой рождения и смена пароля', async () => {
-      await C.p.click('.v3-acc'); await C.p.click('[data-am=settings]'); await C.p.click('[data-am=profile]');
+      await C.p.click('.v3-acc'); await C.p.click('[data-am=settings]');
+      if(await C.p.locator('[data-am=book]').count())throw Error('Клиенту показан справочник');
+      await C.p.click('[data-am=profile]');
       await C.p.waitForSelector('#accountPanel [data-f=profile] [name=name]'); await C.p.fill('#accountPanel [name=birthday]', '1990-05-17');
       await C.p.click('#accountPanel [data-f=profile] [type=submit]'); await C.p.waitForSelector('#accountPanel .ac-msg:has-text("Сохранено")');
       await C.p.click('[data-am=back]');await C.p.click('[data-am=pw]'); await C.p.fill('#accountPanel [data-f=pw] [name=current]', clientPw); await C.p.fill('#accountPanel [data-f=pw] [name=next]', 'ui-new-pass-1'); await C.p.fill('#accountPanel [data-f=pw] [data-pwk-rep]', 'ui-new-pass-1');

@@ -49,7 +49,7 @@
     var h = '<div class="dt-out">';
     h += '<div class="dt-head"><b>' + esc(codeFmt(d.code)) + '</b>' + (name ? '<p>' + esc(name) + '</p>' : '') + '</div>';
     h += '<dl class="dt-rates"><div><dt>Пошлина</dt><dd>' + esc(d.duty && d.duty.text || '—') + (kind(d.duty) ? ' — ' + kind(d.duty) : '') + '</dd></div>' +
-      '<div><dt>НДС</dt><dd>' + fmt(vat, 0) + '%' + (vat === 22 ? ' (базовая)' : '') + '</dd></div>' +
+      '<div><dt>НДС</dt><dd>' + fmt(vat, 0) + '%' + (vat === 22 ? ' (базовая, проверьте код ТН ВЭД и право на льготу)' : '') + '</dd></div>' +
       '<div><dt>Сбор</dt><dd>' + (d.fee != null ? fmt(fee, 0) + ' ₽ ' + (d.radio ? '(радиоэлектроника, ПП РФ № 1637)' : '(по шкале ПП РФ № 1637)') : 'посчитаю, когда будет инвойс') + '</dd></div></dl>';
     if (d.value == null) { h += '<p class="dt-note">Укажите сумму инвойса — посчитаю платежи.</p></div>'; return h; }
     if (duty == null) { h += '<p class="dt-note">Для пошлины ' + esc(d.duty && d.duty.text || '') + ' укажите ' + esc(d.missing || 'вес или количество') + '.</p></div>'; return h; }
@@ -80,7 +80,7 @@
     var R = d.rates || {}, C = function (rub) { return rate ? fmt(rub / rate) + ' ' + cur : '—'; }, L = [];
     L.push('📋 Код: ' + d.code); if (name) L.push('🔧 ' + name);
     L.push('💰 Пошлина: ' + (d.duty && d.duty.text || '—') + (kind(d.duty) ? ' — ' + kind(d.duty) : ''));
-    L.push('🧾 НДС: ' + fmt(vat, 0) + '%' + (vat === 22 ? ' (базовая)' : ''));
+    L.push('🧾 НДС: ' + fmt(vat, 0) + '%' + (vat === 22 ? ' (базовая, проверьте код ТН ВЭД и право на льготу)' : ''));
     L.push('⚡️ Сбор: ' + fmt(fee, 0) + ' ₽ (по шкале ПП РФ №1637)', '', '🔄 Конвертация в валюту инвойса (' + cur + '):');
     [['Инвойс', d.money, d.value], ['Фрахт', d.freightMoney, d.freight], ['Страхование', d.insuranceMoney, d.insurance]].forEach(function (x) {
       if (!x[1]) return; L.push('• ' + x[0] + ': ' + fmt(x[1].amount) + ' ' + x[1].currency + (x[1].currency === cur ? ' — уже в валюте инвойса' : (x[1].currency !== 'RUB' ? ' → ' + fmt(x[2]) + ' ₽' : '') + ' → ' + C(x[2])));

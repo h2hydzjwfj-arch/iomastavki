@@ -346,5 +346,98 @@
     }
     run({ studio: design, analytics }[mode])();
   }
-  window.Studio = { open, security };
+  async function handbook(box){
+    const request=window.IOMA_HUB.request;
+    let chapter=0,limit=30,kind='',data;
+    const titles=['01. География','02. Ставки','03. Методология ВЭД','04. История изменений'];
+    function node(parent,tag,text,click){
+      const e=document.createElement(tag);e.textContent=text;
+      if(click){e.type='button';e.onclick=click}
+      parent.append(e);return e;
+    }
+    box.replaceChildren();
+    const info=node(box,'small','Загружаю справочник…');
+    const input=node(box,'input','');input.type='search';input.placeholder='Поиск во всех главах';input.setAttribute('aria-label',input.placeholder);
+    const nav=node(box,'div','');nav.className='book-index';
+    const filters=node(box,'div','');filters.className='book-filters';
+    const content=node(box,'div','');content.className='book-pages';content.setAttribute('data-no-i18n','');
+    const norm=x=>String(x).toLowerCase().replace(/ё/g,'е');
+    const date=x=>x?new Date(x).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'';
+    function select(i){chapter=i;input.value='';kind='';limit=30;draw()}
+    titles.forEach((t,i)=>node(nav,'button',t,()=>select(i)));
+    function draw(){
+      if(!data)return;
+      const query=norm(input.value.trim());
+      filters.replaceChildren();content.replaceChildren();
+      [...nav.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(!query&&chapter===i)));
+      const places=window.IOMA_PLACES;
+      const groups=[places,data.tariffs,data.methods,data.log];
+      const match=r=>!query||norm(typeof r==='string'?r:Object.values(r).join(' ')).includes(query);
+      if(!query&&chapter<2){
+        const get=r=>chapter?r.status:r.kind;
+        const counts=new Map();
+        for(const r of groups[chapter])counts.set(get(r),(counts.get(get(r))||0)+1);
+        for(const [k,n] of counts){
+          const b=node(filters,'button',k+' · '+n,()=>{kind=kind===k?'':k;limit=30;draw()});
+          b.setAttribute('aria-pressed',String(kind===k));
+        }
+      }
+      groups.forEach((items,i)=>{
+        if(!query&&i!==chapter)return;
+        const rows=items.filter(r=>match(r)&&(!kind||kind===r.status||kind===r.kind));
+        if(query&&!rows.length)return;
+        node(content,'h3',titles[i]+' · '+rows.length);
+        if(!rows.length)node(content,'p',i===3?'Изменений через справочник пока нет.':'Записей нет.');
+        for(const r of rows.slice(0,limit)){
+          const line=node(content,'article','');
+          if(i===0){
+            node(line,'strong',r.name+' · '+r.country);
+            node(line,'small',IOMA_CATALOG.label(r)+' · '+r.id);
+          }else if(i===1){
+            node(line,'strong',r.description);
+            node(line,'small',[r.from||'Начало не задано',r.until||'Срок не задан',r.source,r.id].join(' · '));
+            if(r.status!=='Ориентир')node(line,'button','История ставки',()=>{input.value=r.id;kind='';draw()});
+          }else if(i===2)node(line,'p',r);
+          else{
+            node(line,'strong','v'+r.revision+' · '+r.action);
+            node(line,'small',date(r.at)+' МСК · '+r.actor+' · '+r.id);
+            node(line,'p',r.before+' → '+r.after);
+            if(r.revision===data.revision)node(line,'button','Откатить последнюю версию',async e=>{
+              const b=e.currentTarget;b.disabled=true;
+              try{
+                const p=await request('/api/knowledge/preview','POST',{undo:r.revision});
+                line.replaceChildren();node(line,'p',p.id+' · '+p.before+' → '+p.after);
+                node(line,'button','Подтвердить откат',async ev=>{
+                  ev.currentTarget.disabled=true;
+                  try{const res=await request('/api/knowledge/commit','POST',{token:p.token});await refresh();if(res.warning)info.textContent=res.warning}
+                  catch(err){info.textContent=err.message}
+                });
+                node(line,'button','Отмена',draw);
+              }catch(err){info.textContent=err.message;b.disabled=false}
+            });
+          }
+        }
+        if(rows.length>limit)node(content,'button','Показать ещё',()=>{limit+=30;draw()});
+      });
+      if(!content.childElementCount)node(content,'p','Совпадений нет. Проверьте название или ID.');
+    }
+    async function refresh(){
+      data=await request('/api/knowledge');
+      const t=data.defaults;
+      const rows=[['air','Авиа'],['ltl_auto','Авто'],['lcl_rail','ЖД'],['lcl_sea','Море'],['fcl_rail','Контейнер ЖД'],['ftl_auto','Фура']];
+      for(const [key,label] of rows){
+        const r=t[key];
+        if(!r)continue;
+        const price=r.price?r.price+' USD за единицу':[r.perKg+' USD/кг',r.perM3&&r.perM3+' USD/м³',r.minUsd&&'минимум '+r.minUsd+' USD',r.minM3&&'от '+r.minM3+' м³'].filter(Boolean).join(' · ');
+        data.tariffs.push({id:key,status:'Ориентир',description:label+' · '+price,source:'Параметры калькулятора'});
+      }
+      window.IOMA_CATALOG.sync(data.places);
+      const count=status=>data.tariffs.filter(r=>r.status===status).length;
+      info.textContent='Версия '+data.revision+' · '+window.IOMA_PLACES.length.toLocaleString('ru-RU')+' пунктов · Ставки: '+count('Активна')+' действующих, '+count('Архив')+' в архиве';
+      draw();
+    }
+    input.oninput=()=>{limit=30;kind='';draw()};
+    await refresh();
+  }
+  window.Studio = { open, security, handbook };
 })();

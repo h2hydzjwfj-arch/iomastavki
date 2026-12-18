@@ -19,6 +19,7 @@
     var acts = t.status === 'proposed' ? '<button type="button" class="cx-ib ok" data-r="ok" data-id="' + t.id + '" title="Подтвердить">✓</button><button type="button" class="cx-ib" data-r="no" data-id="' + t.id + '" title="Отклонить">✕</button>'
       : t.status === 'confirmed' ? (t.inFinance ? '<span class="cx-mut">в финансах</span>' : '<button type="button" class="cx-link" data-r="fin" data-id="' + t.id + '">в финансы</button>') : '<button type="button" class="cx-link" data-r="back" data-id="' + t.id + '">вернуть</button>';
     if (t.status !== 'rejected' && !t.expired) acts = (t.inCalc ? '<button type="button" class="cx-link" data-r="opencalc" data-id="' + esc(t.inCalc) + '" title="Открыть расчёт контракта">в расчёте ✓</button>' : '<button type="button" class="cx-btn sm primary" data-r="calc" data-id="' + t.id + '" title="Фрахт, надбавка к курсу, транзит и срок действия уйдут в расчёт контракта сделки">В расчёт</button>') + acts;
+    if(t.expired)acts='';
     var more = [t.container, t.fx ? 'курс ЦБ +' + String(t.fx).replace('.', ',') + '%' : '', t.includes && 'включено: ' + t.includes, t.extras && 'доп.: ' + t.extras].filter(Boolean).join(' · ');
     var left = t.validUntil && !t.expired ? Math.round((Date.parse(t.validUntil) - Date.parse(V.today)) / 864e5) : null;
     var valid = t.validUntil ? '<span class="cx-valid' + (t.expired ? ' red' : left != null && left <= 3 ? ' amb' : '') + '">' + (t.expired ? 'истекла ' : 'действует до ') + esc(t.validRu) + '</span>' : t.valid ? '<small class="cx-mut">действует: ' + esc(t.valid) + '</small>' : '<small class="cx-mut">срок ставки не указан</small>';
@@ -193,6 +194,7 @@
     if (r === 'delrq') return K.confirm('Удалить запрос вместе с ответами и ставками?').then(function (ok) { if (ok) api('/api/rq/' + id, { method: 'DELETE' }).then(load).catch(function (x) { toast(x.message, 'err'); }); });
     if (r === 'ok' || r === 'no' || r === 'back') return api('/api/rq/rates/' + id, { method: 'PATCH', body: { status: r === 'ok' ? 'confirmed' : r === 'no' ? 'rejected' : 'proposed' } }).then(load).catch(function (x) { toast(x.message, 'err'); });
     if (r === 'calc') return K.guard(b, function () { return api('/api/rq/rates/' + id + '/to-calc', { method: 'POST', body: {} }).then(function (x) {
+      if(x.applied===false)return toast(x.reason,'err');
       toast((x.created ? 'Создан расчёт контракта, фрахт записан: ' : 'Фрахт записан в расчёт: ') + fmt(x.freight) + ' ' + x.currency + (x.fx ? ', курс ЦБ +' + String(x.fx).replace('.', ',') + '%' : ''));
       if (window.IOMA_CRM && window.IOMA_CRM.showTab) window.IOMA_CRM.showTab('calc', x.calcId); else load();
     }).catch(function (x) { toast(x.message, 'err'); }); });

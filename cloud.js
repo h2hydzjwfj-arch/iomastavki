@@ -47,8 +47,8 @@ function createCloud(env = process.env) {
     if (r.status === 404 || r.status === 400) return null;
     throw new Error('Supabase get ' + r.status);
   }
-  async function put(name, data, contentType = 'application/octet-stream') {
-    const r = await call('POST', `/storage/v1/object/${bucket}/${enc(name)}`, data, { 'Content-Type': contentType, 'x-upsert': 'true' });
+  async function put(name, data, contentType = 'application/octet-stream', overwrite = true) {
+    const r = await call('POST', `/storage/v1/object/${bucket}/${enc(name)}`, data, { 'Content-Type': contentType, 'x-upsert': String(overwrite) });
     if (!r.ok) throw new Error('Supabase put ' + r.status + ' ' + (await r.text().catch(() => '')).slice(0, 200));
     return true;
   }

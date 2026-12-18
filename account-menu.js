@@ -48,7 +48,7 @@
     'Почта для входа':['Sign-in email','登录邮箱','Giriş e-postası','Anmelde-E-Mail','E-mail de connexion'],
     'Новый пароль от 8 символов':['New password (at least 8 characters)','新密码（至少8个字符）','Yeni parola (en az 8 karakter)','Neues Passwort (mindestens 8 Zeichen)','Nouveau mot de passe (8 caractères minimum)']
   });
-  const titles={mfa:'Двухфакторный вход',root:'Мой аккаунт',settings:'Настройки',profile:'Личные данные',pw:'Сменить пароль',site:'Управление сайтом',company:'Настройки компании',look:'Оформление',lang:'Язык интерфейса',notify:'Уведомления'};
+  const titles={book:'Справочник',mfa:'Двухфакторный вход',root:'Мой аккаунт',settings:'Настройки',profile:'Личные данные',pw:'Сменить пароль',site:'Управление сайтом',company:'Настройки компании',look:'Оформление',lang:'Язык интерфейса',notify:'Уведомления'};
   let btn,menu,me={},stack=[],accountRole='',requestId=0;
   const admin=()=>role()==='admin';
   const theme=()=>window.IOMA_THEME.current();
@@ -63,7 +63,7 @@
       ['lang','lang','Язык',langName()],null,['robot','robot','Помощник Роман'],['out','out','Выйти']
     ];
     if(key==='settings')return [
-      ...(admin()?[['company','work',titles.company]]:[['profile','user',titles.profile]]),
+      ...(admin()?[['company','work',titles.company],['book','grid',titles.book]]:[['profile','user',titles.profile]]),
       ['pw','lock',titles.pw],...(admin()?[['mfa','lock','Двухфакторный вход']]:[]),
       ['notify','bell',admin()?'Уведомления и сервисы':titles.notify],
       null,['look',dark?'moon':'sun',titles.look],['lang','lang',titles.lang]
@@ -99,6 +99,7 @@
   }
   async function load(key,box){
     try{
+      if(key==='book'&&admin())return await window.Studio.handbook(box);
       if(key==='mfa'&&admin())return await window.Studio.security(box);
       const data=await window.IOMA_HUB.request(key==='company'?'/api/company':'/api/account');
       if(!box.isConnected)return;
@@ -113,7 +114,7 @@
   function draw(focusKey){
     const key=stack.at(-1), root=key==='root';
     const title=root?'<div class="ac-who" data-no-tr data-no-i18n></div>':'<button type="button" data-am="back" aria-label="'+esc(T('Назад'))+'">'+ic('back')+'</button><strong>'+esc(T(titles[key]))+'</strong>';
-    const form=['profile','pw','company','notify','mfa'].includes(key);
+    const form=['profile','pw','company','notify','mfa','book'].includes(key);
     menu.innerHTML='<section><header>'+title+'<button type="button" data-am="close" aria-label="'+esc(T('Закрыть'))+'">'+ic('close')+'</button></header>'+
       (form?'<div class="ac-fields">'+esc(T('Загружаю…'))+'</div>':'<nav>'+items(key).map(row).join('')+'</nav>')+'</section>';
     menu.setAttribute('aria-label',T(titles[key]));menu.dataset.page=key;
@@ -156,7 +157,7 @@
   function open(key='root'){
     if(role()==='guest'){window.IOMA_GO('/vhod');return}
     if(key==='profile'&&admin())key='settings';
-    if(!Object.hasOwn(titles,key)||(!admin()&&['site','company','mfa'].includes(key)))key='root';
+    if(!Object.hasOwn(titles,key)||(!admin()&&['site','company','mfa','book'].includes(key)))key='root';
     if(menu.open&&!canLeave(()=>open(key)))return;
     stack=key==='root'?['root']:['root',key];btn.setAttribute('aria-expanded','true');draw();
   }

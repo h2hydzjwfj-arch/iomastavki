@@ -35,9 +35,30 @@ function search(q, scope, limit) {
     if (tier < 9) out.push([tier + (P[i][3] === pref ? 0 : 0.5) - (P[i][7] || 0) * 0.3, i]);
   }
   out.sort((x, y) => x[0] - y[0] || P[x[1]][0].length - P[y[1]][0].length);
-  return out.slice(0, limit || 20).map(([t, i]) => { const p = P[i]; return { name: p[0], nameEn: p[1] || p[0], nameZh: p[1] || p[0], admin1: p[3] === 'cn' && p[1] ? p[1] + ', ' + p[2] : p[2], country: p[3] === 'cn' ? 'Китай' : 'Россия', country_code: p[3].toUpperCase(), latitude: p[4], longitude: p[5], fuzzy: t >= 3 }; });
+  return out.slice(0, limit || 20).map(([t, i]) => { const p = P[i]; return { id: catalog[i].id, region:p[2], kind:p[8].kind, name: p[0], nameEn: p[1] || p[0], nameZh: p[1] || p[0], admin1: p[3] === 'cn' && p[1] ? p[1] + ', ' + p[2] : p[2], country:catalog[i].country, country_code: p[3].toUpperCase(), latitude: p[4], longitude: p[5], fuzzy: t >= 3 }; });
 }
 function coords(name) { const a = norm(name); if (!a) return null; const i = IDX.findIndex(k => k.includes(a)); return i < 0 ? null : { lat: P[i][4], lon: P[i][5], name: P[i][0], cc: P[i][3] }; }
 const PROV = { Anhui: 'Аньхой', Beijing: 'Пекин', Chongqing: 'Чунцин', Fujian: 'Фуцзянь', Gansu: 'Ганьсу', Guangdong: 'Гуандун', Guangxi: 'Гуанси', Guizhou: 'Гуйчжоу', Hainan: 'Хайнань', Hebei: 'Хэбэй', Heilongjiang: 'Хэйлунцзян', Henan: 'Хэнань', Hubei: 'Хубэй', Hunan: 'Хунань', 'Inner Mongolia': 'Внутренняя Монголия', Jiangsu: 'Цзянсу', Jiangxi: 'Цзянси', Jilin: 'Цзилинь', Liaoning: 'Ляонин', Ningxia: 'Нинся', Qinghai: 'Цинхай', Shaanxi: 'Шэньси', Shandong: 'Шаньдун', Shanghai: 'Шанхай', Shanxi: 'Шаньси', Sichuan: 'Сычуань', Tianjin: 'Тяньцзинь', Tibet: 'Тибет', Xinjiang: 'Синьцзян', Yunnan: 'Юньнань', Zhejiang: 'Чжэцзян', 'Hong Kong': 'Гонконг', Macau: 'Макао' };
 P.forEach(p => { if (PROV[p[2]]) p[2] = PROV[p[2]]; });
-module.exports = { search, coords, count: () => P.length, norm };
+const catalog=P.map(([name,en,region,cc,lat,lon,aliases,priority,meta])=>({
+ id:cc+'-'+require('crypto').createHash('sha256').update(JSON.stringify([name,en,region,cc,lat,lon])).digest('hex').slice(0,16),
+ name,en,region,cc,lat,lon,aliases,priority,...meta,country:({cn:'Китай',ru:'Россия',in:'Индия',kr:'Корея'})[cc]
+}));
+const byId=new Map(catalog.map(p=>[p.id,p]));
+if(byId.size!==catalog.length)throw Error('Duplicate place ID');
+function route(body){
+ const data={};
+ for(const side of ['from','to']){
+   if(!body[side+'Id'])continue;
+   const p=byId.get(body[side+'Id']);if(!p)return null;
+   Object.assign(data,{[side]:p.name,[side+'Id']:p.id,[side+'Country']:p.cc,[side+'Region']:p.region});
+ }
+ return data;
+}
+const primaryByName=new Map();
+for(const p of catalog){
+ const key=p.cc+p.name;
+ if(!primaryByName.has(key)||p.priority>primaryByName.get(key).priority)primaryByName.set(key,p);
+}
+function primary(p){return !p.custom&&primaryByName.get(p.cc+p.name)===p}
+module.exports = { primary,catalog,byId,route,search, coords, count: () => P.length, norm };

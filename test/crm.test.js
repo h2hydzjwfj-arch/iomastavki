@@ -216,7 +216,10 @@ test('ставки агентов: архив просроченных, срав
   assert.ok(old.expired); assert.ok(!old.best); assert.equal(v.archived, 1);
   // за партию: 4200 × 80 × 1,02 = 342 720 ₽; 0,5 × 8000 кг × 80 = 320 000 ₽ — лучшая за кг, хоть просроченная и дешевле
   assert.equal(mw.totRub, 342720); assert.equal(kg.totRub, 320000); assert.equal(kg.qty, 8000); assert.ok(kg.best); assert.ok(!mw.best);
-  const exp = await call('POST', '/api/rq/rates/' + old.id + '/to-calc', {}); assert.ok(exp.body.ok); // архивную можно взять осознанно
+  const initial = (await call('POST','/api/calc',{dealId:deal.id,calc_type:'our_contract'})).body;
+  const before = (await call('GET','/api/calc/'+initial.id)).body.doc.freight_total;
+  const exp = await call('POST', '/api/rq/rates/' + old.id + '/to-calc', {}); assert.ok(exp.body.ok); assert.equal(exp.body.applied,false); assert.equal(exp.body.readOnly,true);
+  assert.equal((await call("GET","/api/calc/"+initial.id)).body.doc.freight_total,before);
   const tc = await call('POST', '/api/rq/rates/' + mw.id + '/to-calc', {});
   assert.ok(tc.body.ok); assert.equal(tc.body.freight, 4200); assert.equal(tc.body.currency, 'USD'); assert.equal(tc.body.fx, 2); assert.equal(tc.body.created, false);
   const doc = (await call('GET', '/api/calc/' + tc.body.calcId)).body;

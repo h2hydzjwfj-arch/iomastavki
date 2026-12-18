@@ -250,7 +250,7 @@
       last=null;window.__v3est=null;box.hidden=true;seq++;var my=seq;if(estimateController)estimateController.abort();var controller=typeof AbortController!=='undefined'?new AbortController():null;estimateController=controller;
       res.classList.remove('hidden');res.innerHTML='<div class="result-loading">'+T(['Считаем варианты…','Calculating options…','正在计算方案…','Seçenekler hesaplanıyor…'])+'</div>';
       var dg=$('#v3dg');
-      var body=JSON.stringify({from:val('fromCity'),to:val('toCity'),weight:w,volume:volume(),places:Number(val('pieces'))||1,dangerous:!!(dg&&dg.getAttribute('aria-pressed')==='true')});
+      var body=JSON.stringify({...IOMA_CATALOG.formFields(),from:val('fromCity'),to:val('toCity'),weight:w,volume:volume(),places:Number(val('pieces'))||1,dangerous:!!(dg&&dg.getAttribute('aria-pressed')==='true')});
       var go=function(n){return fetch('/api/estimate',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:body,signal:controller?controller.signal:undefined}).catch(function(e){if(e&&e.name==='AbortError')throw e;if(n>0)return new Promise(function(ok){setTimeout(ok,1800)}).then(function(){return go(n-1)});var x=new Error(T(['Сервер не ответил — проверьте интернет и нажмите «Рассчитать» ещё раз.','The server did not respond — check the connection and try again.','服务器未响应，请检查网络后重试。','Sunucu yanıt vermedi — tekrar deneyin.']));x.net=1;throw x})};
       go(2)
         .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Ошибка расчёта');return d})})

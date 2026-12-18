@@ -57,6 +57,7 @@
     var on=$('.v3c-chips .chip.on, .v3-chips .chip.on');f.mode.value=on?{auto:'auto',rail:'rail',sea:'sea',air:'air'}[on.dataset.m]||'':'';
     if(role==='client'&&me.name&&!f.name.value)f.name.value=me.name;
     const route = window.IOMA_PLANNER?.takeLead();
+    for(const k of ['from','to'])f.elements[k].dataset.place=route?.[k+'Id']||document.getElementById(k+'City')?.dataset.place||'';
     if(route) for(const key of ['from','to','weight','volume','mode','estimate']) f.elements[key].value=route[key] || '';
 
   }
@@ -65,7 +66,7 @@
     if(!lead.name.value.trim()||!lead.contact.value.trim()){err.textContent='Укажите имя и телефон или Telegram';return}
     if(!lead.consent.checked){err.textContent='Отметьте согласие на обработку данных';return}
     var b=$('button[type=submit]',lead);b.disabled=true;
-    var body={};['name','contact','from','to','cargo','weight','volume','comment','estimate','mode','website'].forEach(function(k){body[k]=lead[k].value});body.consent=true;
+    var body={};['name','contact','from','to','cargo','weight','volume','comment','estimate','mode','website'].forEach(function(k){body[k]=lead[k].value});Object.assign(body,IOMA_CATALOG.formFields(lead));body.consent=true;
     var files=leadFiles.slice(),req;
     if(files.length){var fd=new FormData();Object.keys(body).forEach(function(k){fd.append(k,body[k])});files.forEach(function(f){fd.append('files',f,f.name)});b.textContent='Разбираем документы…';req=api('/api/leads/docs',{method:'POST',body:fd})}
     else req=api('/api/leads',{method:'POST',body:body});
@@ -263,7 +264,7 @@
   var LSK='iomaQuotes';function lsGet(k,d){try{return JSON.parse(window.safeGetStorage?window.safeGetStorage(k,null):null)||d}catch(e){return d}}function lsSet(k,v){if(window.safeSetStorage)window.safeSetStorage(k,JSON.stringify(v))}
   function calcInput(){var v=function(id){var e=document.getElementById(id);return e?String(e.value||'').trim():''};var vol=((($('#autoVolume')||{}).textContent||'').match(/[\d.,]+/)||[''])[0].replace(',','.');
     var mode='';try{mode=typeof selectedMode!=='undefined'&&selectedMode?selectedMode:''}catch(e){}
-    var est=window.__v3est||{};return {from:v('fromCity'),to:v('toCity'),weight:v('weight'),places:v('pieces'),volume:parseFloat(vol)>0?vol:'',distance:v('distance'),mode:mode,kind:est.kind||'',dangerous:!!est.dangerous,dealId:role==='admin'?(window.__crmDeal||''):'',incoterms:((($('#incotermBtn span')||{}).textContent)||'').trim()}}
+    var est=window.__v3est||{};return {...IOMA_CATALOG.formFields(),from:v('fromCity'),to:v('toCity'),weight:v('weight'),places:v('pieces'),volume:parseFloat(vol)>0?vol:'',distance:v('distance'),mode:mode,kind:est.kind||'',dangerous:!!est.dangerous,dealId:role==='admin'?(window.__crmDeal||''):'',incoterms:((($('#incotermBtn span')||{}).textContent)||'').trim()}}
   function renderSaved(){var box=$('#v3saved');if(!box)return;var list=lsGet(LSK,[]);if(role!=='guest'||!list.length){box.hidden=true;return}
     box.hidden=false;box.innerHTML='<b>Ваши сохранённые расчёты</b>'+list.slice(0,5).map(function(q){return '<button type="button" class="v3c-link" data-kpopen="'+esc(q.id)+'">'+esc(q.number)+' · '+esc(q.from)+' → '+esc(q.to)+'</button>'}).join('')}
   function saveQuote(extra,silent){var body=calcInput();for(var k in extra)body[k]=extra[k];

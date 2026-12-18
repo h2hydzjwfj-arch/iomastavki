@@ -3,6 +3,7 @@
 // Запрос ставок из сделки → ответы агентов → ИИ (или простой разбор) предлагает ставки → менеджер подтверждает → в финансы сделки.
 // Прайсы агентов (опубликованные тарифы) дают ориентир сразу, до ответов.
 'use strict';
+const {effective_tariff}=require('./tariff-policy');
 const VED = require('./ved');
 
 const MODES = { air: 'Авиа', road: 'Авто', rail: 'ЖД', sea: 'Море', multimodal: 'Мультимодальная' };
@@ -225,7 +226,7 @@ function setup(app, ctx) {
     const today = todayMsk(), rates = [];
     for (const r of reqs) for (const t of r.rates || []) {
       const vu = t.validUntil || validDate(t.valid), qty = qtyOf(t, x), tr = qty ? rub(t.amount * qty, t.currency, t.fx) : null;
-      rates.push({ ...t, rqId: r.id, usd: usd(t.amount, t.currency), validUntil: vu, validRu: ruDate(vu), expired: !!vu && vu < today, qty, totRub: tr == null ? null : Math.round(tr) });
+      rates.push({ ...t, rqId: r.id, usd: usd(t.amount, t.currency), validUntil: vu, validRu: ruDate(vu), expired: !effective_tariff({...t,validUntil:vu}), qty, totRub: tr == null ? null : Math.round(tr) });
     }
     // лучшая: дешевле всего за всю партию в рублях (с надбавкой агента к курсу); если партию не посчитать — дешевле в USD за ту же единицу
     const live = rates.filter(t => t.status !== 'rejected' && !t.expired), tot = live.filter(t => t.totRub != null);
@@ -325,6 +326,7 @@ function setup(app, ctx) {
   app.post('/api/rq/rates/:id/finance', admin, async (req, res) => {
     const d = db(); let t = null, r = null; for (const v of d.rq) { t = (v.rates || []).find(z => z.id === req.params.id); if (t) { r = v; break; } } if (!t) return bad(res, 'Ставка не найдена', 404);
     const x = dealOf(d, r.dealId); if (!x) return bad(res, 'Сделка не найдена', 404);
+    if (!effective_tariff({...t,validUntil:t.validUntil||validDate(t.valid)})) return bad(res,'Ставка не действует');
     const qty = n(req.body && req.body.qty) || 1, R = await usdRates(), cur = t.currency || 'USD';
     const fx = cur === 'RUB' ? 0 : n(t.fx);
     const label = `Фрахт: ${t.agent}${t.unit ? ' (' + t.amount + ' ' + cur + ' / ' + t.unit + (qty !== 1 ? ' × ' + qty : '') + ')' : ''}${fx ? ', курс ЦБ +' + fx + '%' : ''}`.slice(0, 160);
@@ -338,6 +340,9 @@ function setup(app, ctx) {
   app.post('/api/rq/rates/:id/to-calc', admin, (req, res) => {
     const d = db(), b = req.body || {}; let t = null, r = null; for (const v of d.rq) { t = (v.rates || []).find(z => z.id === req.params.id); if (t) { r = v; break; } } if (!t) return bad(res, 'Ставка не найдена', 404);
     const x = dealOf(d, r.dealId); if (!x) return bad(res, 'Сделка не найдена', 404);
+    // Historical requests can still be inspected, but may never change a quote.
+    if (!effective_tariff({...t,validUntil:t.validUntil||validDate(t.valid)}))
+      return res.json({ok:true,applied:false,readOnly:true,reason:'Ставка не действует. Расчёт не изменён.'});
     if (t.status === 'rejected') return bad(res, 'Ставка отклонена — сначала верните её');
     const cur = String(t.currency || 'USD').toUpperCase(); if (!VED.CURRENCIES.includes(cur)) return bad(res, 'Валюта ставки ' + cur + ' — в расчёте только CNY, USD, EUR, RUB');
     d.calcDocs = d.calcDocs || [];

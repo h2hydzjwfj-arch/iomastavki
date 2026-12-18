@@ -70,11 +70,27 @@ app.use(['/api/rates/import', '/api/rates/import-text', '/api/agents/import'], i
 app.use(['/api/geocode', '/api/cities'], rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много запросов. Подождите минуту.' } }));
 // Роли: гость / клиент / администратор (portal.js). Всё, что стоит денег или раскрывает
 // контакты и ставки агентов, — только администратору.
+const {effective_tariff,moscow}=require('./tariff-policy');
+const book = require('./handbook');
+function activeDb(){
+ const db=ensureRateDb();
+ return {...db, records:book.apply(db.records).filter(effective_tariff)};
+}
 const cloud = require('./cloud').createCloud();
 // Лучшая ставка из базы для КП (тот же подбор, что и в /api/rates/recommend).
-function bestRate({ from, to, mode, distance, container }) {
-  const db = ensureRateDb();
-  const m = db.records.map(r => ({ ...r, _score: routeScore(r, from, to, mode, Number.isFinite(distance) ? distance : null) }))
+function samePoints(r,points){
+  return ['from','to'].every(side=>{
+    const id=points[side+'Id'];if(!id)return true;
+    const place=PLACES.byId.get(id);if(!place)return false;
+    if(r[side+'Id'])return id===r[side+'Id'];
+    if(r[side+'Region'])return PLACES.norm(r[side+'Region'])===PLACES.norm(place.region);
+    // Legacy imports have no region. Never assign them to a second namesake.
+    return PLACES.primary(place);
+  });
+}
+function bestRate({ from, to, mode, distance, container,...points }) {
+  const db = activeDb();
+  const m = db.records.filter(r=>samePoints(r,points)).map(r => ({ ...r, _score: routeScore(r, from, to, mode, Number.isFinite(distance) ? distance : null) }))
     .filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && (!container || String(r.container || '').includes(container)) && rateRouteMatches(r, from, to, mode) && r.rate != null && Number.isFinite(Number(r.rate)) && Number(r.rate) > 0)
     .sort((a, b) => b._score - a._score || new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
   return m[0] || null;
@@ -83,7 +99,7 @@ const AI_CHAIN = require('./ai-providers').make(); // исключительно
 const portal = require('./portal').setup(app, { renewAdmin(res,sv){
   const ttl=8*3600000;
   res.cookie('auth',signSession({role:'admin',name:'Администратор',sv},Date.now(),ttl),{httpOnly:true,secure:true,sameSite:'lax',maxAge:ttl,path:'/'});
-}, disloc: x => OPS ? OPS.applyDisloc(x) : null, guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), rateList: (f, t, m) => { try { return ensureRateDb().records.filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && Number(r.rate) > 0 && rateRouteMatches(r, f, t, m)); } catch { return []; } }, mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), ratesOn: d => cbrRatesOn(d), ratesSeries: (c, f, t) => cbrSeries(c, f, t), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
+}, disloc: x => OPS ? OPS.applyDisloc(x) : null, guardTelegram: u => GUARD ? GUARD.telegram(u) : false, verifySession, DATA_DIR, upload, rateLimit, cloud, engine: q => bestRate(q), rateList: (f, t, m) => { try { return activeDb().records.filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && Number(r.rate) > 0 && rateRouteMatches(r, f, t, m)); } catch { return []; } }, mergeRates: (recs, src) => mergeRateRecords(recs, src), rates: () => cbrRatesToday(), ratesOn: d => cbrRatesOn(d), ratesSeries: (c, f, t) => cbrSeries(c, f, t), fetchTnved: code => TNVED_CHECK.fetchTnved(code),
   agents: () => { try { const r = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agents.json'), 'utf8')); return Array.isArray(r) && r.length ? r : BUILTIN_AGENTS; } catch { return BUILTIN_AGENTS; } },
   // Разбор документов и помощник используют только бесплатную цепочку AI_CHAIN.
   ai: AI_CHAIN });
@@ -107,11 +123,12 @@ app.post('/api/ops/backup/pass', portal.admin, (req, res) => {
 });
 app.get('/api/ops/backup.json.gz', portal.admin, (req, res, next) => SENT.backupGate(req, res, next));
 let OPS = null; // дислокация, простой, сравнение ставок, резервные копии (ops.js)
-OPS = require('./ops').setup(app, { store: portal.store, admin: portal.admin, tg: portal.tg, mail: portal.mail, tellUser: portal.tellUser, rateDb: () => ensureRateDb(), rateMatch: (r, f, to, m) => rateRouteMatches(r, f, to, m), SITE: (process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, '') });
+OPS = require('./ops').setup(app, { store: portal.store, admin: portal.admin, tg: portal.tg, mail: portal.mail, tellUser: portal.tellUser, rateDb: () => activeDb(), rateMatch: (r, f, to, m) => rateRouteMatches(r, f, to, m), SITE: (process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, '') });
 if (process.env.NODE_ENV !== 'test') OPS.start();
 app.use(['/api/agents', '/api/agents/import', '/api/rates/import', '/api/rates/import-text', '/api/rates/import-local',
   '/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/customs/check', '/api/news/article/audio'], portal.admin);
 require('./tools-api').setup(app, { rateLimit, admin: portal.admin }); // инструменты логиста — только для сотрудников (администратор)
+book.mount(app,portal,ensureRateDb);
 app.get('/api/rates', portal.admin);
 app.put('/api/rates', portal.admin);
 
@@ -183,7 +200,7 @@ function routeScore(record, from, to, mode, distance) {
   else if (rt && b && (rt.split(/\s+/)[0]===b.split(/\s+/)[0])) score+=3;
   if (mode && record.mode && canonicalRateMode(record.mode)===canonicalRateMode(mode)) score+=5;
   if (Number.isFinite(distance) && Number(record.distanceKm)) score += Math.max(0,5-Math.abs(distance-Number(record.distanceKm))/1200);
-  if (record.validUntil){const t=Date.parse(record.validUntil);if(Number.isFinite(t)&&t>=Date.now())score+=1;} else if(record.approximateAfterValidity) score+=0.25;
+
   return score;
 }
 function parseJsonLoose(text) {
@@ -472,14 +489,14 @@ app.get('/api/currency', async (req,res) => {
   let data = null;
   try {
     const parsed = parseCbrDaily(await fetchText('https://www.cbr.ru/scripts/XML_daily.asp' + (req.query.date ? '?date_req=' + cbrDate(day) : '')));
-    if (parsed.items.USD && parsed.items.EUR && parsed.items.CNY) data = { ok: true, source: 'cbr.ru', date: parsed.date, items: parsed.items };
+    if (parsed.date && parsed.items.USD && parsed.items.EUR && parsed.items.CNY) data = { ok: true, source: 'cbr.ru', date: parsed.date, items: parsed.items };
   } catch {}
   if (!data) {
     try {
       const url = req.query.date ? `https://www.cbr-xml-daily.ru/archive/${day.getUTCFullYear()}/${pad2(day.getUTCMonth() + 1)}/${pad2(day.getUTCDate())}/daily_json.js` : 'https://www.cbr-xml-daily.ru/daily_json.js';
       const j = JSON.parse(await fetchText(url)), items = {};
       for (const code of Object.keys(CBR_IDS)) { const x = j.Valute && j.Valute[code]; if (x && x.Value) items[code] = { nominal: 1, value: +(x.Value / (x.Nominal || 1)).toFixed(4), prev: x.Previous ? +(x.Previous / (x.Nominal || 1)).toFixed(4) : undefined }; }
-      if (items.USD && items.EUR && items.CNY) { const d = new Date(j.Date); data = { ok: true, source: 'cbr-xml-daily.ru', date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, items }; }
+      if (items.USD && items.EUR && items.CNY) { const d = new Date(j.Date); if(!Number.isFinite(+d))throw Error('Нет даты'); data = { ok: true, source: 'cbr-xml-daily.ru', date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, items }; }
     } catch {}
   }
   if (!data) return res.status(502).json({ ok: false, error: req.query.date ? 'Нет курса ЦБ на эту дату — попробуйте другую' : 'CBR unavailable' });
@@ -493,6 +510,7 @@ app.get('/api/currency', async (req,res) => {
       const it = data.items[code]; if (it && it.prev == null) { const i = list.findIndex(x => Math.abs(x.value - it.value) < 1e-4); const p = i > 0 ? list[i - 1] : list[list.length - 2]; if (p) it.prev = p.value; }
     }
   } catch {}
+  data.updatedAt=new Date().toISOString();
   curCache.set(key, { at: Date.now(), data });
   if (curCache.size > 200) curCache.delete(curCache.keys().next().value);
   res.json(data);
@@ -543,6 +561,7 @@ const CITY_ALIASES = {
  'нинбо':['Ningbo','CN','Чжэцзян','宁波'],'ханчжоу':['Hangzhou','CN','Чжэцзян','杭州'],
  'чжуншань':['Zhongshan','CN','Гуандун','中山'],'сучжо́у':['Suzhou','CN','Цзянсу','苏州']
 };
+app.get('/geo-data.js',(req,res)=>res.type('js').send('window.IOMA_PLACES='+JSON.stringify(PLACES.catalog)+';'));
 app.get('/api/cities', async (req,res) => {
   const q=String(req.query.q||'').trim(), country=String(req.query.country||'CN').toUpperCase(), limit=Math.min(100,Math.max(1,Number(req.query.limit)||30));
   const ASIA_CODES_SERVER=new Set(['CN','KR','IN']);
@@ -767,16 +786,16 @@ app.post('/api/logout', (req,res) => {
 // Справочник агентов хранится в базе (Supabase, state/agents.json), не в коде и не в репозитории.
 const BUILTIN_AGENTS = [];
 app.get('/api/agents', (req,res) => { try { const file=path.join(DATA_DIR,'agents.json'); const records=JSON.parse(fs.readFileSync(file,'utf8')); const out=Array.isArray(records)&&records.length?records:BUILTIN_AGENTS; res.json({ok:true,records:out}); } catch { res.json({ok:true,records:BUILTIN_AGENTS}); } });
-app.get('/api/rates', (req,res) => res.json(ensureRateDb()));
+app.get('/api/rates', (req,res) => res.json(activeDb()));
 // «Ставки агентов» (только админ): одно направление + вид + контейнер = одна строка, внутри — все предложения: кто, сколько, когда.
 // Источники: КП агентов (база ставок), сводка из CRM (имена агентов в выгрузке есть не всегда — тогда так и пишем), ответы на запросы по сделкам.
 // Ничего не придумываем: нет данных — пустой список.
 app.get('/api/agent-rates', portal.admin, (req,res) => {
-  const today = new Date().toISOString().slice(0,10), offers = [];
+  const today = moscow(), offers = [];
   const iso = v => { const s = String(v||''); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0]; m = s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : ''; };
   const num = t => Number(String(t).replace(/[\s  ]/g,'').replace(',','.'));
   const UNIT = { container: '', m3: 'за м³', kg: 'за кг', shipment: 'за отправку' };
-  for (const r of (ensureRateDb().records||[])) { const rate = Number(r.rate); if (!(rate > 0)) continue;
+  for (const r of (activeDb().records||[])) { const rate = Number(r.rate); if (!(rate > 0)) continue;
     const crm = r.sourceType === 'crm_export' || /^Сводка агентов/.test(String(r.company||''));
     const notes = String(r.notes||''), pre = notes.split(/:\s*лучшая/)[0], kind = r.kind ? String(r.kind) : crm ? (/,/.test(pre) && /\d|кг|фур|конт/i.test(pre.split(',').pop()) ? pre.replace(/,[^,]*$/, '') : pre).trim() : '';
     const base = { from: String(r.from||''), to: String(r.to||''), mode: String(r.mode||''), container: String(r.container||'') + (r.weightKg ? ' +' + r.weightKg + ' кг' : ''), unit: UNIT[r.basis] != null ? UNIT[r.basis] : String(r.basis||''), kind, currency: String(r.currency||'USD').toUpperCase(),
@@ -790,15 +809,15 @@ app.get('/api/agent-rates', portal.admin, (req,res) => {
     } else offers.push({ ...base, agent: String(r.company||''), rate, count: 1, src: 'base', note: notes.slice(0,200) });
   }
   try { const d = portal.store.load(); const deals = new Map((d.deals||[]).map(x => [x.id, x]));
-    for (const q of (d.rq||[])) { const deal = deals.get(q.dealId); for (const t of (q.rates||[])) { if (!(Number(t.amount) > 0)) continue;
+    for (const q of (d.rq||[])) { const deal = deals.get(q.dealId); for (const t of (q.rates||[])) { if (!effective_tariff(t) || !(Number(t.amount) > 0)) continue;
       offers.push({ from: String((deal&&deal.from)||''), to: String(t.route_to||(deal&&deal.to)||''), mode: String((deal&&deal.mode)||''), container: String(t.container||''), unit: String(t.unit||''), kind: '', currency: String(t.currency||'USD').toUpperCase(),
         transit: String(t.transit||''), validUntil: iso(t.validUntil), at: iso(q.createdAt), source: 'Запрос ' + q.id + (deal ? ' · ' + String(deal.title||deal.id).slice(0,80) : ''), agent: String(t.agent||''), rate: Number(t.amount), count: 1, src: 'rq', status: String(t.status||'') }); } } } catch {}
   for (const x of offers) { x.state = x.validUntil ? (x.validUntil >= today ? 'valid' : 'expired') : 'unknown'; x.age = x.at ? Math.round((Date.parse(today) - Date.parse(x.at)) / 864e5) : null; }
   res.json({ ok: true, today, offers });
 });
 app.get('/api/rates/recommend', (req,res) => {
-  const db=ensureRateDb(); const from=String(req.query.from||''), to=String(req.query.to||''), mode=String(req.query.mode||''); const distance=Number(req.query.distance);
-  const matches=db.records.map(r=>({...r,_score:routeScore(r,from,to,mode,Number.isFinite(distance)?distance:null)})).filter(r=>rateRouteMatches(r,from,to,mode)&&r.rate!=null&&Number.isFinite(Number(r.rate))&&Number(r.rate)>0).sort((a,b)=>b._score-a._score||new Date(b.updatedAt||0)-new Date(a.updatedAt||0)).slice(0,8);
+  const db=activeDb(); const from=String(req.query.from||''), to=String(req.query.to||''), mode=String(req.query.mode||''); const distance=Number(req.query.distance);
+  const matches=db.records.filter(r=>samePoints(r,req.query)).map(r=>({...r,_score:routeScore(r,from,to,mode,Number.isFinite(distance)?distance:null)})).filter(r=>rateRouteMatches(r,from,to,mode)&&r.rate!=null&&Number.isFinite(Number(r.rate))&&Number(r.rate)>0).sort((a,b)=>b._score-a._score||new Date(b.updatedAt||0)-new Date(a.updatedAt||0)).slice(0,8);
   const prices=matches.filter(r=>Number.isFinite(Number(r.rate))).map(r=>Number(r.rate));
   const isAdmin = portal.roleOf(req).role === 'admin';
   // Гостям и клиентам — только ориентир: без названий агентов, контактов и внутренних заметок.
@@ -983,10 +1002,13 @@ app.post('/api/ai', aiFiles, async (req,res) => {
       if(!message) message='Посмотри документы и посчитай доставку.';
     }catch(e){ docReport='\n\nДокументы прочитать не удалось: '+String(e.message||e).slice(0,160); if(!message) message='Посмотри документы.'; }
   }
-  const db=ensureRateDb();
+  const db=activeDb();
   const relevantRates=relevantRateRecords(db,context);
-  const modeFactor={Авиа:167,Air:167,авиа:167,Авто:400,Road:400,авто:400,ЖД:500,Rail:500,жд:500,Море:1000,Sea:1000,море:1000,'Море + ЖД':1000,'Sea + Rail':1000,multimodal:1000};
-  const factor=modeFactor[String(context.transport||'')]||167;
+  const t=require('./estimate').mergeTariffs(portal.store.load().settings?.tariffs);
+  const modeFactor={};
+  for(const [kind,keys] of [['air',['Авиа','Air','авиа','air']],['ltl_auto',['Авто','Road','авто','auto','road']],['lcl_rail',['ЖД','Rail','жд','rail']],['lcl_sea',['Море','Sea','море','Море + ЖД','Sea + Rail','multimodal','sea']]])
+    for(const key of keys)modeFactor[key]=t[kind].factor;
+  const factor=modeFactor[String(context.transport||'')]||t.air.factor;
   const volume=Number(context.lengthMm||0)*Number(context.widthMm||0)*Number(context.heightMm||0)/1e9*Number(context.pieces||1);
   const chargeableKg=Math.max(Number(context.weightKg||0),volume*factor);
   const system=SENIOR_LOGIST+docReport+'\n\n'+`Справка: ты работаешь на сайте iomastavka — специализированный помощник по международной логистике, ВЭД, Китай/Азия → Россия, ставкам, маршрутам, Incoterms, таможне, документам и анализу КП. Отвечай на языке интерфейса пользователя, если он не попросил другой язык. Для tr используй естественный турецкий язык. Не превращай короткие запросы вроде «курс» в случайный ответ: уточни, какой курс нужен. Для свежих фактов используй web search. Не выдумывай ставки и таможенные данные. Исторические ставки из базы ниже помечай как исторические/ориентировочные, если срок не подтверждён. Текущий расчётный вес: ${chargeableKg.toFixed(1)} кг. Фактор: ${factor} кг/м³. База ставок: ${JSON.stringify(relevantRates)}. Контекст калькулятора: ${JSON.stringify(context)}.`;
@@ -1008,7 +1030,7 @@ app.post('/api/ai', aiFiles, async (req,res) => {
   try{ const text=String(await AI_CHAIN.run(input,{maxTokens:1800,timeoutMs:75000,fast:false})).replace(/\*\*/g,'').trim(); if(!text) throw new Error('Нейросеть не ответила');
     try{ portal.crm2.botLog({channel:'site',username:who.name||'Гость',visitor:String(req.get('x-ioma-visitor')||'').slice(0,40),q:message,a:text,ms:Date.now()-t0}); }catch{}
     if(files.length) notifyTg('Расчёт по инвойсу в чате ('+(who.name||'гость')+'):\n'+files.map(f=>'📎 '+f.name).join('\n')+'\n\n'+text.slice(0,1500));
-    return res.json({ok:true,text}); }
+    return res.json({ok:true,text:/ставк|расч[её]т|стоимост|тариф/i.test(message)?text+'\nИсточник — Справочник v'+book.version():text}); }
   catch(e){ return res.status(502).json({ok:false,error:e.message||'AI unavailable'}); }
 });
 
@@ -1034,6 +1056,7 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
     } else console.warn('Хранилище: локальные файлы. На бесплатном Render они стираются при перезапуске — подключите Supabase.');
     applyRateSeeds();
     await portal.store.init();
+    await book.init({cloud,dir:DATA_DIR});
     await portal.tnved.init();
     portal.setEnvAdminCheck(verifyPassword);
     // Telegram-бот: принимаем сообщения клиентов (привязка /start) через webhook.

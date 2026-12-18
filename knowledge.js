@@ -1,11 +1,5 @@
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const Memory = require('./assistant-memory');
-let BRAIN = '';
-try { BRAIN = fs.readFileSync(path.join(__dirname, 'ai-brain.md'), 'utf8'); } catch {}
-try { BRAIN += '\n\n' + fs.readFileSync(path.join(__dirname, 'kontur-etrn.md'), 'utf8'); } catch {}
-const SECTIONS = BRAIN.split(/\n(?=\S[^\n]{2,90}\n)/).map(s => s.trim()).filter(s => s.length > 40);
 const TEACH = /^\s*(запомни|запиши|сохрани|учти|учи|выучи|изучи|возьми на заметку|возьми это на заметку|добавь в память|отложи у себя|отложи|на заметку|новая формула|формула|дополни|заполни|допиши|имей в виду|к сведению|для опыта|новое правило|новая информация|важная информация|важно|полезно знать|(?:я\s+)?(?:сегодня\s+|только что\s+)?(?:узнал[аи]?|выяснил[аи]?|понял[аи]?)(?:\s+(?:сегодня|что|новое))*)(?![а-яёa-z])[\s:,—-]*/i;
 const FORGET = /^\s*(забудь|удали из памяти|сотри из памяти)(?![а-яёa-z])[\s:,—-]*/i;
 const LIST = /^\s*(что ты помнишь|что ты знаешь|покажи память|твоя память|список заметок)\??\s*$/i;
@@ -52,19 +46,14 @@ function make(store) {
     ).join('\n') + '\n\nЗабыть: «Забудь 3» или «Забудь <слово>».';
   }
   function context(query, opt = {}) {
-    migrate(); const q = new Set(words(query).map(stem)), score = t => { let s = 0; for (const w of words(t)) if (q.has(stem(w))) s++; return s; };
-    let out = '';
-    if (opt.admin && SECTIONS.length) {
-      const budget = opt.brainChars || 7000;
-      const top = SECTIONS.map((s, i) => [score(s) + (i < 2 ? 0.5 : 0), i, s]).sort((a, b) => b[0] - a[0]);
-      let used = 0; const pick = [];
-      for (const [, i, s] of top) { if (used + s.length > budget) continue; pick.push([i, s]); used += s.length; if (used > budget * 0.9) break; }
-      out += '=== ЛОГИКА САЙТА (подходящие разделы) ===\n' + pick.sort((a, b) => a[0] - b[0]).map(x => x[1]).join('\n\n');
-    }
+    const out = require('./handbook').context(opt.admin);
+    // Commercial facts are versioned. Personal notes cannot override rates or rules.
+    let personal = '';
     const role = opt.admin ? 'admin' : (opt.role === 'staff' ? 'staff' : (opt.role === 'client' ? 'client' : 'guest'));
-    const learned = memory.context(query, { role, limit: 20, maxChars: opt.notesChars || 7000 });
-    if (learned) out += '\n\n=== ВЫУЧЕНО ОТ АДМИНИСТРАТОРА (утверждённые знания; применяй) ===\n' + learned;
-    return out.trim();
+    const learned = memory.context(query, { role, limit: 20, maxChars: opt.notesChars || 7000 })
+      .split('\n').filter(line=>!/(?:ставк|тариф|фрахт|тамож|ндс|пошлин|коэффициент|город|маршрут|кг\/м|[0-9] *[%$₽])/i.test(line)).join('\n');
+    if (learned) personal += '\n\n=== ВЫУЧЕНО ОТ АДМИНИСТРАТОРА (утверждённые знания; применяй) ===\n' + learned;
+    return (out+personal).trim();
   }
   function approve(id, by) { migrate(); const r = memory.approve(id, actor(by)); return r ? view(r) : null; }
   function revise(id, patch, by) { migrate(); const r = memory.revise(id, patch, actor(by)); return r ? view(r) : null; }

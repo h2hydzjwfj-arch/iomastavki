@@ -132,13 +132,13 @@
   function paint(d) {
     var f = function (v) { return (+v).toLocaleString('ru-RU', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); };
     [['CNY', 'cnyRate'], ['USD', 'usdRate'], ['EUR', 'eurRate']].forEach(function (x) { var it = d.items && d.items[x[0]], b = document.getElementById(x[1]); if (it && b) b.textContent = f(it.value); });
-    var dt = document.getElementById('currencyDate'); if (dt) dt.textContent = d.date || '';
+    var dt = document.getElementById('currencyDate'); if(dt){dt.dataset.historical=chosen;dt.textContent=d.date;dt.title='Обновлено '+new Date(d.updatedAt||Date.now()).toLocaleString('ru-RU');}
   }
   function load(date) {
     var dt = document.getElementById('currencyDate'); if (dt) dt.classList.add('cc-wait');
     fetch('/api/currency' + (date ? '?date=' + date : ''), { cache: 'no-store' }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Нет данных'); return d; }); })
       .then(function (d) { chosen = date || ''; paint(d); })
-      .catch(function (e) { if (window.IOMA_TOAST) window.IOMA_TOAST(e.message || 'Нет курса на эту дату'); })
+      .catch(function (e) { if(dt){dt.textContent='Курс временно недоступен';dt.title='';}for(const id of ['cnyRate','usdRate','eurRate'])document.getElementById(id).textContent='—'; })
       .then(function () { if (dt) dt.classList.remove('cc-wait'); });
   }
   function draw() {

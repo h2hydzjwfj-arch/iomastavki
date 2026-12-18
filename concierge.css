@@ -166,3 +166,20 @@
     #romanPanel,#romanPanel *,.rb-btn,#hx .tide {transition:none!important;animation:none!important}
   }
 }
+
+@layer planner {
+  html body #accountPanel[data-page=book]{width:min(560px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important}
+  #accountPanel .book-index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #accountPanel .book-filters{display:flex;gap:4px;flex-wrap:wrap}
+  #accountPanel[data-page=book] .ac-fields button{color:var(--ui-ink)!important;background:var(--ui-field)!important;white-space:normal!important;height:auto!important;min-height:40px;padding:8px 12px!important;border:1px solid var(--ui-line)!important;font-size:14px!important}
+  #accountPanel[data-page=book] .ac-fields button:is([aria-pressed=true],:hover){color:var(--ui-accent)!important;border-color:var(--ui-accent)!important}
+  #accountPanel .book-pages{height:min(48dvh,500px);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+  #accountPanel .book-pages article{display:grid;gap:4px;justify-items:start;min-width:0;padding:12px 0;border-bottom:1px solid var(--ui-line)!important}
+  #accountPanel .book-pages article>*{max-width:100%;line-height:1.5}
+  #accountPanel .book-pages h3{font-size:18px!important;margin:8px 0}
+  #accountPanel[data-page=book] small{color:var(--ui-muted)!important;font-size:13px!important}
+  #v3leadForm label:has(.geo-lead){position:relative}
+  #v3leadForm .geo-lead.open{position:absolute;top:100%;left:0;z-index:12;display:grid;max-height:220px;overflow:auto;width:100%;background:var(--ui-panel)!important}
+  #v3leadForm .geo-lead button{display:grid;white-space:normal!important;height:auto!important;text-align:left;min-height:48px;color:var(--ui-ink)!important}
+  #v3leadForm .geo-lead small{color:var(--ui-muted)!important}
+}

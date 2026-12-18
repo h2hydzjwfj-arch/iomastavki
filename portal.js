@@ -214,6 +214,9 @@ function setup(app, opts) {
       cargo: str(b.cargo, 200), weight: num(b.weight), volume: num(b.volume), mode: MODES.includes(b.mode) ? b.mode : '',
       comment: str(b.comment, 1000), estimate: str(b.estimate, 120),
     };
+    const points=PLACES.route(b);
+    if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
+    Object.assign(lead,points);
     if (!lead.name || !lead.contact) return res.status(400).json({ ok: false, error: 'Укажите имя и телефон или Telegram' });
     if (b.consent !== true) return res.status(400).json({ ok: false, error: 'Нужно согласие на обработку данных' });
     const db = store.load(); db.leads.unshift(lead); db.leads = db.leads.slice(0, 2000); store.save(db);
@@ -233,6 +236,9 @@ function setup(app, opts) {
     const bad = files.find(f => !DOC_EXT.test(f.name)); if (bad) return res.status(400).json({ ok: false, error: `Файл «${bad.name}» не подходит: нужен PDF, Excel, Word или фото` });
     if (files.reduce((a, f) => a + f.buf.length, 0) > 40 * 1024 * 1024) return res.status(400).json({ ok: false, error: 'Слишком большие файлы: до 40 МБ вместе' });
     const lead = { id: newId(), createdAt: new Date().toISOString(), status: 'new', name: str(b.name, 80), contact: str(b.contact, 120), from: str(b.from, 120), to: str(b.to, 120), cargo: str(b.cargo, 200), weight: num(b.weight), volume: num(b.volume), mode: '', comment: str(b.comment, 1000), estimate: '' };
+    const points=PLACES.route(b);
+    if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
+    Object.assign(lead,points);
     if (!lead.name || !lead.contact) return res.status(400).json({ ok: false, error: 'Укажите имя и телефон или Telegram' });
     if (b.consent !== 'true' && b.consent !== true) return res.status(400).json({ ok: false, error: 'Нужно согласие на обработку данных' });
     const an = await Promise.race([docParse.analyze(files, opts.ai), new Promise(r => setTimeout(() => r({ ok: false, reason: 'timeout', summary: '' }), 60000))]);
@@ -714,26 +720,31 @@ function setup(app, opts) {
   // ---------- сравнение видов транспорта (ориентир) ----------
   const EST = require('./estimate');
   const tariffs = () => EST.mergeTariffs((store.load().settings || {}).tariffs);
-  const baseRate0 = (from, to, mode, container) => { try { const b = engine({ from, to, mode, container }); return b && b.mode === mode && (b._score || 0) >= 13 && /container/i.test(b.basis || 'container') ? b : null; } catch { return null; } };
+  const baseRate0 = (from, to, mode, container, points) => { try { const b = engine({ from, to, mode, container, ...points }); return b && b.mode === mode && (b._score || 0) >= 13 && /container/i.test(b.basis || 'container') ? b : null; } catch { return null; } };
   // Нет ставки из этого города Китая — берём ставку ближайшего пункта отправки из КП, доставка по Китаю до него ~500–700 $ (правило владельца)
   const PLACES = require('./places');
-  const HUBS = ['Shanghai', 'Qingdao', 'Ningbo', 'Xiamen', 'Tianjin', 'Nansha', 'Zengcheng', 'Xian', 'Changsha', 'Chengdu', 'Gaoyi', 'Shenyang', 'Yiwu', 'Guangzhou', 'Shenzhen', 'Manzhouli'];
-  const HUB_RU = { Shanghai: 'Шанхая', Qingdao: 'Циндао', Ningbo: 'Нинбо', Xiamen: 'Сямэня', Tianjin: 'Тяньцзиня', Nansha: 'Наньши', Zengcheng: 'Цзэнчэна', Xian: 'Сианя', Changsha: 'Чанши', Chengdu: 'Чэнду', Gaoyi: 'Гаои', Shenyang: 'Шэньяна', Yiwu: 'Иу', Guangzhou: 'Гуанчжоу', Shenzhen: 'Шэньчжэня', Manzhouli: 'Маньчжурии' };
-  const baseRate = (from, to, mode, container) => {
-    const b = baseRate0(from, to, mode, container); if (b) return b;
-    const c = PLACES.coords(from); if (!c || c.cc !== 'cn') return null;
+  const HUB_RU = Object.fromEntries(PLACES.catalog.filter(p=>p.hub).map(p=>[p.en,p.hub]));
+  const HUBS = Object.keys(HUB_RU);
+  const baseRate = (from, to, mode, container, points) => {
+    const point=PLACES.byId.get(points.fromId);
+    const b = baseRate0(from, to, mode, container,points); if (b) return b;
+    if(point&&(point.lat==null||point.lon==null))return null;
+    const c = point||PLACES.coords(from); if (!c || c.cc !== 'cn') return null;
     const km = h => { const x = PLACES.coords(h); return x ? Math.hypot(x.lat - c.lat, (x.lon - c.lon) * Math.cos(c.lat * Math.PI / 180)) * 111 : 1e9; };
     for (const h of HUBS.map(h => [h, km(h)]).filter(x => x[1] < 1800).sort((a, b) => a[1] - b[1])) {
-      const r = baseRate0(h[0], to, mode, container);
+      const r = baseRate0(h[0], to, mode, container,{toId:points.toId});
       if (r) return { ...r, viaHub: HUB_RU[h[0]] || h[0], viaKm: Math.round(h[1]) };
     }
     return null;
   };
-  function runEstimate(b, usdRub) { return EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), baseRate); }
+  function runEstimate(b, usdRub) { return EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})); }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
   app.post('/api/estimate', quoteLimiter, async (req, res) => {
     let usd = 0; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; } catch {}
-    const b = req.body || {}; const r = runEstimate(b, usd);
+    const b = req.body || {}, points=PLACES.route(b);
+    if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
+    const r = runEstimate({...b,...points}, usd);
+    Object.assign(r,{route:points,revision:require('./handbook').stamp()});
     const src = { map: 'Карта на главной', calc: 'Калькулятор', home: 'Главная' }[String(b.source || '')] || 'Калькулятор';
     if (!r.ok) { log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), result: 'Не посчитано: ' + (r.error || ''), source: src }); return res.status(400).json(r); }
     const best = r.options.find(o => o.kind === r.recommended) || r.options[0];
@@ -751,6 +762,9 @@ function setup(app, opts) {
 
   app.post('/api/quotes', quoteLimiter, async (req, res) => {
     const b = req.body || {}; const who = roleOf(req);
+    const points=PLACES.route(b);
+    if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
+    Object.assign(b,points);
     const from = str(b.from, 120), to = str(b.to, 120);
     if (!from || !to) return res.status(400).json({ ok: false, error: 'Укажите откуда и куда' });
     let best = null;
@@ -760,13 +774,13 @@ function setup(app, opts) {
       if (!o) return res.status(400).json({ ok: false, error: 'Этот вариант не подходит для такого груза — пересчитайте' });
       const NAMES = { air: 'Авиа', ltl_auto: 'Авто, сборный груз', lcl_rail: 'ЖД, сборный груз', lcl_sea: 'Море + ЖД, сборный груз', fcl_rail: 'ЖД, контейнер 40\'', ftl_auto: 'Авто, машина целиком' };
       best = { rate: o.price, currency: 'USD', mode: o.mode, transitDays: o.days.join('–'), basis: NAMES[o.kind], container: o.kind === 'fcl_rail' ? '40HC' : '', company: o.source === 'base' ? 'база ставок' : 'ориентир по рынку', notes: [o.note, e.assumedVolume ? 'Объём не указан, расчётный объём ' + e.volume + ' м³.' : '', e.dangerous ? 'Опасный груз — с надбавкой.' : ''].filter(Boolean).join(' '), _noCommission: true };
-    } else best = await engine({ from, to, mode: str(b.mode, 20), distance: num(b.distance) });
+    } else best = await engine({ ...points,from, to, mode: str(b.mode, 20), distance: num(b.distance) });
     if (!best || !Number.isFinite(Number(best.rate))) return res.status(404).json({ ok: false, error: 'В базе нет ставки для этого маршрута — оставьте заявку, посчитаем вручную' });
     const now = Date.now(); const id = newId(8);
     const chinese = !best._noCommission && /中国|china|chinese|\.cn$/i.test(`${best.company || ''} ${best.source || ''} ${best.notes || ''}`);
     const base = Number(best.rate), commission = chinese ? Math.round(base * 0.05 * 100) / 100 : 0;
     const q = {
-      id, number: 'КП-' + new Date(now).toISOString().slice(2, 10).replace(/-/g, '') + '-' + id.slice(0, 4).toUpperCase(),
+      ...points, revision:require('./handbook').version(),id, number: 'КП-' + new Date(now).toISOString().slice(2, 10).replace(/-/g, '') + '-' + id.slice(0, 4).toUpperCase(),
       createdAt: new Date(now).toISOString(), validUntil: new Date(now + 7 * 864e5).toISOString(),
       from, to, mode: best.mode || str(b.mode, 20), weight: num(b.weight), volume: num(b.volume), places: num(b.places), incoterms: str(b.incoterms, 10),
       price: Math.round((base + commission) * 100) / 100, baseRate: base, commission, currency: str(best.currency || 'USD', 5).toUpperCase(),

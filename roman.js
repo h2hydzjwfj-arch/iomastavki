@@ -49,6 +49,26 @@
   const label={air:'авиа',sea:'море',rail:'ЖД',auto:'авто',all:'все виды транспорта'};
   const number=/(?:^|\s|,)([-+]?\d+(?:[.,]\d+)?)/;
   const dictionaries=new Map();
+  window.addEventListener('places-changed',()=>dictionaries.clear());
+  let preview;
+  async function changeBook(input,reply){
+    try{
+      const api=window.IOMA_HUB.request;
+      if(/^отмена изменения$/i.test(input)){preview=null;reply('Изменение отменено.');return}
+      if(/^подтвердить изменение$/i.test(input)){
+        if(!preview)return reply('Сначала запросите предпросмотр.');
+        const token=preview.token;preview=null;
+        const done=await api('/api/knowledge/commit','POST',{token});
+        reply('Сохранено в справочнике. Версия '+done.revision+'. '+done.warning);
+        const d=await api('/api/knowledge');window.IOMA_CATALOG.sync(d.places);
+        return;
+      }
+      preview=null;
+      const p=await api('/api/knowledge/preview','POST',{command:input});
+      preview=p;
+      reply(p.action+' · '+p.id+'\nБыло — '+p.before+'\nСтанет — '+p.after,['Подтвердить изменение','Отмена изменения']);
+    }catch(e){reply(e.message)}
+  }
   function cityNames(key){
     if(dictionaries.has(key))return dictionaries.get(key);
     const cc=key==='from'?'cn':'ru';
@@ -89,7 +109,11 @@
         if(match){found.add(dict.get(parts.slice(i,i+match).join(' ')));i+=match-1}
       }
       if(found.size>1)return {error:bad};
-      if(found.size)q[key]=[...found][0];
+      if(found.size){
+        const name=[...found][0], choices=IOMA_CATALOG.search(name,key,30,true).filter(p=>p.name===name);
+        if(choices.length>1)return {error:'Есть несколько пунктов «'+name+'». Выберите регион на главной: '+choices.map(p=>p.region).join(', ')};
+        q[key]=name;Object.assign(q,IOMA_CATALOG.fields(key,choices[0]));
+      }
     }
     if((/(?:^| )(?:из|отправление|откуда|город отправления) /.test(words)&&!q.from)||
        (/(?:^| )(?:в|до|назначение|куда|город назначения) (?!\d|кг|тонн|калькулятор|поле|расчет|м3|м³|форм)/.test(words)&&!q.to)||
@@ -131,6 +155,17 @@
     return window.IOMA_PAGES?.list.find(row=>row[1]===id)?.[2]||'Текущий раздел';
   }
   function command(input,chat,ongoing){
+    const cmd=input.trim().replace(/^роман[, ]+/i,'');
+    if(/^(открой|покажи) (мне )?справочник$/i.test(cmd)){
+      if(admin()){chat.close();window.IOMA_ACC.open('book')}
+      else chat.reply('Справочник доступен только администратору.');
+      return true;
+    }
+    if(/^(?:(?:измени|обнови|удали|архивируй) (?:устаревшую )?ставку |добавь (город|порт|район) |дополни главу |подтвердить изменение$|отмена изменения$)/i.test(cmd)){
+      if(!admin())chat.reply('Только администратор может менять справочник.');
+      else changeBook(cmd,chat.reply);
+      return true;
+    }
     let text=norm(input).replace(/^(?:(?:роман|привет|здравствуй(?:те)?|пожалуйста|можешь)[\s,!?.]+)+/,'').replace(/[.!?]+$/,'');
     if(/^(?:открой|откройте|покажи|перейди) /.test(text))text=text.replace(/[«»„“”"]/g,'');
     if(!text||text.length>360||/[«„“”"]/u.test(text))return false;

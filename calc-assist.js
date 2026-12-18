@@ -10,26 +10,7 @@
   if (typeof cities === 'undefined') return;
 
   /* ---------- 1. города ---------- */
-  var ORDER = { from: { cn: 0, kr: 1, in: 2, ru: 3 }, to: { ru: 0, cn: 1, kr: 2, in: 3 } };
   var norm = function (s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[\s\-–—().,]+/g, ''); };
-  function rank(c, side) { var o = ORDER[side][String(c[5] || '').toLowerCase()]; return o == null ? 9 : o; }
-  function matches(q, target) {
-    var side = /^(asia|china)$/i.test(String(target || '')) ? 'from' : 'to', x = norm(q);
-    var list = cities.filter(function (c) { return c && c[0] && ORDER[side][String(c[5] || '').toLowerCase()] != null; });
-    if (!x) return list.slice().sort(function (a, b) { return rank(a, side) - rank(b, side) || a[0].localeCompare(b[0], 'ru'); });
-    return list.map(function (c) {
-      var s = 99; [c[0], c[1], c[2]].forEach(function (f, i) { var n = norm(f); if (!n) return; if (n === x) s = Math.min(s, 0); else if (n.indexOf(x) === 0) s = Math.min(s, 1 + i * .1); else if (n.indexOf(x) > 0) s = Math.min(s, 3 + i * .1); });
-      return { c: c, s: s };
-    }).filter(function (o) { return o.s < 99; }).sort(function (a, b) { return a.s - b.s || rank(a.c, side) - rank(b.c, side) || a.c[0].localeCompare(b.c[0], 'ru'); }).slice(0, 40).map(function (o) { return o.c; });
-  }
-  window.cityMatches = matches;
-  [['fromCity', 'fromSuggestions', 'asia'], ['toCity', 'toSuggestions', 'russia']].forEach(function (t) {
-    var inp = document.getElementById(t[0]), box = document.getElementById(t[1]);
-    if (!inp || !box || typeof renderSuggestions !== 'function') return;
-    inp.addEventListener('focus', function () { if (!inp.value.trim()) renderSuggestions(box, matches('', t[2]), inp, t[2]); });
-    // выбор города закрывает список
-    box.addEventListener('click', function (e) { if (e.target.closest('button')) setTimeout(function () { box.classList.remove('open', 'show', 'visible'); box.innerHTML = ''; check(); }, 0); });
-  });
   document.addEventListener('click', function (e) {
     $$('#fromSuggestions,#toSuggestions').forEach(function (b) { if (!b.contains(e.target) && e.target !== b.previousElementSibling) b.classList.remove('open', 'show', 'visible'); });
   });
@@ -47,6 +28,8 @@
 
   /* ---------- 3–4. подсказка транспорта и проверка маршрута ---------- */
   function cityOf(id) {
+    var field=document.getElementById(id), point=window.IOMA_CATALOG.byId.get(field?.dataset.place);
+    if(point)return window.IOMA_CATALOG.tuple(point);
     var v = norm((document.getElementById(id) || {}).value); if (!v) return null;
     for (var i = 0; i < cities.length; i++) { var c = cities[i]; if (norm(c[0]) === v || norm(c[1]) === v || norm(c[2]) === v) return c; }
     return null;

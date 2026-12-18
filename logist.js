@@ -66,11 +66,11 @@ const FAR_EAST = /владивосток|находк|уссурийск|арт[
 const MOSCOW = /москв|moscow|подольск|химк|балаших|мытищ|люберц|домодедов|красногорск|одинцов/i;
 const EUROPE = /герман|germany|польш|poland|итал|italy|франц|france|нидерланд|netherlands|голланд|бельг|belgium|чех|czech|испан|spain|австри|austria|литв|латв|эстон|финлянд|швец|sweden|венгр|hungary|словак|словен|румын|болгар|греци|дани|denmark|португ|ирланд|европ|europe/i;
 
-function route(f) {
+function route(f,airFactor=require('./estimate').DEFAULT_TARIFFS.air.factor) {
   const notes = [], prefer = [], avoid = [];
   const from = `${f.from || ''} ${f.fromCountry || ''}`, to = String(f.to || ''), gross = +f.gross || 0, vol = +f.volume || 0;
   let direct = false, domestic = !!to && !MOSCOW.test(to), europe = EUROPE.test(from);
-  const chargeable = Math.max(gross, vol * 167);
+  const chargeable = Math.max(gross, vol * airFactor);
   if (europe) notes.push('Европа → Россия: авто через страны ЕАЭС или Турцию с перегрузом на границе ЕС; санкционные позиции проверяем до отгрузки. Ставку по Европе подтверждает агент — в смете она ориентировочная.');
   if (gross && chargeable <= 150) { prefer.push('air', 'ltl_auto'); notes.push(`Груз лёгкий (${fmtNum(gross)} кг) — быстрее и выгоднее авиа или экспресс-авто; контейнер не нужен.`); }
   else if (f.urgent) { prefer.push('air', 'ltl_auto', 'ftl_auto'); notes.push('Срочно — предлагаю самый быстрый вариант.'); }
@@ -153,6 +153,7 @@ function clientRows(k) {
 }
 
 function make(ctx) {
+  const airFactor=()=>require('./estimate').mergeTariffs(ctx.store.load().settings?.tariffs).air.factor;
   const { store } = ctx;
   const db = () => store.load();
   // номер расчёта — криптостойкий (128 бит): по нему открывается КП, угадать или перебрать нельзя
@@ -240,7 +241,7 @@ function make(ctx) {
 
   // ---------- 2–4. маршрут и смета ----------
   async function quote(c, scheme) {
-    const f = c.facts, rt = route(f);
+    const f = c.facts, rt = route(f, airFactor());
     let rates = null; try { rates = await ctx.rates(); } catch {}
     const R = (rates && rates.rates) || {};
     const est = ctx.estimate({ incoterms: f.incoterms || '', from: f.from, to: rt.direct ? f.to : 'Москва', weight: f.gross, volume: f.volume, places: f.places, dangerous: !!((f.risks || {}).dangerous || (f.risks || {}).batteries) }, +R.USD || 0);
@@ -435,6 +436,8 @@ function make(ctx) {
     // выбор схемы → КП: текст здесь + PDF; клиенту — в кабинет, Telegram и на почту; гостю — Telegram или почта
     // выбор варианта доставки: «Вариант 2» или название («авиа»)
     const vm = String(text || '').trim().match(/^вариант\s*(\d)/i);
+    if(c?.variants?.length && !files.length && (vm||schemeOf(text)||c.variants.some(v=>String(text).toLowerCase()===v.label.split(',')[0].toLowerCase())) &&
+       c.tariffStamp!==require('./handbook').stamp())return reply({answer:'Тарифы изменились или наступил новый день. Пересчитайте доставку перед выбором варианта.'});
     if (c && c.facts && c.variants && c.variants.length && !files.length && (vm || (String(text || '').length < 40 && c.variants.some(v => new RegExp('^' + v.label.split(',')[0].replace(/[+()]/g, '.'), 'i').test(String(text).trim()))))) {
       const v = vm ? c.variants[+vm[1] - 1] : c.variants.find(v => new RegExp('^' + v.label.split(',')[0].replace(/[+()]/g, '.'), 'i').test(String(text).trim()));
       if (v) { c.mode = v.kind; save(c); return reply({ answer: 'Беру ' + v.label.toLowerCase() + ' — ' + money(v.price, v.currency || 'USD') + ', ' + v.days + '.\n\n' + schemeQ(c.facts), buttons: schemeBtns(c.facts) }); }
@@ -497,7 +500,7 @@ function make(ctx) {
       // сводка в Telegram администратору — один раз на расчёт, когда робот разобрал документ клиента
       if (files.length && !c.tgSent && ctx.tg && ctx.tg.ready && ctx.tg.ready() && process.env.TELEGRAM_CHAT_ID) { c.tgSent = 1; try { Promise.resolve(ctx.tg.send(process.env.TELEGRAM_CHAT_ID, ('Робот разобрал документ' + (who.role === 'client' && who.name ? ' клиента ' + who.name : who.role === 'admin' ? ' (администратор)' : ' гостя') + (fdoc ? ': ' + fdoc.name : '') + '\n' + summary(c.facts)).slice(0, 3900))).catch(() => {}); } catch {} }
       save(c);
-      const miss = missing(c.facts), rt = route(c.facts);
+      const miss = missing(c.facts), rt = route(c.facts,airFactor());
       const cl = clarify(c.facts), askCur = cl.some(x => /валют/i.test(x));
       const qs = [...new Set(cl.concat((Array.isArray(facts.questions) ? facts.questions : []).map(x => String(x).trim()).filter(x => x && x.length < 220)
         .filter(x => !(askCur && /валют|usd|юан|доллар/i.test(x)) && !((c.facts.noValue || +c.facts.invoiceTotal > 0) && /стоимост|инвойс/i.test(x) && !/валют/i.test(x)) && !(c.facts.currency && /валют/i.test(x)))))].slice(0, 3);
@@ -519,10 +522,10 @@ function make(ctx) {
       } catch {}
       // ставки агентов из базы до самого города (сборный авто/ЖД за м³ или кг, авиа за кг) — точнее тарифа; тариф остаётся ориентиром
       let fromBase = 0;
-      try { if (ctx.rateList) { const W = +c.facts.gross || 0, V = +c.facts.volume || 0, want = (c.facts.modes || []).filter(x => x !== 'any');
+      try { if (who.role === "admin" && ctx.rateList) { const W = +c.facts.gross || 0, V = +c.facts.volume || 0, want = (c.facts.modes || []).filter(x => x !== 'any');
         const tryMode = (m, kind, label, days) => { if (want.length && !want.includes(m)) return;
           const recs = (ctx.rateList(c.facts.from, c.facts.to, m) || []).filter(r => /m3|kg/.test(String(r.basis || '')));
-          const priced = recs.map(r => { const k = String(r.basis) === 'kg' ? (m === 'air' ? Math.max(W, V * 167) : W) : Math.max(V, 1); return { r, price: Math.round(k * Number(r.rate) + (+r.minCharge > k * Number(r.rate) ? +r.minCharge - k * Number(r.rate) : 0)) }; }).filter(x => x.price > 0).sort((a, b) => a.price - b.price);
+          const priced = recs.map(r => { const k = String(r.basis) === 'kg' ? (m === 'air' ? Math.max(W, V * airFactor()) : W) : Math.max(V, 1); return { r, price: Math.round(k * Number(r.rate) + (+r.minCharge > k * Number(r.rate) ? +r.minCharge - k * Number(r.rate) : 0)) }; }).filter(x => x.price > 0).sort((a, b) => a.price - b.price);
           if (!priced.length) return; const b = priced[0], cur = String(b.r.currency || 'USD').toUpperCase();
           vars = vars.filter(v => !(m === 'air' ? v.kind === 'air' : m === 'auto' ? v.kind === 'ltl_auto' : v.kind === 'lcl_rail'));
           vars.unshift({ kind, label: label + ' — по ставкам агентов', price: b.price, currency: cur, days: (String(b.r.transitDays || '').match(/\d+\D+\d+/) ? String(b.r.transitDays).replace(/[^\d–-]+/g, '').replace('-', '–') : days) + ' дн.', base: true }); fromBase++; };
@@ -531,6 +534,8 @@ function make(ctx) {
       if (rt.notes.length) ans += '\n\nПо маршруту:\n' + rt.notes.map(n => '• ' + n).join('\n');
       const ap = approxNote(c.facts); if (ap) ans += '\n\n' + ap;
       if (!vars.length) return reply({ answer: ans + '\n\nРобот не может посчитать этот вариант: по таким видам доставки на этом маршруте нет ни ставок агентов, ни наших тарифов. Свяжитесь с менеджером — он пришлёт ставку по вашему запросу. Или выберите другой вид доставки.' + (qs.length ? '\n\nИ уточните, пожалуйста:\n' + qs.map((x, i) => (i + 1) + '. ' + x).join('\n') : '') });
+      c.tariffStamp=require('./handbook').stamp();
+      ans+='\n\nИсточник — Справочник v'+c.tariffStamp;
       c.variants = vars; if (vars.length === 1) c.mode = vars[0].kind; save(c);
       const tariffOnly = vars.filter(v => !v.base).length, farTo = !rt.direct && toCity && !/москв/i.test(toCity);
       ans += '\n\nПредварительно, только доставка' + (farTo && !fromBase ? ' (ориентир до Москвы)' : rt.direct || fromBase ? ' до ' + toCity : ' до Москвы') + ':\n' + vars.map((v, i) => (vars.length > 1 ? (i + 1) + '. ' : '') + v.label + ' — ' + money(v.price, v.currency) + ', ' + v.days).join('\n');

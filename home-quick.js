@@ -223,9 +223,9 @@
       e.preventDefault();focusOn(next);
       next.scrollIntoView({block:'nearest'});
     });
+    const geo=window.IOMA_CATALOG, selected={};
     const popular={
-      from:['Шанхай','Гуанчжоу','Шэньчжэнь','Иу','Нинбо','Циндао','Пекин','Тяньцзинь'],
-      to:['Москва','Санкт-Петербург','Владивосток','Новосибирск','Екатеринбург','Казань','Краснодар','Нижний Новгород']
+      from:geo.search('','from',8,true).map(p=>p.name),to:geo.search('','to',8,true).map(p=>p.name)
     };
     // Measure actual glyphs, including custom fonts. Keep both cities at the
     // same size, lending some space to the longer name before shrinking text.
@@ -265,18 +265,21 @@
     document.fonts.ready.then(fitCities);
     document.fonts.addEventListener('loadingdone',fitCities);
     byId('shippingTab').addEventListener('click',fitCities);
-    function setCity(key,name){
+    function setCity(key,name,id){
+      selected[key]=geo.exact(name,key,id)||geo.search(name,key,1,true)[0];
       const trigger=form.querySelector('[data-city="'+key+'"]');
       cities[key]=name;
       trigger.querySelector('strong').textContent=name;
       fitCities();
     }
+    for(const key of ['from','to'])selected[key]=geo.exact(cities[key],key);
+    const locationFields=()=>({...geo.fields('from',selected.from),...geo.fields('to',selected.to)});
     Object.assign(window.IOMA_PLANNER,{
-      current:()=>({...cities,mode,weight:form.elements.weight.value,volume:form.elements.volume.value}),
+      current:()=>({...cities,...locationFields(),mode,weight:form.elements.weight.value,volume:form.elements.volume.value}),
       popular,
       update(patch,submit=false){
         byId('shippingTab').click();
-        for(const key of ['from','to'])if(patch[key])setCity(key,patch[key]);
+        for(const key of ['from','to'])if(patch[key])setCity(key,patch[key],patch[key+"Id"]);
         if(Object.hasOwn(modes,patch.mode))setMode(patch.mode);
         for(const key of ['weight','volume'])if(patch[key]!=null){
           const input=form.elements[key];input.value=patch[key];input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -296,46 +299,20 @@
       list.setAttribute('aria-label',T(title));
       input.setAttribute('aria-controls',list.id);
       picker.append(input,list);
-      let timer,selection;
       const show=items=>{
         list.replaceChildren();
         for(const city of items){
-          const b=row('',city.name===cities[key],()=>setCity(key,city.name));
+          const b=row('',city.id===selected[key]?.id,()=>setCity(key,city.name,city.id));
           b.dataset.noI18n='';b.textContent=city.name;
-          if(city.admin1 && city.admin1!==city.name)b.append(el('small','',city.admin1));
+          b.append(el('small','',geo.label(city)));
           list.append(b);
         }
       };
-      const defaults=()=>show([...new Set([cities[key],...popular[key]])].map(name=>({name})));
-      defaults();
-      revealPicker(trigger,title);
-      focusOn(input);
-      input.oninput=()=>{
-        clearTimeout(timer);
-        selection?.abort();
-        const query=input.value.trim();
-        if(!query)return defaults();
-        list.textContent=T('Поиск города')+'…';
-        const request=selection=new AbortController();
-        timer=setTimeout(async()=>{
-          try{
-            const from=key==='from';
-            const url='/api/geocode?scope='+(from?'asia&country=cn':'russia&country=ru')+'&q='+encodeURIComponent(query);
-            const find=async local=>{
-              const r=await fetch(url+(local?'&local=1':''),{signal:request.signal});
-              const data=await r.json();
-              if(!r.ok)throw Error(data.error);
-              return data.results.filter(x=>x.name&&x.country_code?.toUpperCase()===(from?'CN':'RU'));
-            };
-            let items=await find(true);
-            if(!request.signal.aborted&&!items.length&&query.length>1)items=await find(false);
-            if(request.signal.aborted)return;
-            show(items.slice(0,12));
-            if(!items.length)list.textContent=T('Город не найден. Проверьте название.');
-          }catch(err){if(!request.signal.aborted)list.textContent=T('Поиск недоступен. Попробуйте ещё раз.')}
-        },230);
+      const refresh=()=>{
+        show(geo.search(input.value,key,50,true));
+        if(!list.childElementCount)list.textContent=T('Город не найден. Проверьте название.');
       };
-      signal.addEventListener('abort',()=>{clearTimeout(timer);selection?.abort()},{once:true});
+      refresh();revealPicker(trigger,title);focusOn(input);input.oninput=refresh;
     }
     const fields=[form.elements.weight,form.elements.volume];
     fields.forEach(field=>{
@@ -374,6 +351,7 @@
             row.append(desc,price,button('Оставить заявку','rt-action',()=>ask(q,o)));
             result.append(row);
           }
+          if(data.revision!=null)content.append(el('p','rt-caption','Источник — Справочник · версия '+data.revision));
           if(data.assumedVolume)content.append(el('p','',T('Расчётный объём')+' ≈ '+format(data.volume)+' м³'));
           const regional=q.to!=='Москва' && data.options.some(o=>o.source==='tariff');
           if(regional)content.append(el('p','rt-caption',T('Для базовых тарифов указан ориентир до Москвы. Доставку до вашего города рассчитаем отдельно.')));
@@ -397,7 +375,7 @@
         fields[invalid].setAttribute('aria-invalid','true');fields[invalid].focus();
         notice.textContent=T(values[invalid]?'Введите число больше нуля.':'Укажите вес или объём груза.');return;
       }
-      estimate({...cities,weight:+values[0],volume:+values[1],transport:mode,source:'home'});
+      estimate({...cities,...locationFields(),weight:+values[0],volume:+values[1],transport:mode,source:'home'});
     };
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
