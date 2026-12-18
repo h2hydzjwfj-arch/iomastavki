@@ -248,7 +248,7 @@
     ['doc', 'Документы и ЭТрН', 'Поручения, транспортные накладные, ЭТрН в Контур.Диадоке — подскажем, кто что подписывает.']];
   function renderServices() {
     var b = $('#servicesBody'); if (!b) return;
-    b.innerHTML = '<header class="pg-h"><span class="pg-ey">Услуги</span><h2>Что мы делаем</h2><p>От оплаты поставщику до вашего склада — или только перевозка, если поставщик уже есть.</p></header>'
+    b.innerHTML = '<header class="pg-h"><span class="pg-ey">Услуги</span><h1>Что мы делаем</h1><p>От оплаты поставщику до вашего склада — или только перевозка, если поставщик уже есть.</p></header>'
       + '<div class="sv-g">' + SERVICES.map(function (s, i) { return '<article class="sv-c" style="--i:' + i + '"><span class="sv-i"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[s[0]] + '</svg></span><h3>' + esc(s[1]) + '</h3><p>' + esc(s[2]) + '</p></article>'; }).join('') + '</div>'
       + '<div class="pg-cta"><button type="button" class="hx-btn hx-btn-o" data-open-view="calculator">Посчитать мой груз<span aria-hidden="true">→</span></button><button type="button" class="hx-btn hx-btn-l" data-open-view="leadView" data-roles="guest client">Оставить заявку</button></div>';
   }
@@ -302,7 +302,7 @@
       showExamples(CASES);
       var known = {}; CASES.forEach(function (c) { known[String(c.goods || '').toLowerCase()] = 1; });
       var more = (Array.isArray(d.goods) ? d.goods : []).filter(function (g) { return !known[String(g).toLowerCase()]; });
-      var head = '<header class="pg-h"><span class="pg-ey">Кейсы</span><h2>Что мы уже привезли</h2><p>Нажмите на груз — покажем, как ехал: вес, объём, стоимость груза и транспорт.</p>' + (role() === 'admin' ? '<button type="button" class="hx-btn hx-btn-l pg-add" data-case-add>+ Кейс</button>' : '') + '</header>';
+      var head = '<header class="pg-h"><span class="pg-ey">Кейсы</span><h1>Что мы уже привезли</h1><p>Нажмите на груз — покажем, как ехал: вес, объём, стоимость груза и транспорт.</p>' + (role() === 'admin' ? '<button type="button" class="hx-btn hx-btn-l pg-add" data-case-add>+ Кейс</button>' : '') + '</header>';
       if (!CASES.length) { b.innerHTML = head + '<p class="pg-load">Пока нет опубликованных кейсов. Примеры перевозок появятся здесь.</p>'; return; }
       b.innerHTML = head + '<div class="cs-g">' + CASES.map(caseCard).join('') + '</div>'
         + (more.length ? '<h3 class="cs-more-h">Ещё возили</h3><div class="cs-more">' + more.map(function (g) { return '<span>' + esc(g) + '</span>'; }).join('') + '</div>' : '');

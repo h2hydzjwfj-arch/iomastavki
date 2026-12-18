@@ -1,54 +1,5 @@
-/* Shared geometry and separate semantic palettes for the two themes. */
+/* Shared layout and controls, palette in theme-tokens.css. */
 @layer planner {
-  :root {
-    --ui-scheme: dark;
-    --ui-ground: #09152d;
-    --ui-end: #173971;
-    --ui-back: radial-gradient(ellipse 85% 60% at 50% 100%, #2451a853, transparent 100%), linear-gradient(180deg, var(--ui-ground), #0e2046 46%, var(--ui-end));
-    --ui-ink: #f5f8ff;
-    --ui-muted: #b5c5df;
-    --ui-accent: #91b9ff;
-    --ui-focus: #a7deff;
-    --ui-line: #aec6ef42;
-    --ui-edge: #95acd1;
-    --ui-panel: #152c50;
-    --ui-field: #192f54;
-    --ui-hover: #203c65;
-    --ui-selected: #18325a;
-    --ui-float-shadow: 0 10px 35px #020e2766,0 2px 5px #0002;
-    --ui-primary: #f6f9ff;
-    --ui-on-primary: #10224a;
-    --ui-primary-hover: #d7e8ff;
-    --ui-error: #ffc9cc;
-    --ui-success: #a1e9d8;
-    --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;
-    --control-radius:var(--space-3);--panel-radius:var(--space-4);
-    --ui-safe-top:env(safe-area-inset-top,0px);
-    --ui-head: clamp(72px,10dvh,100px);
-    --ui-gutter: clamp(24px,3.8vw,85px);
-  }
-  :root[data-ioma-theme="light"] {
-    --ui-scheme: light;
-    --ui-ground: #f8f9fc;
-    --ui-end: #e1eaf8;
-    --ui-back: linear-gradient(180deg, var(--ui-ground), #ffffff 36%, #fafbfe 69%, var(--ui-end));
-    --ui-ink: #101828;
-    --ui-muted: #475467;
-    --ui-accent: #1946a0;
-    --ui-focus: #1252b2;
-    --ui-line: #dce3ee;
-    --ui-edge: #687993;
-    --ui-panel: #fff;
-    --ui-field: #f5f7fb;
-    --ui-hover: #e7eefb;
-    --ui-selected: #edf3ff;
-    --ui-float-shadow: 0 10px 34px #152e551a,0 2px 6px #152e550e;
-    --ui-primary: #1946a0;
-    --ui-on-primary: #fff;
-    --ui-primary-hover: #103777;
-    --ui-error: #a31b39;
-    --ui-success: #096553;
-  }
   html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
     transition: none !important;
   }

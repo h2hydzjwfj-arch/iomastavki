@@ -107,28 +107,29 @@ const ARTICLES = [
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CSS = `@font-face{font-family:Onest;src:url(/fonts/Onest.ttf) format("truetype");font-weight:100 900;font-display:swap}
-:root{--ink:#111;--mut:#5F6368;--acc:#C96442;--line:#E3E3E3}
-*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:17px/1.65 Onest,system-ui,-apple-system,Segoe UI,sans-serif}
+:root{--ink:var(--ui-ink);--mut:var(--ui-muted);--acc:var(--ui-accent);--line:var(--ui-line);color-scheme:var(--ui-scheme)}
+*{box-sizing:border-box}body{margin:0;background:var(--ui-bg);color:var(--ink);font:17px/1.65 Onest,system-ui,-apple-system,Segoe UI,sans-serif}
 a{color:var(--acc)}header,main,footer{max-width:820px;margin:0 auto;padding:0 20px}
 header{display:flex;justify-content:space-between;align-items:center;padding-top:18px;padding-bottom:18px;border-bottom:1px solid var(--line);max-width:none}
 .logo{font-weight:600;font-size:20px;color:var(--ink);text-decoration:none}
-.cta{display:inline-block;background:var(--acc);color:#fff;font-weight:600;text-decoration:none;padding:10px 18px;border-radius:2px;font-size:15px}
+.cta{display:inline-block;background:var(--ui-primary);color:var(--ui-on-primary);font-weight:600;text-decoration:none;padding:10px 18px;border-radius:var(--control-radius);font-size:15px}
 main{padding-top:28px}
 h1{font-size:clamp(28px,4.5vw,40px);line-height:1.15;font-weight:600;letter-spacing:-.01em;margin:8px 0 14px}h2{font-size:22px;font-weight:600;margin:30px 0 8px}
-.lead{color:#333;font-size:19px}.card{border:1px solid var(--line);padding:18px 20px;margin:-1px 0 0;display:block;text-decoration:none;color:inherit}
+.lead{color:var(--ui-muted);font-size:19px}.card{background:var(--ui-panel);border-radius:var(--panel-radius);border:1px solid var(--line);padding:18px 20px;margin:12px 0 0;display:block;text-decoration:none;color:inherit}
 a.card:hover{border-color:var(--ink);position:relative}
 .card b{display:block;font-size:18px;font-weight:600;line-height:1.35;color:var(--ink);margin-bottom:4px}.card span{color:var(--mut);font-size:15px}
-ul{padding-left:20px}li{margin:6px 0}.src{font-size:14px;color:var(--mut);margin-top:32px;padding:16px 18px;border:1px solid var(--line);background:#FAFAFA;overflow-wrap:anywhere}.src b{color:var(--ink)}
-.box{border:1px solid var(--ink);padding:22px;margin:36px 0}.box p{margin:0 0 14px}.box a{color:var(--acc)}
+ul{padding-left:20px}li{margin:6px 0}.src{font-size:14px;color:var(--mut);margin-top:32px;padding:16px 18px;border:1px solid var(--line);background:var(--ui-panel);overflow-wrap:anywhere}.src b{color:var(--ink)}
+.box{background:var(--ui-panel);border-radius:var(--panel-radius);border:1px solid var(--line);padding:22px;margin:36px 0}.box p{margin:0 0 14px}.box a{color:var(--acc)}
 footer{color:var(--mut);font-size:14px;padding-top:30px;padding-bottom:40px;border-top:1px solid var(--line);margin-top:40px}.meta{color:var(--mut);font-size:14px}
+.article-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}#articleTheme{background:var(--ui-field);color:var(--ui-ink);border:1px solid var(--ui-line);border-radius:var(--control-radius);min-height:44px;padding:8px 12px;cursor:pointer;font:inherit}a:focus-visible,button:focus-visible{outline:2px solid var(--ui-focus);outline-offset:3px}
 h3.sec{font-size:15px;font-weight:600;margin:28px 0 10px;color:var(--mut)}`;
 
 function page({ site, path, title, desc, body, jsonld }) {
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} — iomastavka</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(site + path)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="article"><meta property="og:url" content="${esc(site + path)}">
-<style>${CSS}</style>${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}</head>
-<body><header><a class="logo" href="/">iomastavka</a><a class="cta" href="/#calc">Рассчитать доставку</a></header><main>${body}
+<link rel="stylesheet" href="/theme-tokens.css?v=20261219-stage3"><script src="/article-theme.js?v=20261219-stage3"></script><style>${CSS}</style>${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}</head>
+<body><header><a class="logo" href="/">iomastavka</a><div class="article-actions"><button type="button" id="articleTheme" aria-label="Переключить тему">Тема</button> <a class="cta" href="/#calc">Рассчитать доставку</a></div></header><main>${body}
 <div class="box"><p><b>Посчитаем доставку вашего груза</b><br>Цена и срок сразу для всех подходящих видов транспорта — авиа, авто, ЖД и море.</p><a class="cta" href="/#calc">Рассчитать онлайн</a></div></main>
 <footer>iomastavka — логистика и ВЭД Китай → Россия · <a href="/stati">Статьи</a> · <a href="/novosti">Новости ВЭД</a></footer></body></html>`;
 }

@@ -1,18 +1,18 @@
 /* IOMASTAVKA — страница «ЭТрН» (Инструменты ВЭД): помощник по перевозкам */
-#etrnView .pg-shell { width:min(1320px, calc(100vw - 44px)); height:min(920px, calc(100vh - 96px)); overflow:hidden; background:#fff; }
+#etrnView .pg-shell { width:min(1320px, calc(100vw - 44px)); height:min(920px, calc(100vh - 96px)); overflow:hidden; background:var(--ui-panel); }
 #etrnRoot { height:100%; min-height:0; overflow:auto; color:#111; padding:4px 6px 24px; box-sizing:border-box; }
 @media (max-width:850px) { #etrnView .pg-shell { width:calc(100vw - 20px); height:calc(100vh - 82px); } }
 
 /* Intake-first workspace: paste raw messages or attach source documents without a long questionnaire. */
 #etrnView .ea-intake{gap:14px}
-#etrnView .ea-intake-note{display:flex;flex-direction:column;gap:5px;padding:14px 16px;border:1px solid rgba(201,100,66,.22);border-radius:14px;background:rgba(201,100,66,.055)}
+#etrnView .ea-intake-note{display:flex;flex-direction:column;gap:5px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--ui-accent) 22.0%,transparent);border-radius:14px;background:color-mix(in srgb,var(--ui-action) 5.5%,transparent)}
 #etrnView .ea-intake-note b{font-size:14px;font-weight:600;color:var(--m-ink,#242424)}
 #etrnView .ea-intake-note span{font-size:13px;line-height:1.5;color:var(--m-mut,#777)}
 #etrnView .ea-intake .cx-f small{font-weight:400;color:var(--m-mut,#888);font-size:12px}
-#etrnView .ea-intake textarea,#etrnView .ea-text-entry textarea{display:block;width:100%;min-height:120px;resize:vertical;padding:12px 13px;border:1px solid var(--m-line,#dedede);border-radius:12px;background:var(--m-surf,#fff);color:var(--m-ink,#222);font:inherit;font-size:13.5px;line-height:1.55;outline:none}
-#etrnView .ea-intake textarea:focus,#etrnView .ea-text-entry textarea:focus{border-color:#C96442;box-shadow:0 0 0 3px rgba(201,100,66,.09)}
-#etrnView .ea-intake select,#etrnView .ea-text-entry select{width:100%;padding:10px 12px;border:1px solid var(--m-line,#dedede);border-radius:10px;background:var(--m-surf,#fff);color:var(--m-ink,#222);font:inherit;font-size:13px}
-#etrnView .ea-text-entry{border:1px solid var(--m-line,#e5e5e5);border-radius:14px;background:var(--m-surf,#fff);overflow:hidden}
+#etrnView .ea-intake textarea,#etrnView .ea-text-entry textarea{display:block;width:100%;min-height:120px;resize:vertical;padding:12px 13px;border:1px solid var(--m-line,#dedede);border-radius:12px;background:var(--m-surf,var(--ui-panel));color:var(--m-ink,#222);font:inherit;font-size:13.5px;line-height:1.55;outline:none}
+#etrnView .ea-intake textarea:focus,#etrnView .ea-text-entry textarea:focus{border-color:var(--ui-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent) 9.0%,transparent)}
+#etrnView .ea-intake select,#etrnView .ea-text-entry select{width:100%;padding:10px 12px;border:1px solid var(--m-line,#dedede);border-radius:10px;background:var(--m-surf,var(--ui-panel));color:var(--m-ink,#222);font:inherit;font-size:13px}
+#etrnView .ea-text-entry{border:1px solid var(--m-line,#e5e5e5);border-radius:14px;background:var(--m-surf,var(--ui-panel));overflow:hidden}
 #etrnView .ea-text-entry summary{padding:12px 15px;cursor:pointer;font-size:13.5px;color:var(--m-ink,#333)}
 #etrnView .ea-text-entry-body{display:flex;flex-direction:column;gap:10px;padding:0 14px 14px}
 #etrnView .ea-text-entry textarea{min-height:100px}

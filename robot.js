@@ -64,8 +64,8 @@ function textEdit(text) {
   return m && m[1].trim() && m[1].trim() !== m[2].trim() ? { find: m[1].trim(), replace: m[2].trim() } : null;
 }
 
-// цвет: «#D35400», «акцент темнее», «сделай кнопки синими», «верни цвета как было»
-const COLORS = [[/оранж|orange/i, '#E06A2C'], [/терракот|кирпич/i, '#B4562F'], [/красн|red/i, '#C8372D'], [/бордов|вишн|burgundy/i, '#8E2C3A'], [/розов|pink/i, '#D9577A'],
+// цвет: «#1946A0», «акцент темнее», «сделай кнопки синими», «верни цвета как было»
+const COLORS = [[/оранж|терракот|кирпич/i, '#1946A0'], [/красн|red/i, '#C8372D'], [/бордов|вишн|burgundy/i, '#8E2C3A'], [/розов|pink/i, '#D9577A'],
   [/фиолет|сирен|purple|violet/i, '#6B4FBB'], [/бирюз|teal|морск/i, '#14837B'], [/зел[её]н|green/i, '#2E7D5B'], [/голуб|light blue/i, '#3A8DD8'], [/син|blue/i, '#2B5BD7'],
   [/золот|gold|жёлт|желт|yellow|охр/i, '#C9932E'], [/графит|сер|gray|grey/i, '#4B5563'], [/ч[её]рн|black/i, '#1F2328']];
 function hex(h) { h = String(h || '').trim(); if (/^#?[0-9a-f]{3}$/i.test(h)) h = '#' + h.replace('#', '').split('').map(c => c + c).join(''); return /^#?[0-9a-f]{6}$/i.test(h) ? '#' + h.replace('#', '').toUpperCase() : ''; }
@@ -199,7 +199,7 @@ function cleanStyle(a) {
     if (!/^[#\w\s.,%()+\-\/'"]{1,120}$/.test(val) || /url\s*\(|expression|javascript|@|\\/i.test(val)) continue;
     out.push(prop + ':' + val);
   }
-  if (!out.length) return { error: 'Не понял, что поменять во внешнем виде. Примеры: «font-size:20px», «color:#C96442», «display:none»' };
+  if (!out.length) return { error: 'Не понял, что поменять во внешнем виде. Примеры: «font-size:20px», «color:#1946A0», «display:none»' };
   return { target, selector, css: out.join(';'), note: String(a.note || '').trim().slice(0, 160) };
 }
 

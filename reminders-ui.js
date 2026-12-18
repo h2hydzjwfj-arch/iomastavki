@@ -11,17 +11,17 @@
   }
   function toast(m) { if (window.CX && window.CX.toast) window.CX.toast(m); else if (window.__v3toast) window.__v3toast(m); }
   var css = '.rm-wrap{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.28);display:flex;align-items:flex-end;justify-content:flex-end;padding:20px}'
-    + '.rm-box{background:#fff;color:#111;width:min(420px,100%);border-radius:14px;padding:22px 22px 16px;box-shadow:0 12px 40px rgba(0,0,0,.18);border-top:4px solid #C96442;font:15px/1.45 inherit}'
-    + '.rm-box *{box-sizing:border-box}.rm-btn.rm-main{background:#C96442;color:#fff;border-color:#C96442;border-radius:10px;padding:8px 14px}.rm-hi{margin:0 0 4px;color:#C96442;font-weight:600}.rm-box h3{margin:0 0 8px;font-size:19px;line-height:1.25}.rm-tx{margin:0 0 16px;color:#333}'
+    + '.rm-box{background:var(--ui-panel);color:var(--ui-ink);width:min(420px,100%);border-radius:14px;padding:22px 22px 16px;box-shadow:0 12px 40px rgba(0,0,0,.18);border-top:4px solid var(--ui-action,#1946a0);font:15px/1.45 inherit}'
+    + '.rm-box *{box-sizing:border-box}.rm-btn.rm-main{background:var(--ui-action,#1946a0);color:#fff;border-color:var(--ui-action,#1946a0);border-radius:10px;padding:8px 14px}.rm-hi{margin:0 0 4px;color:var(--ui-accent);font-weight:600}.rm-box h3{margin:0 0 8px;font-size:19px;line-height:1.25}.rm-tx{margin:0 0 16px;color:var(--ui-muted)}'
     + '.rm-file{display:block;cursor:pointer;margin-bottom:12px}.rm-file input{position:absolute;opacity:0;width:1px;height:1px}'
-    + '.rm-file span,.rm-main{display:block;width:100%;text-align:center;background:#C96442;color:#fff;border:0;border-radius:10px;padding:11px 14px;font:600 15px inherit;cursor:pointer}'
-    + '.rm-file:focus-within span{outline:2px solid #111;outline-offset:2px}'
-    + '.rm-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 10px}.rm-row>span{width:100%;color:#555;font-size:13px}'
-    + '.rm-btn{background:#fff;color:#111;border:1px solid #ddd;border-radius:999px;padding:6px 12px;font:14px inherit;cursor:pointer}.rm-btn:hover{border-color:#C96442}'
-    + '.rm-pick[hidden]{display:none!important}.rm-pick{display:flex;gap:8px;margin-bottom:10px}.rm-pick input{flex:1;border:1px solid #ddd;border-radius:10px;padding:8px}.rm-pick .rm-main{width:auto}'
-    + '.rm-off{background:none;border:0;color:#777;font:13px inherit;cursor:pointer;padding:4px 0;text-decoration:underline}'
-    + '.rm-add{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.rm-add input{flex:1 1 200px;border:1px solid #ddd;border-radius:10px;padding:8px 10px}'
-    + '.rm-it{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eee}.rm-it>div{flex:1;min-width:0}.rm-it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm-it .cx-mut{font-size:13px}'
+    + '.rm-file span,.rm-main{display:block;width:100%;text-align:center;background:var(--ui-action,#1946a0);color:#fff;border:0;border-radius:10px;padding:11px 14px;font:600 15px inherit;cursor:pointer}'
+    + '.rm-file:focus-within span{outline:2px solid var(--ui-focus);outline-offset:2px}'
+    + '.rm-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 10px}.rm-row>span{width:100%;color:var(--ui-muted);font-size:13px}'
+    + '.rm-btn{background:var(--ui-panel);color:var(--ui-ink);border:1px solid var(--ui-line);border-radius:999px;padding:6px 12px;font:14px inherit;cursor:pointer}.rm-btn:hover{border-color:var(--ui-action,#1946a0)}'
+    + '.rm-pick[hidden]{display:none!important}.rm-pick{display:flex;gap:8px;margin-bottom:10px}.rm-pick input{flex:1;border:1px solid var(--ui-line);border-radius:10px;padding:8px}.rm-pick .rm-main{width:auto}'
+    + '.rm-off{background:none;border:0;color:var(--ui-muted);font:13px inherit;cursor:pointer;padding:4px 0;text-decoration:underline}'
+    + '.rm-add{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.rm-add input{flex:1 1 200px;border:1px solid var(--ui-line);border-radius:10px;padding:8px 10px}'
+    + '.rm-it{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--ui-line)}.rm-it>div{flex:1;min-width:0}.rm-it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm-it .cx-mut{font-size:13px}'
     + '@media(max-width:560px){.rm-wrap{padding:10px;align-items:flex-end;justify-content:center}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var shown = {}, open = false;

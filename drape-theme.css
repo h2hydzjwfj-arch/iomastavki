@@ -128,7 +128,7 @@ html:root body.night .view-layer.open::before {
 html:root body.night :is(.topbar, .app-shell, .view-layer, .pg-shell, .v3p-wide, .v3p-narrow, .cx-wide, .cx-main) {
   color: var(--drape-ink) !important;
 }
-html:root body.night :is(h1, h2, h3, h4, .v3c-title, .pg-h h1, .pg-h h2, .tl-h h1, .tl-h h2) {
+html:root body.night :is(h1, h2, h3, h4, .v3c-title, .pg-h h1, .pg-h :is(h1,h2), .tl-h h1, .tl-h :is(h1,h2)) {
   color: var(--drape-ink) !important;
   text-shadow: none !important;
 }
@@ -307,7 +307,7 @@ html:root body.night #homeView .hx-btn-o span {
   width: 30px !important;
   height: 30px !important;
   border-radius: 50% !important;
-  background: #FFFFFF !important;
+  background: var(--ui-panel) !important;
   color: #070B16 !important;
 }
 html:root body.night #homeView .hx-btn-g {
@@ -364,7 +364,7 @@ html:root body.night :is(.v3c-params, .v3p-form, .cx-form, .tl-form, .ea-card, .
 html:root body.night :is(.v3c-hero, .v3c-params, .v3c-morecard, .v3c-mapbox, .v3c-break, .v3c-map, .v3c-cur) {
   background-color: rgba(17,30,69,.64) !important;
 }
-html:root body.night :is(.v3-head h1, .v3-head h2, .pg-h h1, .pg-h h2, .v3c-title, .customs-head h1, .customs-head h2, .directory-head h1, .assistant-head h1) {
+html:root body.night :is(.v3-head h1, .v3-head h2, .pg-h h1, .pg-h :is(h1,h2), .v3c-title, .customs-head h1, .customs-head :is(h1,h2), .directory-head h1, .assistant-head h1) {
   color: var(--drape-ink) !important;
   font-size: clamp(27px, 3vw, 42px);
   font-weight: 380 !important;

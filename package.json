@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/handbook.test.js test/free-only-policy.test.js test/assistant-memory.test.js test/security.test.js test/portal.test.js test/journal.test.js test/crm.test.js test/tnved-check.test.js test/resilience.test.js test/contract.test.js test/robot.test.js test/tools.test.js test/ai.test.js test/site-edit.test.js test/etrn.test.js test/guard.test.js test/ops.test.js test/kontur-forms.test.js test/reminders.test.js test/bot-brain.test.js test/logist.test.js test/zipw.test.js test/admin-markup.test.js test/news-pub.test.js test/i18n-ai.test.js test/security-a.test.js test/sentinel.test.js test/estimate-v2.test.js test/docparse-v2.test.js test/studio.test.js",
+    "test": "node --test test/handbook.test.js test/free-only-policy.test.js test/assistant-memory.test.js test/security.test.js test/portal.test.js test/journal.test.js test/crm.test.js test/tnved-check.test.js test/resilience.test.js test/contract.test.js test/robot.test.js test/tools.test.js test/ai.test.js test/site-edit.test.js test/etrn.test.js test/guard.test.js test/ops.test.js test/kontur-forms.test.js test/reminders.test.js test/bot-brain.test.js test/logist.test.js test/zipw.test.js test/admin-markup.test.js test/news-pub.test.js test/i18n-ai.test.js test/security-a.test.js test/sentinel.test.js test/estimate-v2.test.js test/docparse-v2.test.js test/studio.test.js test/palette.test.js",
     "e2e": "node test/e2e.js",
     "test:memory": "node --test test/assistant-memory.test.js",
     "test:ai-free": "node --test test/ai.test.js test/bot-brain.test.js"

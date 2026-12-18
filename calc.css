@@ -6,8 +6,9 @@
 html:root body .v3-calc-grid.cx-pre{grid-template-columns:minmax(340px,1fr) 1.55fr;grid-template-areas:"params route" "more more" "cur cur"!important;align-items:stretch}
 html:root body .v3-calc-grid.cx-res{grid-template-columns:minmax(340px,1fr) 1.55fr;grid-template-areas:"params hero" "opts opts" "route route" "more more" "cur cur"!important;align-items:stretch}
 html:root body .v3-calc-grid.cx-pre .v3c-hero,html:root body .v3-calc-grid.cx-pre .v3c-opts{display:none!important}
+html:root body.role-admin .v3-calc-grid.cx-res .v3c-break{grid-area:auto;grid-column:1 / -1}
 /* старое: «— $», «срок уточнить», «Из чего складывается», рисованная схема маршрута, ручное «Расстояние» */
-html:root body .v3-calc-grid .v3c-break,html:root body .v3-calc-grid .v3c-map,html:root body .v3-calc .v3c-empty,html:root body .v3-calc .v3c-dist{display:none!important}
+html:root body:not(.role-admin) .v3-calc-grid .v3c-break,html:root body .v3-calc-grid.cx-pre .v3c-break,html:root body .v3-calc-grid .v3c-map,html:root body .v3-calc .v3c-empty,html:root body .v3-calc .v3c-dist{display:none!important}
 html:root body .v3c-morecard .auto-calc-strip{grid-column:1 / -1!important}
 @media(max-width:1100px){
   html:root body .v3-calc-grid.cx-pre{grid-template-columns:minmax(300px,1fr) 1.2fr}

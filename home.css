@@ -163,7 +163,7 @@ html:root body .view-layer.open>.pg-shell{position:relative;width:min(1180px,cal
 .pg-x{position:absolute;right:0;top:clamp(20px,4vh,40px);width:44px;height:44px;border-radius:50%;border:1px solid var(--v-bd);background:var(--v-card);color:var(--v-ink);font-size:22px;cursor:pointer}
 .pg-h{max-width:760px;margin-bottom:28px}
 .pg-ey{display:inline-block;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ui-o3,#1E4FCB);font-weight:600;margin-bottom:10px}
-.pg-h h2{margin:0 0 10px;font-size:clamp(32px,4vw,56px);font-weight:300;letter-spacing:-.035em;line-height:1.02;color:var(--v-ink)}
+.pg-h :is(h1,h2){margin:0 0 10px;font-size:clamp(32px,4vw,56px);font-weight:300;letter-spacing:-.035em;line-height:1.02;color:var(--v-ink)}
 .pg-h p{margin:0;font-size:17px;line-height:1.55;color:var(--v-mut)}
 .pg-add{margin-top:16px;height:44px}
 .pg-load{color:var(--v-mut)}
@@ -183,7 +183,7 @@ html:root body .cs-c{all:unset;box-sizing:border-box;position:relative;display:f
 .cs-c i{position:absolute;right:20px;top:20px;font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--v-field);color:var(--v-ink);transition:transform .25s,background .25s}
 .cs-c:hover i{transform:translateX(3px);background:linear-gradient(120deg,var(--ui-o1,#5D95FF),var(--ui-o2,#2B66F0));color:#fff}
 .cs-mode{align-self:flex-start;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.04em;color:#fff;background:linear-gradient(120deg,var(--ui-o1,#5D95FF),var(--ui-o2,#2B66F0))}
-.cs-air{background:linear-gradient(120deg,#5B7BD8,#3D5BB8)}.cs-rail{background:linear-gradient(120deg,#8CCBFF,#B98A3E)}.cs-sea,.cs-multi{background:linear-gradient(120deg,#3FA3B5,#2C7F8F)}
+.cs-air{background:linear-gradient(120deg,#5B7BD8,#3D5BB8)}.cs-rail{background:linear-gradient(120deg,#8CCBFF,var(--ui-action))}.cs-sea,.cs-multi{background:linear-gradient(120deg,#3FA3B5,#2C7F8F)}
 /* кейс: фото в рамке-паспарту, стоимость груза крупно */
 html:root body .cs-c{padding:10px;gap:0;min-height:0}
 .cs-frame{position:relative;display:block;aspect-ratio:16 / 10;padding:6px;border-radius:18px;overflow:hidden;background:linear-gradient(145deg,#FFFFFF,#F2EAE1);box-shadow:inset 0 0 0 1px rgba(10,18,48,.06),0 8px 22px rgba(10,18,48,.08)}
@@ -200,7 +200,7 @@ body.manual-dark .cs-frame.empty{background:radial-gradient(circle at 72% 28%,rg
 .cs-val small{font-size:12.5px;color:var(--v-mut)}
 .cs-val em{font-style:normal;font-size:20px;font-weight:650;letter-spacing:-.01em;color:var(--ui-o3,#1E4FCB)}
 body.manual-dark .cs-val em{color:#8CCBFF}
-html:root body .cs-c>i{top:22px;right:22px;background:rgba(255,255,255,.92);color:#0A1230;box-shadow:0 4px 12px rgba(10,18,48,.15)}
+html:root body .cs-c>i{top:22px;right:22px;background:var(--ui-panel);color:#0A1230;box-shadow:0 4px 12px rgba(10,18,48,.15)}
 .cs-up-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .cs-up .cs-frame{width:200px;flex:none}
 .cs-up-b{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
@@ -240,7 +240,7 @@ html:root body .cs-c>i{top:22px;right:22px;background:rgba(255,255,255,.92);colo
   .pg-x{top:clamp(8px,2vh,24px)}
   .pg-h{margin-bottom:clamp(10px,2.2vh,24px)}
   .pg-ey{margin-bottom:6px}
-  .pg-h h2{font-size:clamp(30px,5.6vh,52px);margin-bottom:6px}
+  .pg-h :is(h1,h2){font-size:clamp(30px,5.6vh,52px);margin-bottom:6px}
   .pg-h p{font-size:clamp(14px,2.1vh,17px);line-height:1.45}
   .sv-g,.cs-g{gap:clamp(10px,1.8vh,16px)}
   .sv-c{padding:clamp(14px,2.4vh,24px)}

@@ -1,0 +1,16 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..');
+test('В интерфейсе отсутствуют исторические терракотовые оттенки, морское золото сохранено',()=>{
+  const bad=/#(?:c96442|ff6a00|ff5a1f|d97743|c2410c|d35400|c8643b|d47500)\b|\borange\b/i;
+  const candidates=fs.readdirSync(root).filter(f=>/\.(css|js|html)$/.test(f));
+  assert.deepEqual(candidates.filter(f=>bad.test(fs.readFileSync(path.join(root,f),'utf8'))),[]);
+  assert.ok(/#ffe08a/i.test(fs.readFileSync(path.join(root,'freight.css'),'utf8')+fs.readFileSync(path.join(root,'marine.css'),'utf8')+fs.readFileSync(path.join(root,'theme-tokens.css'),'utf8')));
+});
+test('Самостоятельные статьи используют те же токены и контроллер темы',()=>{
+  const html=require('../seo').page({site:'https://example.test',path:'/stati',title:'Тест',desc:'Тест',body:'<h1>Тест</h1>'});
+  assert.match(html,/href="\/theme-tokens\.css\?v=/);
+  assert.match(html,/src="\/article-theme\.js\?v=/);
+  assert.match(html,/background:var\(--ui-bg\)/);
+  assert.equal((html.match(/<h1>/g)||[]).length,1);
+});

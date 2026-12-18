@@ -43,83 +43,31 @@
     if (!st) { st = document.createElement('style'); st.id = id; document.head.appendChild(st); }
     st.textContent = t; mark();
   }
-  // цвет: из одного акцента — светлый и тёмный оттенки, во все переменные темы
-  function shade(h, k) { var n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); }); return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
-  var BRAND = '#3265B2';
-  // оформление, выбранное пользователем в настройках (поверх цвета сайта): классика, синий, оранжевый, фиолетовый, неон, аврора
-  var SKINS = { neon: BRAND };
+  // Preserve intentional accent edits without recolouring every rule or semantic colour.
+  var SKINS = { neon: '#3265B2' };
   function skinName() { return 'neon'; }
-  function skinClasses() {
-    var n = skinName(), h = document.documentElement;
-    Object.keys(SKINS).forEach(function (k) { h.classList.toggle('skin-' + k, k === n); });
-    // светлый или тёмный режим выбирается кнопкой в шапке — неон их больше не навязывает
-  }
+  function skinClasses() { document.documentElement.classList.add('skin-neon'); }
   function theme() {
-    var id = 'iomaSiteTheme', st = document.getElementById(id), sk = SKINS[skinName()];
-    var acc = sk || (S.theme && S.theme.accent);
-    if (!/^#[0-9a-f]{6}$/i.test(acc || '')) { if (st) st.remove(); if(window.safeRemoveStorage)window.safeRemoveStorage('iomaAccent'); recolor(BRAND); return; }
-    if (!sk) if(window.safeSetStorage)window.safeSetStorage('iomaAccent',acc);
-    var a = acc, l = shade(a, .2), d = shade(a, -.2), dd = shade(a, -.34);
-    var css = ':root,html:root body{--io-acc:' + a + ';--io-acc-d:' + d + ';--ui-o1:' + l + ';--ui-o2:' + a + ';--ui-o3:' + d + ';--c-clay:' + a + ';--c-clayd:' + d + ';--c-claydd:' + dd + ';--c-clayl:' + shade(a, .38) + ';--v-acc:' + d + ';--v-accd:' + dd + ';--v-amber:' + d + ';--v-amberd:' + dd + '}';
-    if (!st) { st = document.createElement('style'); st.id = id; document.head.appendChild(st); }
-    st.textContent = css;
-    recolor(a);
+    skinClasses();
+    var id = 'iomaSiteTheme', st = document.getElementById(id);
+    var a = S.theme && S.theme.accent;
+    // Retire stored legacy warm accents; the shared blue palette is the default.
+    if (/^#[0-9a-f]{6}$/i.test(a || '')) {
+      var n = parseInt(a.slice(1),16), r=n>>16, g=(n>>8)&255, b=n&255;
+      if (r>b && r>g && g>b && (r-b)>35) a=null;
+    } else a=null;
+    if (!a) { if(st) st.remove(); return; }
+    if (!st) { st=document.createElement('style');st.id=id;document.head.appendChild(st); }
+    st.textContent=':root{--ui-action:color-mix(in srgb,'+a+' 65%,#10224a)}';
   }
-  // по всему сайту: каждый оранжевый оттенок (кнопки, ссылки, подложки, рамки) → в тон нового цвета, с той же яркостью
-  function hsl(r, g, b) { r /= 255; g /= 255; b /= 255; var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0; if (mx !== mn) { var d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
-  function rgbOf(h, s, l) { var f = function (n) { var k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; }
-  var colored = '';
-  function recolor(accent) {
-    if(colored === accent && document.readyState !== 'loading') return;
-    if(document.readyState !== 'loading') colored = accent;
-    // вернуть исходные цвета, затем перекрасить заново
-    for (var k = CHANGED.length - 1; k >= 0; k--) { var c0 = CHANGED[k]; try { c0.r.style.setProperty(c0.p, c0.v, c0.pr); } catch (e) {} }
-    CHANGED = [];
-    if (!accent) return;
-    var n = parseInt(accent.slice(1), 16), A = hsl(n >> 16, (n >> 8) & 255, n & 255);
-    var isBrand = /^(#C96442|#D97743)$/i.test(accent); // фирменные терракотовые оттенки сохраняем; перекрашиваем только прежние синие акценты
-    var conv = function (r, g, b, al) {
-      var c = hsl(r, g, b); /* голубые подложки и прозрачные пятна не трогаем — фон остаётся белым */ if (!((!isBrand && c[0] >= 11 && c[0] <= 32 && c[1] >= .4 && c[2] < .92) || (c[0] >= 198 && c[0] <= 242 && c[1] >= .45 && c[2] > .2 && (c[2] < .8 || (TINT && c[2] < .96)) && (al == null || +al >= .5 || TINT)))) return null; // оранжевые и старые синие — в один фирменный цвет
-      var t = rgbOf(A[0], Math.min(1, A[1] * Math.min(1.25, c[1] / .55)), c[2]);
-      return al != null ? 'rgba(' + t.join(',') + ',' + al + ')' : '#' + t.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
-    };
-    var fix = function (v) {
-      var ch = false;
-      v = v.replace(/#([0-9a-f]{6})\b/gi, function (m, h) { var x = parseInt(h, 16), r = conv(x >> 16, (x >> 8) & 255, x & 255); if (r) { ch = true; return r; } return m; })
-        .replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/gi, function (m, r, g, b, al) { var o = conv(+r, +g, +b, al); if (o) { ch = true; return o; } return m; });
-      return ch ? v : null;
-    };
-    // правим сами правила стилей на месте — порядок и сила правил сохраняются, ничего не «перебивается»
-    var walk = function (rules) {
-      for (var i = 0; i < rules.length; i++) {
-        var r = rules[i];
-        if (r.cssRules && !r.style) { walk(r.cssRules); continue; }
-        if (!r.style) continue;
-        if (r.selectorText && (/io-bg|io-toast|hx-tip|cxr-map|mz-|b2x/.test(r.selectorText) || /^\s*html\s*$/.test(r.selectorText))) continue; /* фон-перелив всегда голубой — не перекрашиваем */
-        for (var j = 0; j < r.style.length; j++) {
-          var p = r.style[j], v = r.style.getPropertyValue(p); if (!/#|rgb/i.test(v)) continue;
-          if (/radial-gradient/i.test(v) && isBrand) continue; /* мягкие фоновые пятна не перекрашиваем */
-          TINT = p === 'background-color' || /^--(v-mint|c-sand|sk-ice|gl-focus)$/.test(p); var f = fix(v); TINT = false; if (!f) continue; /* бледные синие подложки чипов — тоже в тон */
-          CHANGED.push({ r: r, p: p, v: v, pr: r.style.getPropertyPriority(p) });
-          r.style.setProperty(p, f, r.style.getPropertyPriority(p));
-        }
-      }
-    };
-    [].forEach.call(document.styleSheets, function (sh) { if((sh.href||'').includes('/route-planner.css')||(sh.href||'').includes('/marine.css')||(sh.href||'').includes('/freight.css')||sh.ownerNode?.id==='publishedStyle')return; try { walk(sh.cssRules || []); } catch (e) {} });
-  }
-  var CHANGED = [], TINT = false;
   function i18n() {
     if (!window.IOMA_T_ADD) return; var add = {};
     S.texts.forEach(function (t) { if (t.en || t.zh) add[t.replace] = [t.en || t.replace, t.zh || t.en || t.replace]; });
     if (Object.keys(add).length) window.IOMA_T_ADD(add);
   }
   function load() {
-    // сразу, до ответа сервера: последний известный цвет (без мигания старой палитры)
-    var last = null; last=window.safeGetStorage?window.safeGetStorage('iomaAccent',null):null;
-    var srv = window.__IOMA_ACCENT;
-    if (typeof srv === 'string') last = srv || null; // сервер уже прислал цвет вместе со страницей
-    recolor(/^#[0-9a-f]{6}$/i.test(last || '') ? last : BRAND);
-    if (srv) { S.theme = { accent: srv }; } skinClasses(); if (srv || SKINS[skinName()]) theme();
+    if (window.__IOMA_ACCENT) S.theme = {accent:window.__IOMA_ACCENT};
+    theme();
     return fetch('/api/site/custom', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
       var had = S.texts.length || S.styles.length; S.texts = (d.texts || []).filter(function (t) { return t && t.find && t.replace; }); S.theme = d.theme || null; S.styles = (d.styles || []).filter(function (x) { return x && x.id && x.css; });
@@ -152,14 +100,10 @@
     deEmoji(document.body);
     new MutationObserver(function () { clearTimeout(emoT); emoT = setTimeout(function () { deEmoji(document.body); }, 150); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
-  // скрипт подключён в <head> сразу после стилей: перекрашиваем до первой отрисовки, чтобы не мелькал чужой цвет
-  (function early() {
-    var srv = window.__IOMA_ACCENT, last = null; last=window.safeGetStorage?window.safeGetStorage('iomaAccent',null):null;
-    if (typeof srv === 'string') last = srv || null;
-    try { skinClasses(); if (srv) S.theme = { accent: srv }; if (srv || SKINS[skinName()]) theme(); else recolor(/^#[0-9a-f]{6}$/i.test(last || '') ? last : BRAND); } catch (e) {}
-    if (skinName() === 'neon') { var un = function () { skinClasses(); document.documentElement.classList.remove('io-pre'); }; if (document.body) un(); else document.addEventListener('DOMContentLoaded', un); }
-    else document.documentElement.classList.remove('io-pre');
-  })();
+  // Apply the chosen theme before the first paint.
+  if (window.__IOMA_ACCENT) S.theme={accent:window.__IOMA_ACCENT};
+  theme();
+  document.documentElement.classList.remove('io-pre');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', emoWatch); else emoWatch();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
 })();

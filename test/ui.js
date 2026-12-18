@@ -18,8 +18,69 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     global.__pages = [p]; return { c, p };
   }
   const shot = (p, n) => p.screenshot({ path: path.join(OUT, n + '.png') });
+  async function headerRole(p, role) {
+    await p.waitForFunction(r=>document.body.classList.contains('role-'+r),role);
+    for (const mode of ['dark','light']) {
+      await p.evaluate(m=>IOMA_THEME.set(m),mode);
+      const got=await p.evaluate(()=>{
+        const displayed=e=>e && getComputedStyle(e).display!=='none' && e.getBoundingClientRect().width>0;
+        return {
+          login:[...document.querySelectorAll('header.topbar .v3-loginbtn')].filter(displayed).length,
+          avatar:[...document.querySelectorAll('header.topbar .v3-acc')].filter(displayed).length,
+          cabinet:[...document.querySelectorAll('header.topbar [data-open-view=hubView]')].filter(displayed).length,
+          logout:!!displayed(document.querySelector('header.topbar #logoutButton'))
+        };
+      });
+      const expected={login:role==='guest'?1:0,avatar:role==='guest'?0:1,cabinet:role==='client'?1:0,logout:false};
+      if(JSON.stringify(got)!==JSON.stringify(expected))throw Error(role+' / '+mode+' '+JSON.stringify(got));
+    }
+    await p.evaluate(()=>IOMA_THEME.set('dark'));
+  }
+
   try {
     const { p } = await ctx();
+    await step('Шапка гостя: одна кнопка входа, кабинет и выход скрыты в обеих темах',()=>headerRole(p,'guest'));
+    await step('Темы внутренних страниц и SEO-статей, вычисленный фон и один H1',async()=>{
+      const {p:page,c}=await ctx();
+      try {
+        for(const theme of ['dark','light']){
+          await page.evaluate(m=>IOMA_THEME.set(m),theme);
+          const bg=theme==='dark'?'rgb(21, 44, 80)':'rgb(255, 255, 255)';
+          const ink=theme==='dark'?'rgb(245, 248, 255)':'rgb(16, 24, 40)';
+          const views=[
+            ['calculator','calculatorView','.v3c-params'],['customsView','customsView','.customs-shell'],['news','newsView','.news-shell'],
+            ['kbView','kbView','.kb-pulse'],['fitView','fitView','.tl-card'],['volumeView','volumeView','.tl-card'],['leadView','leadView','.v3p-form'],['article','articleView','.article-shell']
+          ];
+          for(const [which,id,panel] of views){
+            await page.evaluate(v=>{
+              if(v==='article')openArticle({title:'Тестовая статья',description:'Текст для проверки оформления',source:'Тест'});
+              else if(['calculator','customsView','news'].includes(v))__iomaOpenView(v);
+              else __v3open(v);
+            },which);
+            await page.waitForSelector('#'+id+'.open '+panel);
+            const actual=await page.locator('#'+id+'.open '+panel).first().evaluate(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e).color]);
+            if(actual[0]!==bg||actual[1]!==ink)throw Error(theme+' '+id+' '+actual);
+            if(await page.locator('#'+id+'.open h1:visible').count()!==1)throw Error(id+' H1');
+            if(id==='articleView'){
+              const title=await page.locator('#articleView .article-title h1').evaluate(e=>getComputedStyle(e).color);
+              if(title!==ink)throw Error('Нечитаемый заголовок статьи '+title);
+            }
+            if(id==='newsView'){
+              await page.waitForSelector('.nw-lead strong');
+              const first=await page.locator('.nw-lead strong').first().evaluate(e=>getComputedStyle(e).color);
+              if(first!==ink)throw Error('Заголовок первой новости '+first);
+            }
+          }
+          for(const url of ['/stati','/stati/dostavka-iz-kitaya-2026']){
+            await page.goto(B+url);await page.waitForSelector('#articleTheme');
+            const actual=await page.evaluate(()=>[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.body).color,document.querySelectorAll('h1').length,document.documentElement.dataset.iomaTheme]);
+            if(actual[0]!== (theme==='dark'?'rgb(9, 21, 45)':'rgb(248, 249, 252)')||actual[1]!==ink||actual[2]!==1||actual[3]!==theme)throw Error(url+' '+actual);
+          }
+          await page.goto(B+'/');
+          await page.waitForFunction(()=>!!window.IOMA_THEME);
+        }
+      } finally {await c.close()}
+    });
     await step('Главная: смена темы сохраняет геометрию, расчёт учитывает транспорт', async () => {
       await p.waitForSelector('#quickStart:visible');
       await p.evaluate(()=>document.fonts.ready);
@@ -414,6 +475,13 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await A.p.click('.v3-loginbtn'); await A.p.fill('#v3loginForm [name=login]', 'admin'); await A.p.fill('#v3loginForm [name=password]', ADMIN_PASS);
       await A.p.click('#v3loginForm [type=submit]'); await A.p.waitForFunction(() => document.body.classList.contains('role-admin'), null, { timeout: 8000 });
     });
+    await step('Шапка администратора и служебные поля калькулятора',async()=>{
+      await headerRole(A.p,'admin');
+      await A.p.evaluate(()=>__iomaOpenView('calculator'));
+      await A.p.click('[data-cx-open=calcTermsView]');
+      if(!await A.p.isVisible('#forwarderBtn')||!await A.p.locator('#adminRateBreakdown').count())throw Error('Недоступны служебные поля');
+      await A.p.evaluate(()=>__iomaCloseViews());
+    });
     await step('Админ: раздел «Работа» — заявки гостя стали сделками', async () => {
       await navTo(A.p, 'workView'); await A.p.waitForSelector('#crmInbox [data-x=open]'); await shot(A.p, '06_admin_inbox');
     });
@@ -571,6 +639,13 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Клиент: вход', async () => {
       await C.p.click('.v3-loginbtn'); await C.p.fill('#v3loginForm [name=login]', 'ui@ci.test'); await C.p.fill('#v3loginForm [name=password]', clientPw);
       await C.p.click('#v3loginForm [type=submit]'); await C.p.waitForFunction(() => document.body.classList.contains('role-client'), null, { timeout: 8000 });
+    });
+    await step('Шапка клиента и закрытые служебные поля калькулятора',async()=>{
+      await headerRole(C.p,'client');
+      await C.p.evaluate(()=>__iomaOpenView('calculator'));
+      await C.p.click('[data-cx-open=calcTermsView]');
+      if(await C.p.isVisible('#forwarderBtn')||await C.p.locator('#adminRateBreakdown').count())throw Error('Видны служебные поля');
+      await C.p.evaluate(()=>__iomaCloseViews());
     });
     await step('Клиент: Роман открывает только свои грузы и отказывает в доступе к сделкам',async()=>{
       const page=C.p;

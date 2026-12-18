@@ -16,7 +16,7 @@
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Сервер ответил не так, как ожидалось (' + r.status + ')' }; }); })
       .catch(function () { return { ok: false, error: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.' }; });
   }
-  function head(ey, title, sub) { return '<div class="pg-h tl-h"><span class="pg-ey">' + esc(ey) + '</span><h2>' + esc(title) + '</h2>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>'; }
+  function head(ey, title, sub) { return '<div class="pg-h tl-h"><span class="pg-ey">' + esc(ey) + '</span><h1>' + esc(title) + '</h1>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>'; }
   function field(label, html, cls) { return '<label class="tl-f' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span>' + html + '</label>'; }
   function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.toggle('tl-busy', on); }
   function copyBtn(text) { return '<button type="button" class="tl-copy" data-copy="' + esc(text) + '" title="Скопировать">Скопировать</button>'; }

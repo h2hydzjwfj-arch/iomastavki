@@ -70,7 +70,7 @@ html:root body :is(.cx-work,.cx-ov,.fx) :is(input:not([type=checkbox]):not([type
 /* ---------- «Вы вышли из аккаунта» ---------- */
 .ui-gate{position:fixed;inset:0;z-index:4000;display:grid;place-items:center;padding:16px;background:rgba(6,12,34,.45);backdrop-filter:blur(6px);opacity:0;transition:opacity .2s}
 .ui-gate.on{opacity:1}
-.ui-gate-c{max-width:420px;width:100%;padding:24px;border-radius:22px;background:var(--v-card,#fff);color:var(--v-ink,#0A1230);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.ui-gate-c{max-width:420px;width:100%;padding:24px;border-radius:22px;background:var(--v-card,var(--ui-panel));color:var(--v-ink,#0A1230);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .ui-gate-c b{display:block;font-size:20px;margin-bottom:8px}.ui-gate-c p{margin:0 0 18px;color:var(--v-mut,#5B6278);line-height:1.5}
 .ui-gate-c div{display:flex;gap:10px}
 .ui-gate-go{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 22px;border-radius:14px;background:var(--ui-grad);color:#fff!important;text-decoration:none;font-weight:600}
@@ -86,7 +86,7 @@ html:root body.am-on .v3-acc .am-chev{flex:none;width:14px;height:14px;fill:none
 html:root body.am-on .v3-acc.open .am-chev{transform:rotate(180deg)}
 html:root body.am-on .v3-acc:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-o2) 40%,transparent)!important}
 @media (max-width:700px){html:root body.am-on .v3-acc{height:36px;min-width:36px;padding:0 8px 0 2px!important;gap:4px}html:root body.am-on .v3-acc #v3accInit{width:30px;height:30px;font-size:13px}html:root body.am-on .v3-acc .am-name{display:none}}
-.am-menu{position:fixed;z-index:2600;width:290px;max-width:calc(100vw - 16px);padding:8px;border-radius:20px;background:var(--v-card,#fff);color:var(--v-ink,#0A1230);border:1px solid var(--v-bd,rgba(10,18,48,.1));
+.am-menu{position:fixed;z-index:2600;width:290px;max-width:calc(100vw - 16px);padding:8px;border-radius:20px;background:var(--v-card,var(--ui-panel));color:var(--v-ink,#0A1230);border:1px solid var(--v-bd,rgba(10,18,48,.1));
   box-shadow:0 24px 60px rgba(10,18,48,.22),0 3px 10px rgba(10,18,48,.06);opacity:0;transform:translateY(-6px) scale(.98);transform-origin:top right;transition:opacity .16s var(--ui-ease),transform .2s var(--ui-ease);font:400 14px/1.35 var(--ui-font)}
 .am-menu[hidden]{display:none}
 .am-menu.on{opacity:1;transform:none}
@@ -107,7 +107,7 @@ body.manual-dark .am-menu{background:#111B44;border-color:rgba(244,248,255,.1);c
 .am-form{display:flex;flex-direction:column;gap:12px}
 .am-form label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--v-mut)}
 .am-form label[hidden]{display:none}
-html:root body .am-form input{box-sizing:border-box;width:100%;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--v-bd,rgba(10,18,48,.12));background:var(--v-field,#EEF4FB);color:var(--v-ink);font:500 15px/1.3 var(--ui-font);outline:none;transition:border-color .2s,box-shadow .2s}
+html:root body .am-form input{box-sizing:border-box;width:100%;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--v-bd,rgba(10,18,48,.12));background:var(--v-field,var(--ui-panel));color:var(--v-ink);font:500 15px/1.3 var(--ui-font);outline:none;transition:border-color .2s,box-shadow .2s}
 html:root body .am-form input:focus{border-color:var(--ui-o2);box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-o2) 16%,transparent)}
 .am-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .am-go{all:unset;align-self:flex-start;cursor:pointer;height:44px;padding:0 22px;border-radius:14px;display:inline-flex;align-items:center;font-weight:600;color:#fff;background:var(--ui-grad)}
@@ -119,7 +119,7 @@ html:root body .am-form input:focus{border-color:var(--ui-o2);box-shadow:0 0 0 3
 @media (max-width:560px){.am-two{grid-template-columns:1fr}}
 
 /* ---------- единый вид: загрузка файлов, главные кнопки, ТН ВЭД ---------- */
-html:root body .view-layer .v3-drop.v3p-drop{background:var(--v-field,#EEF4FB)!important;border:2px dashed color-mix(in srgb,var(--ui-o2) 42%,transparent)!important;color:var(--v-ink)!important;box-shadow:none!important;border-radius:18px!important}
+html:root body .view-layer .v3-drop.v3p-drop{background:var(--v-field,var(--ui-panel))!important;border:2px dashed color-mix(in srgb,var(--ui-o2) 42%,transparent)!important;color:var(--v-ink)!important;box-shadow:none!important;border-radius:18px!important}
 html:root body .view-layer .v3-drop.v3p-drop:hover{border-color:var(--ui-o2)!important;transform:none}
 html:root body .view-layer .v3-drop.v3p-drop b{color:var(--v-ink)!important}
 html:root body .view-layer .v3-drop.v3p-drop small{color:var(--v-mut)!important}

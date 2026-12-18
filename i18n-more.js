@@ -4816,7 +4816,6 @@ Object.assign(window.IOMA_DICT_MORE, {
   'Телефон': ['Phone', '电话', 'Telefon', 'Telefon', 'Téléphone'],
   'Классика': ['Classic', '经典', 'Klasik', 'Klassisch', 'Classique'],
   'Синий': ['Blue', '蓝色', 'Mavi', 'Blau', 'Bleu'],
-  'Оранжевый': ['Orange', '橙色', 'Turuncu', 'Orange', 'Orange'],
   'Фиолетовый': ['Violet', '紫色', 'Mor', 'Violett', 'Violet'],
   'Аврора': ['Aurora', '极光', 'Aurora', 'Aurora', 'Aurore'],
   'Неон': ['Neon', '霓虹', 'Neon', 'Neon', 'Néon'],

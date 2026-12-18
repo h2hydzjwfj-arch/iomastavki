@@ -32,7 +32,7 @@ html:root body .view-layer.open .view-close,html:root body .view-layer.open>.clo
 html:root body .directory-search{display:flex;align-items:center;gap:10px;margin:14px 0 6px;padding:0 16px;height:48px;border-radius:14px;border:1px solid rgba(244,248,255,.14);background:rgba(6,12,34,.35)}
 html:root body .directory-search span{font-size:20px;opacity:.6}
 html:root body .directory-search input{flex:1;min-width:0;height:100%;border:0!important;background:transparent!important;color:inherit;font:inherit;font-size:15px;outline:none;box-shadow:none!important}
-body:not(.manual-dark):not(.night) .directory-search{border-color:rgba(10,18,48,.15);background:#fff}
+body:not(.manual-dark):not(.night) .directory-search{border-color:rgba(10,18,48,.15);background:var(--ui-panel)}
 /* свой курсор — только на главной; на рабочих страницах обычный (решение владельца) */
 html:root body.view-open .ccur{display:none!important}
 html.has-ccur body.night.view-open{cursor:auto}

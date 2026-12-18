@@ -15,8 +15,8 @@
 
   // ---------- форма: ровная сетка, у каждой суммы — своя валюта
   var shell = $('.customs-shell', root);
-  ['.customs-head h2', '.customs-head p', '.customs-head .eyebrow'].forEach(function (q) { var e = $(q, root); if (e) e.removeAttribute('data-i18n'); });
-  $('.customs-head h2', root).textContent = 'Таможенные платежи';
+  ['.customs-head :is(h1,h2)', '.customs-head p', '.customs-head .eyebrow'].forEach(function (q) { var e = $(q, root); if (e) e.removeAttribute('data-i18n'); });
+  $('.customs-head :is(h1,h2)', root).textContent = 'Таможенные платежи';
   $('.customs-head p', root).textContent = 'Код ТН ВЭД, инвойс, фрахт и страхование — в любых валютах. Пошлину, НДС и сбор посчитаю сам, итог — в валюте инвойса и в рублях.';
   var oldCalc = $('.customs-calc', root); if (oldCalc) oldCalc.remove();
   var form = $('.customs-form', root);

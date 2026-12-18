@@ -217,7 +217,7 @@
     var more = $('.v3c-morecard', calc), saved = document.getElementById('v3saved'), head = $('.v3-head', calc);
     var links = document.createElement('div'); links.className = 'cx-links';
     if (more) {
-      var body = mk('calcTermsView', 'Условия поставки', 'Необязательно: Incoterms, экспедитор и расстояние — для более точного расчёта');
+      var body = mk('calcTermsView', 'Условия поставки', 'Необязательно: базис поставки и дополнительные параметры расчёта');
       body.appendChild(more); more.classList.add('cx-open');
       var b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'cx-link'; b1.setAttribute('data-cx-open', 'calcTermsView');
       b1.innerHTML = '<span>Условия поставки</span><em id="cxTermsVal"></em>'; links.appendChild(b1);

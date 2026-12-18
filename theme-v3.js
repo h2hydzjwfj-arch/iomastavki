@@ -168,7 +168,7 @@
     function money(n){return isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:0}):'—'}
     function rate(cur){var id={USD:'usdRate',CNY:'cnyRate',EUR:'eurRate'}[String(cur).toUpperCase()];var e=id&&document.getElementById(id);return e?num(e.textContent):NaN}
     function ring(days){var rf=$('#v3rf'),b=$('#v3days'),l=$('#v3dayl');if(!rf)return;if(isFinite(days)){b.textContent=days;l.textContent='дней';rf.style.strokeDashoffset=339*(1-Math.min(days,45)/45)}else{b.textContent='—';l.textContent='срок уточнить';rf.style.strokeDashoffset=339}}
-    function bars(rows){var box=$('#v3break');if(!box)return;box.innerHTML=rows.map(function(r){return '<div><em>'+r[0]+'<span>'+r[1]+'</span></em><i class="'+(r[3]||'')+'" style="width:0" data-w="'+r[2]+'%"></i></div>'}).join('');setTimeout(function(){$$('i[data-w]',box).forEach(function(i){i.style.width=i.dataset.w+'%'})},60)}
+    function bars(rows){var box=$('#v3break');if(!box)return;box.innerHTML=rows.map(function(r){return '<div><em>'+r[0]+' <span>'+r[1]+'</span></em><i class="'+(r[3]||'')+'" style="width:0" data-w="'+r[2]+'%"></i></div>'}).join('');setTimeout(function(){$$('i[data-w]',box).forEach(function(i){i.style.width=i.dataset.w+'%'})},60)}
     var busy=false;
     function apply(){
       if(busy)return;busy=true;
@@ -186,7 +186,7 @@
         // breakdown
         var base=NaN,rows=[];$$('.result-grid span',res).forEach(function(sp){var b=$('b',sp),lab=sp.firstChild?sp.firstChild.textContent.trim():'';if(/Ставка|Base rate/i.test(lab))base=num(b&&b.textContent);else rows.push([lab,b?b.textContent:''])});
         var com=$('.commission-note',res)&&isFinite(base)?price-base:0;
-        bars([['Ставка экспедитора',money(isFinite(base)?base:price)+' '+cur,isFinite(base)?Math.round(base/price*100):100],['Комиссия перевозчика 5%',com?money(com)+' '+cur:'нет',com?Math.max(3,Math.round(com/price*100)):0],['Терминальные расходы','уточнить',100,'dash']]);
+        bars([['Ставка экспедитора',isFinite(base)?money(base)+' '+cur:'—',isFinite(base)&&price>0?Math.round(base/price*100):0],['Комиссия перевозчика 5%',isFinite(base)?(com?money(com)+' '+cur:'нет'):'—',com?Math.max(3,Math.round(com/price*100)):0],['Терминальные расходы','уточнить',100,'dash']]);
         if(facts)facts.innerHTML=rows.map(function(r){return '<span>'+r[0]+'<b>'+r[1]+'</b></span>'}).join('');
         var nb=$('.v3c-hero');nb&&nb.classList.add('has-result');
       }finally{setTimeout(function(){busy=false},0)}

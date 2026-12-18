@@ -230,6 +230,27 @@
     background: var(--ocean) fixed !important;
     color: var(--paper) !important;
   }
+  /* Article headings sit on the same readable surface in either theme, never on a photo. */
+  #articleView .article-hero {
+    min-height:0!important;background:var(--ui-panel)!important;
+    border-bottom:1px solid var(--ui-line)!important;
+  }
+  #articleView .article-hero img {height:clamp(160px,32dvh,300px)!important;object-fit:cover}
+  #articleView :is(.article-art,.article-hero-shade) {display:none!important}
+  #articleView .article-title {
+    position:relative!important;inset:auto!important;
+    padding:clamp(24px,4vw,54px)!important;color:var(--ui-ink)!important;
+  }
+  #articleView .article-title :is(h1,p,.eyebrow) {color:var(--ui-ink)!important}
+  #articleView .article-title p {color:var(--ui-muted)!important}
+  #articleView .article-tag {
+    background:var(--ui-field)!important;color:var(--ui-ink)!important;border:1px solid var(--ui-line)!important;
+  }
+  #articleView .article-tag.urgent {color:var(--ui-error)!important}
+  #articleView :is(.article-visual-card,.article-source,.flow-step,.law-panel,.podcast-card,.article-mini-table) {
+    background:var(--ui-panel)!important;color:var(--ui-ink)!important;border-color:var(--ui-line)!important;
+  }
+  #articleView .law-panel.urgent :is(b,span) {color:var(--ui-error)!important}
   body {
     min-height: 100dvh !important;
   }
