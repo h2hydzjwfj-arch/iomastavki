@@ -11,10 +11,6 @@
 
   /* ---------- 1. города ---------- */
   var norm = function (s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[\s\-–—().,]+/g, ''); };
-  document.addEventListener('click', function (e) {
-    $$('#fromSuggestions,#toSuggestions').forEach(function (b) { if (!b.contains(e.target) && e.target !== b.previousElementSibling) b.classList.remove('open', 'show', 'visible'); });
-  });
-
   /* ---------- 2. габариты под весом ---------- */
   function moveDims() {
     var params = $('.v3c-params'), dims = $('.v3c-morecard .dimensions'), strip = $('.v3c-morecard .auto-calc-strip'), two = $('.v3c-params .v3c-two');

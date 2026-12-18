@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
-const {moscow,status,effective_tariff}=require('../tariff-policy');
+const {moscow,status,effective_tariff,historical_tariff}=require('../tariff-policy');
 const {startServer,ADMIN_PASS}=require('./helpers');
 test('Тарифы: граница суток МСК, периоды и статус',()=>{
  assert.equal(moscow(Date.parse('2026-01-01T21:00Z')),'2026-01-02');
@@ -27,6 +27,10 @@ test('Стенд: Шанхай → Москва, 20 т, 60 м³, права и �
    const result=await request('rates/recommend?from=Shanghai&to='+encodeURIComponent('Москва')+'&mode=rail',null,admin);
    assert.deepEqual(result.matches,[]);
  }
+ write({validUntil:'2020-01-01',approximateAfterValidity:true});
+ const hist=(await request('estimate',route,admin)).options.find(o=>o.kind==='fcl_rail');
+ assert.equal(hist.historical,true);assert.equal(hist.price,2350);
+ assert.equal((await quote()).historical,undefined);
  write({validUntil:'2099-01-01'});
  assert.equal((await quote()).price,2350);
  const get=()=>request('knowledge',null,admin),id=(await get()).tariffs[0].id;
@@ -101,4 +105,15 @@ test('Книга знаний: ручное редактирование, гло
  assert.equal((await req('knowledge/commit',{token:newRule.token},admin)).revision,6);
  assert.ok((await req('knowledge',null,admin)).rules.some(r=>r.text==='Ручной параграф'));
 
+});
+
+test('Исторические ориентиры и опасные грузы: строгие исключения и классы',()=>{
+ const day='2026-12-19',past={validUntil:'2026-12-18'};
+ assert.equal(historical_tariff(past,day),true);
+ for(const r of [{status:'archived'},{status:'draft'},{approximateAfterValidity:false},{validFrom:'2026-12-20'},{validUntil:'2026-12-20'}])assert.equal(historical_tariff({...past,...r},day),false);
+ const E=require('../estimate'),q={weight:1000,volume:1,incoterms:'FOB'},t=E.mergeTariffs();
+ const price=(dangerClass,mode)=>E.estimate({...q,dangerous:!!dangerClass,dangerClass},t).options.find(o=>o.mode===mode).price;
+ assert.equal(price(9,'air'),Math.round(price(0,'air')*1.45/10)*10);
+ assert.equal(E.estimate({...q,dangerous:true,dangerClass:7},t).ok,false);
+ assert.equal(E.estimate({...q,dangerous:true,dangerClass:1},t).ok,false);
 });

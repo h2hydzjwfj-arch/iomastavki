@@ -364,6 +364,13 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if (!controlStyles.selectedTransport || controlStyles.selectedTransport.background !== 'rgb(54, 92, 156)') {
         throw new Error('Выбор транспорта не использует активное состояние: ' + JSON.stringify(controlStyles));
       }
+      await p.fill('#fromCity', 'Гуанчжоу');
+      await p.locator('#fromSuggestions button').first().click();
+      await p.fill('#toCity', 'Казань');
+      await p.locator('#toSuggestions button').first().click();
+      await p.waitForFunction(()=>document.querySelector('#cxRoute .cxr-od')?.textContent.includes('Гуанчжоу')&&document.querySelector('#cxRoute .cxr-od')?.textContent.includes('Казань'));
+      if(await p.locator('#cxRoute .cx-timeline li').count()!==4||await p.locator('#calculatorView .v3c-map,#cxRoute svg').count())throw Error('Маршрут должен состоять из четырёх этапов без карты');
+      if(!await p.locator('#fromCity').getAttribute('data-place')||!await p.locator('#toCity').getAttribute('data-place'))throw Error('Не сохранён ID выбранного города');
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
       await p.fill('#length','1000');
       await p.click('#dimensionUnit + button');await p.keyboard.press('End');await p.keyboard.press('Enter');
@@ -615,9 +622,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.waitForSelector('.book-pages article');
       await p.fill('#knowledgeBook input[type=search]','Тангу');
       if(!(await p.innerText('.book-pages')).includes('Тяньцзинь'))throw Error('Нет пункта и региона');
-      await p.click('.book-index button:nth-child(3)');
+      await p.click('.book-index [data-chapter="2"]');
       if(!(await p.innerText('.book-pages')).includes('ТН ВЭД'))throw Error('Нет главы с методологией');
-      await p.click('.book-index button:nth-child(4)');
+      await p.click('.book-index [data-chapter="3"]');
       await p.click('#knowledgeBook .book-section-head button');
       await p.fill('#knowledgeBook [name=term]','UI-ТЕРМИН');
       await p.fill('#knowledgeBook [name=definition]','Проверка интерфейса');

@@ -31,7 +31,7 @@
    return data;
  }
  function tuple(p){return [p.name,p.en,p.aliases.find(a=>/[\u3400-\u9fff]/.test(a))||p.name,p.region,p.country,p.cc,p.lat,p.lon,{id:p.id,address:label(p)}]}
- function label(p){return [p.region,p.cc.toUpperCase(),p.kind,p.lat!=null?Number(p.lat).toFixed(2)+'°, '+Number(p.lon).toFixed(2)+'°':''].filter(Boolean).join(' · ')}
+ function label(p){return [p.region,p.country,p.kind].filter(Boolean).join(' · ')}
  const base=rows.filter(r=>!r.custom);
  function sync(extra,full=false){
    rows.splice(0,rows.length,...(full?extra:[...base,...extra]));

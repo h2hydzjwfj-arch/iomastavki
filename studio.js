@@ -203,7 +203,7 @@
         const v = draft[scope.value] || {};
         $('.sample').style.cssText =
           'font-family:"' +
-          (v.font || 'Lora') +
+          (v.font || 'Manrope') +
           '"!important;font-weight:' +
           (v.weight || 400) +
           '!important;font-style:' +
@@ -351,8 +351,8 @@
     const request=window.IOMA_HUB.request, previous=document.activeElement;
     const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Книга знаний');
     document.body.append(box);
-    let chapter=0,limit=30,kind='',data,dirty=false,working=false;
-    const titles=['География','Ставки','Методология ВЭД','Глоссарий и спецтребования','История изменений'];
+    let chapter=2,limit=30,kind='',historyId='',data,dirty=false,working=false;
+    const titles=['4. География','3. Ставки','1. Правила и формулы','2. Глоссарий (РУ, СГР, Честный ЗНАК)','История изменений'],order=[2,3,1,0,4];
     const kinds=['place','rate','rule','glossary'];
     function node(parent,tag,text='',click){
       const e=document.createElement(tag);e.textContent=text;
@@ -372,7 +372,7 @@
     const input=node(aside,'input');input.type='search';input.placeholder='Поиск по всей книге';input.setAttribute('aria-label',input.placeholder);
     node(aside,'h3','Оглавление');
     const nav=node(aside,'nav');nav.className='book-index';
-    titles.forEach((t,i)=>button(nav,t,()=>leave(()=>select(i))));
+    order.forEach(i=>{const b=button(nav,titles[i],()=>leave(()=>select(i)));b.dataset.chapter=i});
     const outline=node(aside,'div');outline.className='book-outline';outline.setAttribute('aria-label','Параграфы главы');
     const add=button(aside,'+ Новый параграф / правило',()=>leave(()=>{select(2);editor(2)}));add.className='book-primary';
     const main=node(layout,'section');main.className='book-main';
@@ -382,41 +382,41 @@
     const norm=x=>String(x).toLowerCase().replace(/ё/g,'е');
     const date=x=>x?new Date(x).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'';
     const groups=()=>[data.catalog||window.IOMA_PLACES,data.tariffs,[...data.systemMethods.map((text,i)=>({id:'system-'+i,text,system:true})),...data.rules],data.glossary,data.log];
-    function select(i){chapter=i;input.value='';kind='';limit=30;draw();main.scrollTop=0}
+    function select(i){chapter=i;input.value='';kind='';historyId='';limit=30;draw();main.scrollTop=0}
     function showMessage(s){notice.textContent=s||''}
     function recordSummary(parent,label,raw){
       const section=node(parent,'section');node(section,'strong',label);
       let value;try{value=JSON.parse(raw)}catch{node(section,'p',raw);return}
       if(!value||typeof value!=='object'){node(section,'p',String(value??'—'));return}
-      const dict={name:'Название',en:'Латиница',region:'Регион',country:'Страна',kind:'Тип',term:'Термин',definition:'Расшифровка',procedure:'Действия',cost:'Ориентир',keywords:'Ключевые слова',codes:'Коды ТН ВЭД',visibility:'Доступ',title:'Название',text:'Текст',from:'Откуда',to:'Куда',company:'Экспедитор',rate:'Ставка',currency:'Валюта',mode:'Транспорт',basis:'Единица',container:'Контейнер',status:'Статус',validFrom:'Начало',validUntil:'Окончание',lat:'Широта',lon:'Долгота',aliases:'Другие названия'};
+      const dict={name:'Название',en:'Латиница',region:'Регион',country:'Страна',kind:'Тип',term:'Термин',definition:'Расшифровка',procedure:'Действия',cost:'Ориентир',keywords:'Ключевые слова',codes:'Коды ТН ВЭД',visibility:'Доступ',title:'Название',text:'Текст',from:'Откуда',to:'Куда',company:'Экспедитор',rate:'Ставка',currency:'Валюта',mode:'Транспорт',basis:'Единица',container:'Контейнер',status:'Статус',validFrom:'Начало',validUntil:'Окончание',aliases:'Другие названия'};
       const list=node(section,'dl');list.className='book-diff';
       for(const [k,v] of Object.entries(value)){if(!dict[k])continue;node(list,'dt',dict[k]);node(list,'dd',Array.isArray(v)?v.join(', '):String(v??'—'))}
-      if(!list.childElementCount)node(section,'p',raw);
+      if(!list.childElementCount)node(section,'p','Нет отображаемых полей.');
     }
     function renderRow(line,r,i){
-      if(i===0){node(line,'strong',r.name+' · '+r.country);node(line,'small',IOMA_CATALOG.label(r)+' · '+r.id)}
-      if(i===1){node(line,'strong',r.description);node(line,'small',[r.from||'Начало не задано',r.until||'Срок не задан',r.source,r.id].join(' · '))}
-      if(i===2){node(line,'strong',r.title||'Методика расчёта');node(line,'p',r.text);if(r.system)node(line,'small','Параметры калькулятора · справочно')}
+      if(i===0){node(line,'strong',r.name);node(line,'small',IOMA_CATALOG.label(r))}
+      if(i===1){node(line,'strong',r.description);node(line,'small',[r.from||'Начало не задано',r.until||'Срок не задан',r.source].join(' · '))}
+      if(i===2){node(line,'strong',r.title||'Методика расчёта');node(line,'p',r.text);if(r.system)node(line,'small','Утверждённое правило · справочно');else if(r.addedAt)node(line,'small','(добавлено: '+date(r.addedAt)+')')}
       if(i===3){
         node(line,'strong',r.term+' — '+r.definition);node(line,'p',r.procedure);
         if(r.cost)node(line,'p','Ориентир: '+r.cost);
         node(line,'small',[(r.visibility==='public'?'Доступно клиентам':'Только администратору'),...r.keywords,...r.codes].join(' · '));
       }
-      if(i===4){node(line,'strong','v'+r.revision+' · '+r.action);node(line,'small',date(r.at)+' МСК · '+r.actor+' · '+r.id);const detail=node(line,'details');node(detail,'summary','Что изменилось');recordSummary(detail,'Было',r.before);recordSummary(detail,'Стало',r.after)}
+      if(i===4){node(line,'strong','v'+r.revision+' · '+r.action);node(line,'small',date(r.at)+' МСК · '+r.actor);const detail=node(line,'details');node(detail,'summary','Что изменилось');recordSummary(detail,'Было',r.before);recordSummary(detail,'Стало',r.after)}
     }
     function draw(){
       if(!data)return;
       const query=norm(input.value.trim()),all=groups();
       filters.replaceChildren();content.replaceChildren();outline.replaceChildren();
-      [...nav.children].forEach((b,i)=>{b.textContent=titles[i]+' · '+all[i].length.toLocaleString('ru-RU');b.setAttribute('aria-pressed',String(!query&&chapter===i))});
+      [...nav.children].forEach(b=>{const i=Number(b.dataset.chapter);b.textContent=titles[i]+' · '+all[i].length.toLocaleString('ru-RU');b.setAttribute('aria-pressed',String(!query&&chapter===i))});
       if(!query&&chapter<2){
         const get=r=>chapter?r.status:r.kind,counts=new Map();
         for(const r of all[chapter])counts.set(get(r),(counts.get(get(r))||0)+1);
         for(const [k,n] of counts){const b=button(filters,k+' · '+n,()=>{kind=kind===k?'':k;limit=30;draw()});b.setAttribute('aria-pressed',String(kind===k))}
       }
-      all.forEach((items,i)=>{
+      order.forEach(i=>{const items=all[i];
         if(!query&&i!==chapter)return;
-        const rows=items.filter(r=>(!query||norm(JSON.stringify(r)).includes(query))&&(!kind||kind===r.status||kind===r.kind));
+        const rows=items.filter(r=>(!query||norm(i===0?[r.name,r.region,r.country,r.kind,r.en].join(' '):JSON.stringify(r)).includes(query))&&(!kind||kind===r.status||kind===r.kind)&&(!historyId||i!==4||r.id===historyId));
         if(query&&!rows.length)return;
         const title=node(content,'div');title.className='book-section-head';node(title,'h3',titles[i]+' · '+rows.length);
         if(i<4){const b=button(title,'+ Добавить запись',()=>leave(()=>editor(i)));b.className='book-primary'}
@@ -428,15 +428,15 @@
           }
           const actions=node(line,'div');actions.className='book-actions';
           if(i<4&&!r.system){button(actions,'Редактировать',()=>leave(()=>editor(i,r,line)));button(actions,'Удалить / архивировать',()=>leave(()=>preview({edit:{kind:kinds[i],action:'archive',id:r.id}},line)))}
-          if(i===1&&!r.system)button(actions,'История ставки',()=>{input.value=r.id;kind='';draw()});
+          if(i===1&&!r.system)button(actions,'История ставки',()=>{select(4);historyId=r.id;draw()});
           if(i===4&&r.revision===data.revision)button(actions,'Откатить последнюю версию',()=>leave(()=>preview({undo:r.revision},line)));
         }
         if(rows.length>limit)button(content,'Показать ещё',()=>{limit+=30;draw()});
       });
-      if(!content.childElementCount)node(content,'p','Совпадений нет. Проверьте название или ID.');
+      if(!content.childElementCount)node(content,'p','Совпадений нет. Проверьте название.');
     }
     const spec=[
-      [['name','Название'],['en','Название на латинице'],['cc','Страна (cn / ru / in / kr)'],['region','Регион'],['kind','Тип (город / порт / район)'],['lat','Широта'],['lon','Долгота'],['aliases','Другие названия, через запятую','area']],
+      [['name','Название'],['en','Название на латинице'],['cc','Страна (cn / ru / in / kr)'],['region','Регион'],['kind','Тип (город / порт / район)'],['aliases','Другие названия, через запятую','area']],
       [['from','Откуда'],['to','Куда'],['company','Экспедитор'],['rate','Ставка'],['currency','Валюта', ['USD','EUR','CNY','RUB']],['mode','Транспорт',['air','sea','rail','auto','multimodal','rail_port']],['basis','Единица ставки',['container','shipment','kg','m3','weight','volume','ton','pallet']],['container','Контейнер'],['validFrom','Действует с (ГГГГ-ММ-ДД)'],['validUntil','Действует до (ГГГГ-ММ-ДД)'],['status','Статус',['active','draft','archived']]],
       [['title','Название параграфа'],['text','Правило / пояснение','area']],
       [['term','Термин или сокращение'],['definition','Расшифровка','area'],['procedure','Алгоритм действий','area'],['cost','Ориентир стоимости','area'],['keywords','Ключевые слова, через запятую','area'],['codes','Префиксы кодов ТН ВЭД, через запятую','area'],['visibility','Кому доступен термин',['admin','public']]]

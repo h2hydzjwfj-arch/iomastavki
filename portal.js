@@ -709,35 +709,35 @@ function setup(app, opts) {
   const quoteLimiter = rateLimit ? rateLimit({ windowMs: 60 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много расчётов. Попробуйте позже.' } }) : (q, s, n) => n();
   const MODE_RU = { road: 'Авто', auto: 'Авто', rail: 'ЖД', sea: 'Море', air: 'Авиа', multimodal: 'Море + ЖД' };
   function publicQuote(q) {
-    const { company, notes, source, ownerUid, guestEmail, baseRate, dealId, ...pub } = q; return pub;
+    const { company, notes, source, ownerUid, guestEmail, baseRate, commission, historical, dealId, ...pub } = q; return pub;
   }
   function quoteText(q) {
     return `${q.number} · iomastavka\n${q.from} → ${q.to}${q.mode ? ' · ' + (MODE_RU[q.mode] || q.mode) : ''}\n` +
       `${q.weight != null ? 'Вес ' + q.weight + ' кг' : ''}${q.volume ? ' · объём ' + q.volume + ' м³' : ''}\n` +
       `Ставка: ${Number(q.price).toLocaleString('ru-RU')} ${q.currency}${q.transitDays ? ' · срок ' + q.transitDays + ' дн.' : ''}\n` +
-      `Действует до ${new Date(q.validUntil).toLocaleDateString('ru-RU')}. Терминальные расходы в пункте прибытия уточняются.\n${SITE}/#kp=${q.id}`;
+      `${q.historical?'Предварительная стоимость, подтверждается менеджером.':'Действует до '+new Date(q.validUntil).toLocaleDateString('ru-RU')+'.'} Терминальные расходы в пункте прибытия уточняются.\n${SITE}/#kp=${q.id}`;
   }
   // ---------- сравнение видов транспорта (ориентир) ----------
   const EST = require('./estimate');
   const tariffs = () => EST.mergeTariffs((store.load().settings || {}).tariffs);
-  const baseRate0 = (from, to, mode, container, points) => { try { const b = engine({ from, to, mode, container, ...points }); return b && b.mode === mode && (b._score || 0) >= 13 && /container/i.test(b.basis || 'container') ? b : null; } catch { return null; } };
+  const baseRate0 = (from, to, mode, container, points, historical=false) => { try { const b = engine({ from, to, mode, container, historical, ...points }); return b && b.mode === mode && (b._score || 0) >= 13 && /container/i.test(b.basis || 'container') ? b : null; } catch { return null; } };
   // Нет ставки из этого города Китая — берём ставку ближайшего пункта отправки из КП, доставка по Китаю до него ~500–700 $ (правило владельца)
   const PLACES = require('./places');
   const HUB_RU = Object.fromEntries(PLACES.catalog.filter(p=>p.hub).map(p=>[p.en,p.hub]));
   const HUBS = Object.keys(HUB_RU);
-  const baseRate = (from, to, mode, container, points) => {
+  const baseRate = (from, to, mode, container, points, historical=false) => {
     const point=PLACES.byId.get(points.fromId);
-    const b = baseRate0(from, to, mode, container,points); if (b) return b;
+    const b = baseRate0(from, to, mode, container,points,historical); if (b) return b;
     if(point&&(point.lat==null||point.lon==null))return null;
     const c = point||PLACES.coords(from); if (!c || c.cc !== 'cn') return null;
     const km = h => { const x = PLACES.coords(h); return x ? Math.hypot(x.lat - c.lat, (x.lon - c.lon) * Math.cos(c.lat * Math.PI / 180)) * 111 : 1e9; };
     for (const h of HUBS.map(h => [h, km(h)]).filter(x => x[1] < 1800).sort((a, b) => a[1] - b[1])) {
-      const r = baseRate0(h[0], to, mode, container,{toId:points.toId});
+      const r = baseRate0(h[0], to, mode, container,{toId:points.toId},historical);
       if (r) return { ...r, viaHub: HUB_RU[h[0]] || h[0], viaKm: Math.round(h[1]) };
     }
     return null;
   };
-  function runEstimate(b, usdRub) { return EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})); }
+  function runEstimate(b, usdRub) { return EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})||baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId},true)); }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
   app.post('/api/estimate', quoteLimiter, async (req, res) => {
     let usd = 0; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; } catch {}
@@ -752,6 +752,7 @@ function setup(app, opts) {
     log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: r.weight, volume: r.volume, places: num(b.places), dangerous: !!r.dangerous,
       mode: best && best.mode, option: best && KIND_RU[best.kind], price: best && best.price, currency: 'USD', days: best && best.days.join('–'),
       result: r.options.map(o => `${KIND_RU[o.kind] || o.kind}: ${o.price} $ (${o.days.join('–')} дн.)`).join('; '), source: src });
+    if(roleOf(req).role!=='admin')for(const o of r.options){delete o.historical; if(o.source==='base')o.note='Предварительный расчёт перевозки';}
     res.json(r);
   });
   app.get('/api/tariffs', admin, (req, res) => res.json({ ok: true, tariffs: tariffs(), defaults: EST.DEFAULT_TARIFFS }));
@@ -768,12 +769,13 @@ function setup(app, opts) {
     const from = str(b.from, 120), to = str(b.to, 120);
     if (!from || !to) return res.status(400).json({ ok: false, error: 'Укажите откуда и куда' });
     let best = null;
-    if (b.kind && EST.KINDS.includes(String(b.kind))) {
+    if (b.kind && Object.hasOwn(EST.MODE,String(b.kind))) {
       // КП по выбранному варианту из сравнения — цена считается здесь же, на сервере
-      const e = runEstimate(b); const o = e.ok && e.options.find(x => x.kind === b.kind);
+      let usd=0;try{const rt=await Promise.race([opts.rates?.(),new Promise(ok=>setTimeout(()=>ok(null),2500))]);usd=Number(rt?.rates?.USD)||0}catch{}
+      const e = runEstimate(b,usd); const o = e.ok && e.options.find(x => x.kind === b.kind);
       if (!o) return res.status(400).json({ ok: false, error: 'Этот вариант не подходит для такого груза — пересчитайте' });
-      const NAMES = { air: 'Авиа', ltl_auto: 'Авто, сборный груз', lcl_rail: 'ЖД, сборный груз', lcl_sea: 'Море + ЖД, сборный груз', fcl_rail: 'ЖД, контейнер 40\'', ftl_auto: 'Авто, машина целиком' };
-      best = { rate: o.price, currency: 'USD', mode: o.mode, transitDays: o.days.join('–'), basis: NAMES[o.kind], container: o.kind === 'fcl_rail' ? '40HC' : '', company: o.source === 'base' ? 'база ставок' : 'ориентир по рынку', notes: [o.note, e.assumedVolume ? 'Объём не указан, расчётный объём ' + e.volume + ' м³.' : '', e.dangerous ? 'Опасный груз — с надбавкой.' : ''].filter(Boolean).join(' '), _noCommission: true };
+      const NAMES = { air: 'Авиа', ltl_auto: 'Авто, сборный груз', lcl_rail: 'ЖД, сборный груз', lcl_sea: 'Море + ЖД, сборный груз', fcl_rail: 'ЖД, контейнер 40\'', ftl_auto: 'Авто, машина целиком', fcl_sea:'Море + ЖД, контейнер 40′' };
+      best = { rate: o.price, currency: 'USD', mode: o.mode, transitDays: o.days.join('–'), basis: NAMES[o.kind], container: o.kind === 'fcl_rail' ? '40HC' : '', company: o.source === 'base' ? 'база ставок' : 'ориентир по рынку', historical:!!o.historical, notes: [o.historical?'Ориентировочно по прошлому периоду':'',o.note, e.assumedVolume ? 'Объём не указан, расчётный объём ' + e.volume + ' м³.' : '', e.dangerous ? 'Опасный груз — с надбавкой.' : ''].filter(Boolean).join(' '), _noCommission: true };
     } else best = await engine({ ...points,from, to, mode: str(b.mode, 20), distance: num(b.distance) });
     if (!best || !Number.isFinite(Number(best.rate))) return res.status(404).json({ ok: false, error: 'В базе нет ставки для этого маршрута — оставьте заявку, посчитаем вручную' });
     const now = Date.now(); const id = newId(8);
@@ -785,7 +787,7 @@ function setup(app, opts) {
       from, to, mode: best.mode || str(b.mode, 20), weight: num(b.weight), volume: num(b.volume), places: num(b.places), incoterms: str(b.incoterms, 10),
       price: Math.round((base + commission) * 100) / 100, baseRate: base, commission, currency: str(best.currency || 'USD', 5).toUpperCase(),
       transitDays: str(best.transitDays, 20), basis: str(best.basis, 40), container: str(best.container, 40),
-      company: str(best.company, 120), notes: str(best.notes, 600), ownerUid: who.role === 'client' ? who.uid : null,
+      historical:!!best.historical, company: str(best.company, 120), notes: str(best.notes, 600), ownerUid: who.role === 'client' ? who.uid : null,
     };
     const db = store.load(); db.quotes = db.quotes || []; db.quotes.unshift(q); db.quotes = db.quotes.slice(0, 5000);
     if (who.role === 'admin' && b.dealId) { const deal = (db.deals || []).find(x => x.id === str(b.dealId, 40)); if (deal) { q.dealId = deal.id; deal.activity = deal.activity || []; deal.activity.push({ id: newId(4), at: q.createdAt, type: 'quote', by: 'Администратор', text: `${q.number}: ${q.price} ${q.currency}${q.basis ? ' · ' + q.basis : ''}${q.transitDays ? ' · ' + q.transitDays + ' дн.' : ''}` }); deal.updatedAt = q.createdAt; if (['Новая заявка', 'Запрос', 'Расчёт'].includes(deal.stage)) deal.stage = 'КП отправлено'; } }

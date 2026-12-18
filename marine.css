@@ -1,133 +1,5 @@
 @layer studio,planner,freight,marine;
 @font-face {
-  font-family: Lora;
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/type/lora/lora-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2116;
-}
-@font-face {
-  font-family: Lora;
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/type/lora/lora-cyrillic-400-normal.woff2') format('woff2');
-  unicode-range: U+0400-052F, U+20BD;
-}
-@font-face {
-  font-family: Lora;
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/type/lora/lora-latin-400-italic.woff2') format('woff2');
-  unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2116;
-}
-@font-face {
-  font-family: Lora;
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/type/lora/lora-cyrillic-400-italic.woff2') format('woff2');
-  unicode-range: U+0400-052F, U+20BD;
-}
-@font-face {
-  font-family: Lora;
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/type/lora/lora-latin-500-normal.woff2') format('woff2');
-  unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2116;
-}
-@font-face {
-  font-family: Lora;
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/type/lora/lora-cyrillic-500-normal.woff2') format('woff2');
-  unicode-range: U+0400-052F, U+20BD;
-}
-@font-face {
-  font-family: Lora;
-  font-style: italic;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/type/lora/lora-latin-500-italic.woff2') format('woff2');
-  unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2116;
-}
-@font-face {
-  font-family: Lora;
-  font-style: italic;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/type/lora/lora-cyrillic-500-italic.woff2') format('woff2');
-  unicode-range: U+0400-052F, U+20BD;
-}
-@font-face {
-  font-family: Lora;
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/type/lora/lora-latin-600-normal.woff2') format('woff2');
-  unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2116;
-}
-@font-face {
-  font-family: Lora;
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/type/lora/lora-cyrillic-600-normal.woff2') format('woff2');
-  unicode-range: U+0400-052F, U+20BD;
-}
-@font-face {
-  font-family: Lora;
-  font-style: italic;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/type/lora/lora-latin-600-italic.woff2') format('woff2');
-  unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2116;
-}
-@font-face {
-  font-family: Lora;
-  font-style: italic;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/type/lora/lora-cyrillic-600-italic.woff2') format('woff2');
-  unicode-range: U+0400-052F, U+20BD;
-}
-@font-face {
-  font-family: Lora;
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/type/lora/lora-latin-700-normal.woff2') format('woff2');
-  unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2116;
-}
-@font-face {
-  font-family: Lora;
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/type/lora/lora-cyrillic-700-normal.woff2') format('woff2');
-  unicode-range: U+0400-052F, U+20BD;
-}
-@font-face {
-  font-family: Lora;
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/type/lora/lora-latin-700-italic.woff2') format('woff2');
-  unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2116;
-}
-@font-face {
-  font-family: Lora;
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/type/lora/lora-cyrillic-700-italic.woff2') format('woff2');
-  unicode-range: U+0400-052F, U+20BD;
-}
-@font-face {
   font-family: Manrope;
   font-style: normal;
   font-weight: 400;
@@ -267,7 +139,7 @@
     font-family: Manrope, Arial, sans-serif !important;
   }
   :is(h1, h2, h3, .hx-h1, .hx-ph, .pg-title, .v3-head h2, .studio h2) {
-    font-family: Lora, Georgia, serif !important;
+    font-family: Manrope, Onest, sans-serif !important;
     font-weight: 400 !important;
     letter-spacing: -0.035em !important;
     color: var(--paper) !important;
@@ -461,7 +333,7 @@
   }
   .hx .hx-card p {
     color: var(--quiet) !important;
-    font-family: Lora, Georgia, serif !important;
+    font-family: Manrope, Onest, sans-serif !important;
     font-size: clamp(17px, 1.3vw, 23px) !important;
     line-height: 1.6 !important;
   }
@@ -492,8 +364,7 @@
   .hx .hs-go {
     align-self: center !important;
     font:
-      400 18px Lora,
-      serif !important;
+      400 18px Manrope, Onest, sans-serif !important;
     min-height: 48px !important;
     height: auto !important;
   }
@@ -683,8 +554,7 @@
   }
   .studio .sample {
     font:
-      22px/1.4 Lora,
-      serif;
+      22px/1.4 Manrope, Onest, sans-serif;
     padding-block: 12px;
     border-block: 1px solid var(--hair);
   }

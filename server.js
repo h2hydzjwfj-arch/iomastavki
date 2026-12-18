@@ -70,7 +70,7 @@ app.use(['/api/rates/import', '/api/rates/import-text', '/api/agents/import'], i
 app.use(['/api/geocode', '/api/cities'], rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много запросов. Подождите минуту.' } }));
 // Роли: гость / клиент / администратор (portal.js). Всё, что стоит денег или раскрывает
 // контакты и ставки агентов, — только администратору.
-const {effective_tariff,moscow}=require('./tariff-policy');
+const {effective_tariff,historical_tariff,moscow}=require('./tariff-policy');
 const book = require('./handbook');
 function activeDb(){
  const db=ensureRateDb();
@@ -88,12 +88,12 @@ function samePoints(r,points){
     return PLACES.primary(place);
   });
 }
-function bestRate({ from, to, mode, distance, container,...points }) {
-  const db = activeDb();
+function bestRate({ from, to, mode, distance, container,historical=false,...points }) {
+  const db = historical?{records:book.apply(ensureRateDb().records).filter(r=>historical_tariff(r))}:activeDb();
   const m = db.records.filter(r=>samePoints(r,points)).map(r => ({ ...r, _score: routeScore(r, from, to, mode, Number.isFinite(distance) ? distance : null) }))
     .filter(r => r.mode !== 'rail_port' && !(r.sourceType === 'crm_export' && /до порта|доплата/i.test(String(r.kind || r.notes || '').split(':')[0])) && (!container || String(r.container || '').includes(container)) && rateRouteMatches(r, from, to, mode) && r.rate != null && Number.isFinite(Number(r.rate)) && Number(r.rate) > 0)
     .sort((a, b) => b._score - a._score || new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-  return m[0] || null;
+  return m[0] ? {...m[0],historical} : null;
 }
 const AI_CHAIN = require('./ai-providers').make(); // исключительно бесплатные маршруты, без платного Responses API
 const portal = require('./portal').setup(app, { renewAdmin(res,sv){

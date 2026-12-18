@@ -255,6 +255,7 @@ function showView(name){
 
 async function showRecommendation(name){
  const el=$('#recommendation'); if(!el)return;
+ if(!document.body.classList.contains('role-admin')){el.classList.add('hidden');return;}
  const from=$('#fromCity')?.value?.trim()||'',to=$('#toCity')?.value?.trim()||'',distance=Number($('#distance')?.value)||0;
  if(!from||!to){el.classList.add('hidden');return;}
  try{
@@ -297,26 +298,49 @@ function editDistance(a,b){a=normalize(a);b=normalize(b);const m=a.length,n=b.le
 function cityMatches(q,target){
  return IOMA_CATALOG.search(q,target==='asia'?'from':'to').map(IOMA_CATALOG.tuple);
 }
-function renderSuggestions(box,list,input,target){
- box.innerHTML='';
- list.forEach(c=>{const d=document.createElement('button');d.type='button';const title=c[lang==='zh'?2:lang==='ru'?0:1]||c[0];const sub=c[8]?.address|| (c[3]?`${c[3]} · ${c[4]||''}`:'');const correction=(c[8]&&c[8].correction)?`<em class=city-correction>Возможно, вы имели в виду «${escapeHtml(c[8].correction)}»?</em>`:'';d.innerHTML=`<strong>${escapeHtml(title)}</strong><small>${escapeHtml(sub)}</small>${correction}`;d.onclick=()=>{input.dataset.place=c[8]?.id||"";input.value=lang==='zh'?c[2]:lang==='en'?c[1]:c[0];box.classList.remove('open');if(target==='asia')selectedCities.from=c;else selectedCities.to=c;autoDistance()};box.appendChild(d)});
- if(box)box.classList.toggle('open',list.length>0&&document.activeElement===input)
+function closeCitySuggestions(box){
+ box.classList.remove('open');
+ if(box.hidePopover&&box.matches(':popover-open'))box.hidePopover();
 }
-function inputIdForTarget(target){return target==='asia'?'fromCity':'toCity'}
+function positionCitySuggestions(box,input){
+ if(!box.classList.contains('open'))return;
+ const r=input.getBoundingClientRect(),room=Math.max(100,window.innerHeight-r.bottom-12),above=r.top>room&&room<170;
+ box.style.left=r.left+'px';box.style.width=r.width+'px';
+ box.style.setProperty('max-height',Math.min(290,above?r.top-12:room)+'px','important');
+ box.style.top=above?'auto':r.bottom+5+'px';
+ box.style.bottom=above?window.innerHeight-r.top+5+'px':'auto';
+}
+function renderSuggestions(box,list,input,target){
+ box.replaceChildren();
+ list.forEach(c=>{
+   const d=document.createElement('button');d.type='button';
+   const title=c[lang==='zh'?2:lang==='ru'?0:1]||c[0];
+   const name=document.createElement('strong');name.textContent=title;
+   const sub=document.createElement('small');sub.textContent=c[8]?.address||[c[3],c[4]].filter(Boolean).join(' · ');
+   d.append(name,sub);
+   d.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')e.preventDefault()});
+   d.onclick=()=>{
+     input.dataset.place=c[8]?.id||'';
+     input.value=title;selectedCities[target==='asia'?'from':'to']=c;
+     closeCitySuggestions(box);input.setAttribute('aria-expanded','false');
+     input.dispatchEvent(new Event('change',{bubbles:true}));autoDistance();
+   };
+   box.append(d);
+ });
+ if(list.length&&document.activeElement===input){
+   box.classList.add('open');input.setAttribute('aria-expanded','true');
+   if(box.showPopover&&!box.matches(':popover-open'))box.showPopover();
+   positionCitySuggestions(box,input);
+ }else closeCitySuggestions(box);
+}
 function setupAutocomplete(inputId,boxId,target){
  const input=$('#'+inputId),box=$('#'+boxId);
  if(!input||!box)return;
- let timer, controller;
- function stop(){
-   clearTimeout(timer);
-   controller?.abort();
-   box.classList.remove('open');
- }
- function refresh(){
-   stop();
-   const q=input.value.trim();
-   renderSuggestions(box,cityMatches(q,target),input,target);
- }
+ box.setAttribute('popover','manual');box.classList.add('city-picker');
+ input.setAttribute('aria-controls',boxId);input.setAttribute('aria-expanded','false');
+ let picking=false;
+ function stop(){closeCitySuggestions(box);input.setAttribute('aria-expanded','false')}
+ function refresh(){renderSuggestions(box,cityMatches(input.value.trim(),target),input,target)}
  input.addEventListener('input',()=>{
    delete input.dataset.place;
    selectedCities[inputId==='fromCity'?'from':'to']=null;
@@ -326,7 +350,10 @@ function setupAutocomplete(inputId,boxId,target){
  input.addEventListener('keydown',e=>{
    if(e.key==='Escape'&&box.classList.contains('open')){e.stopPropagation();stop()}
    if(e.key==='ArrowDown'&&box.classList.contains('open')){e.preventDefault();box.querySelector('button')?.focus()}
+   if(e.key==='Enter'&&box.classList.contains('open')){e.preventDefault();box.querySelector('button')?.click()}
  });
+ box.addEventListener('pointerdown',()=>{picking=true});
+ document.addEventListener('pointerup',()=>{setTimeout(()=>{picking=false},0)});
  box.addEventListener('keydown',e=>{
    if(e.key==='Escape'){e.stopPropagation();input.focus();stop()}
    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
@@ -335,12 +362,15 @@ function setupAutocomplete(inputId,boxId,target){
    }
  });
  input.parentElement.addEventListener('focusout',e=>{
-   if(!input.parentElement.contains(e.relatedTarget))stop();
+   if(!picking&&!input.parentElement.contains(e.relatedTarget))stop();
  });
+ document.addEventListener('pointerdown',e=>{if(!input.parentElement.contains(e.target))stop()},true);
+ window.addEventListener('resize',()=>positionCitySuggestions(box,input));
+ window.addEventListener('scroll',()=>positionCitySuggestions(box,input),true);
 }
 setupAutocomplete('fromCity','fromSuggestions','asia');setupAutocomplete('toCity','toSuggestions','russia');
 
-document.addEventListener('click',e=>{$$('.suggestions').forEach(box=>{if(!e.target.closest('.autocomplete'))box.classList.remove('open')})});
+document.addEventListener('click',e=>{$$('.suggestions').forEach(box=>{if(!e.target.closest('.autocomplete')){if(box.classList.contains('city-picker'))closeCitySuggestions(box);else box.classList.remove('open')}})});
 ['fromCity','toCity'].forEach(id=>$('#'+id)?.addEventListener('blur',()=>setTimeout(autoDistance,120)));
 let autoDistanceTimer=0;
 ['fromCity','toCity'].forEach(id=>$('#'+id)?.addEventListener('input',()=>{clearTimeout(autoDistanceTimer);autoDistanceTimer=setTimeout(autoDistance,350);}));

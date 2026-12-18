@@ -9,7 +9,7 @@
 // авиа «под ключ» 4,5–8 $/кг (минимум для мелких ~500 $), 40' ЖД EXW 10 300–12 300 $, фура из Китая 14 800–15 800 $.
 // Объёмный вес (кг/м³) — стандарт рынка Китай/Азия → РФ: авиа 167, авто 400, ЖД 500, море 1000.
 // Оплачиваемый вес = max(брутто, объём × фактор); сборные считаются за оплачиваемый объём = оплачиваемый вес / фактор.
-// exwChinaUsd — локальные расходы в Китае при EXW (забор с фабрики, экспортная декларация), рынок 500–700 $.
+// exwChinaUsd — локальные расходы в Китае при EXW (забор с фабрики, экспортная декларация), ориентир 700–1100 $, до 1500 $.
 const DEFAULT_TARIFFS = {
   air:      { perKg: 6.5, factor: 167, minUsd: 500, days: [5, 10] },
   ltl_auto: { perM3: 265, perKg: 1.25, factor: 400, minM3: 2.6, days: [18, 28] },
@@ -18,7 +18,7 @@ const DEFAULT_TARIFFS = {
   fcl_rail: { price: 10300, capM3: 67, capKg: 26000, days: [30, 35] },
   ftl_auto: { price: 14000, capM3: 82, capKg: 20000, days: [18, 25] },
   dangerousPct: 35,
-  exwChinaUsd: 600,
+  exwChinaUsd: 900,
   assumedDensity: 400,
 };
 const MODE = { air: 'air', ltl_auto: 'auto', lcl_rail: 'rail', lcl_sea: 'sea', fcl_rail: 'rail', fcl_sea: 'sea', ftl_auto: 'auto' };
@@ -57,22 +57,24 @@ function estimate(q, t, baseRate) {
   const dens = Number(t.assumedDensity) || 400;
   if (assumedVolume) V = Math.max(0.05, Math.round(W / dens * 100) / 100); // нет габаритов: плотность ~400 кг/м³
   if (!W && !V) return { ok: false, error: 'Укажите вес груза' };
-  const dg = !!q.dangerous, dgK = dg ? 1 + t.dangerousPct / 100 : 1;
+  const dg = !!q.dangerous, dc=Number(q.dangerClass)||0;
+  if(dg&&[1,7].includes(dc))return {ok:false,error:'По запросу — индивидуальный расчёт опасного груза, требуется MSDS.'};
+  const dgK = kind => !dg?1:dc===9?(kind==='air'?1.45:1.25):[2,3,4,5,6,8].includes(dc)?1.5:1+t.dangerousPct/100;
   // Инкотермс: EXW или не указаны — прибавляем локальные расходы по Китаю; FOB/FCA/CIF/DAP/DDP — нет
   const inco = String(q.incoterms || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
   const exwFee = !inco || inco === 'EXW' || inco === 'UNK' ? Math.max(0, Number(t.exwChinaUsd) || 0) : 0;
   const out = [];
-  const add = (kind, price, extra) => out.push({ kind, mode: MODE[kind], price: r10(price * dgK), currency: 'USD', days: t[kind].days.slice(), source: 'tariff', ...extra });
+  const add = (kind, price, extra) => out.push({ kind, mode: MODE[kind], price: r10(price * dgK(kind)), currency: 'USD', days: t[kind].days.slice(), source: 'tariff', ...extra });
 
   { // авиа — для любого груза (клиент сам сравнит цену и срок)
     const cw = Math.max(W, V * t.air.factor);
-    add('air', Math.max(t.air.minUsd, cw * t.air.perKg), { chargeableKg: Math.round(cw), chargeable: Math.round(cw), factor: t.air.factor, note: dg ? 'Опасный груз авиа — только с DGR-упаковкой и декларацией' : '' });
+    add('air', Math.max(t.air.minUsd, cw * t.air.perKg), { chargeableKg: Math.round(cw), chargeable: Math.round(cw), factor: t.air.factor, note: dg ? 'Опасный груз — требуется MSDS и подтверждение перевозчика' : '' });
   }
   for (const k of ['ltl_auto', 'lcl_rail', 'lcl_sea']) {
     const tk = t[k], f = Number(tk.factor) || 0;
     const cw = f ? Math.max(W, V * f) : W;                       // оплачиваемый вес
     const cv = Math.max(f ? cw / f : V, V, tk.minM3);           // оплачиваемый объём (не меньше минимума)
-    add(k, f ? cv * tk.perM3 : Math.max(cv * tk.perM3, W * tk.perKg), { chargeableKg: Math.round(cw), chargedM3: Math.round(cv * 100) / 100, factor: f, note: dg ? 'Опасный груз в сборном — берут не все перевозчики, подтвердим' : '' });
+    add(k, f ? cv * tk.perM3 : Math.max(cv * tk.perM3, W * tk.perKg), { chargeableKg: Math.round(cw), chargedM3: Math.round(cv * 100) / 100, factor: f, note: dg ? 'Опасный груз — требуется MSDS и подтверждение перевозчика' : '' });
   }
   if (V >= 15 || W >= 7000) {
     const n = Math.max(1, Math.ceil(Math.max(V / t.fcl_rail.capM3, W / t.fcl_rail.capKg)));
@@ -84,12 +86,12 @@ function estimate(q, t, baseRate) {
       const m = String(b.transitDays || '').match(/(\d+)\D+(\d+)/); if (m) days = [+m[1], +m[2]];
       price += fobToExw(b) + inlandCn(b);
     }
-    out.push({ kind: 'fcl_rail', mode: 'rail', price: r10(price * n * dgK), currency: 'USD', days, source, units: n, note: (n > 1 ? `${n} контейнера 40'` : 'Контейнер 40\' целиком') + (source === 'base' ? ' · по КП агента' + (b.viaHub ? viaNote(b) : (fobToExw(b) ? ', с забором (FOB + ' + fobToExw(b) + ' $)' : '')) : '') });
+    out.push({ kind: 'fcl_rail', mode: 'rail', price: r10(price * n * dgK('fcl_rail')), currency: 'USD', days, source,historical:!!b?.historical, units: n, note: (n > 1 ? `${n} контейнера 40'` : 'Контейнер 40\' целиком') + (source === 'base' ? ' · по КП агента' + (b.viaHub ? viaNote(b) : (fobToExw(b) ? ', с забором (FOB + ' + fobToExw(b) + ' $)' : '')) : '') });
     // море до Дальнего Востока + ЖД — только по КП агента (ставка $ + ЖД в ₽ по курсу ЦБ)
     const s = baseRate && q.usdRub > 0 && baseRate(q.from, q.to, 'multimodal', '40');
     if (s && Number(s.rate) > 0 && String(s.currency || 'USD').toUpperCase() === 'USD') {
       const total = Number(s.rate) + fobToExw(s) + inlandCn(s) + (Number(s.plusRub) || 0) / q.usdRub;
-      out.push({ kind: 'fcl_sea', mode: 'sea', price: r10(total * n * dgK), currency: 'USD', days: [30, 45], source: 'base', units: n,
+      out.push({ kind: 'fcl_sea', mode: 'sea', price: r10(total * n * dgK('fcl_sea')), currency: 'USD', days: [30, 45], source: 'base', historical:!!s.historical, units: n,
         note: `${s.seaLabel || 'Море до ДВ'} ${Math.round(Number(s.rate))} $` + (s.plusRub ? ` + ${s.plusRubLabel || 'ЖД'} ${Math.round(s.plusRub).toLocaleString('ru-RU')} ₽` : '') + (fobToExw(s) && !s.viaHub ? ` + забор ${fobToExw(s)} $` : '') + ' · по КП агента' + viaNote(s) });
     }
   }
@@ -98,7 +100,7 @@ function estimate(q, t, baseRate) {
     // фура целиком: ставка агентов из базы (CRM, КП), если есть; иначе — ориентир из тарифов
     const fb = baseRate && baseRate(q.from, q.to, 'auto', 'FTL');
     const fbOk = fb && Number(fb.rate) > 0 && String(fb.currency || 'USD').toUpperCase() === 'USD';
-    if (fbOk) out.push({ kind: 'ftl_auto', mode: 'auto', price: r10((Number(fb.rate) + fobToExw(fb) + inlandCn(fb)) * n * dgK), currency: 'USD', days: t.ftl_auto.days.slice(), source: 'base', units: n, note: (n > 1 ? `${n} машины` : 'Машина целиком') + ' · по КП агента' + viaNote(fb) });
+    if (fbOk) out.push({ kind: 'ftl_auto', mode: 'auto', price: r10((Number(fb.rate) + fobToExw(fb) + inlandCn(fb)) * n * dgK('ftl_auto')), currency: 'USD', days: t.ftl_auto.days.slice(), source: 'base', historical:!!fb.historical, units: n, note: (n > 1 ? `${n} машины` : 'Машина целиком') + ' · по КП агента' + viaNote(fb) });
     else add('ftl_auto', t.ftl_auto.price * n, { units: n, note: n > 1 ? `${n} машины` : 'Машина целиком' });
   }
   // Магадан, Камчатка, Чукотка: дорог и ЖД с материка нет — только море из Владивостока (или авиа), дальше авто по городу

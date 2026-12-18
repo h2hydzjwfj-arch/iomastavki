@@ -31,7 +31,7 @@
     insurancePct: 0.15,
     taxPct: 2.2,
     marginFactor: 2,            // маржа = 2 × «на налоги»
-    declarant: { ecp: 25000, broker: 25000, codesIncluded: 3, perCode: 350, chzBase: 2500, chzIncluded: 2, chzPerCode: 500 },
+    declarant: { ecp: 20000, broker: 25000, codesIncluded: 3, perCode: 350, chzBase: 2500, chzIncluded: 2, chzPerCode: 500 },
     clientMarkupsUSD: { exw: 150, sea: 200, rail: 150, auto: 150, air: 100 }, // старые расчёты; новые — markups
     // Честный знак (Юрий): первое обращение — регистрация и личный кабинет, дальше — только работа; плюс за каждую единицу товара с маркировкой
     chz: { first: 15000, work: 8000, perUnit: 0.62 },
@@ -171,7 +171,7 @@
     var freightInCV = freightRubCV * share / 100;
 
     // ---- страхование
-    var insPct = has(inp.insurancePct) ? num(inp.insurancePct) : (mode === 'our' ? S.insurancePct : 0);
+    var insPct = has(inp.insurancePct) ? num(inp.insurancePct) : S.insurancePct;
     var insurance = has(inp.insuranceFixedRub) ? { cur: num(inp.insuranceFixedRub) / rubRate, rub: num(inp.insuranceFixedRub) } : { cur: invoice * insPct / 100, rub: invoice * insPct / 100 * rate };
     var insuranceInCV = inp.insuranceInCV !== false; // ТС = инвойс + фрахт + страхование (правило владельца)
     if (S.excelCompat) insurance.rub = insurance.cur * rate;   // шаблон клал в ТС страховку, уже переведённую по «ЦБ − 1»
@@ -218,7 +218,7 @@
     var declRub = 0, declNote = '';
     if (has(inp.declarantRub)) { declRub = num(inp.declarantRub); declNote = 'вручную'; }
     else if (decl !== 'none' && items.length) {
-      declRub = num(D[decl]) + num(D.perCode) * Math.max(0, nCodes - num(D.codesIncluded));
+      declRub = (inp.legacyEcp&&decl==='ecp'?25000:num(D[decl])) + num(D.perCode) * Math.max(0, nCodes - num(D.codesIncluded));
       declNote = (decl === 'ecp' ? 'с ЭЦП клиента' : 'под печать нашего брокера') + ', кодов: ' + nCodes;
       if (nChz && inp.legacyEcp) { declRub += num(D.chzBase) + num(D.chzPerCode) * Math.max(0, nChz - num(D.chzIncluded)); declNote += ', с ЧЗ: ' + nChz; }
     }

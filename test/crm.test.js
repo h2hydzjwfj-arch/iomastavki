@@ -322,7 +322,7 @@ test('прежнее название воронки заменяется на �
 
 test('«Изменить данные»: только с причиной, в пределах, с историей; расчёт берёт новые значения', async () => {
   const { call } = setupAll();
-  const g = (await call('GET', '/api/contract/settings')).body; assert.equal(g.fields.find(f => f.key === 'tdPct').value, 4); assert.equal(g.fields.find(f => f.key === 'declarant.ecp').def, 25000);
+  const g = (await call('GET', '/api/contract/settings')).body; assert.equal(g.fields.find(f => f.key === 'tdPct').value, 4); assert.equal(g.fields.find(f => f.key === 'declarant.ecp').def, 20000);
   assert.equal((await call('PUT', '/api/contract/settings', { values: { 'declarant.ecp': 27000 } })).status, 400); // без причины
   assert.equal((await call('PUT', '/api/contract/settings', { values: { tdPct: 50 }, reason: 'тест' })).status, 400); // вне пределов
   const p = await call('PUT', '/api/contract/settings', { values: { 'declarant.broker': 32000, 'payPct.cbr': 5.5, tdPct: 4 }, reason: 'Новый тариф декларанта' });

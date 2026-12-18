@@ -2,7 +2,7 @@
    1) В пустых полях — серые подсказки, которые плавно сменяют друг друга (города Китая, Тайваня, Японии, Кореи; вес; места).
    2) Пока груз не введён и ставка не посчитана, блока «— $» и «срок уточнить» нет: справа — маршрут, он строится по мере ввода.
       После расчёта ставка плавно появляется, маршрут уходит ниже на всю ширину.
-   3) Маршрут — карта и километры по участкам: по Китаю до границы, транзит, от границы до города назначения (IOMA_RMAP).
+   3) Маршрут — четыре этапа перевозки без недостоверных расстояний.
    4) «Из чего складывается» убран: клиенту нужна ставка, а не её устройство.
    5) window.IOMA_CALC_PUBLIC.prefill({ from, to, weight, pieces, mode }) — заполнить расчёт с главной и из кейсов. */
 (function () {
@@ -65,100 +65,36 @@
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.v3c-chips .chip')) setTimeout(factorShow, 0); });
   document.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('.dimensions, #pieces')) setTimeout(factorShow, 0); });
   var vo = document.getElementById('autoVolume'); if (vo && window.MutationObserver) new MutationObserver(function () { var fe = document.getElementById('autoFactor'), c = $('.v3c-chips .chip.on'); if (fe && c && fe.textContent !== (FACTOR[c.dataset.m] || 400) + ' kg/m³') factorShow(); }).observe(vo, { childList: true, characterData: true, subtree: true });
-  function clean(s) { return String(s || '').split(/[,(（，]/)[0].trim(); }
-  var card, lastKey = '', grid, res, hero, ADV = null, TOTAL = '';
-  function legName(r, leg, i, from, to) {
-    var R = window.IOMA_RMAP, l = lang(), g = r.gw ? R.gwKeys(r.gw) : [], ruSide = g[0], cnSide = g[1] || g[0], p = r.path;
-    var nm = function (k) { return R.name(k, l); };
-    if (leg.kind === 'air') return [nm(from) + ' → ' + nm(to), T(W.air)];
-    if (leg.kind === 'sea') return i && r.seaOnly ? [nm('vvo') + ' → ' + nm(to), T(W.sea)] : [nm(from) + ' → ' + nm('vvo'), T(W.sea)];
-    if (leg.kind === 'rail') return [nm('vvo') + ' → ' + nm(to), T(W.rail)];
-    if (leg.kind === 'china') return [nm(from) + ' → ' + nm(cnSide), T(W.china)];
-    if (leg.kind === 'transit') return [nm(cnSide) + ' → ' + nm(ruSide), T(W.transit)];
-    return [nm(ruSide) + ' → ' + nm(to), T(r.gw === 'dos' || r.gw === 'hor' ? W.kzru : W.ru)];
+  var card, lastKey='', grid, res, hero;
+  function point(id,side){
+    const el=document.getElementById(id);
+    return el&&window.IOMA_CATALOG.exact(el.value,side,el.dataset.place);
   }
-  function routeHtml(r, from, to, notes) {
-    var R = window.IOMA_RMAP, l = lang(), legs = r.legs.filter(function (x) { return x.km > 0; });
-    var g = r.gw ? R.gwNames(r.gw, l) : [];
-    var sub = (r.seaOnly ? ['Море', 'Sea', '海运'][['ru', 'en', 'zh'].indexOf(l)] || 'Море' : R.modeName(r.mode, l)) + (r.mode === 'air' ? ' · ' + T(W.direct) : g.length ? ' · ' + T(W.via) + ' ' + g.join(' · ') : '');
-    var total = legs.reduce(function (s, x) { return s + x.km; }, 0);
-    var h = '<div class="cxr-od"><b>' + esc(R.name(from, l)) + '</b><i aria-hidden="true"></i><b>' + esc(R.name(to, l)) + '</b></div><div class="cxr-sub">' + esc(sub) + '</div>';
-    h += '<div class="cxr-map" data-r="' + esc(JSON.stringify(r)) + '">' + R.routeSvg(r, l, { px: mapPx(), aspect: aspect() }) + '</div>';
-    h += '<div class="cxr-bar" aria-hidden="true">' + legs.map(function (x) { return '<i class="k-' + x.kind + '" style="flex-grow:' + x.km + '"></i>'; }).join('') + '</div>';
-    h += '<ul class="cxr-legs">' + legs.map(function (x, i) { var n = legName(r, x, i, from, to); return '<li class="k-' + x.kind + '"><i aria-hidden="true"></i><span>' + esc(n[0]) + '<em>' + esc(n[1]) + '</em></span><b>≈ ' + fmt(x.km) + ' ' + T(W.km) + '</b></li>'; }).join('') + '</ul>';
-    TOTAL = '≈ ' + fmt(total) + ' ' + T(W.km);
-    notes.push(T(W.approx));
-    return h;
-  }
-  function ghost() { var R = window.IOMA_RMAP, r = R && R.routeTo('sh', 'msk', 'rail'); return r ? '<div class="cxr-map cxr-ghost" data-r="' + esc(JSON.stringify(r)) + '">' + R.routeSvg(r, lang(), { px: mapPx(), aspect: aspect() }) + '</div>' : ''; }
-  function aspect() { return grid.classList.contains('cx-res') ? 1.9 : window.innerWidth > 860 ? 2.4 : 1.9; }
-  // ширина карты на экране: подписи на карте всегда одного размера
-  function mapPx() { var m = card && $('.cxr-map', card); if (m && m.clientWidth) return m.clientWidth; var w = card && card.clientWidth > 120 ? card.clientWidth - 52 : 600, px = grid.classList.contains('cx-res') && window.innerWidth > 860 ? w * 1.35 / 2.35 - 15 : w; return px > 120 ? px : 600; }
-  function refit() { if (!card) return; $$('.cxr-map[data-r]', card).forEach(function (m) { var svg = $('svg', m); if (!svg || !m.clientWidth) return; var u = parseFloat(svg.style.getPropertyValue('--u')), vb = svg.viewBox.baseVal, want = vb.width / m.clientWidth; if (Math.abs(want - u) / u < .06) return; try { var r = JSON.parse(m.dataset.r); m.innerHTML = window.IOMA_RMAP.routeSvg(r, lang(), { px: m.clientWidth, aspect: aspect() }); } catch (e) {} }); }
-  // как лучше везти: рекомендация по региону отправления, части России и размеру партии (route-advice.js)
-  var CHIP = { auto: 'auto', rail: 'rail', sea: 'sea', air: 'air' };
-  function nval(id) { var e = document.getElementById(id), v = !e ? '' : 'value' in e ? e.value : e.textContent; var n = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0; }
-  function adviceHtml(fromT, toT) {
-    var A = window.IOMA_ADVICE, R = window.IOMA_RMAP; if (!A || !fromT) return '';
-    var ll = function (k) { var c = k && R && R.cities && R.cities[k]; return c ? [c[3], c[4]] : null; };
-    var dk = function (n) { var k = 'x_' + String(n || '').toLowerCase(); return R && R.cities && R.cities[k] ? k : null; };
-    var fk = R && (R.find(fromT) || dk(fromT)), tk = R && (R.find(toT || 'Москва') || dk(toT));
-    var a = A.advise({ from: fromT, to: toT || 'Москва', fromLL: ll(fk), toLL: ll(tk), fromLabel: fk && lang() !== 'ru' ? R.name(fk) : undefined, toLabel: tk && lang() !== 'ru' ? R.name(tk) : undefined, weight: nval('weight'), volume: nval('autoVolume'), lang: lang() });
-    if (!a.ok) return '';
-    if (SEA_ONLY.test(String(toT || '').toLowerCase())) { var so = a.options.filter(function (o) { return o.mode === 'sea' || o.mode === 'air'; }); if (so.length) a.options = so; a.impossible = [{ mode: 'rail', why: 'дорог и ЖД с материка нет — только морем через Владивосток или авиа' }]; }
-    var X = A.text[a.lang], b = a.options[0], cm = ($('.v3c-chips .chip.on') || {}).dataset;
-    var tag = function (o) { return o.tags.indexOf('cheap') >= 0 ? X.cheap : o.tags.indexOf('fast') >= 0 ? X.fast : ''; };
-    var rubs = function (o) { return '<i class="cxa-r" aria-label="цена">' + '₽₽₽₽₽'.slice(0, o.rub) + '<s>' + '₽₽₽₽₽'.slice(o.rub) + '</s></i>'; };
-    var h = '<div class="cxa"><div class="cxa-h"><b>' + esc(X.how) + '</b><span>' + esc(a.from.regionName + ' → ' + a.to.zoneName + ' · ' + a.bandName) + '</span></div>';
-    h += '<button type="button" class="cxa-best' + (cm && cm.m === CHIP[b.mode] ? ' on' : '') + '" data-cxm="' + b.mode + '"><em>' + esc(X.best) + '</em><b>' + esc(b.title) + '</b><span>' + esc(b.via || '') + '</span><strong>' + b.days[0] + '–' + b.days[1] + ' ' + esc(X.days) + rubs(b) + '</strong><small>' + esc(b.why[0] || '') + (b.cons[0] ? ' · ' + esc(b.cons[0]) : '') + '</small></button>';
-    var alt = a.options.slice(1, 4);
-    if (alt.length) h += '<div class="cxa-alt">' + alt.map(function (o) { return '<button type="button" data-cxm="' + o.mode + '" title="' + esc((o.why[0] || '') + (o.cons[0] ? ' · ' + o.cons[0] : '')) + '"><b>' + esc(o.title) + '</b><span>' + o.days[0] + '–' + o.days[1] + ' ' + esc(X.days) + (tag(o) ? ' · ' + esc(tag(o)) : '') + '</span>' + rubs(o) + '</button>'; }).join('') + '</div>';
-    if (a.impossible.length) h += '<p class="cxa-no">' + esc(a.impossible.map(function (n) { return { auto: X.auto, rail: X.rail, sea: X.sea }[n.mode]; }).join(', ')) + ' — ' + esc(a.impossible[0].why) + '</p>';
-    return h + '</div>';
-  }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-cxm]'); if (!b || !window.__v3setMode) return;
-    window.__v3setMode(CHIP[b.dataset.cxm] || 'rail', true); setTimeout(function () { draw(true); }, 30);
-  });
-  // города, которых нет на схеме: координаты из справочника сайта — и точка на карте
-  var DYN = {}, PEND = {}, SEA_ONLY = /магадан|петропавловск|камчат|анадыр|певек|билибино|чукот|охотск|северо-курильск|эгвекинот|провидени/;
-  function dyn(name, scope) {
-    var R = window.IOMA_RMAP; if (!name || !R || !R.cities) return null; var k = 'x_' + name.toLowerCase();
-    if (DYN[k]) return k; if (PEND[k]) return null; PEND[k] = 1;
-    fetch('/api/geocode?q=' + encodeURIComponent(name) + '&scope=' + scope).then(function (r) { return r.json(); }).then(function (d) {
-      var x = (d.results || []).find(function (v) { return isFinite(+v.latitude) && isFinite(+v.longitude) && String(v.country_code || '').toUpperCase() === (scope === 'asia' ? 'CN' : 'RU'); }) || (d.results || [])[0];
-      if (!x || !isFinite(+x.latitude)) return;
-      R.cities[k] = [name, x.nameEn || name, name, +x.longitude, +x.latitude]; DYN[k] = 1; draw(true);
-    }).catch(function () {}).finally(function () { delete PEND[k]; });
-    return null;
-  }
-  function draw(force) {
-    if (!card || !window.IOMA_RMAP) return;
-    var R = window.IOMA_RMAP, fromT = clean(val('fromCity')), toT = clean(val('toCity')), m = mode();
-    if (SEA_ONLY.test(toT.toLowerCase()) && m !== 'air') m = 'sea';
-    var key = [fromT, toT, m, lang(), grid.classList.contains('cx-res'), nval('weight'), nval('autoVolume')].join('|');
-    steps();
-    if (!force && key === lastKey) return; lastKey = key;
-    var from = R.find(fromT) || dyn(fromT, 'asia'), to = R.find(toT) || dyn(toT, 'russia') || (toT ? null : 'msk'), notes = [], body; TOTAL = '';
-    if (!fromT) body = ghost() + '<p class="cxr-hint">' + T(W.empty) + '</p>';
-    else if (!from) body = ghost() + '<p class="cxr-hint"><b>' + esc(fromT) + '</b> — ' + T(W.unknownFrom) + '</p>';
-    else {
-      var dest = to || 'msk', r = R.routeTo(from, dest, m);
-      if (r && SEA_ONLY.test(toT.toLowerCase())) { r = JSON.parse(JSON.stringify(r)); r.legs.forEach(function (x) { if (x.kind === 'rail' || x.kind === 'ru') x.kind = 'sea'; }); r.seaOnly = true; }
-      if (!r) body = ghost() + '<p class="cxr-hint">' + T(W.unknownFrom) + '</p>';
-      else {
-        if (!to && toT) notes.push('<b>' + esc(toT) + '</b>: ' + T(W.unknownTo));
-        if (r.mode === 'sea' && m !== 'sea' && m !== 'air') notes.push(T(W.oversea));
-        body = routeHtml(r, from, dest, notes).replace('<div class="cxr-map"', adviceHtml(fromT, toT) + '<div class="cxr-map"'); // сначала — как лучше везти, потом карта
-      }
+  function draw(force){
+    if(!card)return;
+    const from=val('fromCity'),to=val('toCity'),f=point('fromCity','from'),t=point('toCity','to'),m=mode();
+    const key=[from,to,f?.id,t?.id,m,lang()].join('|');
+    steps();if(!force&&key===lastKey)return;lastKey=key;
+    const cn=f?.cc==='cn',ru=t?.cc==='ru',port=/порт/i.test(f?.kind||'')||/шанхай|циндао|нинбо|тяньцзинь|шэньчжэнь|гуанчжоу|далянь|сямэнь|шанхай/i.test(f?.name||from);
+    const border=cn&&ru&&/маньчжур|хайлар|внутренняя монголия|хэйлунцзян/i.test([f?.name,f?.region].join(' '));
+    const inland=f?.cc==='ru'&&t?.cc==='ru';
+    const international=!!(from&&to&&!inland);
+    let crossing=T(['Уточняется по направлению','Depends on route','按线路确认']),hint=T(['Выберите города и транспорт, чтобы увидеть логику перевозки.','Select cities and transport to see the route stages.','请选择城市与运输方式。']);
+    if(from&&to){
+      if(inland){crossing=T(['Транзитный терминал','Transit terminal','中转站']);hint=T(['Внутрироссийский маршрут: международная таможня не требуется.','Domestic route: international customs not required.','国内运输无需国际清关。'])}
+      else if(m==='sea'){crossing=cn&&ru?T(['Порт отправления → порт РФ','Origin port → Russian port','起运港 → 俄罗斯港口']):T(['Порт отправления / прибытия','Port of origin / arrival','起运港 / 到港']);hint=port?T(['Портовый пункт: стоит сравнить морскую доставку. Сокращение наземного плеча может снизить расходы.','A port origin may reduce inland costs; compare sea freight.','港口起运地可能降低内陆运输费用。']):T(['Море: сначала доставка до порта, затем морской участок и перевозка до адреса.','Sea: inland pickup, sea leg, then final delivery.','海运：先到港口，再海运及末端配送。'])}
+      else if(m==='air'){crossing=T(['Аэропорт прибытия','Arrival airport','到达机场']);hint=T(['Авиа подходит для срочных и небольших партий. Стоимость зависит от фактического и объёмного веса.','Air suits urgent or small shipments; chargeable weight matters.','空运适用于紧急小批量货物，按计费重量。'])}
+      else if(cn&&ru){crossing=T(['Маньчжурия — Забайкальск (вариант)','Manzhouli — Zabaikalsk (option)','满洲里—后贝加尔斯克（备选）']);hint=border?T(['Близость к сухопутной границе: сравните авто и ЖД через Маньчжурию — Забайкальск.','Near the land border: compare road and rail via Manzhouli–Zabaikalsk.','靠近陆路边境，可比较公路和铁路。']):T(['Сравните сухопутные коридоры и морской маршрут; пункт пропуска зависит от перевозчика и груза.','Compare land and sea corridors; the crossing depends on carrier and cargo.','比较陆路和海运线路，口岸取决于承运人与货物。'])}
+      else hint=T(['Транзитный коридор и пункт прибытия необходимо подтвердить у перевозчика.','Confirm the transit corridor and arrival point with the carrier.','请与承运人确认中转线路。']);
     }
-    var adv = ADV || (ADV = document.getElementById('v3advice')), more = adv && adv.textContent.trim() ? 1 : 0;
-    if (adv && adv.parentNode) adv.parentNode.removeChild(adv);
-    card.innerHTML = '<div class="cxr-head"><b class="v3c-title">' + T(W.route) + '</b>' + (TOTAL ? '<span class="cxr-tot"><small>' + T(W.all) + '</small>' + TOTAL + '</span>' : '') + '</div><div class="cxr-body' + (reduce ? '' : ' cx-anim') + '">' + body
-      + (notes.length ? '<p class="cxr-note">' + notes.join('<br>') + '</p>' : '')
-      + '<details class="cxr-more"' + (more ? '' : ' hidden') + '><summary>' + T(W.more) + '</summary><div class="cxr-adv"></div></details></div><div class="cxr-steps" aria-live="polite"></div>';
-    if (adv) $('.cxr-adv', card).appendChild(adv);
-    refit(); steps();
+    const items=[
+      [T(['Пункт отправления','Origin','起运地']),from||T(['Выберите город','Select city','选择城市'])],
+      [T(['Погранпереход / Порт','Border / Port','口岸 / 港口']),crossing],
+      [T(['Таможня','Customs','清关']),inland?T(['Не требуется','Not required','无需']):international?T(['По согласованной схеме','As agreed','按约定方案']):T(['Уточняется','To be confirmed','待确认'])],
+      [T(['Пункт назначения','Destination','目的地']),to||T(['Выберите город','Select city','选择城市'])]
+    ];
+    card.innerHTML='<div class="cx-timeline-head"><b>'+T(['Логика и этапы маршрута','Route stages','运输线路阶段'])+'</b></div><div class="cxr-od"><b>'+esc(from||'—')+'</b><i aria-hidden="true"></i><b>'+esc(to||'—')+'</b></div><ol class="cx-timeline">'+items.map((x,i)=>'<li><div class="cx-dot" aria-hidden="true">'+(i+1)+'</div><div class="cx-stage-copy"><small>'+esc(x[0])+'</small><strong>'+esc(x[1])+'</strong></div></li>').join('')+'</ol><p class="cx-route-hint">'+esc(hint)+'</p><div class="cxr-steps" aria-live="polite"></div>';
+    steps();
   }
 
   /* шаги: что уже заполнено */
@@ -203,7 +139,7 @@
   function prefill(o) {
     o = o || {};
     set('fromCity', o.from); set('toCity', o.to || (val('toCity') ? null : 'Москва')); set('weight', o.weight); set('pieces', o.pieces);
-    ['fromSuggestions', 'toSuggestions'].forEach(function (id) { var s = document.getElementById(id); if (s) { s.innerHTML = ''; s.classList.remove('show', 'open', 'visible'); } });
+    ['fromSuggestions', 'toSuggestions'].forEach(function (id) { var s = document.getElementById(id); if (s) { s.innerHTML = ''; s.classList.remove('show', 'open', 'visible'); if(s.matches(':popover-open'))s.hidePopover(); } });
     var m = { road: 'auto', auto: 'auto', truck: 'auto', rail: 'rail', sea: 'sea', multi: 'sea', air: 'air' }[o.mode];
     if (m && window.__v3setMode) window.__v3setMode(m, true);
     draw(true);
@@ -220,10 +156,8 @@
     if (!grid || !res || !hero || grid.dataset.cx) return; grid.dataset.cx = '1';
     grid.classList.add('cx-pre');
     card = document.createElement('div'); card.className = 'k cx-route'; card.id = 'cxRoute';
-    var old = $('.v3c-map', grid); grid.insertBefore(card, old || null);
+    grid.appendChild(card);
     more();
-    ADV = document.getElementById('v3advice');
-    if (ADV) new MutationObserver(function () { var d = card && $('.cxr-more', card); if (d) d.hidden = !ADV.textContent.trim(); }).observe(ADV, { childList: true });
     phLang();
     // пустые обязательные поля — подсвечиваем вместо пустого «нужно ещё чуть-чуть»
     document.addEventListener('click', function (e) {
@@ -240,7 +174,6 @@
     // значения, вставленные программно (подсказки городов, восстановленный расчёт), — догоняем раз в секунду
     setInterval(function () { if (isOpen()) { draw(); staleCheck(); } }, 1000);
     var drawnLang = lang(); new MutationObserver(function () { if (lang() === drawnLang) return; drawnLang = lang(); lastKey = ''; draw(true); phLang(); var b = $('.cx-more-b'); b && b._lbl && b._lbl(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-    var rz = 0; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(refit, 150); });
     var view = document.getElementById('calculatorView'); if (view) new MutationObserver(function () { if (isOpen()) setTimeout(function () { draw(); state(); }, 60); }).observe(view, { attributes: true, attributeFilter: ['class'] });
     state(); draw(true);
   }

@@ -21,4 +21,9 @@ function status(r, day = moscow()) {
   return b && b<day ? 'Архив' : 'Активна';
 }
 const effective_tariff = r => status(r)==='Активна';
-module.exports={moscow,status,effective_tariff};
+// Only an elapsed date on an otherwise usable record qualifies for an estimate.
+function historical_tariff(r,day=moscow()){
+ const end=calendar(r.validUntil),start=calendar(r.validFrom);
+ return r.approximateAfterValidity!==false&&!!end&&end<day&&start!==null&&(!start||start<=end)&&status({...r,validUntil:''},day)==='Активна';
+}
+module.exports={moscow,status,effective_tariff,historical_tariff};

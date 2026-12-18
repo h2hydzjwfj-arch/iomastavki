@@ -519,7 +519,7 @@ function make(ctx) {
         const want = (c.facts.modes || []).filter(x => x !== 'any');
         if (est && est.exwApplied) exwNote = 'В цены по тарифу включены ~' + est.exwFee + ' $ локальных расходов в Китае: условия ' + (c.facts.incoterms ? c.facts.incoterms.toUpperCase() : 'поставки не указаны — считаю как EXW') + ' (вывоз с фабрики, экспортная декларация). Если поставщик довезёт до порта (FOB) — эта сумма уходит.';
         vars = (est && est.ok ? est.options : []).filter(o => !rt.avoid.includes(o.kind)).filter(o => !want.length || want.some(m => (m === 'air' && o.kind === 'air') || (m === 'auto' && /auto/.test(o.kind)) || (m === 'rail' && /rail/.test(o.kind)) || (m === 'sea' && /sea/.test(o.kind))))
-          .slice(0, 4).map(o => ({ kind: o.kind, label: KIND_RU[o.kind] || o.kind, price: o.price, currency: o.currency || 'USD', days: (o.days || []).join('–') + ' дн.' }));
+          .slice(0, 4).map(o => ({ kind: o.kind, label: (KIND_RU[o.kind] || o.kind)+(who.role==='admin'&&o.historical?' · Ориентировочно по прошлому периоду':''), price: o.price, currency: o.currency || 'USD', days: (o.days || []).join('–') + ' дн.' }));
       } catch {}
       // ставки агентов из базы до самого города (сборный авто/ЖД за м³ или кг, авиа за кг) — точнее тарифа; тариф остаётся ориентиром
       let fromBase = 0;
@@ -605,6 +605,7 @@ function setup(app, ctx) {
       const text = String(b.text || '').slice(0, 4000);
       if (!text && !fs.length) return res.status(400).json({ ok: false, error: 'Напишите сообщение или приложите инвойс' });
       const terms=[text,...fs.map(f=>f.text)];
+      if(who.role!=='admin'&&/себестоимост|закупочн[а-яё]*\s+ставк|марж[ауиеиы]|наценк[ауеи]|cost price|profit margin/iu.test(text))return res.json({ok:true,answer:'Могу рассчитать ориентировочную стоимость доставки для клиента. Внутренние закупочные ставки и маржа недоступны.'});
       let g=require('./handbook').glossaryReply(terms.filter(Boolean).join('\n'),who.role==='admin');
       if(g&&!fs.length&&!/рассчитай|посчитай|груз.*(?:кг|тонн)|достав.*(?:кг|тонн)/iu.test(text))return res.json({ok:true,calcId:b.calcId||null,answer:g});
       let out = await L.message({ req, who, text, files: fs, calcId: String(b.calcId || ''), history, onExtract: extracted=>terms.push(extracted) });
