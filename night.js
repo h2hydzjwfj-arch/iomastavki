@@ -71,12 +71,12 @@
     $$('[data-sg]').forEach(function (sg) {
       var btn = $('.sg-btn', sg), menu = $('.sg-menu', sg);
       if (!btn || !menu) return;
-      var tIn = 0, tOut = 0;
+      var tIn = 0, tOut = 0, menuPointer = false;
       var items = function () { return $$('button', menu).filter(function (x) { return getComputedStyle(x).display !== 'none'; }); };
       function place() {
         var r = btn.getBoundingClientRect(), w = menu.offsetWidth || 300;
         var left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
-        menu.style.left = left + 'px'; menu.style.top = Math.round(r.bottom + 10) + 'px';
+        menu.style.left = left + 'px'; menu.style.top = Math.round(r.bottom + 10) + 'px';menu.style.setProperty('--sg-top',menu.style.top);
       }
       var api = {
         open: function () {
@@ -121,7 +121,12 @@
         else if (e.key === 'ArrowUp') { e.preventDefault(); (list[i - 1] || list[list.length - 1]).focus(); }
         else if (e.key === 'Escape') { e.preventDefault(); api.close(); btn.focus(); }
       });
-      sg.addEventListener('focusout', function (e) { if (!sg.contains(e.relatedTarget)) api.close(); });
+      // Safari may blur the trigger without focusing the menu button on pointerdown.
+      // Keep the menu alive until that gesture delivers its click.
+      menu.addEventListener('pointerdown', function(){menuPointer=true;clearTimeout(tOut);},true);
+      function release(){setTimeout(function(){menuPointer=false;},0);}
+      window.addEventListener('pointerup',release,true); window.addEventListener('pointercancel',release,true);
+      sg.addEventListener('focusout', function (e) { if (!menuPointer && e.relatedTarget && !sg.contains(e.relatedTarget)) api.close(); });
       menu.addEventListener('click', function (e) { if (e.target.closest('button') && !sg.classList.contains('sg-solo')) setTimeout(api.close, 0); });
     });
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('[data-sg]')) closeGroups(); });

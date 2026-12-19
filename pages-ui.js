@@ -25,7 +25,7 @@
     var host = v.querySelector(':scope > :is(.v3p-wide,.tl-shell,.cx-wide,.agent-import-shell,.tarot-shell,div):not(.pg-back)') || v;
     if (host !== v && host.firstElementChild && /^(DIV|SECTION)$/.test(host.firstElementChild.tagName) && host.firstElementChild.children.length > 1 && host.children.length === 1) host = host.firstElementChild;
     var b = document.createElement('button'); b.type = 'button'; b.className = 'pg-back'; b.innerHTML = ARROW + '<span>Назад</span>';
-    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); back(); });
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if(v.classList.contains('cx-subview')) { window.IOMA_RETURN_CALC?.(); return; } back(); });
     host.insertBefore(b, host.firstChild);
   }
   function all() { Array.prototype.forEach.call(document.querySelectorAll('.view-layer'), addBack); }
@@ -203,13 +203,15 @@
 (function () {
   'use strict';
   function $(s, r) { return (r || document).querySelector(s); }
+  // The calculator subpages are part of the same draft. Back/Done never discard it.
+  window.IOMA_RETURN_CALC = function(){ if(history.state?.view && history.state?.calcParent) history.back(); else window.__v3open?.('calculatorView'); };
   function mk(id, title, sub) {
     var v = document.getElementById(id); if (v) return $('.cx-sub-body', v);
     v = document.createElement('section'); v.id = id; v.className = 'view-layer cx-subview'; v.setAttribute('aria-hidden', 'true');
     v.innerHTML = '<div class="cx-wide cx-sub"><div class="cx-sub-h"><h1></h1><p></p></div><div class="cx-sub-body"></div><div class="cx-sub-f"><button type="button" class="cx-sub-done">Готово — к расчёту</button></div></div>';
     $('h1', v).textContent = title; $('p', v).textContent = sub || '';
-    $('.cx-sub-done', v).addEventListener('click', function () { if (window.__v3open) window.__v3open('calculatorView'); });
-    var anchor = document.getElementById('calculatorView'); anchor.parentNode.insertBefore(v, anchor.nextSibling);
+    $('.cx-sub-done', v).addEventListener('click', window.IOMA_RETURN_CALC);
+    var anchor = document.getElementById('calculatorView'); anchor.parentNode.insertBefore(v, anchor.nextSibling); window.IOMA_WATCH_VIEW?.(v);window.IOMA_ADD_BACK?.(v);
     return $('.cx-sub-body', v);
   }
   function setup() {

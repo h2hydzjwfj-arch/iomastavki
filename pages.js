@@ -5,6 +5,8 @@
   'use strict';
   var PAGES = [
     ['/raschet', 'calculatorView', 'Расчёт ставки', 'calculator'],
+    ['/raschet/usloviya', 'calcTermsView', 'Условия поставки', ''],
+    ['/raschet/sohranennye', 'calcSavedView', 'Сохранённые расчёты', ''],
     ['/uslugi', 'servicesView', 'Услуги', ''],
     ['/kejsy', 'casesView', 'Кейсы', ''],
     ['/tnved', 'customsView', 'Проверка кода ТН ВЭД', 'customsView'],
@@ -40,16 +42,17 @@
 
   // любой способ открыть или закрыть раздел (кнопки, меню, код) меняет адрес
   var mo = new MutationObserver(function () {
-    var id = current(); if (id === last) return; last = id;
+    var id = current(); if (id === last) return; var prev=last;last = id;
     var p = byView[id], path = p ? p[0] : (id ? location.pathname : '/');
     titleFor(id);
-    if (location.pathname !== path) history[fromPop ? 'replaceState' : 'pushState']({ view: id }, '', path + (p ? '' : location.search) + location.hash);
+    if (location.pathname !== path) history[fromPop ? 'replaceState' : 'pushState']({ view: id, calcParent: !fromPop && prev==='calculatorView' && /^calc(?:Terms|Saved)View$/.test(id) }, '', path + (p ? '' : location.search) + location.hash);
     fromPop = false;
     window.scrollTo(0, 0);
     // блоки, которые меряют себя (карта-калькулятор), открылись из скрытого состояния — пусть пересчитают размеры
     setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 40);
   });
   function watch() { Array.prototype.forEach.call(document.querySelectorAll('.view-layer'), function (v) { mo.observe(v, { attributes: true, attributeFilter: ['class'] }); }); }
+  window.IOMA_WATCH_VIEW = function(v) { mo.observe(v,{attributes:true,attributeFilter:['class']}); };
 
   window.addEventListener('popstate', function () { fromPop = true; openPage(byPath[location.pathname]); if (current() === last) fromPop = false; });
 
@@ -63,7 +66,7 @@
     (function go() {
       if(location.pathname.replace(/\/+$/, '') !== p[0])return;
       var known = /\brole-(admin|client|guest)\b/.test(document.body.className);
-      if (needsRole && !known && Date.now() - t0 < 4000) return setTimeout(go, 120);
+      if ((!document.getElementById(p[1]) || (needsRole && !known)) && Date.now() - t0 < 4000) return setTimeout(go, 120);
       fromPop = true; openPage(p); if (current() === last) fromPop = false; titleFor(current());
     })();
   }

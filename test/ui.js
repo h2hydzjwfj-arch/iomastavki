@@ -541,6 +541,51 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if(!await A.p.isVisible('#forwarderBtn')||!await A.p.locator('#adminRateBreakdown').count())throw Error('Недоступны служебные поля');
       await A.p.evaluate(()=>__iomaCloseViews());
     });
+    await step('Видео: верстка условий, назад к черновику, меню ВЭД и контраст новостей',async()=>{
+      const q=await ctx({viewport:{width:1470,height:820}}), p=q.p;
+      try {
+        await p.route('**/api/news',r=>r.fulfill({json:{items:[{title:'Проверка новостей',description:'Текст новости для проверки кнопок.',date:new Date().toISOString(),source:'Test',post:'/article/sample',link:'https://example.com'}]}}));
+        await p.evaluate(async pass=>{await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:'admin',password:pass})})},ADMIN_PASS);
+        await p.reload();await p.waitForFunction(()=>document.body.classList.contains('role-admin'));
+        await navTo(p,'calculator');
+        await p.fill('#fromCity','Шанхай');await p.fill('#toCity','Москва');
+        await p.fill('#weight','15000');await p.fill('#pieces','1');
+        for(const id of ['length','width','height'])await p.fill('#'+id,'100');
+        await p.waitForFunction(()=>document.querySelector('#caAdvice').textContent.includes('Проверьте габариты'));
+        for(const theme of ['light','dark']){
+          await p.evaluate(t=>IOMA_THEME.set(t),theme);
+          await p.click('[data-cx-open=calcTermsView]');await p.waitForURL('**/raschet/usloviya');
+          const layout=await p.evaluate(()=>{
+            const v=document.querySelector('#calcTermsView .cx-sub');
+            const h=v.querySelector('.cx-sub-h').getBoundingClientRect(),b=v.querySelector('.cx-sub-body').getBoundingClientRect(),f=v.querySelector('.cx-sub-f').getBoundingClientRect();
+            return {direction:getComputedStyle(v).flexDirection,width:b.width,header:h.bottom,body:b.top,bottom:b.bottom,footer:f.top};
+          });
+          if(layout.direction!=='column'||layout.width<500||layout.body<layout.header||layout.footer<layout.bottom)throw Error(JSON.stringify(layout));
+          await p.click(theme==='light'?'#calcTermsView .pg-back':'#calcTermsView .cx-sub-done');
+          await p.waitForSelector('#calculatorView.open');await p.waitForURL('**/raschet');
+          if(await p.inputValue('#weight')!=='15000'||await p.inputValue('#fromCity')!=='Шанхай')throw Error('Черновик потерян');
+        }
+        await p.evaluate(()=>__iomaCloseViews());await p.waitForURL('**/');
+        await p.locator('.sg-btn').hover();await p.waitForSelector('.sg.open .sg-menu');
+        const menu=await p.locator('.sg-menu').evaluate(e=>({w:e.clientWidth,sw:e.scrollWidth,right:e.getBoundingClientRect().right,viewport:innerWidth}));
+        if(menu.sw>menu.w+1||menu.right>menu.viewport)throw Error(JSON.stringify(menu));
+        // A mouse click can blur the trigger to null in Safari before the click arrives.
+        await p.evaluate(()=>{const b=document.querySelector('.sg-btn'),item=document.querySelector('.sg-menu [data-open-view=customsView]');b.focus();item.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));b.blur();});
+        await p.locator('.sg-menu [data-open-view=customsView] small').click();
+        await p.waitForSelector('#customsView.open');await p.waitForURL('**/tnved');
+        await p.evaluate(()=>__iomaOpenView('news'));await p.waitForSelector('#newsView .nw-go');
+        for(const theme of ['light','dark']){
+          await p.evaluate(t=>IOMA_THEME.set(t),theme);
+          await p.mouse.move(10,10);await p.waitForTimeout(350);
+          const wrong=await p.evaluate(()=>[...document.querySelectorAll('#newsView .nw-go')].flatMap(e=>{
+            const css=getComputedStyle(e), lum=c=>(c.match(/[\d.]+/g)||[]).slice(0,3).map(x=>+x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+            const fg=css.webkitTextFillColor,bg=css.backgroundColor,a=lum(fg),b=lum(bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+            return ratio<4.5?[{fg,bg,ratio}]:[];
+          }));
+          if(wrong.length)throw Error('Неверный контраст: '+theme+' '+JSON.stringify(wrong));
+        }
+      }finally{await q.c.close();}
+    });
     await step('Админ: раздел «Работа» — заявки гостя стали сделками', async () => {
       await navTo(A.p, 'workView'); await A.p.waitForSelector('#crmInbox [data-x=open]'); await shot(A.p, '06_admin_inbox');
     });

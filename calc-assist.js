@@ -24,11 +24,9 @@
 
   /* ---------- 3–4. подсказка транспорта и проверка маршрута ---------- */
   function cityOf(id) {
-    var field=document.getElementById(id), point=window.IOMA_CATALOG.byId.get(field?.dataset.place);
-    if(point)return window.IOMA_CATALOG.tuple(point);
-    var v = norm((document.getElementById(id) || {}).value); if (!v) return null;
-    for (var i = 0; i < cities.length; i++) { var c = cities[i]; if (norm(c[0]) === v || norm(c[1]) === v || norm(c[2]) === v) return c; }
-    return null;
+    var field=document.getElementById(id);
+    var point=field&&window.IOMA_CATALOG?.exact(field.value,id==='fromCity'?'from':'to',field.dataset.place);
+    return point?window.IOMA_CATALOG.tuple(point):null;
   }
   var BLACK_SEA = /геленджик|новороссийск|анапа|сочи|туапсе|краснодар|севастопол|симферопол|керч|ейск|темрюк|тамань|ростов|таганрог|азов/;
   function num(id) { var v = Number(String((document.getElementById(id) || {}).value || '').replace(',', '.')); return isFinite(v) ? v : 0; }
@@ -58,7 +56,9 @@
       return { mode: 'rail', text: 'Опасный груз сборным не возят. Для такого объёма — контейнер целиком по ЖД или машина целиком. Менеджер подтвердит класс опасности и перевозчика.' };
     }
     if (w > 0 && w <= 100 && (!v || v <= .5)) return { mode: 'air', text: 'Лёгкий и небольшой груз выгоднее и быстрее авиа.' };
-    if (v >= 20 || w >= 10000) return { mode: 'rail', text: 'Большой объём — выгоднее машина или контейнер целиком. Посчитаем оба варианта.' };
+    if (w >= 10000 && v > 0 && dens > 20000) return { mode: null, text: 'Большой вес при очень малом объёме. Проверьте габариты и единицы измерения перед расчётом.' };
+    if (w >= 10000) return { mode: 'rail', text: 'Большой вес: сравните стоимость отдельной машины и контейнера по ЖД.' };
+    if (v >= 20) return { mode: 'rail', text: 'Большой объём: сравните сборную перевозку и отдельную машину или контейнер.' };
     if (v > 0 && dens < 120) return { mode: 'auto', text: 'Груз лёгкий, но объёмный: дешевле наземным сборным грузом, авиа выйдет дорого из‑за объёмного веса.' };
     return { mode: 'auto', text: 'Для такого груза оптимален сборный груз: авто быстрее, ЖД дешевле.' };
   }
@@ -73,7 +73,8 @@
     });
     var on = $('.v3c-chips .chip.on'); if (on && r.no[on.dataset.m]) h += '<p class="ca-stop">' + r.no[on.dataset.m] + '</p>';
     r.warn.forEach(function (t) { h += '<p class="ca-warn">' + t + '</p>'; });
-    if (a && !r.no[a.mode]) h += '<p class="ca-tip"><b>Советуем: ' + NAMES[a.mode] + '.</b> ' + a.text + '</p>';
+    if (a && !a.mode) h += '<p class="ca-warn">' + a.text + '</p>';
+    else if (a && !r.no[a.mode]) h += '<p class="ca-tip"><b>Советуем: ' + NAMES[a.mode] + '.</b> ' + a.text + '</p>';
     else if (a && r.no[a.mode]) h += '<p class="ca-tip"><b>Советуем: Море.</b> ' + a.text.split('.')[0] + ', но по этому направлению только через порт.</p>';
     box.innerHTML = h; box.hidden = !h;
   }
