@@ -78,20 +78,21 @@
     'Расчёт доставки из Китая':['Shipping estimate from China','中国运费估算'],
     'Статус перевозки появится в личном кабинете, когда грузу присвоят номер.':['Track your shipment in your account once it has been assigned a tracking number.','货物编号分配后，您可在账户中查看运输状态。','Takip numarası atandığında gönderiyi hesabınızda görebilirsiniz.','Sobald die Sendung eine Nummer hat, finden Sie den Status in Ihrem Konto.','Dès qu’un numéro est attribué, suivez votre envoi dans votre compte.'],
     'Заберём груз у поставщика, оформим на таможне и привезём на ваш склад. Укажите маршрут и вес груза, чтобы сравнить сроки и стоимость доставки.':['We handle pickup, customs clearance and delivery to your warehouse. Enter the route and weight to compare prices and transit times.','我们负责提货、清关并送至您的仓库。输入路线及重量以比较运费和时效。','Ürünleri tedarikçiden alıp gümrükten geçiriyor ve deponuza teslim ediyoruz. Fiyatları ve süreleri karşılaştırmak için güzergâhı ve ağırlığı girin.','Wir holen die Ware beim Lieferanten ab, übernehmen die Zollabfertigung und liefern bis zu Ihrem Lager. Geben Sie Route und Gewicht ein, um Preise und Laufzeiten zu vergleichen.','Nous assurons l’enlèvement, le dédouanement et la livraison à votre entrepôt. Indiquez le trajet et le poids pour comparer les tarifs et les délais.'],
-    'Проверим ограничения на ввоз до отгрузки. Подберём маршрут через страны ЕАЭС или Турцию и подготовим документы для таможни.':['We check import restrictions before dispatch, plan a route via the EAEU or Turkey and prepare customs documents.','发货前核实进口限制，安排经欧亚经济联盟国家或土耳其的路线并准备报关文件。'],
-    'Оплатим товар поставщику по нашему контракту и доставим его в Россию. Вы получите товар от российской компании с УПД и НДС.':['We pay your supplier under our contract and deliver to Russia. A Russian company supplies the goods with VAT and transfer documents.','我们按合同向供应商付款并将货物运至俄罗斯，由俄罗斯公司提供交接及增值税文件。'],
+    'Проверим ограничения на ввоз до отгрузки. Подберём маршрут через страны ЕАЭС или Турцию и подготовим документы для таможни.':['We check import restrictions before dispatch, plan a route via the EAEU or Turkey and prepare customs documents.','发货前核实进口限制，安排经欧亚经济联盟国家或土耳其的路线并准备报关文件。','Sevkiyattan önce ithalat kısıtlamalarını kontrol eder, Avrasya Ekonomik Birliği veya Türkiye üzerinden güzergâh belirler ve gümrük belgelerini hazırlarız.','Wir prüfen Einfuhrbeschränkungen vor dem Versand, planen die Route über die EAWU oder die Türkei und bereiten die Zollunterlagen vor.','Nous vérifions les restrictions à l’importation avant l’expédition, organisons un trajet via l’UEEA ou la Turquie et préparons les documents douaniers.'],
+    'Оплатим товар поставщику по нашему контракту и доставим его в Россию. Вы получите товар от российской компании с УПД и НДС.':['We pay your supplier under our contract and deliver to Russia. A Russian company supplies the goods with VAT and transfer documents.','我们按合同向供应商付款并将货物运至俄罗斯，由俄罗斯公司提供交接及增值税文件。','Sözleşmemiz kapsamında tedarikçiye ödeme yapar ve ürünleri Rusya’ya teslim ederiz. Ürünleri Rus şirketinden KDV ve teslim belgeleriyle alırsınız.','Wir bezahlen den Lieferanten im Rahmen unseres Vertrags und liefern nach Russland. Sie erhalten die Ware von einem russischen Unternehmen mit Mehrwertsteuer und Übergabedokumenten.','Nous payons le fournisseur dans le cadre de notre contrat et livrons en Russie. Une société russe fournit la marchandise avec TVA et documents de remise.'],
     'Войти в кабинет':['Sign in','登录'],
     'Выбрать файл':['Choose file','选择文件','Dosya seç','Datei auswählen','Choisir un fichier'],
     'Расчёт по инвойсу':['Quote from invoice','按发票报价','Faturaya göre teklif','Angebot per Rechnung','Devis sur facture'],
     'Прикрепите инвойс или упаковочный лист. Подойдут PDF, таблица Excel или фотография.':['Upload an invoice or packing list as a PDF, spreadsheet or photo.','请上传 PDF、Excel 或照片格式的发票或装箱单。','Faturayı veya çeki listesini PDF, Excel veya fotoğraf olarak yükleyin.','Laden Sie die Rechnung oder Packliste als PDF, Excel-Datei oder Foto hoch.','Joignez une facture ou une liste de colisage au format PDF, Excel ou photo.']
   });
-  if (window.IOMA_T_ADD) window.IOMA_T_ADD(DICT);
+  if (window.IOMA_T_ADD) window.IOMA_T_ADD(Object.assign(DICT,window.IOMA_DICT_QA||{}));
 
   let pick;const hx = $('#hx');
   if (hx) {
     hx.dataset.layout = 'route';
     const tabs = Array.from(hx.querySelectorAll('[data-hx]'));
     const dialog = $('#frDialog');
+    const heading=$('[data-hx-h]',hx); heading.dataset.noI18n='';heading.dataset.noTr='';
     pick = function(mode) {
       hx.dataset.mode = mode;
       tabs.forEach(tab => {
@@ -125,6 +126,7 @@
     }
     new MutationObserver(role).observe(document.body,{attributes:true,attributeFilter:['class']});
     role();pick('cn');hx.classList.add('in');
+    let freightLang=document.documentElement.lang;new MutationObserver(()=>{if(freightLang!==document.documentElement.lang){freightLang=document.documentElement.lang;const panel=tabs.find(tab=>tab.dataset.hx===hx.dataset.mode);if(panel)heading.textContent=T(document.getElementById(panel.getAttribute('aria-controls')).dataset.h);}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
     $('#backToCalc').onclick=()=>{dialog.close();$('#shippingTab').click();$('#rtQuote input').focus()};
     $('#frClose').onclick=()=>dialog.close();
     dialog.addEventListener('click',e=>{

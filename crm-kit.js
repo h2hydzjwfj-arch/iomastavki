@@ -72,10 +72,17 @@
   var loaders = {}, current = null;
   function on(tab, fn) { loaders[tab] = fn; }
   function show(tab, noLoad) {
-    var chip = $('#workView .cx-nav [data-tab="' + tab + '"]');
-    if (chip) { chip.click(); return; } // клик сам переключает вкладку (portal-ui) и загружает раздел
-    $$('#workView .v3p-tab').forEach(function (p) { p.hidden = p.dataset.pane !== tab; });
-    if (!noLoad) load(tab);
+    if (!document.body.classList.contains('role-admin')) return;
+    if(tab==='settings')tab=lastSet();
+    var panes=$$('#workView .cx-main > .v3p-tab'), target=panes.find(function(p){return p.dataset.pane===tab;});
+    if(!target)return show('inbox',noLoad);
+    var isSet=SETTINGS.includes(tab);
+    panes.forEach(function(p){p.hidden=p!==target;});
+    $$('#workView .cx-nav [data-tab]').forEach(function(b){var on=b.dataset.tab===(isSet?'settings':tab);b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
+    current=tab;if(window.safeSetStorage)window.safeSetStorage('iomaWorkTab',tab);markSettings(tab);
+    $('#workView').dataset.cur=tab;
+    if(!noLoad&&loaders[tab])loaders[tab]();
+    if(!noLoad&&tab==='journal')window.IOMA_JOURNAL?.load();
   }
   // «Настройки»: компания, отгулы, праздники, почта, ИИ-бот, безопасность, журнал — одна строка меню и вкладки сверху
   var SETTINGS = ['company', 'locked', 'timeoff', 'holidays', 'mail', 'bot', 'security', 'journal'];
@@ -86,15 +93,13 @@
     if (bar) { bar.hidden = !isSet; $$('[data-sub]', bar).forEach(function (b) { b.classList.toggle('on', b.dataset.sub === tab); b.setAttribute('aria-selected', b.dataset.sub === tab ? 'true' : 'false'); }); }
     if (isSet && window.safeSetStorage) window.safeSetStorage('iomaSetTab',tab);
   }
-  function load(tab) {
-    if (tab === 'settings') return show(lastSet());
-    current = tab; if(window.safeSetStorage)window.safeSetStorage('iomaWorkTab',tab); markSettings(tab);
-    if (loaders[tab]) loaders[tab](); var w = $('#workView'); if (w) w.dataset.cur = tab;
-  }
+  function load(tab) {show(tab);}
   document.addEventListener('click', function (e) {
+    if(e.target.closest?.('#workView [data-book-open]')){window.Studio?.handbook();return;}
     var sb = e.target.closest && e.target.closest('#cxSetBar [data-sub]'); if (sb) return show(sb.dataset.sub);
     var t = e.target.closest && e.target.closest('#workView .cx-nav [data-tab]'); if (!t) return;
-    load(t.dataset.tab); var nav = t.closest('.cx-nav'); if (t.closest('.cx-sethid')) t = $('#workView .cx-nav [data-tab="settings"]') || t; if (nav) { nav.classList.remove('open'); if (nav.scrollWidth > nav.clientWidth && nav.scrollTo) nav.scrollTo({ left: Math.max(0, t.offsetLeft - nav.clientWidth / 2 + t.offsetWidth / 2), behavior: 'smooth' }); }
+    if(!document.body.classList.contains('role-admin'))return;
+    show(t.dataset.tab);if(t.dataset.tab==='knowledge')window.Studio?.handbook(); var nav = t.closest('.cx-nav'); if (t.closest('.cx-sethid')) t = $('#workView .cx-nav [data-tab="settings"]') || t; if (nav) { nav.classList.remove('open'); if (nav.scrollWidth > nav.clientWidth && nav.scrollTo) nav.scrollTo({ left: Math.max(0, t.offsetLeft - nav.clientWidth / 2 + t.offsetWidth / 2), behavior: 'smooth' }); }
     if (window.innerWidth < 900) { var pane = $('#workView [data-pane="' + (t.dataset.tab === 'settings' ? current : t.dataset.tab) + '"]'); if (pane) setTimeout(function () { pane.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); }
   });
   function lastTab() { return window.safeGetStorage?window.safeGetStorage('iomaWorkTab',null):null; }

@@ -347,6 +347,7 @@
     run({ studio: design, analytics }[mode])();
   }
   async function handbook(onClose){
+    if(!document.body.classList.contains('role-admin'))return;
     if(document.querySelector('#knowledgeBook[open]'))return;
     const request=window.IOMA_HUB.request, previous=document.activeElement;
     const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Книга знаний');

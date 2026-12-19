@@ -55,7 +55,7 @@
     var item=$$('.hover-item',menu).find(function(b){return NAMES[m].indexOf(b.textContent.trim())>=0});
     if(item)item.click();
   }
-  function setMode(m,fromUser){curMode=m;$$('.v3-chips .chip,.v3c-chips .chip').forEach(function(c){c.classList.toggle('on',c.dataset.m===m)});drawMode(m);if(fromUser)pickTransport(m)}
+  function setMode(m,fromUser){curMode=m;$$('.v3-chips .chip,.v3c-chips .chip').forEach(function(c){c.classList.toggle('on',c.dataset.m===m);c.setAttribute('aria-pressed',String(c.dataset.m===m))});drawMode(m);window.IOMA_CALC_PUBLIC?.refresh?.();if(fromUser)pickTransport(m)}
   window.__v3setMode=setMode;
   safe(function(){$$('.v3-chips .chip,.v3c-chips .chip').forEach(function(c){c.addEventListener('click',function(e){e.stopPropagation();setMode(c.dataset.m,true)})})});
   safe(function(){if(window.IOMA_ROUTES)drawMode(curMode);else window.addEventListener('load',function(){drawMode(curMode)})});

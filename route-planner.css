@@ -397,3 +397,18 @@
   header.topbar .brand{font-family:Manrope,Onest,sans-serif!important;font-weight:850!important;letter-spacing:-.055em!important;text-shadow:0 1px 0 rgba(126,165,231,.65),0 3px 6px rgba(16,45,95,.22)}
   @media(prefers-reduced-motion:reduce){.view-layer.open,dialog[open],#hx .rt-stage::before,#calculatorView .cx-timeline li::after{animation:none!important}}
 }
+
+/* QA: real CRM tab visibility and adaptive controls in both themes. */
+@layer planner {
+  #workView .cx-main > .v3p-tab[hidden], #workView #cxSetBar[hidden], #workView .cx-sethid[hidden] { display:none !important; }
+  body:not(.role-admin) #workView [data-tab="knowledge"], body:not(.role-admin) #workView [data-pane="knowledge"] {display:none !important;}
+  #workView .cx-main, #workView [data-pane="journal"], #workView #jrnBox {min-width:0 !important;max-width:100% !important;}
+  #workView .jrn-wrap {display:block !important;width:100% !important;max-width:100% !important;min-width:0 !important;overflow:auto !important;}
+  #workView table.jrn {width:max-content !important;min-width:100% !important;max-width:none !important;}
+  #workView [data-tab="knowledge"] span {white-space:normal !important;text-overflow:clip !important;overflow:visible !important;}
+  #calculatorView .ca-dims > .dimensions {display:grid !important;grid-template-columns:minmax(0,1fr) !important;width:100% !important;min-width:0 !important;gap:8px !important;}
+  #calculatorView .ca-dims > .dimensions > .grid.three {width:100% !important;min-width:0 !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;}
+  #hx #frDialog #frSteps > summary, #hx #frDialog #frLegal > summary, #hx #frDialog .hx-steps li > b {color:var(--ui-ink) !important;}
+  #hx #frDialog .hx-steps small, #calculatorView #v3dayl {color:var(--ui-muted) !important;}
+  #workView details.crm-access > summary {color:var(--ui-accent) !important;}
+}

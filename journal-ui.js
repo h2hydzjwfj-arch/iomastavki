@@ -45,7 +45,7 @@
       +'<a class="calculate v3p-sm jrn-csv" href="'+csv+'" download>Скачать для Excel</a></div>'
       +'<p class="jrn-sum">'+sum+'</p>';
     if(!rows.length){h+='<div class="k v3p-empty"><b>Нет записей</b><small>'+(state.q||state.group!=='all'?'Попробуйте другой фильтр или поиск.':'Здесь появится каждый расчёт, заявка, регистрация и вход на сайт.')+'</small></div>';box.innerHTML=h;return}
-    h+='<div class="jrn-wrap"><table class="jrn"><thead><tr>'+cols.map(function(c){return '<th>'+esc(c[1])+'</th>'}).join('')+'</tr></thead><tbody>'
+    h+='<div class="jrn-wrap" tabindex="0" role="region" aria-label="Журнал"><table class="jrn"><thead><tr>'+cols.map(function(c){return '<th>'+esc(c[1])+'</th>'}).join('')+'</tr></thead><tbody>'
       +shown.map(function(r){return '<tr class="t-'+esc(r.type)+'">'+cols.map(function(c){var k=c[0];var v=cell(k,r[k]);return '<td'+(k==='result'||k==='comment'?' class="wide"':'')+(k==='typeName'?' class="ty"':'')+'>'+v+'</td>'}).join('')+'</tr>'}).join('')
       +'</tbody></table></div>';
     if(rows.length>MAX)h+='<p class="v3p-muted">Показаны последние '+MAX+' из '+rows.length+'. Уточните поиск или скачайте всё для Excel.</p>';
@@ -59,7 +59,6 @@
   }
   window.IOMA_JOURNAL={load:function(){load(state.month)}};
   document.addEventListener('click',function(e){
-    var t=e.target.closest&&e.target.closest('[data-tab=journal]');if(t){setTimeout(function(){load(state.month)},0);return}
     var g=e.target.closest&&e.target.closest('[data-jg]');if(g&&g.closest('#jrnBox')){state.group=g.dataset.jg;draw()}
   });
   document.addEventListener('change',function(e){if(e.target&&e.target.id==='jrnMonth'){state.month=e.target.value;state.data=null;load(state.month)}});

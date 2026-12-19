@@ -146,8 +146,7 @@
   /* ---------- раздел «Работа» (администратор) ---------- */
   var clients=[];
   function loadLeadCount(){api('/api/leads').then(function(d){var n=d.items.filter(function(l){return l.status==='new'}).length;var c=$('#v3leadCount');if(c)c.textContent=n?'· новых: '+n:''}).catch(function(){})}
-  $$('#workView .v3p-tabs .chip').forEach(function(t){t.addEventListener('click',function(){$$('#workView .v3p-tabs .chip').forEach(function(x){x.classList.toggle('on',x===t)});$$('.v3p-tab').forEach(function(p){p.hidden=p.dataset.pane!==t.dataset.tab})})});
-  function loadWork(){loadLeads();loadClients().then(loadShips);loadAllQuotes();if(window.CX){var on=$('#workView .cx-nav .chip.on'),tb=on?on.dataset.tab:'inbox',last=window.CX.lastTab();if(last&&last!==tb&&$('#workView .cx-nav [data-tab="'+last+'"]'))window.CX.show(last);else window.CX.load(tb);window.CX.badges()}}
+  function loadWork(){loadLeads();loadClients().then(loadShips);loadAllQuotes();if(window.CX){window.CX.show(window.CX.lastTab()||'inbox');window.CX.badges()}}
   function loadLeads(){var box=$('#v3leadsList');if(!box)return loadLeadCount();api('/api/leads').then(function(d){
     box.innerHTML=d.items.length?d.items.map(function(l){var c=String(l.contact||''),href=/^@/.test(c)?'https://t.me/'+encodeURIComponent(c.slice(1)):/^[+\d][\d\s()-]{6,}$/.test(c)?'tel:'+c.replace(/[^\d+]/g,''):'';
       return '<article class="k v3p-lead s-'+esc(l.status)+'"><header><div><b>'+esc(l.name)+'</b> · '+(href?'<a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(c)+'</a>':esc(c))+'<small>'+dtime(l.createdAt)+'</small></div><select data-lead="'+esc(l.id)+'">'+Object.keys(LS).map(function(k){return '<option value="'+k+'"'+(k===l.status?' selected':'')+'>'+LS[k]+'</option>'}).join('')+'</select></header>'
@@ -295,7 +294,7 @@
   // выбор города из подсказки меняет поле без события — сохраняем и после клика по подсказке, и перед расчётом
   document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.suggestions,.suggestion,[class*=suggest],#calculate,#v3go'))setTimeout(saveCalc,80)},true);
   window.addEventListener('pagehide',saveCalc);
-  setTimeout(function(){var m=ssGet(CK,{});Object.keys(m).forEach(function(id){var e=document.getElementById(id);if(e&&!e.value&&m[id]){e.value=m[id];e.dispatchEvent(new Event('input',{bubbles:true}))}})},400);
+  (function(){var m=ssGet(CK,{});Object.keys(m).forEach(function(id){var e=document.getElementById(id);if(e&&!e.value&&m[id]){e.value=m[id];e.dispatchEvent(new Event('input',{bubbles:true}))}})})();
 
   /* ---------- регистрация, показ пароля, вход сразу в кабинет ---------- */
   // ссылка «Создать аккаунт» из Telegram-бота: ?tg=код — после регистрации кабинет сам подключится к чату

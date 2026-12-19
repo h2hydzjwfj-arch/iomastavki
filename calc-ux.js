@@ -68,13 +68,14 @@
   var card, lastKey='', grid, res, hero;
   function point(id,side){
     const el=document.getElementById(id);
-    return el&&window.IOMA_CATALOG.exact(el.value,side,el.dataset.place);
+    return el&&window.IOMA_CATALOG?.exact(el.value,side,el.dataset.place);
   }
+  function routeKey(){return JSON.stringify([val('fromCity'),val('toCity'),document.getElementById('fromCity')?.dataset.place,document.getElementById('toCity')?.dataset.place,mode(),lang()]);}
   function draw(force){
     if(!card)return;
+    const key=routeKey();
+    if(!force&&key===lastKey){steps();return;}
     const from=val('fromCity'),to=val('toCity'),f=point('fromCity','from'),t=point('toCity','to'),m=mode();
-    const key=[from,to,f?.id,t?.id,m,lang()].join('|');
-    steps();if(!force&&key===lastKey)return;lastKey=key;
     const cn=f?.cc==='cn',ru=t?.cc==='ru',port=/порт/i.test(f?.kind||'')||/шанхай|циндао|нинбо|тяньцзинь|шэньчжэнь|гуанчжоу|далянь|сямэнь|шанхай/i.test(f?.name||from);
     const border=cn&&ru&&/маньчжур|хайлар|внутренняя монголия|хэйлунцзян/i.test([f?.name,f?.region].join(' '));
     const inland=f?.cc==='ru'&&t?.cc==='ru';
@@ -94,7 +95,7 @@
       [T(['Пункт назначения','Destination','目的地']),to||T(['Выберите город','Select city','选择城市'])]
     ];
     card.innerHTML='<div class="cx-timeline-head"><b>'+T(['Логика и этапы маршрута','Route stages','运输线路阶段'])+'</b></div><div class="cxr-od"><b>'+esc(from||'—')+'</b><i aria-hidden="true"></i><b>'+esc(to||'—')+'</b></div><ol class="cx-timeline">'+items.map((x,i)=>'<li><div class="cx-dot" aria-hidden="true">'+(i+1)+'</div><div class="cx-stage-copy"><small>'+esc(x[0])+'</small><strong>'+esc(x[1])+'</strong></div></li>').join('')+'</ol><p class="cx-route-hint">'+esc(hint)+'</p><div class="cxr-steps" aria-live="polite"></div>';
-    steps();
+    lastKey=key;steps();
   }
 
   /* шаги: что уже заполнено */
@@ -121,7 +122,7 @@
     if (on && !$('.result-loading', res)) { snap = params(); hero.classList.remove('cx-stale'); }
     steps();
   }
-  function staleCheck() { if (grid.classList.contains('cx-res') && snap) { hero.dataset.stale = T(W.stale); hero.classList.toggle('cx-stale', params() !== snap); } steps(); }
+  function staleCheck() { if(!grid)return; if (grid.classList.contains('cx-res') && snap) { hero.dataset.stale = T(W.stale); hero.classList.toggle('cx-stale', params() !== snap); } steps(); }
 
   /* ---------------- 4. «Габариты и условия» — свёрнуто ---------------- */
   function more() {
@@ -135,7 +136,7 @@
   }
 
   /* ---------------- 5. заполнить расчёт снаружи ---------------- */
-  function set(id, v) { if (v == null || v === '') return; var e = document.getElementById(id); if (!e) return; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }
+  function set(id, v) { if (v == null || v === '') return; var e = document.getElementById(id); if (!e) return; if(e.value!==String(v))delete e.dataset.place; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }
   function prefill(o) {
     o = o || {};
     set('fromCity', o.from); set('toCity', o.to || (val('toCity') ? null : 'Москва')); set('weight', o.weight); set('pieces', o.pieces);
@@ -149,13 +150,14 @@
   window.IOMA_CALC_PH = true; clearInterval(window.cityPlaceholderTimer);
   window.IOMA_CALC_PUBLIC = window.IOMA_CALC_PUBLIC || {};
   window.IOMA_CALC_PUBLIC.prefill = prefill;
+  window.IOMA_CALC_PUBLIC.refresh = function(){draw();staleCheck();};
 
   /* ---------------- запуск ---------------- */
   function init() {
     grid = $('.v3-calc-grid'); res = document.getElementById('result'); hero = $('.v3c-hero');
     if (!grid || !res || !hero || grid.dataset.cx) return; grid.dataset.cx = '1';
     grid.classList.add('cx-pre');
-    card = document.createElement('div'); card.className = 'k cx-route'; card.id = 'cxRoute';
+    card = document.createElement('div'); card.className = 'k cx-route'; card.id = 'cxRoute'; card.dataset.noI18n='';card.dataset.noTr='';
     grid.appendChild(card);
     more();
     phLang();
@@ -169,13 +171,17 @@
     }, true);
     new MutationObserver(state).observe(res, { attributes: true, attributeFilter: ['class'], childList: true });
     var chips = $('.v3c-chips'); if (chips) new MutationObserver(function () { draw(); staleCheck(); }).observe(chips, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    var tm = 0; ['fromCity', 'toCity', 'weight', 'pieces'].forEach(function (id) { var e = document.getElementById(id); if (!e) return; e.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(function () { draw(); staleCheck(); }, 220); }); e.addEventListener('change', function () { draw(); staleCheck(); }); });
+    ['fromCity','toCity','weight','pieces'].forEach(function(id){var el=document.getElementById(id);if(!el)return;['input','change'].forEach(function(event){el.addEventListener(event,window.IOMA_CALC_PUBLIC.refresh);});});
     var dg = $('#v3dg'); dg && dg.addEventListener('click', function () { setTimeout(staleCheck, 0); });
-    // значения, вставленные программно (подсказки городов, восстановленный расчёт), — догоняем раз в секунду
-    setInterval(function () { if (isOpen()) { draw(); staleCheck(); } }, 1000);
+    // Programmatic field updates do not necessarily dispatch an input event.
+    // Check the cheap form signature before each repaint, only while the calculator is open.
+    let frame=0, lastParams='';
+    function tick(){frame=0;if(!isOpen())return;const next=params();if(routeKey()!==lastKey||next!==lastParams){lastParams=next;window.IOMA_CALC_PUBLIC.refresh();}frame=requestAnimationFrame(tick);}
+    function opened(){if(isOpen()){draw();state();if(!frame)frame=requestAnimationFrame(tick);}else if(frame){cancelAnimationFrame(frame);frame=0;}}
+    window.addEventListener('places-changed',function(){draw(true);});
     var drawnLang = lang(); new MutationObserver(function () { if (lang() === drawnLang) return; drawnLang = lang(); lastKey = ''; draw(true); phLang(); var b = $('.cx-more-b'); b && b._lbl && b._lbl(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-    var view = document.getElementById('calculatorView'); if (view) new MutationObserver(function () { if (isOpen()) setTimeout(function () { draw(); state(); }, 60); }).observe(view, { attributes: true, attributeFilter: ['class'] });
-    state(); draw(true);
+    var view = document.getElementById('calculatorView'); if (view) new MutationObserver(opened).observe(view, { attributes: true, attributeFilter: ['class'] });
+    state(); draw(true);opened();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

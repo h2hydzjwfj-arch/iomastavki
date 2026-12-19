@@ -330,6 +330,7 @@
     var TDF = window.IOMA_DICT_TDF || {};
     Object.keys(TDF).forEach(function (k) { var v = TDF[k], t = D[k] || (D[k] = [null, null, null, null, null]); t[2] = t[2] || v[0]; t[3] = t[3] || v[1]; t[4] = t[4] || v[2]; });
     Object.keys(MORE).forEach(function (k) { var v = MORE[k], t = D[k]; if (!t) { D[k] = v.slice(); return; } for (var i = 0; i < 5; i++) if (!t[i] && v[i]) t[i] = v[i]; });
+    Object.assign(D,window.IOMA_DICT_QA||{});
   })();
   var SKIP = '#chatMessages,#newsList,#directoryGrid,#v3leadsList .v3p-lead p,#v3clientsList small,svg,script,style,.tarot-shell,#articleContent,.result-notes,input,textarea,[data-no-i18n]';
   var orig = new WeakMap();

@@ -335,6 +335,58 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if (await p.isVisible('.v3-nav [data-open-view=workView]')) throw new Error('видно «Работа»');
       if (await p.isVisible('.v3-nav [data-open-view=forwarders]')) throw new Error('видно «Экспедиторы»');
     });
+    await step('QA: маршрут сразу следует полям и транспорту; габариты и контраст в двух темах', async()=>{
+      const qa=await ctx({viewport:{width:1470,height:900}});const p=qa.p;
+      try{
+      await navTo(p,'calculator');
+      await p.waitForSelector('.ca-dims > .dimensions > .grid.three');
+      await p.evaluate(()=>{IOMA_CALC_PUBLIC.prefill({from:'Янпу',to:'Санкт-Петербург',mode:'road'});});
+      const immediate=await p.evaluate(()=>{
+        const from=document.querySelector('#fromCity'),to=document.querySelector('#toCity');
+        from.value='Шанхай';to.value='Москва';
+        from.dispatchEvent(new Event('input',{bubbles:true}));to.dispatchEvent(new Event('change',{bubbles:true}));
+        __v3setMode('air',true);
+        return [...document.querySelectorAll('#cxRoute .cx-timeline strong')].map(e=>e.textContent);
+      });
+      if(immediate[0]!=='Шанхай'||immediate[3]!=='Москва'||!immediate[1].includes('Аэропорт'))throw Error(JSON.stringify(immediate));
+      await p.evaluate(()=>{document.querySelector('#toCity').value='Казань'});
+      await p.waitForFunction(()=>document.querySelector('#cxRoute .cx-timeline li:last-child strong').textContent==='Казань');
+      for(const theme of ['light','dark']){
+        await p.evaluate(t=>IOMA_THEME.set(t),theme);
+        const got=await p.evaluate(()=>{
+          const el=document.querySelector('.ca-dims > .dimensions > .grid.three');
+          const parent=el.parentElement;
+          const token=(e,t)=>{const h=getComputedStyle(e).getPropertyValue(t).trim().slice(1);return 'rgb('+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(', ')+')'};
+          const day=document.querySelector('#v3dayl');
+          return {width:el.getBoundingClientRect().width,parent:parent.getBoundingClientRect().width,day:getComputedStyle(day).color,expected:token(day,'--ui-muted')};
+        });
+        if(got.width<380||got.width<got.parent*.85||got.day!==got.expected)throw Error(theme+' '+JSON.stringify(got));
+      }
+      }finally{await qa.c.close();}
+    });
+    await step('QA: контраст доставки и полные переводы пяти языков',async()=>{
+      const qa=await ctx({viewport:{width:1470,height:900}});const p=qa.p;
+      try{
+      await p.click('#rtInfo');await p.waitForSelector('#frDialog[open]');
+      await p.evaluate(()=>{document.querySelector('#frSteps').open=true});
+      for(const theme of ['light','dark']){
+        await p.evaluate(t=>IOMA_THEME.set(t),theme);
+        const mismatches=await p.evaluate(()=>{
+          const pairs=[['#frSteps > summary','--ui-ink'],['#frLegal > summary','--ui-ink'],['#frSteps .hx-steps li > b','--ui-ink'],['#frSteps .hx-steps small','--ui-muted']];
+          return pairs.flatMap(([s,t])=>[...document.querySelectorAll(s)].flatMap(e=>{
+            const h=getComputedStyle(e).getPropertyValue(t).trim().slice(1);const expected='rgb('+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(', ')+')';const actual=getComputedStyle(e).color;return actual===expected?[]:[s+': '+actual+' / '+expected];
+          }));
+        });
+        if(mismatches.length)throw Error(theme+' '+mismatches.join('; '));
+      }
+      await p.keyboard.press('Escape');
+      const translations=await p.evaluate(()=>{
+        const keys=['Язык','Повторите пароль','Сгенерировать надёжный пароль','Европа','Выкуп товара','Реквизиты компании','Действие','Кто','Вариант','Цена','Срок, дн.','Результат','Откуда пришёл','Посетитель','Дислокация от агента'];
+        return keys.flatMap(key=>['en','zh','de','fr','tr'].flatMap(lang=>IOMA_T(key,lang)===key?[key+' / '+lang]:[]));
+      });
+      if(translations.length)throw Error(translations.join('; '));
+      }finally{await qa.c.close();}
+    });
     await step('Гость: расчёт ставки', async () => {
       await navTo(p, 'calculator');
       const controlStyles = await p.evaluate(() => {
@@ -492,6 +544,22 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Админ: раздел «Работа» — заявки гостя стали сделками', async () => {
       await navTo(A.p, 'workView'); await A.p.waitForSelector('#crmInbox [data-x=open]'); await shot(A.p, '06_admin_inbox');
     });
+    await step('QA: изолированные вкладки CRM и прямое открытие Книги знаний',async()=>{
+      const p=A.p;
+      await p.setViewportSize({width:1470,height:900});
+      for(const tab of ['clients','ships','quotes','analytics','settings','tasks','deals','inbox']){
+        await p.click('#workView .cx-nav [data-tab='+tab+']');
+        const visible=await p.evaluate(()=>[...document.querySelectorAll('#workView .cx-main > .v3p-tab')].filter(el=>getComputedStyle(el).display!=='none').map(el=>el.dataset.pane));
+        const expected=tab==='settings'?'company':tab;
+        if(visible.length!==1||visible[0]!==expected)throw Error(tab+' '+JSON.stringify(visible));
+      }
+      await p.click('#workView .cx-nav [data-tab=knowledge]');
+      await p.waitForSelector('#knowledgeBook[open]');
+      await p.click('#knowledgeBook .book-close');
+      await p.click('#workView .cx-nav [data-tab=inbox]');
+      await p.waitForSelector('#crmInbox [data-x=open]');
+      await p.setViewportSize({width:1350,height:860});
+    });
     await step('Админ: карточка сделки — файл из заявки, заметка, этап', async () => {
       await A.p.fill('#crmInbox [data-x=q]', 'Документы UI'); await A.p.waitForSelector('#crmInbox [data-x=open]:has-text("Документы UI")', { timeout: 8000 });
       await A.p.click('#crmInbox [data-x=open]:has-text("Документы UI")'); await A.p.waitForSelector('#crmDeal .cx-deal'); await shot(A.p, '06b_deal_card');
@@ -549,6 +617,10 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Админ: журнал — все расчёты и заявки отдельными строками', async () => {
       await A.p.click('#workView .cx-nav [data-tab=settings]'); await A.p.click('#cxSetBar [data-sub=journal]'); await A.p.waitForSelector('#jrnBox table.jrn tbody tr', { timeout: 8000 });
       const types = await A.p.$$eval('#jrnBox td.ty', els => els.map(e => e.textContent)); if (!types.some(t => /Расчёт/.test(t)) || !types.some(t => /Заявка/.test(t))) throw new Error('в журнале нет расчётов или заявок: ' + types.slice(0, 8).join(', '));
+      await A.p.setViewportSize({width:1470,height:900});
+      const wrap=await A.p.locator('#jrnBox .jrn-wrap').evaluate(el=>{const table=el.querySelector('table');const old=table.getAttribute('style');table.style.setProperty('min-width','2390px','important');const result={width:el.clientWidth,scroll:el.scrollWidth,parent:el.parentElement.clientWidth,overflow:getComputedStyle(el).overflowX};if(old===null)table.removeAttribute('style');else table.setAttribute('style',old);return result;});
+      if(wrap.width>wrap.parent+1||wrap.scroll<=wrap.width||!['auto','scroll'].includes(wrap.overflow))throw Error(JSON.stringify(wrap));
+      await A.p.setViewportSize({width:1350,height:860});
       await shot(A.p, '07c_admin_journal');
     });
     await step('Админ: робот-помощник — правка текста сайта видна гостю и отменяется', async () => {
