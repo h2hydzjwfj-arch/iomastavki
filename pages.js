@@ -34,6 +34,7 @@
   var last = current(), fromPop = false;
 
   function openPage(p) {
+    if(p&&p[1]==='trackView'&&!document.body.classList.contains('role-admin')){window.__iomaOpenView?.('calculator');window.IOMA_HUB?.select('trackingTab');return;}
     if(p&&p[1]==='calcTermsView'){window.__iomaOpenView?.('calculator');document.getElementById('incotermSelect')?.focus();return;}
     if (!p) { if (window.__iomaCloseViews) window.__iomaCloseViews(); return; }
     if (p[3] && window.__iomaOpenView) window.__iomaOpenView(p[3]);

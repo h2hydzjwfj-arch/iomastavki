@@ -555,3 +555,43 @@
  #calculatorView .calc-workspace.cx-res {grid-template-areas:"params" "output" "route" "cur"}
  }
 }
+
+@layer planner {
+ body.view-open:has(#calculatorView.open) #homeView {display:block!important}
+ #hx #rtQuote:not([hidden]) #calculatorView {display:block!important;position:relative!important;inset:auto!important;transform:none!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important;width:100%!important;animation:none!important;z-index:auto!important;padding:0!important}
+ #hx #rtQuote #calculatorView > #calculator {position:relative!important;inset:auto!important;transform:none!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+ #hx #rtQuote #calculatorView .view-close,#hx #calculatorView .v3c-chips,#hx #calculatorView #caAdvice,#hx #calculatorView #cxRoute {display:none!important}
+ #hx #calculatorView .calc-workspace,#hx #calculatorView .calc-workspace.cx-res {grid-template-columns:minmax(0,1fr);grid-template-areas:"params" "output" "cur";gap:16px}
+ #hx #calculatorView .v3c-params {display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr);gap:12px!important}
+ #hx #calculatorView .calc-additional,#hx #calculatorView #calculate,#hx #calculatorView #v3saved {grid-column:1/-1}
+ #hx #calculatorView .v3-head {padding:0!important;margin:0 0 12px!important}
+ #hx #calculatorView .v3-head h1 {font-size:clamp(24px,3vw,36px)!important}
+ #hx .rt-stage {padding:20px 0!important;align-items:start!important}
+ #hx .hx-in {grid-template-rows:auto auto 1fr!important}
+ #hx .rt-stage::before {display:none!important}
+ #hx .rt-tabs {gap:8px 18px!important;flex-wrap:wrap!important}
+ #hx .rt-tabs button {font-size:clamp(13px,1.35vw,18px)!important;white-space:normal!important}
+ #hx #calculatorView .rate-total {font-size:20px!important;font-weight:750!important;color:var(--ui-ink)!important}
+ body:not(.view-open) .rb-btn,body.view-open:has(#calculatorView.open) .rb-btn {display:none!important}
+ #hubLead {width:min(480px,calc(100% - 24px))!important;max-height:calc(100dvh - 32px)!important;padding:24px!important;background:var(--ui-panel)!important;color:var(--ui-ink)!important;border:1px solid var(--ui-line)!important;border-radius:16px!important;overflow:auto!important}
+ #hubLead form {display:grid;gap:14px;text-align:left}
+ #hubLead label:not(.hub-consent) {display:grid;gap:6px}
+ #hubLead input:not([type=checkbox]):not([hidden]) {width:100%;padding:10px}
+ #hubLead .hub-lead-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+ #hubLead .hub-lead-head h2 {margin:0;font-size:22px}
+ #hubLead .hub-consent {display:flex;gap:8px;align-items:flex-start}
+ #hubLead::backdrop {background:rgba(15,23,42,.36)}
+ #hx #hubTrackStatus {margin:16px auto;color:var(--ui-ink);overflow-wrap:anywhere}
+ @media(max-width:700px){
+ #hx #calculatorView .v3c-params {grid-template-columns:minmax(0,1fr);padding:12px!important}
+ #hx #calculatorView .v3c-params .route {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #hx footer.rt-links {padding-bottom:80px!important}
+ #hx #calculatorView .v3-head p {display:none!important}
+ #hx .rt-tabs button {flex:1 1 0}
+ }
+}
+@layer planner {
+ #hx .hx-panel h1 {font-size:clamp(24px,3vw,36px)!important}
+ #servicesBody .sv-c :is(h3,p) {white-space:normal!important;word-spacing:normal!important;letter-spacing:normal!important}
+ #hx #rtQuote #calculatorView {background:transparent!important}
+}

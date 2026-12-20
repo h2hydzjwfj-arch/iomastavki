@@ -36,3 +36,26 @@ test('калькулятор имеет единственный inline select, 
   assert.ok(!script.includes('calcTermsPopover'));
   assert.ok(!script.includes('#workView tbody')&&!script.includes('#cabinetView tbody'));
 });
+
+test('главная и расчёт используют единственную форму без демонстрационных значений',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  const hub=html.slice(html.indexOf('id="homeView"'),html.indexOf('id="servicesView"'));
+  for(const id of ['calculatorView','weight','fromCity','toCity','incotermSelect','length','width','height','hubLead','frDocs','frTracking']){
+    assert.strictEqual(html.split('id="'+id+'"').length-1,1,id);
+    assert.ok(hub.includes('id="'+id+'"'),id);
+  }
+  assert.ok(!html.includes('id="quickStart"'));
+  for(const id of ['weight','length','width','height','fromCity','toCity']){
+    const input=html.match(new RegExp('<input[^>]*id="'+id+'"[^>]*>'))[0];
+    assert.ok(!/\bvalue=/.test(input),input);
+  }
+  const ux=fs.readFileSync(path.join(__dirname,'..','calc-ux.js'),'utf8');
+  assert.ok(!ux.includes('set("fromCity","Шанхай")'));
+  const hubJS=fs.readFileSync(path.join(__dirname,'..','home-quick.js'),'utf8');
+  assert.ok(!hubJS.includes("fetch('/api/estimate'"));
+  assert.match(hubJS,/IOMA_HUB_LEAD/);
+  assert.match(hubJS,/\/api\/leads\/docs/);
+  const home=fs.readFileSync(path.join(__dirname,'..','home.js'),'utf8');
+  assert.match(home,/\[A-Z\]\{4\}\\d\{7\}/);
+  assert.match(home,/\/api\/my\/shipments/);
+});

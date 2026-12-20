@@ -147,7 +147,7 @@ function setup(app, { site, newsItems, posts }) {
   });
   app.get('/stati/:slug', (req, res, next) => {
     const a = ARTICLES.find(x => x.slug === req.params.slug); if (!a) return next();
-    const body = `<p class="meta"><a href="/stati">Статьи</a> · обновлено в ноябре 2026</p><h1>${esc(a.title)}</h1><p class="lead">${esc(a.desc)}</p>${a.body.map(renderBlock).join('')}${a.src.length ? `<p class="src">Источники: ${a.src.map(s => `<a href="${esc(s[1])}" rel="noopener nofollow" target="_blank">${esc(s[0])}</a>`).join(' · ')}</p>` : ''}`;
+    const body = `<p class="meta"><a href="/stati">Статьи</a> · обновлено в ноябре 2026</p><h1>${esc(a.title)}</h1><p class="lead">${esc(a.desc)}</p>${a.body.map(renderBlock).join('')}${a.src.length ? `<p class="src">Источники: ${a.src.map(s => `<a href="${esc(s[1])}" rel="noopener nofollow" target="_blank">${esc(s[0])}</a>`).join(' · ')}</p>` : ''}<p class="src">Автор / публикация: редакция iomastavka. Материал носит информационный характер.</p>`;
     const jsonld = { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.desc, dateModified: '2026-11-06', inLanguage: 'ru', publisher: { '@type': 'Organization', name: 'iomastavka' }, mainEntityOfPage: SITE() + '/stati/' + a.slug };
     res.set('Cache-Control', 'public, max-age=3600').type('html').send(page({ site: SITE(), path: '/stati/' + a.slug, title: a.title, desc: a.desc, body, jsonld }));
   });

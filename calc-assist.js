@@ -137,6 +137,7 @@
   }
   function totalMm3() { return all().reduce(function (s, d) { return s + d[0] * d[1] * d[2]; }, 0); }
   function missing() { return all().some(function (d) { return !(d[0] && d[1] && d[2]); }); }
+  window.IOMA_CARGO_DIMENSIONS = { valid:()=>!missing(), packages:()=>all().map(d=>d.slice()), volume:()=>totalMm3()/1e9 };
   // калькулятор считает объём как «одно место × количество мест»: отдаём такое место, чтобы сумма совпала
   var orig = window.dimensionsMm;
   window.dimensionsMm = function () {

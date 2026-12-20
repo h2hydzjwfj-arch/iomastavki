@@ -197,14 +197,14 @@
       h=h.replace('<div class="v3o-grid">','<div class="rate-table-scroll" tabindex="0" role="region" aria-label="Сравнение тарифов"><table class="rate-compare"><thead><tr><th>Транспорт</th><th>Срок в пути</th><th>Цена и маршрут</th><th>Итоговая цена</th><th></th></tr></thead><tbody>');
       h+=last.options.map(function(o){
         var id='rate-detail-'+o.kind, esc=function(v){return String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))};
-        var crossing=o.mode==='air'?'Аэропорт прибытия':o.mode==='sea'?'Порт отправления → порт прибытия → наземное плечо':'Сухопутный переход (например, Маньчжурия / Забайкальск; уточняется)';
+        var crossing=o.crossing||'';
         var lines=Array.isArray(o.breakdown)?o.breakdown:[{label:'Перевозка (суммарный тариф)',amount:o.price}];
-        return '<tr><td><strong>'+esc(T(NM[o.kind]))+'</strong><span class="rate-tags">'+o.tags.map(t=>'<em>'+esc(T(TG[t]))+'</em>').join('')+'</span></td><td>'+o.days.join('–')+' '+T(DAYS)+'</td><td><button type="button" class="rate-expand" aria-expanded="false" aria-controls="'+id+'">Из чего цена и маршрут ▾</button></td><td class="rate-total">'+money(o.price)+' USD'+(isFinite(r)?'<small>≈ '+money(o.price*r)+' ₽</small>':'')+'</td><td><button type="button" class="v3o" data-kind="'+o.kind+'" aria-pressed="false">Выбрать</button></td></tr><tr id="'+id+'" class="rate-detail" hidden><td colspan="5"><div class="rate-detail-body"><div><h3>Маршрут</h3><p>'+esc(val('fromCity'))+' → '+esc(crossing)+' → '+esc(val('toCity'))+'</p><p>Предварительная схема; точный маршрут подтверждает логист.</p></div><div><h3>Смета</h3><dl>'+lines.map(x=>'<dt>'+esc(x.label)+'</dt><dd>'+money(x.amount)+' USD</dd>').join('')+'<dt>Терминальная обработка, страхование и таможенные платежи</dt><dd>Уточнить отдельно</dd></dl><p>Итого по рассчитанным статьям: <b>'+money(o.price)+' USD</b>. Дополнительные расходы согласуются до оформления.</p></div></div></td></tr>';
+        return '<tr><td><strong>'+esc(T(NM[o.kind]))+'</strong><span class="rate-tags">'+o.tags.map(t=>'<em>'+esc(T(TG[t]))+'</em>').join('')+'</span></td><td>'+o.days.join('–')+' '+T(DAYS)+'</td><td><button type="button" class="rate-expand" aria-expanded="false" aria-controls="'+id+'">Из чего цена и маршрут ▾</button></td><td class="rate-total">'+money(o.price)+' USD'+(isFinite(r)?'<small>≈ '+money(o.price*r)+' ₽</small>':'')+'</td><td><button type="button" class="v3o" data-kind="'+o.kind+'" aria-pressed="false">Выбрать</button></td></tr><tr id="'+id+'" class="rate-detail" hidden><td colspan="5"><div class="rate-detail-body"><div><h3>Маршрут</h3><p>'+esc(val('fromCity'))+(crossing?' → '+esc(crossing):'')+' → '+esc(val('toCity'))+'</p><p>Предварительная схема; точный маршрут подтверждает логист.</p></div><div><h3>Смета</h3><dl>'+lines.map(x=>'<dt>'+esc(x.label)+'</dt><dd>'+money(x.amount)+' USD</dd>').join('')+'</dl><p>Итого по рассчитанным статьям: <b>'+money(o.price)+' USD</b>. Дополнительные расходы согласуются до оформления.</p></div></div></td></tr>';
       }).join('');
       h+='</tbody></table></div><p class="v3o-note">Расчёт предварительный. Выберите подходящий вариант; точную стоимость подтвердит логист.</p>';
       box.innerHTML=h;box.hidden=false;
       $$('.rate-expand',box).forEach(b=>b.addEventListener('click',()=>{const row=document.getElementById(b.getAttribute('aria-controls')),open=row.hidden;$$('.rate-detail',box).forEach(e=>e.hidden=true);$$('.rate-expand',box).forEach(e=>e.setAttribute('aria-expanded','false'));row.hidden=!open;b.setAttribute('aria-expanded',String(open));}));
-      $$('.v3o',box).forEach(function(c){c.addEventListener('click',function(){pick(c.dataset.kind)})});
+      $$('.v3o',box).forEach(function(c){c.addEventListener('click',function(){const o=last?.options.find(x=>x.kind===c.dataset.kind);if(o&&!document.body.classList.contains('role-admin'))window.IOMA_HUB_LEAD?.(o);else pick(c.dataset.kind)})});
     }
     function showSelected(){
       const mode=$('.v3c-chips .chip.on')?.dataset.m;
@@ -220,6 +220,7 @@
     }
     function run(){
       var w=Number(val('weight'))||0;
+      if(!window.IOMA_CARGO_DIMENSIONS?.valid()){document.getElementById('calcAdditional').open=true;return;}
       if(!val('fromCity')||!val('toCity')||!w){res.classList.remove('hidden');res.innerHTML='<div class="result-price-window"><div class="result-kicker">'+T(['НУЖНО ЕЩЁ ЧУТЬ-ЧУТЬ','ALMOST THERE','还差一点','AZ KALDI'])+'</div><div class="result-price muted">—</div><p>'+T(['Укажите откуда, куда и вес груза — и мы сразу покажем цену и срок для всех подходящих видов транспорта.','Enter origin, destination and weight to see price and transit time for every suitable transport.','请填写起运地、目的地和重量，即可看到各种运输方式的价格和时效。','Fiyat ve süreyi görmek için çıkış, varış ve ağırlığı girin.'])+'</p></div>';box.hidden=true;return}
       last=null;window.__v3est=null;box.hidden=true;$('#calcRateUpload').hidden=true;$('.calc-output').setAttribute('aria-busy','true');seq++;var my=seq;if(estimateController)estimateController.abort();var controller=typeof AbortController!=='undefined'?new AbortController():null;estimateController=controller;
       res.classList.remove('hidden');res.innerHTML='<div class="result-loading">'+T(['Считаем варианты…','Calculating options…','正在计算方案…','Seçenekler hesaplanıyor…'])+'</div>';
@@ -228,12 +229,15 @@
       var go=function(n){return fetch('/api/estimate',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:body,signal:controller?controller.signal:undefined}).catch(function(e){if(e&&e.name==='AbortError')throw e;if(n>0)return new Promise(function(ok){setTimeout(ok,1800)}).then(function(){return go(n-1)});var x=new Error(T(['Сервер не ответил — проверьте интернет и нажмите «Рассчитать» ещё раз.','The server did not respond — check the connection and try again.','服务器未响应，请检查网络后重试。','Sunucu yanıt vermedi — tekrar deneyin.']));x.net=1;throw x})};
       go(2)
         .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Ошибка расчёта');return d})})
-        .then(function(d){if(my!==seq)return;last=d;render();showSelected();$('.calc-output').setAttribute('aria-busy','false');$('#calcRateUpload').hidden=!$('#calcRateUpload button[data-roles=admin]');})
+        .then(function(d){if(my!==seq)return;last=d;render();if(document.body.classList.contains('role-admin'))showSelected();else res.replaceChildren();$('.calc-output').setAttribute('aria-busy','false');$('#calcRateUpload').hidden=!$('#calcRateUpload button[data-roles=admin]');})
         .catch(function(e){if(my!==seq)return;$('.calc-output').setAttribute('aria-busy','false');res.innerHTML='<div class="result-price-window"><div class="result-kicker">'+T(['НЕ ПОЛУЧИЛОСЬ ПОСЧИТАТЬ','COULD NOT CALCULATE','无法计算','HESAPLANAMADI'])+'</div><div class="result-price muted">—</div><p>'+String(e.message).replace(/</g,'&lt;')+'</p></div>';box.hidden=true});
     }
+    function resetEstimate(){if(!last&&!estimateController)return;last=null;window.__v3est=null;seq++;estimateController?.abort();estimateController=null;box.hidden=true;$('#calcRateUpload').hidden=true;$('.calc-output').setAttribute('aria-busy','false');res.classList.add('hidden');res.replaceChildren()}
+    document.addEventListener('input',e=>{if(e.target.closest('#caPlaces,#caSameWrap'))resetEstimate()});
+    document.addEventListener('change',e=>{if(e.target.closest('#caPlaces,#caSameWrap'))resetEstimate()});
     for(const id of ['fromCity','toCity','weight','pieces','length','width','height','dangerClass','dimensionUnit']){
       const field=document.getElementById(id);
-      const reset=()=>{if(!last&&!estimateController)return;last=null;window.__v3est=null;seq++;estimateController?.abort();estimateController=null;box.hidden=true;$('#calcRateUpload').hidden=true;$('.calc-output').setAttribute('aria-busy','false');res.classList.add('hidden');res.replaceChildren()};
+      const reset=resetEstimate;
       field?.addEventListener('input',reset);field?.addEventListener('change',reset);
     }
     $('#incotermSelect').addEventListener('change',function(){if(val('fromCity')&&val('toCity')&&Number(val('weight'))>0)btn.click()});
