@@ -456,21 +456,20 @@
       }
       var d = r.data, statuses = { in_transit: 'В пути', loaded: 'Погружен на судно', departed: 'Отправлен', arrived: 'Прибыл', discharged: 'Выгружен', available: 'Доступен к выдаче', delivered: 'Доставлен', returned_empty: 'Порожний контейнер возвращён' };
       var eta = d.eta ? new Date(d.eta).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }) : 'не опубликована';
-      var h = '<h3 class="tl-sub">Морской трекинг · Navo24</h3><div class="tl-big"><b>' + esc(statuses[d.status] || d.status || 'Статус не указан') + '</b><span>' + esc(d.carrier_name || d.carrier_code || 'Перевозчик не определён') + '</span></div>';
+      var h = '<h3 class="tl-sub">Морской трекинг</h3><div class="tl-big"><b>' + esc(statuses[d.status] || d.status || 'Статус не указан') + '</b></div>';
       h += '<dl class="tl-dl">';
       if (d.origin) h += '<dt>Отправление</dt><dd>' + esc(d.origin) + '</dd>';
       if (d.destination) h += '<dt>Назначение</dt><dd>' + esc(d.destination) + '</dd>';
       h += '<dt>ETA</dt><dd>' + esc(eta) + (d.eta_is_estimated === true ? ' · прогноз' : d.eta_is_estimated === false ? ' · фактическая' : '') + '</dd>';
       if (d.vessel && d.vessel.name) h += '<dt>Судно</dt><dd>' + esc(d.vessel.name) + '</dd>';
       h += '</dl>';
-      if (r.lineCorrection) h += '<p class="tl-note">Линия автоматически уточнена: ' + esc(r.lineCorrection.found_name || r.lineCorrection.found_code || '') + '.</p>';
       var events = Array.isArray(d.events) ? d.events : [];
       if (events.length) h += '<h3 class="tl-sub">История движения</h3><div class="tl-timeline">' + events.slice().reverse().map(function (ev) {
         var dt = ev.datetime ? new Date(ev.datetime).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }) : 'Время не указано';
         return '<div class="tl-note"><b>' + esc(ev.description || ev.event_code || 'Событие') + '</b><br>' + esc(ev.location || ev.unlocode || '') + ' · ' + esc(dt) + (ev.actual === false ? ' · план' : '') + '</div>';
       }).join('') + '</div>';
       else h += '<p class="tl-note">Перевозчик пока не опубликовал события движения.</p>';
-      h += '<p class="tl-src">Источник: Navo24, данные подключённых систем перевозчиков. ETA может быть прогнозной.</p>';
+
       return h;
     }
     function table(rows) {
@@ -479,6 +478,8 @@
       return '<div class="tl-scroll"><table class="tl-tbl"><thead><tr>' + keys.map(function (k) { return '<th>' + esc(KEYRU[k] || k.replace(/_/g, ' ')) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + keys.map(function (k) { return '<td>' + esc(r[k]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
     }
     seg(); drawHist();
+    function detect(){if(/^[A-Z]{4}\d{7}$/.test(inp.value.toUpperCase().replace(/[\s-]/g,''))&&t!=='cont'){t='cont';seg();drawHist();}}
+    inp.addEventListener('input',detect);
     f.addEventListener('click', function (e) {
       var b = e.target.closest('[data-t]');
       if (b) { t = b.dataset.t; store('track', { t: t }); seg(); drawHist(); out.innerHTML = '<p class="tl-empty">Введите номер и нажмите «Найти отправление».</p>'; }
@@ -489,7 +490,7 @@
     });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var v = inp.value.trim(); if (!v) { out.innerHTML = '<p class="tl-err">Введите номер для поиска.</p>'; inp.focus(); return; }
+      detect();var v = inp.value.trim(); if (!v) { out.innerHTML = '<p class="tl-err">Введите номер для поиска.</p>'; inp.focus(); return; }
       var btn = $('.tl-go', f); busy(btn, true); out.innerHTML = '<p class="tl-load">Проверяем номер…</p>';
       if (t === 'bl') {
         if (v.length < 5) { busy(btn, false); out.innerHTML = '<p class="tl-err">Проверьте номер коносамента B/L.</p>'; return; }
@@ -497,15 +498,14 @@
         return api('/api/tools/ocean-track', { reference: v, type: 'bl' }).then(function (r) {
           busy(btn, false);
           out.innerHTML = '<div class="tl-big"><b>' + esc(v) + '</b><span>Коносамент B/L · автоматический поиск линии</span></div>' + oceanHtml(r, v, 'bl');
-        }).catch(function (err) { busy(btn, false); out.innerHTML = '<p class="tl-err">' + esc(err.message) + '</p>'; });
+        }).catch(function (err) { busy(btn, false); out.innerHTML = '<p class="tl-err">Данные временно недоступны.</p>'; });
       }
       if (t === 'wagon') {
         var wn = v.replace(/\D/g, '');
         if (!/^\d{8}$/.test(wn)) { busy(btn, false); out.innerHTML = '<p class="tl-err">Номер вагона должен содержать 8 цифр.</p>'; return; }
         remember(wn); busy(btn, false);
         out.innerHTML = '<div class="tl-big"><b>' + esc(wn) + '</b><span>Железнодорожный вагон</span></div><p class="tl-note">Для поиска по номеру вагона используйте специализированный сервис. Часть сервисов требует регистрации или оплаты; мы не показываем выдуманную дислокацию и не выдаём ссылку за live-данные.</p>' +
-          providerButton('Открыть поиск вагонов · Контейнеры.ру', 'https://containers.ru/project/tracking/', wn) +
-          providerButton('Альтернативный поиск · Pacific Trans', 'https://www.pacifictrans.ru/dislokatsiya', wn);
+          '';
         return;
       }
       if (t === 'awb') return api('/api/tools/awb?no=' + encodeURIComponent(v)).then(function (r) {
@@ -514,7 +514,7 @@
         out.innerHTML = '<div class="tl-big"><b>' + esc(r.awb) + '</b><span>Шереметьево-Карго (SVO-2)' + (r.checkOk ? '' : ' · контрольная цифра не сходится — проверьте номер') + '</span></div>' +
           (tabs.length ? tabs.map(function (tb) { return '<div class="tl-scroll"><table class="tl-tbl"><tbody>' + tb.map(function (row, i) { return '<tr>' + row.map(function (c) { return (i ? '<td>' : '<th>') + esc(c) + (i ? '</td>' : '</th>'); }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'; }).join('') : '<p class="tl-empty">Терминал пока не знает эту накладную.</p>') +
           '<p class="tl-src">Данные Шереметьево-Карго. Для SVO-1 (Москва Карго) может потребоваться отдельный кабинет перевозчика.</p>';
-      }).catch(function (err) { busy(btn, false); out.innerHTML = '<p class="tl-err">' + esc(err.message) + '</p>'; });
+      }).catch(function (err) { busy(btn, false); out.innerHTML = '<p class="tl-err">Данные временно недоступны.</p>'; });
       if (t === 'cont') {
         var no = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
         if (!/^[A-Z]{3}[UJZ]\d{7}$/.test(no)) { busy(btn, false); out.innerHTML = '<p class="tl-err">Номер контейнера: 4 буквы и 7 цифр, например FESU5011022.</p>'; return; }
@@ -526,16 +526,11 @@
           busy(btn, false); if (!r.ok) { out.innerHTML = '<p class="tl-err">' + esc(r.error) + '</p>' + oceanHtml(ocean, no, 'container'); return; } remember(r.number);
           var o = r.owner || {}, kind = { line: 'морская линия', leasing: 'лизинговая компания — линия по номеру не определяется', rail: 'железнодорожный оператор' }[o.kind] || 'владелец не найден в нашем справочнике';
           var h = '<div class="tl-big"><b>' + esc(r.number.slice(0, 4) + ' ' + r.number.slice(4, 10) + ' ' + r.number.slice(10)) + '</b><span>' + (r.valid ? ICON.ok + ' номер верный' : ICON.warn + ' контрольная цифра должна быть ' + r.checkDigit + ' — проверьте номер') + '</span></div>';
-          h += '<dl class="tl-dl"><dt>Владелец</dt><dd>' + esc(o.name || o.code) + '</dd><dt>Кто это</dt><dd>' + esc(kind) + '</dd></dl>';
-          if (r.rail && r.rail.ok && r.rail.rows && r.rail.rows.length) h += '<h3 class="tl-sub">По железной дороге (ТрансКонтейнер)</h3>' + table(r.rail.rows);
-          else if (r.rail && r.rail.ok) h += '<p class="tl-note">В системе ТрансКонтейнера контейнер сейчас не найден: он может быть в море, порту или перевозиться другим оператором.</p>';
-          else if (r.rail) h += '<p class="tl-note">ЖД-дислокация сейчас недоступна: ' + esc(r.rail.error) + '</p>';
-          if (o.url) h += providerButton('Открыть отслеживание ' + (o.name || 'линии'), o.url, r.number);
-          else h += providerButton('Открыть поиск контейнера', 'https://containers.ru/project/tracking/', r.number);
+          if (r.rail && r.rail.ok && r.rail.rows && r.rail.rows.length) h += '<h3 class="tl-sub">Железнодорожное движение</h3>' + table(r.rail.rows.map(row=>Object.fromEntries(Object.entries(row).filter(([k])=>/status|location|station|date|time|event|статус|станция|дата|время|операция/i.test(k)))));
+          else h += '<p class="tl-note">Железнодорожная дислокация пока недоступна.</p>';
           h += oceanHtml(ocean, r.number, 'container');
-          h += '<p class="tl-src">Проверка ISO 6346 и ЖД-дислокация — доступные ответы ТрансКонтейнера. Морские события — Navo24 и данные подключённых перевозчиков.</p>';
           out.innerHTML = h;
-        }).catch(function (err) { busy(btn, false); out.innerHTML = '<p class="tl-err">' + esc(err.message) + '</p>'; });
+        }).catch(function (err) { busy(btn, false); out.innerHTML = '<p class="tl-err">Данные временно недоступны.</p>'; });
       }
     });
   }

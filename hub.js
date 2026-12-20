@@ -46,7 +46,7 @@
       }
       if(client && data.telegramLinked) {
         action(box,'Отключить Telegram',async()=>{
-          if(!confirm(T('Отключить уведомления в Telegram?')))return;
+          if(!await window.IOMA_CONFIRM(T('Отключить уведомления в Telegram?')))return;
           await request('/api/account/telegram','DELETE');refresh();
         });
       }else if(data.botReady){

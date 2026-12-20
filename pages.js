@@ -5,6 +5,8 @@
   'use strict';
   var PAGES = [
     ['/raschet', 'calculatorView', 'Расчёт ставки', 'calculator'],
+    ['/raschet/usloviya', 'calcTermsView', 'Условия поставки', ''],
+    ['/raschet/sohranennye', 'calcSavedView', 'Сохранённые расчёты', ''],
     ['/uslugi', 'servicesView', 'Услуги', ''],
     ['/kejsy', 'casesView', 'Кейсы', ''],
     ['/tnved', 'customsView', 'Проверка кода ТН ВЭД', 'customsView'],
@@ -32,6 +34,8 @@
   var last = current(), fromPop = false;
 
   function openPage(p) {
+    if(p&&p[1]==='trackView'&&!document.body.classList.contains('role-admin')){window.__iomaOpenView?.('calculator');window.IOMA_CALC_HUB?.select?.('trackingTab');return;}
+    if(p&&p[1]==='calcTermsView'){window.__iomaOpenView?.('calculator');document.getElementById('incotermSelect')?.focus();return;}
     if (!p) { if (window.__iomaCloseViews) window.__iomaCloseViews(); return; }
     if (p[3] && window.__iomaOpenView) window.__iomaOpenView(p[3]);
     else if (window.__v3open) window.__v3open(p[1]);
@@ -40,31 +44,33 @@
 
   // любой способ открыть или закрыть раздел (кнопки, меню, код) меняет адрес
   var mo = new MutationObserver(function () {
-    var id = current(); if (id === last) return; last = id;
+    var id = current(); if (id === last) return; var prev=last;last = id;
     var p = byView[id], path = p ? p[0] : (id ? location.pathname : '/');
     titleFor(id);
-    if (location.pathname !== path) history[fromPop ? 'replaceState' : 'pushState']({ view: id }, '', path + (p ? '' : location.search) + location.hash);
+    if (location.pathname !== path) history[fromPop ? 'replaceState' : 'pushState']({ view: id, calcParent: !fromPop && prev==='calculatorView' && /^calc(?:Terms|Saved)View$/.test(id) }, '', path + (p ? '' : location.search) + location.hash);
     fromPop = false;
     window.scrollTo(0, 0);
     // блоки, которые меряют себя (карта-калькулятор), открылись из скрытого состояния — пусть пересчитают размеры
     setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 40);
   });
   function watch() { Array.prototype.forEach.call(document.querySelectorAll('.view-layer'), function (v) { mo.observe(v, { attributes: true, attributeFilter: ['class'] }); }); }
+  window.IOMA_WATCH_VIEW = function(v) { mo.observe(v,{attributes:true,attributeFilter:['class']}); };
 
   window.addEventListener('popstate', function () { fromPop = true; openPage(byPath[location.pathname]); if (current() === last) fromPop = false; });
 
   // страховка: если окно браузера всё-таки сдвинуло страницу так, что шапка ушла, — шапка закреплена (pages.css)
   function start() {
     watch();
+    const done=()=>document.documentElement.classList.remove("ioma-route-loading");
     var p = byPath[location.pathname.replace(/\/+$/, '') || '/'];
-    if (!p) return;
+    if (!p){done();return;}
     // разделы для администратора и кабинета ждут, пока станет известна роль (иначе откроется «Вход»)
     var needsRole = ['workView','cabinetView','accountView','etrnView','russiaView','phoneView','terminalView','propisView','forwardersView','newsView','trackView'].includes(p[1]), t0 = Date.now();
     (function go() {
       if(location.pathname.replace(/\/+$/, '') !== p[0])return;
       var known = /\brole-(admin|client|guest)\b/.test(document.body.className);
-      if (needsRole && !known && Date.now() - t0 < 4000) return setTimeout(go, 120);
-      fromPop = true; openPage(p); if (current() === last) fromPop = false; titleFor(current());
+      if (((p[1]!=='calcTermsView'&&!document.getElementById(p[1])) || (needsRole && !known)) && Date.now() - t0 < 4000) return setTimeout(go, 120);
+      fromPop = true; openPage(p); if (current() === last) fromPop = false; titleFor(current());requestAnimationFrame(done);
     })();
   }
   // A deferred script can already see 'interactive' before the remaining view scripts run.

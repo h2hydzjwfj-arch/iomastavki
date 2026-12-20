@@ -122,12 +122,12 @@
       $('#frLogin').hidden = client;
       $('#frCabinet').hidden = !client;
       $('#frGuest').hidden = signed;
-      $('[data-hx-track]').hidden = !signed;
+      $('[data-hx-track]').hidden = false;
     }
     new MutationObserver(role).observe(document.body,{attributes:true,attributeFilter:['class']});
     role();pick('cn');hx.classList.add('in');
     let freightLang=document.documentElement.lang;new MutationObserver(()=>{if(freightLang!==document.documentElement.lang){freightLang=document.documentElement.lang;const panel=tabs.find(tab=>tab.dataset.hx===hx.dataset.mode);if(panel)heading.textContent=T(document.getElementById(panel.getAttribute('aria-controls')).dataset.h);}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-    $('#backToCalc').onclick=()=>{dialog.close();$('#shippingTab').click();$('#rtQuote input').focus()};
+    $('#backToCalc').onclick=()=>{dialog.close();$('#shippingTab').click();($('#calculatorView.open #fromCity')||$('#routeStart [data-city=from]')).focus()};
     $('#frClose').onclick=()=>dialog.close();
     dialog.addEventListener('click',e=>{
       const r=dialog.getBoundingClientRect();
@@ -172,8 +172,8 @@
     $('#frCancel').onclick=()=>{resetFile();$('input',drop).focus()};
     $('#frSend').onclick=()=>{
       if(!pendingFile)return;
-      if(!window.IOMA_ROBOT?.attach){error.textContent=T('Сервис пока недоступен. Попробуйте позже.');return}
-      window.IOMA_ROBOT.attach(pendingFile,T('Посчитайте доставку по инвойсу'));resetFile();
+      if(!window.IOMA_HUB_LEAD){error.textContent=T('Сервис пока недоступен. Попробуйте позже.');return}
+      window.IOMA_HUB_LEAD(null,pendingFile,resetFile);
     };
     $('input', drop).addEventListener('change', function () { give(this.files); this.value = ''; });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
@@ -181,9 +181,20 @@
     drop.addEventListener('drop', function (e) { e.preventDefault(); give(e.dataTransfer && e.dataTransfer.files); });
   }
   var trk = $('[data-hx-track]');
-  if (trk) trk.addEventListener('submit', function (e) {
-    e.preventDefault(); var no = $('input', trk).value.trim(); if (!(window.__iomaOpenView && window.__iomaOpenView('trackView')) && window.__v3open) window.__v3open('trackView');
-    if (no) setTimeout(function () { var i = document.querySelector('#trackView [data-k="no"]'); if (i) { i.value = no; i.dispatchEvent(new Event('input', { bubbles: true })); var f = i.closest('form'); var go = (f || document).querySelector('#trackView .tl-go'); if (go) go.click(); } }, 250);
+  if (trk) trk.addEventListener('submit', async function(e){
+    e.preventDefault(); const input=$('input',trk),no=input.value.trim(),key=no.toUpperCase().replace(/[\s-]/g,''),out=$('#hubTrackStatus');
+    if(!key)return;
+    const type=/^[A-Z]{4}\d{7}$/.test(key)?'Контейнер':/^\d{11}$/.test(key)?'Авианакладная':/^\d{8}$/.test(key)?'Вагон':'Коносамент / номер отправления';
+    const role=window.__v3role;
+    if(role==='guest'){out.textContent=type+' · Войдите в личный кабинет, чтобы проверить свой груз.';return;}
+    const btn=$('button[type=submit]',trk);btn.disabled=true;out.textContent=type+' · Проверяем номер…';
+    try{
+      const response=await fetch(role==='admin'?'/api/shipments':'/api/my/shipments',{cache:'no-store',credentials:'same-origin'});
+      if(!response.ok)throw Error();
+      const data=await response.json(),match=(data.items||[]).find(s=>[s.number,s.trackNo].some(n=>String(n||'').toUpperCase().replace(/[\s-]/g,'')===key));
+      if(!match){out.textContent=type+' · Груз с таким номером не найден в вашем кабинете.';return;}
+      out.textContent=[window.IOMA_TRACK?.nowText(match)||match.status,match.nowCity||match.dislocStation,match.updatedAt?new Date(match.updatedAt).toLocaleString('ru-RU'):''].filter(Boolean).join(' · ');
+    }catch{out.textContent='Не удалось проверить груз. Попробуйте позднее.';}finally{btn.disabled=false;}
   });
 
   /* ---------------- карта маршрутов ---------------- */

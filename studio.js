@@ -41,7 +41,7 @@
         btn.disabled=true;box.dataset.saving='1';message('');
         try {
         const action = m.active ? 'disable' : code.hidden ? 'start' : 'confirm';
-        if (action === 'disable' && !confirm('Отключить вход по одноразовому коду?')) return;
+        if (action === 'disable' && !await window.IOMA_CONFIRM('Отключить вход по одноразовому коду?')) return;
         const result = await request(url, {
           password: password.value,
           action,
@@ -350,7 +350,7 @@
     if(!document.body.classList.contains('role-admin'))return;
     if(document.querySelector('#knowledgeBook[open]'))return;
     const request=window.IOMA_HUB.request, previous=document.activeElement;
-    const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Книга знаний');
+    const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Книга знаний');box.setAttribute('aria-busy','true');
     document.body.append(box);
     let chapter=2,limit=30,kind='',historyId='',data,dirty=false,working=false;
     const titles=['4. География','3. Ставки','1. Правила и формулы','2. Глоссарий (РУ, СГР, Честный ЗНАК)','История изменений'],order=[2,3,1,0,4];
@@ -361,7 +361,7 @@
       parent.append(e);return e;
     }
     function button(parent,text,action){return node(parent,'button',text,action)}
-    function leave(action){if(working)return;if(dirty&&!window.confirm('Выйти без сохранения изменений?'))return;dirty=false;action()}
+    async function leave(action){if(working)return;if(dirty&&!await window.IOMA_CONFIRM('Выйти без сохранения изменений?'))return;dirty=false;action()}
     function close(){leave(()=>box.close())}
     box.addEventListener('cancel',e=>{e.preventDefault();close()});
     box.addEventListener('close',()=>{box.remove();if(onClose)onClose();else previous?.focus({preventScroll:true})},{once:true});
@@ -380,6 +380,9 @@
     const notice=node(main,'p');notice.className='book-notice';notice.setAttribute('role','status');
     const filters=node(main,'div');filters.className='book-filters';
     const content=node(main,'div');content.className='book-pages';
+    const skeleton=node(content,'div');skeleton.className='book-skeleton';skeleton.setAttribute('aria-hidden','true');
+    for(let i=0;i<5;i++)node(skeleton,'div');
+    aside.inert=true;input.disabled=true;add.disabled=true;
     const norm=x=>String(x).toLowerCase().replace(/ё/g,'е');
     const date=x=>x?new Date(x).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'';
     const groups=()=>[data.catalog||window.IOMA_PLACES,data.tariffs,[...data.systemMethods.map((text,i)=>({id:'system-'+i,text,system:true})),...data.rules],data.glossary,data.log];
@@ -494,9 +497,11 @@
       info.textContent='Версия '+data.revision+' · '+IOMA_PLACES.length.toLocaleString('ru-RU')+' пунктов · '+data.tariffs.filter(r=>r.status==='Активна').length+' действующих ставок · '+data.tariffs.filter(r=>r.status==='Архив').length+' архивных';
       draw();
     }
-    input.oninput=()=>{if(dirty){dirty=false;if(!window.confirm('Отменить редактирование и начать поиск?')){dirty=true;input.value='';return}}limit=30;kind='';draw()};
-    box.showModal();input.focus();
-    try{await refresh()}catch(err){showMessage(err.message)}
+    input.oninput=async()=>{if(dirty){dirty=false;if(!await window.IOMA_CONFIRM('Отменить редактирование и начать поиск?')){dirty=true;input.value='';return}}limit=30;kind='';draw()};
+    box.showModal();x.focus({preventScroll:true});
+    try{await refresh();if(!box.isConnected)return;aside.inert=false;input.disabled=false;add.disabled=false;}
+    catch(err){skeleton.remove();if(box.isConnected)showMessage(err.message)}
+    finally{box.setAttribute('aria-busy','false')}
   }
   window.Studio = { open, security, handbook };
 })();

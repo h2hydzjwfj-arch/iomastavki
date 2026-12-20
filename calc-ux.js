@@ -19,7 +19,7 @@
   var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var REQ = ['fromCity', 'toCity', 'weight'];
   function filled(id) { var v = val(id); return id === 'weight' || id === 'pieces' ? Number(String(v).replace(',', '.')) > 0 : !!v; }
-  function isOpen() { var v = document.getElementById('calculatorView'); return !!(v && v.classList.contains('open')); }
+  function isOpen() { var v = document.getElementById('calculatorView'); return !!(v && !document.getElementById('rtQuote')?.hidden && (!document.body.classList.contains('view-open')||v.classList.contains('open'))); }
 
   var W = {
     route: ['Маршрут', 'Route', '路线'], all: ['Всего', 'Total', '合计'], km: ['км', 'km', '公里'],
@@ -40,13 +40,25 @@
 
   /* ---------------- 1. подсказки в пустых полях ---------------- */
   // A single native placeholder remains aligned at all text sizes and on focus.
+  var phIndex=0;
+  const phRoutes=[
+    [['Шанхай','Shanghai','上海'],['Москва','Moscow','莫斯科']],
+    [['Иу','Yiwu','义乌'],['Санкт-Петербург','Saint Petersburg','圣彼得堡']],
+    [['Гуанчжоу','Guangzhou','广州'],['Екатеринбург','Yekaterinburg','叶卡捷琳堡']]
+  ];
   function phLang() {
-    const placeholders={fromCity:T(['Шанхай','Shanghai','上海']),toCity:T(['Москва','Moscow','莫斯科']),weight:'500',pieces:'1'};
+    const route=phRoutes[phIndex];
+    const placeholders={fromCity:T(route[0]),toCity:T(route[1]),weight:T(['Например: 500','Example: 500','例如：500']),pieces:'1'};
     for (const [id,value] of Object.entries(placeholders)) {
       const field=document.getElementById(id);
-      if(field)field.placeholder=value;
+      if(field && document.activeElement!==field)field.placeholder=value;
     }
   }
+  if(!reduce)setInterval(()=>{
+    const fields=['fromCity','toCity'].map(id=>document.getElementById(id));
+    if(document.hidden||fields.some(f=>!f||f.value||f===document.activeElement))return;
+    phIndex=(phIndex+1)%phRoutes.length;phLang();
+  },4000);
 
   /* ---------------- 2. маршрут ---------------- */
   var CHIP2MAP = { auto: 'road', rail: 'rail', sea: 'sea', air: 'air' };
@@ -111,12 +123,12 @@
   /* ---------------- 3. ставка появляется только после расчёта ---------------- */
   function hasRes() { return !!(res && !res.classList.contains('hidden') && res.innerHTML.trim()); }
   var snap = '';
-  function params() { return ['fromCity', 'toCity', 'weight', 'pieces'].map(val).join('|') + '|' + mode() + '|' + (($('#v3dg') || {}).className || ''); }
+  function params() { return ['fromCity', 'toCity', 'weight', 'pieces','incotermSelect','length','width','height','dimensionUnit'].map(val).join('|') + '|' + mode() + '|' + (($('#v3dg') || {}).className || ''); }
   function state() {
     var on = hasRes(), was = grid.classList.contains('cx-res');
     if (on !== was) {
       grid.classList.toggle('cx-res', on); grid.classList.toggle('cx-pre', !on);
-      if (on && !reduce) { hero.classList.remove('cx-in'); void hero.offsetWidth; hero.classList.add('cx-in'); }
+
       draw(true);
     }
     if (on && !$('.result-loading', res)) { snap = params(); hero.classList.remove('cx-stale'); }
@@ -125,21 +137,11 @@
   function staleCheck() { if(!grid)return; if (grid.classList.contains('cx-res') && snap) { hero.dataset.stale = T(W.stale); hero.classList.toggle('cx-stale', params() !== snap); } steps(); }
 
   /* ---------------- 4. «Габариты и условия» — свёрнуто ---------------- */
-  function more() {
-    var mc = $('.v3c-morecard'); if (!mc || mc.dataset.cx) return; mc.dataset.cx = '1';
-    var t = $('.v3c-title', mc), b = document.createElement('button');
-    b.type = 'button'; b.className = 'cx-more-b'; b.setAttribute('aria-expanded', 'false');
-    function lbl() { b.innerHTML = '<span><b>' + T(W.moreT) + '</b><small>' + T(W.moreS) + '</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'; }
-    lbl(); b._lbl = lbl;
-    if (t) t.insertAdjacentElement('afterend', b); else mc.insertBefore(b, mc.firstChild);
-    b.addEventListener('click', function () { var o = !mc.classList.contains('cx-open'); mc.classList.toggle('cx-open', o); b.setAttribute('aria-expanded', o); });
-  }
-
   /* ---------------- 5. заполнить расчёт снаружи ---------------- */
   function set(id, v) { if (v == null || v === '') return; var e = document.getElementById(id); if (!e) return; if(e.value!==String(v))delete e.dataset.place; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }
   function prefill(o) {
     o = o || {};
-    set('fromCity', o.from); set('toCity', o.to || (val('toCity') ? null : 'Москва')); set('weight', o.weight); set('pieces', o.pieces);
+    set('fromCity', o.from); set('toCity', o.to); set('weight', o.weight); set('pieces', o.pieces);
     ['fromSuggestions', 'toSuggestions'].forEach(function (id) { var s = document.getElementById(id); if (s) { s.innerHTML = ''; s.classList.remove('show', 'open', 'visible'); if(s.matches(':popover-open'))s.hidePopover(); } });
     var m = { road: 'auto', auto: 'auto', truck: 'auto', rail: 'rail', sea: 'sea', multi: 'sea', air: 'air' }[o.mode];
     if (m && window.__v3setMode) window.__v3setMode(m, true);
@@ -154,13 +156,14 @@
 
   /* ---------------- запуск ---------------- */
   function init() {
-    grid = $('.v3-calc-grid'); res = document.getElementById('result'); hero = $('.v3c-hero');
+    grid = $('.calc-workspace'); res = document.getElementById('result'); hero = $('.calc-output');
     if (!grid || !res || !hero || grid.dataset.cx) return; grid.dataset.cx = '1';
     grid.classList.add('cx-pre');
     card = document.createElement('div'); card.className = 'k cx-route'; card.id = 'cxRoute'; card.dataset.noI18n='';card.dataset.noTr='';
     grid.appendChild(card);
-    more();
+
     phLang();
+
     // пустые обязательные поля — подсвечиваем вместо пустого «нужно ещё чуть-чуть»
     document.addEventListener('click', function (e) {
       if (!(e.target.closest && e.target.closest('#calculate'))) return;

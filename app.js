@@ -66,6 +66,7 @@ const $$ = s => [...document.querySelectorAll(s)];
     const id=viewMap[name]; if(!id) return false;
     const target=document.getElementById(id); if(!target) return false;
     document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')});
+    if(name==='calculator')window.IOMA_CALC_HUB?.select?.('shippingTab');
     target.classList.add('open'); target.setAttribute('aria-hidden','false'); document.body.classList.add('view-open');
         // Отрисовка содержимого при открытии вида
     try {
@@ -76,7 +77,7 @@ const $$ = s => [...document.querySelectorAll(s)];
     } catch (err) { console.warn('view render:', err); }
     return true;
   };
-  const close = () => { document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')}); document.body.classList.remove('view-open'); };
+  const close = () => { document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')}); document.body.classList.remove('view-open'); window.IOMA_CALC_HUB?.select?.('shippingTab'); };
   window.__iomaOpenView=open; window.__iomaCloseViews=close;
   // Окно закрывается только кликом по фону: нажали И отпустили мышь за окном.
   // Если зажали внутри окна (например, выделяли текст) и отпустили снаружи — окно остаётся.
@@ -137,7 +138,7 @@ $$('[data-i18n-placeholder]').forEach(el=>el.placeholder=tr(el.dataset.i18nPlace
  $('#menuButton')?.setAttribute('title',tr('menu')); $('#menuButton')?.setAttribute('aria-label',tr('menu'));
  $$('.close-button').forEach(el=>{el.setAttribute('aria-label',tr('close'));el.setAttribute('title',tr('close'))});
  $$('.lang').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang)); if(window.safeSetStorage)window.safeSetStorage('iomastavka_lang',lang); 
- setDimensionLabels(); renderForwarderMenu(); renderTransportMenu(); renderIncoterms(); renderFactors();
+ setDimensionLabels(); renderForwarderMenu(); renderTransportMenu(); renderFactors();
  renderSuggestions($('#fromSuggestions'),$('#fromCity').value.trim()?cityMatches($('#fromCity').value,'asia'):[],$('#fromCity'),'asia');
  renderSuggestions($('#toSuggestions'),$('#toCity').value.trim()?cityMatches($('#toCity').value,'russia'):[],$('#toCity'),'russia');
 
@@ -180,18 +181,17 @@ function renderForwarderMenu(){
  if(!list.length) menu.innerHTML=`<div class="hover-item">${tr('none')}</div>`;
 }
 function selectForwarder(name){
- selectedForwarder=name; $('#forwarderBtn span').textContent=name; renderTransportMenu(); showRecommendation(name);
+ selectedForwarder=name; $('#forwarderBtn span').textContent=name; renderTransportMenu();
 }
 function renderTransportMenu(){
  const menu=$('#transportMenu'); if(!menu)return; menu.innerHTML='';
  const list=selectedForwarder?forwarderModes(selectedForwarder):Object.keys(modes);
  list.filter(k=>modes[k]).forEach(k=>{const b=document.createElement('button');b.className='hover-item';b.textContent=modeName(k);b.onclick=()=>{selectedMode=k;selectedFactor=modes[k].factor;$('#transportBtn span').textContent=modeName(k);renderFactors();updateAutoVolume();renderForwarderMenu();renderTransportMenu();menu.classList.remove('open')};menu.appendChild(b)})
 }
-function renderIncoterms(){const m=$('#incotermMenu');m.innerHTML='';['EXW','FCA','FOB','CIF','DAP','DDP'].forEach(x=>{const b=document.createElement('button');b.className='hover-item';b.textContent=x;b.onclick=()=>{$('#incotermBtn span').textContent=x;m.classList.remove('open')};m.appendChild(b)})}
 function renderFactors(){selectedFactor=selectedMode&&modes[selectedMode]?modes[selectedMode].factor:167;}
 
 // Dropdowns work both by hover and by click/tap.
-['forwarderBtn','transportBtn','incotermBtn'].forEach(id=>{const btn=$('#'+id);const menu=$('#'+id.replace('Btn','Menu'));if(btn&&menu)btn.addEventListener('click',e=>{e.stopPropagation();const open=menu.style.visibility==='visible'||menu.classList.contains('open');$$('.hover-menu').forEach(m=>m.classList.remove('open'));if(!open)menu.classList.add('open')})});
+['forwarderBtn','transportBtn'].forEach(id=>{const btn=$('#'+id);const menu=$('#'+id.replace('Btn','Menu'));if(btn&&menu)btn.addEventListener('click',e=>{e.stopPropagation();const open=menu.style.visibility==='visible'||menu.classList.contains('open');$$('.hover-menu').forEach(m=>m.classList.remove('open'));if(!open)menu.classList.add('open')})});
 document.addEventListener('click',e=>{$$('.hover-menu').forEach(m=>{if(!e.target.closest('.hover-select'))m.classList.remove('open')})});
 
 // Navigation controls. Keep a single source of truth to avoid duplicate handlers.
@@ -210,7 +210,7 @@ document.addEventListener('click',function(e){
  setTheme(explicit==='light'||explicit==='dark'?explicit:(document.body.classList.contains('manual-dark')?'light':'dark'));
 },true);
 setTheme.change=0;
-setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','dark'):'dark');
+setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','light'):'light');
 window.IOMA_THEME={set:setTheme,toggle:toggleTheme,current:()=>document.body.classList.contains('manual-dark')?'dark':'light'};
 
 function openAgentImporter(){
@@ -240,7 +240,12 @@ function setTheme(mode){
 }
 let newsCache=[];
 let newsPrefetchPromise=null;
-function prefetchNews(){if(newsCache.length)return Promise.resolve(newsCache);if(newsPrefetchPromise)return newsPrefetchPromise;const fallback=[{title:'Китай — Россия: что проверить перед расчётом мультимодальной перевозки',link:'',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Incoterms, габариты, объёмный вес, терминальные расходы и документы.'},{title:'ТН ВЭД и импорт: какие данные собрать до запроса ставки',link:'',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Описание товара, код ТН ВЭД, инвойс, упаковка, разрешительные документы и базис поставки.'},{title:'ЖД, море или авиа: как выбрать транспорт из Китая',link:'',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Сравнение сроков, расчётного веса и структуры стоимости.'}];newsPrefetchPromise=fetch('/api/news',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error('news');return r.json()}).then(d=>{newsCache=Array.isArray(d.items)&&d.items.length?d.items:fallback;return newsCache}).catch(()=>{newsCache=fallback;return newsCache});return newsPrefetchPromise}
+function prefetchNews(){
+ if(newsCache.length)return Promise.resolve(newsCache);
+ if(newsPrefetchPromise)return newsPrefetchPromise;
+ newsPrefetchPromise=fetch('/api/news',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('news');return r.json()}).then(d=>{newsCache=Array.isArray(d.items)?d.items:[];return newsCache}).catch(()=>[]).finally(()=>{newsPrefetchPromise=null});
+ return newsPrefetchPromise;
+}
 prefetchNews().then(items=>{if(items.length&&document.getElementById('newsView')?.classList.contains('open'))renderNewsItems(items)});
 
 const views={home:'#homeView',calculator:'#calculatorView',assistant:'#assistantView',forwarders:'#forwardersView',news:'#newsView',article:'#articleView',customsView:'#customsView'};
@@ -253,23 +258,6 @@ function showView(name){
   }
 }
 
-async function showRecommendation(name){
- const el=$('#recommendation'); if(!el)return;
- if(!document.body.classList.contains('role-admin')){el.classList.add('hidden');return;}
- const from=$('#fromCity')?.value?.trim()||'',to=$('#toCity')?.value?.trim()||'',distance=Number($('#distance')?.value)||0;
- if(!from||!to){el.classList.add('hidden');return;}
- try{
-  const q=new URLSearchParams({...IOMA_CATALOG.formFields(),from,to,mode:selectedMode||'',distance:String(distance)});
-  const d=await fetch('/api/rates/recommend?'+q.toString()).then(r=>r.json());
-  const pool=(d.matches||[]).filter(x=>Number.isFinite(Number(x.rate)));
-  const best=pool[0];
-  if(best){
-    const rate=` — ${best.rate} ${best.currency||'RUB'}`;
-    el.textContent=lang==='ru'?`Совет: присмотритесь к ${best.company}${rate}. Есть сохранённая ставка по похожему направлению.`:lang==='en'?`Tip: consider ${best.company}${rate}. A saved rate exists for a similar route.`:lang==='zh'?`建议关注 ${best.company}${rate}。数据库中有相似路线的历史运价。`:lang==='de'?`Tipp: Schauen Sie sich ${best.company}${rate} an. Für eine ähnliche Route gibt es einen gespeicherten Tarif.`:lang==='fr'?`Conseil : regardez ${best.company}${rate}. Un tarif enregistré existe pour un itinéraire similaire.`:lang==='tr'?`İpucu: ${best.company}${rate} seçeneğine bakın. Benzer bir güzergâh için kayıtlı fiyat var.`:`Tip: consider ${best.company}${rate}. A saved rate exists for a similar route.`;
-    el.classList.remove('hidden');
-  } else el.classList.add('hidden');
- }catch{el.classList.add('hidden')}
-}
 function normalizeTextCompany(s=''){return String(s).toLowerCase().replace(/[^a-zа-яё0-9]+/gi,'')}
 
 const UNIT_SCALE={mm:1,cm:10,m:1000};
@@ -393,7 +381,7 @@ async function autoDistance(){
  const [ca,cb]=await Promise.all([resolveCityCoordinates(a,'china'),resolveCityCoordinates(b,'russia')]);
  if(requestId!==distanceRequestId||!ca||!cb)return;
  const km=Math.round(haversineKm(ca,cb));$('#distance').value=km;$('#distance').dataset.auto='1';
- showRecommendation(selectedForwarder);
+
 }
 
 function fitsContainer(dims, container){
@@ -417,20 +405,13 @@ $('#dimensionUnit').addEventListener('change',e=>setDimensionUnit(e.target.value
 updateDimensionUnitUI();
 containerFitWarning();
 const W6=(ru,en,zh,tr,de,fr)=>({ru,en,zh,tr,de,fr})[lang]||en;
-$('#calculate').onclick=async()=>{const weight=Number($('#weight').value)||0,pieces=Number($('#pieces').value)||1,[l,w,h]=dimensionsMm();selectedFactor=selectedMode&&modes[selectedMode]?modes[selectedMode].factor:167;renderFactors();const volume=l*w*h/1e9*pieces,volumetric=volume*selectedFactor,charge=Math.max(weight,volumetric);const result=$('#result');result.classList.remove('hidden');result.innerHTML=`<div class="result-loading">${W6('Ищу подходящую ставку…','Finding a matching rate…','正在寻找匹配的运价…','Uygun fiyat aranıyor…','Passender Tarif wird gesucht…','Recherche d’un tarif adapté…')}</div>`;containerFitWarning();
- try{const qs=new URLSearchParams({...IOMA_CATALOG.formFields(),from:$('#fromCity').value.trim(),to:$('#toCity').value.trim(),mode:selectedMode||'',distance:$('#distance').value||''});const r=await fetch('/api/rates/recommend?'+qs.toString());const d=await r.json();const rows=(d.matches||[]).filter(x=>Number.isFinite(Number(x.rate)));const best=rows[0];const fmtMoney=n=>new Intl.NumberFormat(({ru:'ru-RU',zh:'zh-CN',de:'de-DE',fr:'fr-FR',tr:'tr-TR'})[lang]||'en-US',{maximumFractionDigits:3}).format(Number(n));const chinese=x=>/中国|china|chinese|\.cn$/i.test(String(x?.company||'')+' '+String(x?.source||'')+' '+String(x?.notes||''));let html='';
- if(best){let price=Number(best.rate);let commission=0;if(chinese(best)){commission=price*.05;price+=commission}html=`<div class="result-price-window"><div class="result-kicker">${W6('РАСЧЁТ ПЕРЕВОЗКИ','TRANSPORT QUOTE','运输报价','NAVLUN HESABI','TRANSPORTANGEBOT','DEVIS DE TRANSPORT')}</div><div class="result-price">${fmtMoney(price)} <span>${escapeHtml(best.currency||'USD')}</span></div><div class="result-meta"><b>${escapeHtml(best.company||'—')}</b> · ${escapeHtml(best.basis||'shipment')} · ${escapeHtml(best.mode||selectedMode||'—')}</div><div class="result-grid"><span>${W6('Грузовой вес','Chargeable weight','计费重量','Ücretli ağırlık','Frachtgewicht','Poids taxable')}<b>${fmtNum(charge)} kg</b></span><span>${W6('Объём','Volume','体积','Hacim','Volumen','Volume')}<b>${fmtNum(volume)} m³</b></span><span>${W6('Расстояние','Distance','距离','Mesafe','Entfernung','Distance')}<b>${fmtNum(Number($('#distance').value)||0)} km</b></span><span>${W6('Ставка','Base rate','基础运价','Baz fiyat','Basistarif','Tarif de base')}<b>${fmtMoney(best.rate)} ${escapeHtml(best.currency||'')}</b></span>${best.transitDays?`<span>${W6('Срок','Transit','时效','Süre','Laufzeit','Délai')}<b>${escapeHtml(String(best.transitDays))} ${W6('дн.','days','天','gün','Tage','jours')}</b></span>`:''}</div>${commission?`<div class="commission-note">+ 5% ${W6('комиссия китайского перевозчика уже включена','Chinese carrier transfer commission included','已含中国承运人手续费','Çinli taşıyıcı komisyonu dahil','Provision des chinesischen Frachtführers inbegriffen','commission du transporteur chinois incluse')}</div>`:''}<div class="terminal-warning">⚠️ ${W6('Обязательно уточнить терминальные расходы в пункте прибытия.','Confirm terminal charges at destination.','务必确认目的地的码头费用。','Varış noktasındaki terminal masraflarını mutlaka teyit edin.','Terminalkosten am Zielort unbedingt klären.','Vérifiez impérativement les frais de terminal à destination.')}</div>${best.notes?`<div class="result-notes">${escapeHtml(best.notes)}</div>`:''}</div>`}
- else {html=`<div class="result-price-window"><div class="result-kicker">${W6('СТАВКА НЕ НАЙДЕНА','NO MATCHING RATE','未找到匹配运价','UYGUN FİYAT BULUNAMADI','KEIN PASSENDER TARIF','AUCUN TARIF CORRESPONDANT')}</div><div class="result-price muted">—</div><p>${W6('В базе нет однозначной ставки для этого маршрута. Я не буду придумывать цену. Добавьте КП или выберите экспедитора/транспорт с сохранённой ставкой.','There is no unambiguous saved rate for this route. I will not invent a price. Add a quote or choose a forwarder/transport with a saved rate.','数据库中没有该路线的明确运价，不会虚构价格。请添加报价或选择已有运价的代理商/运输方式。','Bu güzergâh için kayıtlı net bir fiyat yok. Fiyat uydurmayacağım. Bir teklif ekleyin veya kayıtlı fiyatı olan forwarder/taşıma seçin.','Für diese Route gibt es keinen eindeutigen gespeicherten Tarif. Ich erfinde keinen Preis. Fügen Sie ein Angebot hinzu oder wählen Sie Spediteur/Transport mit gespeichertem Tarif.','Aucun tarif enregistré sans ambiguïté pour cet itinéraire. Je n’invente pas de prix. Ajoutez un devis ou choisissez un transitaire/transport avec un tarif enregistré.')}</p><div class="terminal-warning">⚠️ ${W6('Даже при найденной ставке обязательно уточнять терминальные расходы в пункте прибытия.','Always confirm destination terminal charges.','务必确认目的地码头费用。','Varış terminal masraflarını her zaman teyit edin.','Terminalkosten am Zielort immer klären.','Vérifiez toujours les frais de terminal à destination.')}</div></div>`}
- result.innerHTML=html;
- }catch(e){result.innerHTML=`<div class="result-price-window"><div class="result-kicker">${W6('НЕ УДАЛОСЬ РАССЧИТАТЬ','CALCULATION ERROR','计算失败','HESAPLAMA HATASI','BERECHNUNGSFEHLER','ERREUR DE CALCUL')}</div><p>${escapeHtml(e.message||'Ошибка')}</p></div>`}
- showRecommendation(selectedForwarder);setTimeout(()=>{$('#result')?.addEventListener('click',e=>{if(e.target===e.currentTarget||e.target.closest('.result-price-window')===null)e.currentTarget.classList.add('hidden')},{once:false})},0)};
 
 let distanceTimer=null;
 ['fromCity','toCity'].forEach(id=>$('#'+id)?.addEventListener('input',()=>{clearTimeout(distanceTimer);distanceTimer=setTimeout(autoDistance,450)}));
 ['fromCity','toCity'].forEach(id=>$('#'+id)?.addEventListener('change',autoDistance));
 
 // AI chat: полностью локальный бесплатный режим. Файлы извлекаются в браузере.
-function getCalculatorContext(){return {...IOMA_CATALOG.formFields(),from:$('#fromCity')?.value||'',to:$('#toCity')?.value||'',distanceKm:Number($('#distance')?.value)||null,weightKg:Number($('#weight')?.value)||null,pieces:Number($('#pieces')?.value)||null,lengthMm:dimensionsMm()[0]||null,widthMm:dimensionsMm()[1]||null,heightMm:dimensionsMm()[2]||null,forwarder:selectedForwarder||'',transport:selectedMode?modeName(selectedMode):'',incoterms:$('#incotermBtn span')?.textContent||'EXW'};}
+function getCalculatorContext(){return {...IOMA_CATALOG.formFields(),from:$('#fromCity')?.value||'',to:$('#toCity')?.value||'',distanceKm:Number($('#distance')?.value)||null,weightKg:Number($('#weight')?.value)||null,pieces:Number($('#pieces')?.value)||null,lengthMm:dimensionsMm()[0]||null,widthMm:dimensionsMm()[1]||null,heightMm:dimensionsMm()[2]||null,forwarder:selectedForwarder||'',transport:selectedMode?modeName(selectedMode):'',incoterms:$('#incotermSelect')?.value||'EXW'};}
 function setAIThinking(on,error=''){const box=$('#chatMessages');if(!box)return;const old=box.querySelector('.ai-thinking-bubble');if(old)old.remove();if(on){const d=document.createElement('div');d.className='chat-bubble assistant ai-thinking-bubble';d.innerHTML=`<span class=thinking-dots>•••</span><i></i><i></i><i></i>`;box.appendChild(d);box.scrollTop=box.scrollHeight}else if(error){const d=document.createElement('div');d.className='chat-bubble assistant ai-error-bubble';d.textContent=error;box.appendChild(d);box.scrollTop=box.scrollHeight}}
 function addChat(role,text,shouldSpeak=false){const d=document.createElement('div');d.className=`chat-bubble ${role}`;d.textContent=text;$('#chatMessages').appendChild(d);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;if(role==='assistant'&&shouldSpeak)speakAI(text)}
 async function extractAttachment(file){
@@ -601,15 +582,10 @@ function renderNewsItems(items){const box=$('#newsList');if(!box)return;
  const bar=$('#v3nf');if(bar){const cnt={all:items.length};box.querySelectorAll('.nw').forEach(x=>{cnt[x.dataset.cat]=(cnt[x.dataset.cat]||0)+1});bar.querySelectorAll('.chip').forEach(c=>{let s=c.querySelector('sup');if(!s){s=document.createElement('sup');c.appendChild(s)}s.textContent=cnt[c.dataset.c]||0;c.disabled=!cnt[c.dataset.c]})}}
 async function loadNews(){
   const box=$('#newsList'); if(!box)return;
-  const fallback=[
-    {title:'Китай → Россия: что проверить перед расчётом мультимодальной перевозки',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Incoterms, ТН ВЭД, габариты, объёмный вес, документы и терминальные расходы.',link:''},
-    {title:'ТН ВЭД и импорт: какие данные собрать до запроса ставки',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Описание товара, код ТН ВЭД, инвойс, упаковка, разрешительные документы и базис поставки.',link:''},
-    {title:'ЖД, море или авиа: как выбрать транспорт из Китая',date:new Date().toISOString(),source:'IOMASTAVKA',description:'Сравнение сроков, расчётного веса и структуры стоимости.',link:''}
-  ];
   if(newsCache.length){renderNewsItems(newsCache);return;}
   box.innerHTML=`<div class="news-loading">${tr('newsLoading')}</div>`;
   try{const r=await fetch('/api/news',{cache:'no-store'});const d=r.ok?await r.json():null;const items=Array.isArray(d?.items)?d.items:[];if(items.length){newsCache=items;renderNewsItems(items);return;}}catch{}
-  newsCache=fallback; renderNewsItems(fallback);
+  box.textContent=tr('noNews');
 }
 function escapeHtml(s=''){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 function renderArticleMarkdown(text=''){
@@ -631,7 +607,7 @@ updateCityPlaceholders();
 setTimeWeather();setInterval(setTimeWeather,10*60*1000);
 // Do not request protected directories on public page load or when a guest returns to the tab.
 window.addEventListener('ioma:admin-ready',()=>{loadRates();loadAgents()},{once:true});
-renderForwarderMenu();renderTransportMenu();renderIncoterms();renderFactors();updateAutoVolume();applyLang();loadCurrency();setInterval(loadCurrency,30*60*1000);
+renderForwarderMenu();renderTransportMenu();renderFactors();updateAutoVolume();applyLang();loadCurrency();setInterval(loadCurrency,30*60*1000);
 setInterval(()=>fetch('/api/health',{cache:'no-store'}).catch(()=>{}),2*60*1000);
 setInterval(()=>{fetch('/api/news',{cache:'no-store'}).catch(()=>{})},30*60*1000);
 window.addEventListener('error',e=>{console.warn('iomastavka:',e.error||e.message)});window.addEventListener('unhandledrejection',e=>{console.warn('iomastavka promise:',e.reason)});

@@ -63,3 +63,5 @@ html.has-ccur body.night.view-open :is(a,button,[role=button],label,summary,.k,.
     min-height: 100% !important;
   }
 }
+html:root body.view-open:has(#calculatorView.open) .home-view{display:block!important}
+html:root body #rtQuote:not([hidden]) #calculatorView.open{display:block!important;position:relative!important;inset:auto!important;min-height:0!important;overflow:visible!important}

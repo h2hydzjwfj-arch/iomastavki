@@ -20,12 +20,12 @@
 
   var ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>';
   function addBack(v) {
-    if (!v || v.id === 'homeView' || v.querySelector('.pg-back')) return;
+    if (!v || v.id === 'homeView' || v.id === 'calculatorView' || v.querySelector('.pg-back')) return;
     // кнопка — внутри содержимого страницы, чтобы стоять ровно по его левому краю
     var host = v.querySelector(':scope > :is(.v3p-wide,.tl-shell,.cx-wide,.agent-import-shell,.tarot-shell,div):not(.pg-back)') || v;
     if (host !== v && host.firstElementChild && /^(DIV|SECTION)$/.test(host.firstElementChild.tagName) && host.firstElementChild.children.length > 1 && host.children.length === 1) host = host.firstElementChild;
     var b = document.createElement('button'); b.type = 'button'; b.className = 'pg-back'; b.innerHTML = ARROW + '<span>Назад</span>';
-    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); back(); });
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if(v.classList.contains('cx-subview')) { window.IOMA_RETURN_CALC?.(); return; } back(); });
     host.insertBefore(b, host.firstChild);
   }
   function all() { Array.prototype.forEach.call(document.querySelectorAll('.view-layer'), addBack); }
@@ -203,27 +203,21 @@
 (function () {
   'use strict';
   function $(s, r) { return (r || document).querySelector(s); }
+  // The calculator subpages are part of the same draft. Back/Done never discard it.
+  window.IOMA_RETURN_CALC = function(){ if(history.state?.view && history.state?.calcParent) history.back(); else window.__v3open?.('calculatorView'); };
   function mk(id, title, sub) {
     var v = document.getElementById(id); if (v) return $('.cx-sub-body', v);
     v = document.createElement('section'); v.id = id; v.className = 'view-layer cx-subview'; v.setAttribute('aria-hidden', 'true');
     v.innerHTML = '<div class="cx-wide cx-sub"><div class="cx-sub-h"><h1></h1><p></p></div><div class="cx-sub-body"></div><div class="cx-sub-f"><button type="button" class="cx-sub-done">Готово — к расчёту</button></div></div>';
     $('h1', v).textContent = title; $('p', v).textContent = sub || '';
-    $('.cx-sub-done', v).addEventListener('click', function () { if (window.__v3open) window.__v3open('calculatorView'); });
-    var anchor = document.getElementById('calculatorView'); anchor.parentNode.insertBefore(v, anchor.nextSibling);
+    $('.cx-sub-done', v).addEventListener('click', window.IOMA_RETURN_CALC);
+    var anchor = document.getElementById('calculatorView'); anchor.parentNode.insertBefore(v, anchor.nextSibling); window.IOMA_WATCH_VIEW?.(v);window.IOMA_ADD_BACK?.(v);
     return $('.cx-sub-body', v);
   }
   function setup() {
     var calc = document.getElementById('calculatorView'); if (!calc || calc.dataset.sub) return; calc.dataset.sub = '1';
-    var more = $('.v3c-morecard', calc), saved = document.getElementById('v3saved'), head = $('.v3-head', calc);
+    var saved = document.getElementById('v3saved'), head = $('.v3-head', calc);
     var links = document.createElement('div'); links.className = 'cx-links';
-    if (more) {
-      var body = mk('calcTermsView', 'Условия поставки', 'Необязательно: базис поставки и дополнительные параметры расчёта');
-      body.appendChild(more); more.classList.add('cx-open');
-      var b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'cx-link'; b1.setAttribute('data-cx-open', 'calcTermsView');
-      b1.innerHTML = '<span>Условия поставки</span><em id="cxTermsVal"></em>'; links.appendChild(b1);
-      var upd = function () { var s = $('#incotermBtn span'); var e = document.getElementById('cxTermsVal'); if (e) e.textContent = s ? s.textContent.trim() : ''; };
-      upd(); new MutationObserver(upd).observe(more, { subtree: true, childList: true, characterData: true });
-    }
     if (saved) {
       var body2 = mk('calcSavedView', 'Сохранённые расчёты', 'Расчёты, которые вы сохранили на этом устройстве. Нажмите, чтобы открыть КП.');
       body2.appendChild(saved);
@@ -232,58 +226,21 @@
       var upd2 = function () { var n = saved.querySelectorAll('[data-kpopen]').length; b2.hidden = saved.hidden || !n; $('em', b2).textContent = n ? String(n) : ''; };
       upd2(); new MutationObserver(upd2).observe(saved, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
     }
-    var upl = $('.v3c-upl', calc); if (upl) { upl.classList.add('cx-link'); links.appendChild(upl); }
-    if (head) head.appendChild(links);
-    document.addEventListener('click', function (e) { var k = e.target.closest && e.target.closest('[data-cx-open]'); if (!k) return; e.preventDefault(); if (window.__v3open) window.__v3open(k.getAttribute('data-cx-open')); });
+    if (head && links.childElementCount) head.appendChild(links);
+    document.addEventListener('click', function (e) { var k = e.target.closest && e.target.closest('[data-cx-open]'); if (!k || k.getAttribute('data-cx-open')==='calcTermsView') return; e.preventDefault(); if (window.__v3open) window.__v3open(k.getAttribute('data-cx-open')); });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(setup, 300); }); else setTimeout(setup, 300);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setup(); }); else setup();
 })();
-/* Списки, которые не помещаются на экран (новости, кейсы, справочники): вместо прокрутки — страницы «‹ 1 / 3 ›».
-   На экране остаётся столько карточек, сколько влезает; остальное — на следующих страницах. */
-(function () {
-  'use strict';
-  var SEL = '.news-list, .kb-news, .kb-cross, .kb-times, .kb-docs, .tl-hist, #directoryGrid, #workView tbody:not([data-no-page]), #cabinetView tbody:not([data-no-page]), [data-io-page]';
-  var busy = false, T = 0;
-  function over(v) { return document.documentElement.scrollHeight - innerHeight > 1 || (v && v.scrollHeight - v.clientHeight > 1); }
-  function kids(c) { return Array.prototype.filter.call(c.children, function (x) { return !x.classList.contains('io-pager'); }); }
-  function anchor(c) { if (c.tagName !== 'TBODY') return c; var t = c.closest('table'); return t.parentNode && t.parentNode.children.length === 1 ? t.parentNode : t; }
-  function pager(c) { var p = c.__ioPager; return p && p.isConnected ? p : null; }
-  function show(c, page) {
-    var per = +c.dataset.ioPer || 1, list = kids(c), pages = Math.max(1, Math.ceil(list.length / per));
-    page = Math.max(0, Math.min(pages - 1, page)); c.dataset.ioPage = page;
-    list.forEach(function (x, i) { x.classList.toggle('io-pg-hide', i < page * per || i >= (page + 1) * per); });
-    var p = pager(c); if (p) { p.querySelector('span').textContent = (page + 1) + ' / ' + pages; p.querySelector('[data-d="-1"]').disabled = page === 0; p.querySelector('[data-d="1"]').disabled = page >= pages - 1; }
-  }
-  // несколько списков на одной странице урезаются по очереди — у кого сейчас больше строк, тот и отдаёт строку
-  function fitAll(v, cs) {
-    if (window.innerWidth <= 900) { cs.forEach(unfit); return; }
-    var st = cs.map(function (c) { var list = kids(c); list.forEach(function (x) { x.classList.remove('io-pg-hide'); }); var p = pager(c); if (p) p.remove(); delete c.dataset.ioPer; return { c: c, list: list, k: list.length, p: null }; });
-    if (!over(v)) return;
-    st.forEach(function (o) { if (o.list.length < 2) return; var p = document.createElement('div'); p.className = 'io-pager';
-      p.innerHTML = '<button type="button" data-d="-1" aria-label="Предыдущая страница">‹</button><span></span><button type="button" data-d="1" aria-label="Следующая страница">›</button>';
-      var an = anchor(o.c); an.parentNode.insertBefore(p, an.nextSibling); o.c.__ioPager = p; o.p = p;
-      p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || b.disabled) return; show(o.c, (+o.c.dataset.ioPage || 0) + (+b.dataset.d)); }); });
-    var guard = 5000;
-    while (over(v) && guard--) { var top = null; st.forEach(function (o) { if (o.p && o.k > 1 && (!top || o.k > top.k)) top = o; }); if (!top) break; top.k--; top.list[top.k].classList.add('io-pg-hide'); }
-    st.forEach(function (o) { if (!o.p) return; if (o.k >= o.list.length) { o.p.remove(); return; } o.c.dataset.ioPer = o.k; show(o.c, 0); });
-  }
-  function unfit(c) { kids(c).forEach(function (x) { x.classList.remove('io-pg-hide'); }); var p = pager(c); if (p) p.remove(); delete c.dataset.ioPer; }
-  function run() {
-    if (busy) return; busy = true;
-    try { Array.prototype.forEach.call(document.querySelectorAll('.view-layer.open'), function (v) { var cs = Array.prototype.filter.call(v.querySelectorAll(SEL), function (c) { return c.offsetParent; }); if (cs.length) fitAll(v, cs); }); }
-    finally { setTimeout(function () { busy = false; }, 50); }
-  }
-  function soon() { clearTimeout(T); T = setTimeout(run, 250); }
-  window.IOMA_PAGER = { run: run };
-  function start() {
-    new MutationObserver(function (ms) {
-      for (var i = 0; i < ms.length; i++) { var m = ms[i], t = m.target;
-        if (m.type === 'attributes' && t.classList && t.classList.contains('view-layer')) { soon(); return; }
-        if (m.type === 'childList' && t.nodeType === 1 && !(t.classList && t.classList.contains('io-pager')) && !busy && (t.matches(SEL) || t.querySelector(SEL) || t.closest(SEL))) { soon(); return; } }
-    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
-    window.addEventListener('resize', soon); soon();
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-})();
+/* Длинные списки остаются в обычном потоке. Серверная пагинация CRM и журнала
+   работает независимо; подгонка по высоте больше не прячет загруженные строки. */
 /* Кнопка «выбрать файл» без встроенного onclick (строгая политика безопасности запрещает встроенные обработчики) */
 document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-click-for]'); if (!b) return; var f = document.getElementById(b.getAttribute('data-click-for')); if (f) f.click(); });
+
+(function(){
+  function wrap(root){if(!root?.querySelectorAll)return;const tables=[...(root.matches?.('table')?[root]:[]),...root.querySelectorAll('table')];for(const t of tables){
+    if(!t.closest('.view-layer,.cx-ov,dialog')||t.closest('.kp-wrap,#kpPrint,.kp-inc'))continue;
+    const parent=t.parentElement;if(parent.matches('.rate-table-scroll,.jrn-wrap,.tl-scroll,.cx-ar-sc,.fx-xl,.directory-table-wrap,.ioma-table-scroll')){parent.classList.add('ioma-table-scroll');continue;}
+    const box=document.createElement('div');box.className='ioma-table-scroll';box.tabIndex=0;box.setAttribute('role','region');box.setAttribute('aria-label','Таблица');t.before(box);box.append(t);
+  }}
+  wrap(document);new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)wrap(n)}).observe(document.body,{subtree:true,childList:true});
+})();
