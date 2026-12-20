@@ -41,7 +41,7 @@ html:root body .tl-go:hover{transform:translateY(-1px);box-shadow:0 14px 30px rg
 .tl-err{margin:0;padding:12px 14px;border-radius:14px;background:rgba(220,70,50,.1);color:#C2412D;font-size:14px}
 body.manual-dark .tl-err{color:var(--ui-accent);background:rgba(240,110,90,.14)}
 .tl-big{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:12px}
-.tl-big b{font-size:clamp(24px,3.6vh,32px);font-weight:650;letter-spacing:-.02em}
+.tl-big b{font-size:clamp(24px,3.6vh,32px);font-weight:650;letter-spacing: normal}
 .tl-big span{display:inline-flex;align-items:center;gap:6px;color:var(--v-mut);font-size:14px}
 .tl-big span svg{width:16px;height:16px}
 .tl-copy{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--v-field);color:var(--v-ink);margin-left:auto}
@@ -92,7 +92,7 @@ tr.ok .tl-ic svg{stroke:#2E9A62}tr.warn .tl-ic svg{stroke:var(--ui-accent)}tr.no
 html:root body .tl-btn{all:unset;box-sizing:border-box;cursor:pointer;height:40px;padding:0 16px;border-radius:999px;display:inline-grid;place-items:center;font-size:14px;font-weight:600;background:var(--v-field);color:var(--v-ink);border:1px solid var(--v-bd)}
 html:root body .tl-btn:hover{border-color:var(--ui-o2,#2B66F0)}
 .tl-phone{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}
-.tl-clock b{display:block;font-size:clamp(34px,5.4vh,46px);font-weight:650;letter-spacing:-.03em;line-height:1}
+.tl-clock b{display:block;font-size:clamp(34px,5.4vh,46px);font-weight:650;letter-spacing: normal;line-height:1}
 .tl-clock span{font-size:13.5px;color:var(--v-mut)}
 .tl-call{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px}
 .tl-call svg{width:17px;height:17px}

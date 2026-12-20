@@ -91,7 +91,7 @@ html body .wl-pct .fx-amt:not(#_){background:none!important;padding:0!important}
 html body .wl-pct input:not(#_){background:var(--io-soft)!important;border:1px solid transparent!important;border-radius:10px!important;padding:8px 10px!important}
 
 /* ===== Главная: направления, путь груза, расчёт по инвойсу, трекинг ===== */
-html body .hx-h1[data-hx-h]:not(#_){font-weight:700;letter-spacing:-.02em;line-height:1.05;max-width:16ch}
+html body .hx-h1[data-hx-h]:not(#_){font-weight:700;letter-spacing: normal;line-height:1.05;max-width:16ch}
 html body .hx-pick3:not(#_){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
 html body .hx-pick3::-webkit-scrollbar{display:none}
 html body .hx-pick3 button:not(#_){white-space:nowrap}
@@ -173,7 +173,7 @@ html body .trk-bh i:not(#_):not(#_){display:none!important}
 /* ---------- главный экран ---------- */
 html body .hx:not(#_){background:var(--ui-panel)!important;padding-top:56px}
 html body .hx-in:not(#_):not(#_){display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:64px;align-items:start;max-width:1200px;margin:0 auto;padding:0 32px}
-html body .hx-h1[data-hx-h]:not(#_):not(#_){font-size:clamp(34px,4.6vw,56px)!important;font-weight:600!important;letter-spacing:-.02em!important;line-height:1.08!important;max-width:18ch;margin:0 0 24px!important}
+html body .hx-h1[data-hx-h]:not(#_):not(#_){font-size:clamp(34px,4.6vw,56px)!important;font-weight:600!important;letter-spacing: normal!important;line-height:1.08!important;max-width:18ch;margin:0 0 24px!important}
 html body .hx-pick3:not(#_):not(#_){display:flex!important;gap:0!important;border-bottom:1px solid var(--io-line)!important;margin:0 0 20px!important;width:100%;overflow-x:auto}
 html body .hx-pick3 button:not(#_):not(#_):not(#_){border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:transparent!important;min-height:44px;padding:0 16px!important;margin-bottom:-1px;color:var(--io-mut)!important;font-size:15px!important}
 html body .hx-pick3 button:not(#_):not(#_):not(#_):first-child{padding-left:0!important}

@@ -81,7 +81,7 @@ html:root body.night:not(.manual-light) :is(table,.tl-tbl) :is(th,td){border-col
 html:root body.night:not(.manual-light) :is(.tl-checks input,.tm-row input,input[type=checkbox],input[type=radio]){accent-color:#F1F1F2}
 html:root body.night:not(.manual-light) a{color:#F1F1F2}
 html:root body.night:not(.manual-light) :is(.view-close,.close-button){background:#38383C!important;color:#F1F1F2!important;border:0!important;box-shadow:none!important}
-html:root body.night :is(h1,h2,.hx-h1,.pg-h :is(h1,h2)):not(#_){font-family:'Montserrat Alternates','Geologica',sans-serif!important;letter-spacing:-.01em!important}
+html:root body.night :is(h1,h2,.hx-h1,.pg-h :is(h1,h2)):not(#_){font-family:'Montserrat Alternates','Geologica',sans-serif!important;letter-spacing: normal!important}
 html:root body.night .hx-h1:not(#_){font-weight:700!important;font-size:clamp(38px,5.4vw,68px)!important;line-height:1.06!important}
 html:root body.night .hx-h1 .hx-w2:not(#_){display:block;font-weight:300!important;background:none!important;-webkit-text-fill-color:currentColor!important;color:inherit!important}
 html:root body.night :is(.view-layer h1,.pg-h :is(h1,h2)):not(#_){font-weight:600!important}
@@ -134,8 +134,8 @@ html:root body.night{--m-font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF
 html:root body.night.manual-light{--m-act:var(--ui-accent);--m-act-h:var(--ui-accent)}
 html:root body.night:not(.manual-light){--m-act:var(--ui-accent);--m-act-h:var(--ui-accent)}
 html:root body.night:not(#_),html:root body.night :is(button,input,textarea,select,h1,h2,h3,h4,p,li,span,b,small,label,a,td,th,.hx-h1,.pg-h :is(h1,h2)):not(#_){font-family:var(--m-font)!important}
-html:root body.night:not(#_){font-weight:400;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.005em}
-html:root body.night :is(h1,h2,.hx-h1,.pg-h :is(h1,h2)):not(#_){font-weight:600!important;letter-spacing:-.025em!important}
+html:root body.night:not(#_){font-weight:400;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing: normal}
+html:root body.night :is(h1,h2,.hx-h1,.pg-h :is(h1,h2)):not(#_){font-weight:600!important;letter-spacing: normal!important}
 html:root body.night .hx-h1 .hx-w:not(.hx-w2):not(#_){font-weight:600!important}
 html:root body.night .hx-h1 .hx-w2:not(#_){font-weight:300!important}
 html:root body.night :is(h3,h4,b,strong,th,.v3c-title,.hq-h b):not(#_){font-weight:500!important}
@@ -416,7 +416,7 @@ html:root body .hs .hs-go:not(#_):disabled{opacity:.7;cursor:progress}
 @keyframes hsIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .hs-ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.hs-ch b{font-weight:500;font-size:17px}.hs-ch span{font-size:12px;opacity:.6}
 .hs-card.best .hs-ch span{color:var(--ui-accent);opacity:1}
-.hs-sum{font:600 38px/1.05 -apple-system,BlinkMacSystemFont,'Inter',system-ui,sans-serif;letter-spacing:-.02em}.hs-sum small{font-size:17px;font-weight:400;opacity:.55}
+.hs-sum{font:600 38px/1.05 -apple-system,BlinkMacSystemFont,'Inter',system-ui,sans-serif;letter-spacing: normal}.hs-sum small{font-size:17px;font-weight:400;opacity:.55}
 .hs-days{display:flex;flex-direction:column;gap:6px;font-size:13px;opacity:.85}
 .hs-days i{height:6px;border-radius:3px;background:var(--hx-soft2,var(--ui-panel));overflow:hidden;display:block}
 .hs-days b{display:block;height:100%;border-radius:3px;background:currentColor;transform-origin:left;animation:hsBar .9s cubic-bezier(.2,.7,.2,1) both}

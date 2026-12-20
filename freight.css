@@ -180,7 +180,7 @@
     display: block !important;
     font:
       400 clamp(46px, 4.52vw, 82px)/1.1 Manrope, Onest, sans-serif !important;
-    letter-spacing: -0.043em !important;
+    letter-spacing: normal !important;
     color: var(--ui-ink) !important;
     max-width: 15ch !important;
     min-height: 0 !important;
@@ -336,7 +336,7 @@
     color: var(--ui-ink) !important;
     font:
       400 clamp(30px, 2.55vw, 48px)/1.18 Manrope, Onest, sans-serif !important;
-    letter-spacing: -0.035em !important;
+    letter-spacing: normal !important;
     margin: 0 0 20px !important;
   }
   #hx .hx-panel p,
@@ -933,7 +933,7 @@
   }
   #hx .fr-title h1 {
     font-size: clamp(42px, 4.35vw, 78px) !important;
-    letter-spacing: -0.04em !important;
+    letter-spacing: normal !important;
     line-height: 1.13 !important;
   }
   #hx .fr-hero {

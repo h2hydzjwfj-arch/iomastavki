@@ -68,7 +68,7 @@ function convert(pack, opt = {}) {
     const offers = g.prices.reduce((s, p) => s + p.offers, 0);
     const list = g.prices.slice().sort((a, b) => a.price - b.price).map(p => fmt(p.price) + (p.offers > 1 ? ' ×' + p.offers : '')).join(', ');
     records.push({
-      company: 'Сводка агентов (CRM)', kind: g.note[0].toUpperCase() + g.note.slice(1), from: g.from, to: g.to, mode: g.mode, container: g.container || undefined, weightKg: g.weightKg || undefined,
+      company: 'Тарифная база', kind: g.note[0].toUpperCase() + g.note.slice(1), from: g.from, to: g.to, mode: g.mode, container: g.container || undefined, weightKg: g.weightKg || undefined,
       rate: best.price, currency: g.currency, basis: g.basis, validFrom: day, source: src, sourceType: 'crm_export', approximateAfterValidity: true,
       offers, byAgent: g.prices.some(p => p.agent) ? g.prices.map(p => ({ agent: p.agent || 'агент не указан', price: p.price, offers: p.offers })) : undefined, notes: `${g.note[0].toUpperCase() + g.note.slice(1)}${g.col ? ', ' + g.col : ''}: лучшая ${fmt(best.price)} ${g.currency}; все предложения: ${list} ${g.currency}. ${src}.`,
     });

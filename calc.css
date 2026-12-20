@@ -66,7 +66,7 @@ html:root body .cx-route .v3c-title{color:#F4F8FF!important;margin:0}
 .cxr-body.cx-anim>.cxr-hint{animation:cxHint .5s .1s var(--ui-ease,ease) both}
 @keyframes cxHint{from{opacity:0;transform:translate(-50%,-38%)}to{opacity:1;transform:translate(-50%,-50%)}}
 .cxr-body.cx-anim>:nth-child(2){animation-delay:.05s}.cxr-body.cx-anim>:nth-child(3){animation-delay:.1s}.cxr-body.cx-anim>:nth-child(n+4){animation-delay:.16s}
-.cxr-od{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;font-size:clamp(20px,2vw,26px);letter-spacing:-.02em;line-height:1.15}
+.cxr-od{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;font-size:clamp(20px,2vw,26px);letter-spacing: normal;line-height:1.15}
 .cxr-od b{font-weight:600}
 .cxr-od i{position:relative;width:34px;height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(244,248,255,.3),var(--ui-o1,#5D95FF))}
 .cxr-od i::after{content:"";position:absolute;right:-1px;top:-4px;width:8px;height:8px;border-top:2px solid var(--ui-o1,#5D95FF);border-right:2px solid var(--ui-o1,#5D95FF);transform:rotate(45deg)}
@@ -172,7 +172,7 @@ html:root body .cxa-best:hover{transform:translateY(-1px);border-color:#5D95FF}
 .cxa-best b{grid-area:b;font-size:16px}.cxa-best span{grid-area:span;font-size:12.5px;color:rgba(244,248,255,.62);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cxa-best strong{grid-area:strong;font-size:14px;white-space:nowrap}
 .cxa-best small{grid-area:small;font-size:12px;line-height:1.4;color:rgba(244,248,255,.66)}
-.cxa-r{font-style:normal;margin-left:8px;font-size:12px;letter-spacing:-.04em;color:#5D95FF}.cxa-r s{text-decoration:none;opacity:.25}
+.cxa-r{font-style:normal;margin-left:8px;font-size:12px;letter-spacing: normal;color:#5D95FF}.cxa-r s{text-decoration:none;opacity:.25}
 .cxa-alt{display:flex;flex-wrap:wrap;gap:6px}
 html:root body .cxa-alt button{all:unset;cursor:pointer;display:inline-flex;align-items:baseline;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(244,248,255,.06);border:1px solid rgba(244,248,255,.14);font-size:12.5px;color:#F4F8FF}
 html:root body .cxa-alt button:hover{border-color:#5D95FF}
