@@ -127,7 +127,7 @@
     new MutationObserver(role).observe(document.body,{attributes:true,attributeFilter:['class']});
     role();pick('cn');hx.classList.add('in');
     let freightLang=document.documentElement.lang;new MutationObserver(()=>{if(freightLang!==document.documentElement.lang){freightLang=document.documentElement.lang;const panel=tabs.find(tab=>tab.dataset.hx===hx.dataset.mode);if(panel)heading.textContent=T(document.getElementById(panel.getAttribute('aria-controls')).dataset.h);}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-    $('#backToCalc').onclick=()=>{dialog.close();$('#shippingTab').click();$('#rtQuote input').focus()};
+    $('#backToCalc').onclick=()=>{dialog.close();$('#shippingTab').click();($('#calculatorView.open #fromCity')||$('#routeStart [data-city=from]')).focus()};
     $('#frClose').onclick=()=>dialog.close();
     dialog.addEventListener('click',e=>{
       const r=dialog.getBoundingClientRect();

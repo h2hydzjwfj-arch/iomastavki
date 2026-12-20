@@ -558,7 +558,10 @@
 
 @layer planner {
  body.view-open:has(#calculatorView.open) #homeView {display:block!important}
- #hx #rtQuote:not([hidden]) #calculatorView {display:block!important;position:relative!important;inset:auto!important;transform:none!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important;width:100%!important;animation:none!important;z-index:auto!important;padding:0!important}
+ #hx #rtQuote #calculatorView:not(.open),#hx #rtQuote:has(#calculatorView.open) #routeStart {display:none!important}
+ #hx #rtQuote #routeStart {display:grid;min-width:0;gap:clamp(44px,10dvh,120px);padding:clamp(24px,9dvh,112px) 0}
+ #hx #routeContinue {justify-self:center!important;max-width:100%;border-radius:11px!important}
+ #hx #rtQuote:not([hidden]) #calculatorView.open {display:block!important;position:relative!important;inset:auto!important;transform:none!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important;width:100%!important;animation:none!important;z-index:auto!important;padding:0!important}
  #hx #rtQuote #calculatorView > #calculator {position:relative!important;inset:auto!important;transform:none!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
  #hx #rtQuote #calculatorView .view-close,#hx #calculatorView .v3c-chips,#hx #calculatorView #caAdvice,#hx #calculatorView #cxRoute {display:none!important}
  #hx #calculatorView .calc-workspace,#hx #calculatorView .calc-workspace.cx-res {grid-template-columns:minmax(0,1fr);grid-template-areas:"params" "output" "cur";gap:16px}

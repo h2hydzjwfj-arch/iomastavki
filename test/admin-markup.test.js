@@ -77,3 +77,18 @@ test('публичный калькулятор без совета CRM даже
  assert.match(read('studio.js'),/aside.inert=true/);
  assert.match(read('concierge.css'),/#knowledgeBook\[open\]/);
 });
+
+test('главная — крупный выбор Китай → Россия перед общей формой',()=>{
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+  const html=read('index.html'), start=html.slice(html.indexOf('id="routeStart"'),html.indexOf('id="calculatorView"'));
+  for(const [key,name] of [['from','Шанхай'],['to','Москва']]){
+    assert.match(start,new RegExp('data-city="'+key+'"[^>]*>.*?<strong[^>]*>'+name+'</strong>'));
+  }
+  assert.match(start,/id="rtMode"/);
+  assert.match(start,/id="routeContinue"[^>]+aria-controls="calculatorView"/);
+  const js=read('home-quick.js');
+  assert.match(js,/geo.search\(input.value,key,50,true\)/);
+  assert.match(js,/setCity\(key,city.name,city.id\)/);
+  assert.match(js,/\.\.\.cities,\.\.\.locationFields\(\)/);
+  assert.match(js,/window.IOMA_PLANNER.update\(patch\)/);
+});
