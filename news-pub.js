@@ -66,12 +66,12 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 const ruDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Moscow' }); };
 
 function articleBody(p) {
-  return `<p class="meta"><a href="/novosti">Новости ВЭД</a> · ${esc(ruDate(p.createdAt))}</p><h1>${esc(p.title)}</h1>${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}`
+  const source = /^https?:\/\//i.test(p.link || '') ? p.link : '';
+  const author = p.author || 'Редакция iomastavka';
+  return `<h1>${esc(p.title)}</h1><p class="meta">${esc(ruDate(p.createdAt))}</p>${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}`
     + p.paras.map(x => `<p>${esc(x)}</p>`).join('')
     + (p.impact.length ? `<h2>Что это значит для импортёра</h2><ul>${p.impact.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
-    + `<div class="src"><b>Источник</b><br>${esc(p.outlet || 'Первоисточник')}${p.srcTitle ? ` — «${esc(p.srcTitle)}»` : ''}${p.pubDate ? `, опубликовано ${esc(ruDate(p.pubDate))}` : ''}<br>`
-    + (p.link ? `<a href="${esc(p.link)}" rel="nofollow noopener" target="_blank">${esc(p.link.length > 90 ? p.link.slice(0, 90) + '…' : p.link)}</a>` : '')
-    + `<br><small>Текст подготовлен редакцией iomastavka по материалам источника. Полный текст — на сайте издания.</small></div>`;
+    + `<footer class="src"><p>Автор: ${esc(author)}</p>${source ? `<p><a href="${esc(source)}" rel="nofollow noopener" target="_blank">Источник${p.outlet ? ': ' + esc(p.outlet) : ''}</a>${p.pubDate ? ' · ' + esc(ruDate(p.pubDate)) : ''}</p>` : ''}</footer>`;
 }
 
 function setup(app, opts) {

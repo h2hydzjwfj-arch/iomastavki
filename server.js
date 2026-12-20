@@ -288,8 +288,8 @@ const PAGE_SEO = {
 let INDEX_HTML = null;
 // Разметка служебных разделов (CRM «Работа», экспедиторы и их ставки, пункты меню администратора)
 // отдаётся только с сессией администратора — гости и клиенты не получают её даже в исходном коде страницы.
-const ADMIN_JS = new Set(['studio.js','crm-ui.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'crm-rates-ui.js', 'crm-fact-ui.js', 'crm-format.js', 'fact.js', 'contract.js', 'tnved-ui.js', 'etrn-assist-ui.js', 'ops-ui.js', 'reminders-ui.js', 'journal-ui.js', 'site-edit.js', 'site-dev.js']);
-const ADMIN_SECTIONS = ['workView', 'forwardersView', 'adminRateBreakdown', 'calcForwarderAdmin'];
+const ADMIN_JS = new Set(['kb.js', 'studio.js','crm-ui.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'crm-rates-ui.js', 'crm-fact-ui.js', 'crm-format.js', 'fact.js', 'contract.js', 'tnved-ui.js', 'etrn-assist-ui.js', 'ops-ui.js', 'reminders-ui.js', 'journal-ui.js', 'site-edit.js', 'site-dev.js']);
+const ADMIN_SECTIONS = ['workView', 'forwardersView', 'adminRateBreakdown', 'calcForwarderAdmin', 'kbView'];
 function cutSection(html, id) {
   const start = html.indexOf(`<section id="${id}"`); if (start < 0) return html;
   const re = /<\/?section\b/g; re.lastIndex = start; let depth = 0, m;
@@ -349,17 +349,13 @@ function renderIndex(p, req) {
     .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(site + p)}">`);
 }
 
-app.get(['/raschet', '/tracking', '/uslugi', '/tools', '/work', '/news', '/cabinet', '/cases', '/calc'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
-
 app.get('/oformlenie', (req, res) => res.redirect(301, '/tnved')); // старый адрес раздела оформления → ТН ВЭД
 app.get('/', (req,res) => { res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex('/', req)); });
 // Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
-const PAGE_PATHS = ['/raschet', '/raschet/usloviya', '/raschet/sohranennye', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn'];
+const PAGE_PATHS = ['/raschet', '/raschet/usloviya', '/raschet/sohranennye', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn', '/tracking', '/tools', '/news', '/cabinet', '/cases', '/calc'];
 app.get('/work', (req,res) => res.redirect(302,isAdminReq(req)?'/rabota':'/vhod'));
 app.get('/assistent', (req, res) => res.redirect(301, '/')); // ИИ-ассистент убран: вместо него — робот-помощник администратора
-app.get(PAGE_PATHS, (req,res) => { if(['/rabota','/ekspeditory'].includes(req.path)&&!isAdminReq(req))return res.redirect(302,'/vhod');res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
+app.get(PAGE_PATHS, (req,res) => { if(['/rabota','/ekspeditory','/gid'].includes(req.path)&&!isAdminReq(req))return res.redirect(302,'/vhod');res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
 app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
 app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
@@ -382,7 +378,7 @@ const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
 app.get('/fonts/:f', (req, res) => { const f = String(req.params.f); if (!/^(tt2020-base|tt2020-e)\.woff2$|^Onest\.ttf$/.test(f)) return res.status(404).end(); res.set('Cache-Control', 'public, max-age=31536000, immutable'); res.type(/\.ttf$/.test(f) ? 'font/ttf' : 'font/woff2'); res.sendFile(path.join(ROOT, 'fonts', f), { cacheControl: false }); });
 app.get('/robots.txt', (req,res) => { res.type('text/plain').send('User-agent: *\nDisallow: /\n'); });
-app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(['/', '/raschet', '/uslugi', '/kejsy', '/tnved', '/novosti', '/gid', '/etrn', '/zayavka'].concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
+app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(['/', '/raschet', '/uslugi', '/kejsy', '/tnved', '/novosti', '/etrn', '/zayavka'].concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
 let seoPages = null;
 // Почему хранилище не подключилось — без значений ключей, только что не так (видно в проверке сайта и в «Работе»).
 let cloudError = '';

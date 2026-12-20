@@ -80,7 +80,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
           const ink=theme==='dark'?'rgb(245, 248, 255)':'rgb(15, 23, 42)';
           const views=[
             ['calculator','calculatorView','.v3c-params'],['customsView','customsView','.customs-shell'],['news','newsView','.news-shell'],
-            ['kbView','kbView','.kb-pulse'],['fitView','fitView','.tl-card'],['volumeView','volumeView','.tl-card'],['leadView','leadView','.v3p-form'],['article','articleView','.article-shell']
+            ['fitView','fitView','.tl-card'],['volumeView','volumeView','.tl-card'],['leadView','leadView','.v3p-form'],['article','articleView','.article-shell']
           ];
           for(const [which,id,panel] of views){
             await page.evaluate(v=>{
@@ -542,16 +542,16 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await p.setInputFiles('#v3leadFiles', require('path').join(__dirname, 'fixtures', 'invoice.xlsx')); await p.waitForSelector('#v3leadFlist li');
       await p.check('#v3leadForm [name=consent]'); await p.click('#v3leadForm [type=submit]'); await p.waitForSelector('#v3leadDone:not([hidden])', { timeout: 20000 }); await shot(p, '04b_lead_docs');
     });
-    await step('Гость: база знаний с источниками', async () => { await p.evaluate(() => window.__v3open('kbView')); await p.click('#kbBody [data-kbt=now]'); await p.waitForSelector('#kbBody .kb-n .kb-src a'); await p.click('#kbBody [data-kbt=pulse]'); await p.waitForSelector('#kbBody .kb-p.kb-risk'); await shot(p, '05a_kb'); await p.click('#kbBody [data-kbt=choose]'); await p.click('#kbBody [data-kbr="3"]'); await p.waitForSelector('#kbBody .kb-ans'); await p.click('#kbBody [data-kbt=docs]'); await p.check('#kbBody [data-kbd="0"]'); await p.waitForSelector('#kbBody .kb-dh b:has-text("1 /")'); await shot(p, '05b_kb_docs'); });
+    await step('Гость: база знаний доступна только администратору', async () => {
+      if (await p.locator('#kbView, [data-open-view="kbView"]').count()) throw new Error('Гостю доступна разметка базы знаний');
+    });
     await step('Гость: английская версия без русских надписей в меню', async () => { await p.evaluate(() => [...document.querySelectorAll('.lang')].find(x => x.dataset.lang === 'en').click()); await p.waitForTimeout(400); const t = await p.textContent('.v3-nav'); if (/[а-яё]/i.test(t)) throw new Error(t); await p.evaluate(() => [...document.querySelectorAll('.lang')].find(x => x.dataset.lang === 'ru').click()); await p.waitForTimeout(300); });
-    await step('Гость: немецкий, французский и турецкий — главная, меню и гид без русских надписей', async () => {
+    await step('Гость: немецкий, французский и турецкий — главная и меню без русских надписей', async () => {
       const want = { de: 'Von China nach Russland', fr: 'De la Chine à la Russie', tr: 'Çin’den Rusya’ya' };
       for (const l of ['de', 'fr', 'tr']) {
         await p.evaluate(x => [...document.querySelectorAll('.lang')].find(b => b.dataset.lang === x).click(), l); await p.waitForTimeout(500);
         const nav = await p.textContent('.v3-nav'); if (/[а-яё]/i.test(nav)) throw new Error(l + ' меню: ' + nav);
         const home = await p.evaluate(() => document.getElementById('homeView').textContent); if (!home.includes(want[l])) throw new Error(l + ' главная: ' + home.slice(0, 300));
-        await p.evaluate(() => window.__v3open('kbView')); await p.waitForTimeout(500);
-        const kb = await p.evaluate(() => document.getElementById('kbBody').innerText); const ru = (kb.match(/[А-Яа-яЁё][^\n]{0,40}/) || [])[0]; if (ru) throw new Error(l + ' гид: ' + ru);
       }
       await shot(p, '05c_lang_tr');
       await p.evaluate(() => [...document.querySelectorAll('.lang')].find(x => x.dataset.lang === 'ru').click()); await p.waitForTimeout(300);
@@ -880,7 +880,12 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await page.setViewportSize({width:390,height:844});
       await page.evaluate(()=>window.IOMA_PLANNER.update({from:'Шанхай',to:'Москва'}));
     });
-    await step('Телефон: новости и гид', async () => { await M.p.evaluate(() => window.__iomaOpenView('news')); await M.p.waitForTimeout(1200); await shot(M.p, '14_mobile_news'); await M.p.evaluate(() => window.__v3open('kbView')); await M.p.waitForSelector('#kbBody .kb-pulse'); await shot(M.p, '15_mobile_kb'); });
+    await step('Телефон: новости и закрытый гид', async () => {
+      await M.p.evaluate(() => window.__iomaOpenView('news'));
+      await M.p.waitForSelector('#newsView.open');
+      await shot(M.p, '14_mobile_news');
+      if (await M.p.locator('#kbView').count()) throw new Error('Гостю доступен гид');
+    });
     await step('Нет ошибок JavaScript на страницах', async () => { if (errors.length) throw new Error(errors.slice(0, 3).join(' | ')); });
   } finally {
     await browser.close(); srv.proc.kill();

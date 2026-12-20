@@ -452,7 +452,7 @@ function renderDirectory(){
  allModes.forEach(([key,label])=>{const b=document.createElement('button');b.className='directory-filter'+(key==='all'?' active':'');b.textContent=label;b.onclick=()=>{filters.querySelectorAll('.directory-filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderDirectoryItems(key)};filters.appendChild(b)});
  // поиск по справочнику («лупа»): компания, контакт, почта, телефон, направления
  let dirMode='all', dirQ=(document.getElementById('directorySearch')||{}).value||'', searchTimer=0;
- if(!document.getElementById('directorySearch')){const w=document.createElement('label');w.className='directory-search';w.innerHTML='<span aria-hidden="true">⌕</span><input id="directorySearch" type="search" autocomplete="off" placeholder="Найти: компания, контакт, почта, направление…" aria-label="Поиск по экспедиторам">';filters.parentNode.insertBefore(w,filters.nextSibling);w.querySelector('input').addEventListener('input',e=>{dirQ=e.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>renderDirectoryItems(dirMode),160)});}
+ if(!document.getElementById('directorySearch')){const w=document.createElement('label');w.className='directory-search';w.innerHTML='<span aria-hidden="true">⌕</span><input id="directorySearch" type="search" autocomplete="off" placeholder="Найти: компания, контакт, почта, направление…" aria-label="Поиск по экспедиторам">';filters.before(w);w.querySelector('input').addEventListener('input',e=>{dirQ=e.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>renderDirectoryItems(dirMode),160)});}
  renderDirectoryItems('all');
  function renderDirectoryItems(mode){
   dirMode=mode; const q=String(dirQ||'').trim().toLowerCase();

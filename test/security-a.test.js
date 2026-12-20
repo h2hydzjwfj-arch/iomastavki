@@ -31,7 +31,9 @@ test('CSP в силе: свой nonce на каждую страницу, вст
   try {
     const r = await fetch(s.base + '/raschet'), csp = r.headers.get('content-security-policy'), h = await r.text();
     assert.ok(csp && /script-src 'self' 'nonce-[A-Za-z0-9+/=]+'/.test(csp) && /script-src-attr 'none'/.test(csp) && /object-src 'none'/.test(csp));
-    const n = csp.match(/'nonce-([^']+)'/)[1]; assert.ok(h.includes('<script nonce="' + n + '">'), 'встроенный скрипт без nonce');
+    const n = csp.match(/'nonce-([^']+)'/)[1];
+    assert.ok(h.includes('<script nonce="' + n + '">'), 'встроенный скрипт без nonce');
+    assert.doesNotMatch(h, /id="(?:workView|kbView|forwarderBtn)"/);
     assert.ok(!/\son(click|load|error|change|submit)=/i.test(h), 'в разметке встроенный обработчик');
     const n2 = (await fetch(s.base + '/raschet')).headers.get('content-security-policy').match(/'nonce-([^']+)'/)[1]; assert.notStrictEqual(n, n2);
   } finally { s.proc.kill(); }

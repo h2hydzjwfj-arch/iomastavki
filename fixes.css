@@ -1183,3 +1183,16 @@ html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-grp :is(.chip,but
 html body:not(.manual-dark):is(:not(.night),.manual-light) .hx-panel .hx-panel:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border:0!important;box-shadow:none!important}
 html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-kcol:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border-radius:16px!important;background:rgba(255,255,255,.55)!important;border:1px solid rgba(15,23,42,.06)!important}
 html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-kc:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border-radius:12px!important}
+
+html:root body #forwardersView .directory-table-wrap { overflow: auto !important; min-height: 170px; }
+html:root body #forwardersView .directory-table { min-width: 920px; }
+html:root body #forwardersView .directory-head { position: sticky; top: 0; z-index: 2; background: var(--v-card, var(--white)); }
+html:root body #forwardersView .directory-search { min-width: 0; max-width: 100%; }
+html:root body #workView :is(.jrn-wrap,.cx-tbl,.cx-table-wrap,.cx-rates,.cx-agents) { overflow-x: auto !important; max-width: 100%; min-width: 0; }
+html:root body #workView :is(.jrn-wrap,.cx-tbl,.cx-table-wrap) { min-height: 150px; }
+html:root body #workView .cx-rates .cx-tr { min-width: 650px; }
+html:root body #workView .cx-agents .cx-tr { min-width: 580px; }
+html:root body .view-layer.open > :is(.article-shell,.directory-panel,.v3p-narrow) { min-height: min(360px, 65svh); }
+
+html:root body #workView #cxSecurity { overflow-x: auto; max-width: 100%; min-width: 0; }
+html:root body #workView :is(#jrnBox,#cxAgentRates) { min-height: 170px; }

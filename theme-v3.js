@@ -171,19 +171,12 @@
     var DAYS=['дн.','days','天','gün'];
     function val(id){var e=document.getElementById(id);return e?String(e.value||'').trim():''}
     function money(n){return Math.round(n).toLocaleString('ru-RU')}
-    function animatePrice(el,n){
-      if(!el||!Number.isFinite(n)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-      const span=el.firstChild;if(!span||span.nodeType!==3)return;
-      el.dataset.v3='1';const start=performance.now();el.setAttribute('aria-label',money(n)+' USD');
-      function tick(now){if(!el.isConnected)return;const x=Math.min(1,(now-start)/360);span.nodeValue=money(n*(1-Math.pow(1-x,3)))+' ';if(x<1)requestAnimationFrame(tick)}
-      requestAnimationFrame(tick);
-    }
     function usd(){var e=document.getElementById('usdRate');var t=e?String(e.textContent).replace(/\s/g,'').replace(',','.'):'';return parseFloat(t)}
-    var seq=0,last=null,estimateController=null;window.__v3est=null;
+    var seq=0,last=null,estimateController=null,request=null;window.__v3est=null;
     function volume(){try{if(typeof dimensionsMm==='function'){var d=dimensionsMm(),n=Number(val('pieces'))||1,v=d[0]*d[1]*d[2]/1e9*n;if(v>0)return Math.round(v*1000)/1000}}catch(e){}return null}
     function pick(kind){
       if(!last)return;var o=last.options.find(function(x){return x.kind===kind});if(!o)return;
-      window.__v3est={kind:o.kind,seq:seq,dangerous:last.dangerous,price:o.price,currency:"USD"};
+      window.__v3est={kind:o.kind,seq:seq,dangerous:last.dangerous,price:o.price,currency:"USD",...request,mode:o.mode};
       try{selectedMode={air:'air',auto:'road',rail:'rail',sea:'sea'}[o.mode]||selectedMode}catch(e){}
       window.__v3setMode&&window.__v3setMode(o.mode,false);
       var d=o.days[0]+'–'+o.days[1]+' '+T(DAYS),r=usd();
@@ -225,7 +218,8 @@
       last=null;window.__v3est=null;box.hidden=true;$('#calcRateUpload').hidden=true;$('.calc-output').setAttribute('aria-busy','true');seq++;var my=seq;if(estimateController)estimateController.abort();var controller=typeof AbortController!=='undefined'?new AbortController():null;estimateController=controller;
       res.classList.remove('hidden');res.innerHTML='<div class="result-loading">'+T(['Считаем варианты…','Calculating options…','正在计算方案…','Seçenekler hesaplanıyor…'])+'</div>';
       var dg=$('#v3dg');
-      var body=JSON.stringify({...IOMA_CATALOG.formFields(),from:val('fromCity'),to:val('toCity'),weight:w,volume:volume(),places:Number(val('pieces'))||1,incoterms:val('incotermSelect'),dangerClass:val('dangerClass'),dangerous:!!(dg&&dg.getAttribute('aria-pressed')==='true')});
+      request={...IOMA_CATALOG.formFields(),from:val('fromCity'),to:val('toCity'),weight:w,volume:volume(),places:Number(val('pieces'))||1,incoterms:val('incotermSelect'),dangerClass:val('dangerClass'),dangerous:!!(dg&&dg.getAttribute('aria-pressed')==='true')};
+      var body=JSON.stringify(request);
       var go=function(n){return fetch('/api/estimate',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:body,signal:controller?controller.signal:undefined}).catch(function(e){if(e&&e.name==='AbortError')throw e;if(n>0)return new Promise(function(ok){setTimeout(ok,1800)}).then(function(){return go(n-1)});var x=new Error(T(['Сервер не ответил — проверьте интернет и нажмите «Рассчитать» ещё раз.','The server did not respond — check the connection and try again.','服务器未响应，请检查网络后重试。','Sunucu yanıt vermedi — tekrar deneyin.']));x.net=1;throw x})};
       go(2)
         .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Ошибка расчёта');return d})})

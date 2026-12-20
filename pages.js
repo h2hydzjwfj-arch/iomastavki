@@ -65,7 +65,7 @@
     var p = byPath[location.pathname.replace(/\/+$/, '') || '/'];
     if (!p){done();return;}
     // разделы для администратора и кабинета ждут, пока станет известна роль (иначе откроется «Вход»)
-    var needsRole = ['workView','cabinetView','accountView','etrnView','russiaView','phoneView','terminalView','propisView','forwardersView','newsView','trackView'].includes(p[1]), t0 = Date.now();
+    var needsRole = ['workView','cabinetView','accountView','kbView','etrnView','russiaView','phoneView','terminalView','propisView','forwardersView','newsView','trackView'].includes(p[1]), t0 = Date.now();
     (function go() {
       if(location.pathname.replace(/\/+$/, '') !== p[0])return;
       var known = /\brole-(admin|client|guest)\b/.test(document.body.className);

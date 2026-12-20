@@ -437,13 +437,12 @@ function setup(app, o) {
     c.facts[n] = { value: c.org, source: { file: 'наша компания' }, status: 'confirmed' };
     if (c.orgInn) c.facts[i] = { value: c.orgInn, source: { file: 'наша компания' }, status: 'confirmed' };
   }
-  const DEF_CO = [{ name: 'ООО «Азия Импорт»', inn: '5047278025' }, { name: 'ООО «Аралия Трек»', inn: '' }];
-  // одни и те же «Мои компании»: из настроек (юрлица), иначе — свой список ЭТрН, иначе — по умолчанию
+  // одни и те же «Мои компании»: из настроек (юрлица), иначе — сохранённый список ЭТрН
   const fixName = n => String(n || '').replace(/Оралия/g, 'Аралия');
   const companies = () => {
     const d = store.load(), s = d.settings || {}, ents = (s.entities || []).filter(e => e && e.name);
     if (ents.length) return ents.map(e => ({ name: fixName(e.name), inn: e.inn || '' }));
-    return (Array.isArray(s.etrnCompanies) && s.etrnCompanies.length ? s.etrnCompanies : DEF_CO).map(c => Object.assign({}, c, { name: fixName(c.name) }));
+    return (Array.isArray(s.etrnCompanies) ? s.etrnCompanies : []).map(c => Object.assign({}, c, { name: fixName(c.name) }));
   };
   app.get('/api/etrn/companies', admin, (req, res) => res.json({ ok: true, items: companies() }));
   app.put('/api/etrn/companies', admin, (req, res) => {
