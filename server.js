@@ -289,7 +289,7 @@ let INDEX_HTML = null;
 // Разметка служебных разделов (CRM «Работа», экспедиторы и их ставки, пункты меню администратора)
 // отдаётся только с сессией администратора — гости и клиенты не получают её даже в исходном коде страницы.
 const ADMIN_JS = new Set(['studio.js','crm-ui.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'crm-rates-ui.js', 'crm-fact-ui.js', 'crm-format.js', 'fact.js', 'contract.js', 'tnved-ui.js', 'etrn-assist-ui.js', 'ops-ui.js', 'reminders-ui.js', 'journal-ui.js', 'site-edit.js', 'site-dev.js']);
-const ADMIN_SECTIONS = ['workView', 'forwardersView', 'adminRateBreakdown'];
+const ADMIN_SECTIONS = ['workView', 'forwardersView', 'adminRateBreakdown', 'calcForwarderAdmin'];
 function cutSection(html, id) {
   const start = html.indexOf(`<section id="${id}"`); if (start < 0) return html;
   const re = /<\/?section\b/g; re.lastIndex = start; let depth = 0, m;

@@ -541,6 +541,7 @@
  #calculatorView .calc-additional {min-width:0;border:1px solid var(--ui-line);border-radius:12px;padding:0 12px;background:var(--ui-panel)}
  #calculatorView .calc-additional > summary {cursor:pointer;padding:12px 0;font-weight:600;color:var(--ui-ink)}
  #calculatorView .calc-additional:not([open]) > .calc-additional-body {display:none!important}
+ #calculatorView .calc-additional-body .cx-dup-transport[hidden], body:not(.role-admin) #calculatorView #calcForwarderAdmin {display:none!important}
  #calculatorView .calc-additional-body {display:grid;gap:12px;min-width:0;padding-bottom:12px}
  #calculatorView .calc-incoterms select {width:100%!important;min-width:0!important;min-height:34px!important;border:0!important;box-shadow:none!important;outline-offset:2px;background:transparent!important;color:var(--ui-ink)!important;padding:0!important}
  #calculatorView #calcRateUpload {display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0;padding:0;border:0!important;box-shadow:none!important;background:transparent!important}

@@ -8,7 +8,7 @@ test('гостевая страница без разделов админист
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const pub = publicIndex(html);
   assert.ok(html.includes('id="workView"'));
-  for (const s of ['id="workView"', 'id="forwardersView"', 'data-roles="admin"', 'agentImportButton', 'crm-access', 'adminRateBreakdown', 'Ставка экспедитора', 'Комиссия перевозчика']) assert.ok(!pub.includes(s), s);
+  for (const s of ['id="workView"', 'id="forwardersView"', 'data-roles="admin"', 'agentImportButton', 'crm-access', 'adminRateBreakdown', 'calcForwarderAdmin', 'forwarderBtn', 'Ставка экспедитора', 'Комиссия перевозчика']) assert.ok(!pub.includes(s), s);
   assert.ok(pub.includes('id="cabinetView"') && pub.includes('id="homeView"'));
   assert.strictEqual((pub.match(/<section\b/g) || []).length, (pub.match(/<\/section>/g) || []).length);
 });

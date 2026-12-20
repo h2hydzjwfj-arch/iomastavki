@@ -57,7 +57,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         if(overflow)throw Error('Горизонтальная прокрутка страницы');
         await shot(p,'b2b_mobile');
         if(await p.locator('#calculatorView button button,#calcTermsPopover,#v3ring,#calculatorView .v3c-hero').count())throw Error('Старая разметка осталась');
-        if(!await p.isVisible('#incotermSelect')||await p.locator('[data-click-for=rateFileUpload]').count())throw Error('Некорректные поля гостя');
+        if(!await p.isVisible('#incotermSelect')||await p.locator('[data-click-for=rateFileUpload],#forwarderBtn').count())throw Error('Некорректные поля гостя');
         const request=p.waitForRequest(r=>r.url().endsWith('/api/estimate')&&r.method()==='POST');
         await p.selectOption('#incotermSelect','FOB');
         if((await request).postDataJSON().incoterms!=='FOB')throw Error('Инкотермс не передан в авторасчёт');
