@@ -244,7 +244,7 @@ function make(ctx) {
     const f = c.facts, rt = route(f, airFactor());
     let rates = null; try { rates = await ctx.rates(); } catch {}
     const R = (rates && rates.rates) || {};
-    const est = ctx.estimate({ incoterms: f.incoterms || '', from: f.from, to: rt.direct ? f.to : 'Москва', weight: f.gross, volume: f.volume, places: f.places, dangerous: !!((f.risks || {}).dangerous || (f.risks || {}).batteries) }, +R.USD || 0);
+    const est = ctx.estimate({ incoterms: f.incoterms || '', from: f.from, to: rt.direct ? f.to : 'Москва', weight: f.gross, volume: f.volume, places: f.places, dangerous: !!((f.risks || {}).dangerous || (f.risks || {}).batteries) }, +R.USD || 0, c.role==='admin');
     let opts = est && est.ok ? est.options.filter(o => !rt.avoid.includes(o.kind)) : [];
     // только те виды доставки, о которых просил клиент
     const want = (f.modes || []).filter(x => x !== 'any');
@@ -414,7 +414,7 @@ function make(ctx) {
   }
 
   async function message({ req, who, text, files, calcId, history, onExtract }) {
-    let c = calcId && find(calcId); if (c && c.uid && who.uid && c.uid !== who.uid) c = null;
+    let c = calcId && find(calcId); if (c && ((c.role==='admin'&&who.role!=='admin')||(c.uid&&c.uid!==who.uid&&who.role!=='admin'))) c = null;
     if (c && c.closed) c = null;
     // «отмена», «не надо считать», «передумал» — сразу останавливаемся
     if (!files.length && isCancel(text)) {
@@ -515,7 +515,7 @@ function make(ctx) {
       }
       // всё для доставки есть: предварительные варианты по выбранным видам доставки
       let vars = [], exwNote = '';
-      try { const est = ctx.estimate({ incoterms: c.facts.incoterms || '', from: c.facts.from, to: rt.direct ? c.facts.to : 'Москва', weight: c.facts.gross, volume: c.facts.volume, places: c.facts.places, dangerous: !!((c.facts.risks || {}).dangerous || (c.facts.risks || {}).batteries) }, 0);
+      try { const est = ctx.estimate({ incoterms: c.facts.incoterms || '', from: c.facts.from, to: rt.direct ? c.facts.to : 'Москва', weight: c.facts.gross, volume: c.facts.volume, places: c.facts.places, dangerous: !!((c.facts.risks || {}).dangerous || (c.facts.risks || {}).batteries) }, 0, who.role==='admin');
         const want = (c.facts.modes || []).filter(x => x !== 'any');
         if (est && est.exwApplied) exwNote = 'В цены по тарифу включены ~' + est.exwFee + ' $ локальных расходов в Китае: условия ' + (c.facts.incoterms ? c.facts.incoterms.toUpperCase() : 'поставки не указаны — считаю как EXW') + ' (вывоз с фабрики, экспортная декларация). Если поставщик довезёт до порта (FOB) — эта сумма уходит.';
         vars = (est && est.ok ? est.options : []).filter(o => !rt.avoid.includes(o.kind)).filter(o => !want.length || want.some(m => (m === 'air' && o.kind === 'air') || (m === 'auto' && /auto/.test(o.kind)) || (m === 'rail' && /rail/.test(o.kind)) || (m === 'sea' && /sea/.test(o.kind))))
@@ -536,7 +536,7 @@ function make(ctx) {
       const ap = approxNote(c.facts); if (ap) ans += '\n\n' + ap;
       if (!vars.length) return reply({ answer: ans + '\n\nРобот не может посчитать этот вариант: по таким видам доставки на этом маршруте нет ни ставок агентов, ни наших тарифов. Свяжитесь с менеджером — он пришлёт ставку по вашему запросу. Или выберите другой вид доставки.' + (qs.length ? '\n\nИ уточните, пожалуйста:\n' + qs.map((x, i) => (i + 1) + '. ' + x).join('\n') : '') });
       c.tariffStamp=require('./handbook').stamp();
-      ans+='\n\nИсточник — Справочник v'+c.tariffStamp;
+      if(who.role==='admin')ans+='\n\nИсточник — Справочник v'+c.tariffStamp;
       c.variants = vars; if (vars.length === 1) c.mode = vars[0].kind; save(c);
       const tariffOnly = vars.filter(v => !v.base).length, farTo = !rt.direct && toCity && !/москв/i.test(toCity);
       ans += '\n\nПредварительно, только доставка' + (farTo && !fromBase ? ' (ориентир до Москвы)' : rt.direct || fromBase ? ' до ' + toCity : ' до Москвы') + ':\n' + vars.map((v, i) => (vars.length > 1 ? (i + 1) + '. ' : '') + v.label + ' — ' + money(v.price, v.currency) + ', ' + v.days).join('\n');
@@ -590,7 +590,7 @@ function setup(app, ctx) {
   // КП файлом: ссылку знает только тот, кому её выдали (номер расчёта случайный); клиент — только свои, администратор — все
   app.get('/api/logist/kp/:id.pdf', async (req, res) => {
     const who = ctx.roleOf(req), c = L.find(String(req.params.id || ''));
-    if (!c || !c.quote || (c.uid && who.role !== 'admin' && c.uid !== who.uid)) return res.status(404).json({ ok: false, error: 'КП не найдено' });
+    if (!c || !c.quote || (c.role==='admin'&&who.role!=='admin') || (c.uid && who.role !== 'admin' && c.uid !== who.uid)) return res.status(404).json({ ok: false, error: 'КП не найдено' });
     try {
       const q = await L.quote(c, c.scheme || c.quote.scheme), u = c.uid ? (ctx.store.load().users || []).find(x => x.id === c.uid) : null;
       const pdf = L.pdfOf(c, q, { name: u && u.name });

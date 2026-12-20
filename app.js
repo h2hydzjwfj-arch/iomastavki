@@ -181,7 +181,7 @@ function renderForwarderMenu(){
  if(!list.length) menu.innerHTML=`<div class="hover-item">${tr('none')}</div>`;
 }
 function selectForwarder(name){
- selectedForwarder=name; $('#forwarderBtn span').textContent=name; renderTransportMenu(); showRecommendation(name);
+ selectedForwarder=name; $('#forwarderBtn span').textContent=name; renderTransportMenu();
 }
 function renderTransportMenu(){
  const menu=$('#transportMenu'); if(!menu)return; menu.innerHTML='';
@@ -258,23 +258,6 @@ function showView(name){
   }
 }
 
-async function showRecommendation(name){
- const el=$('#recommendation'); if(!el)return;
- if(!document.body.classList.contains('role-admin')){el.classList.add('hidden');return;}
- const from=$('#fromCity')?.value?.trim()||'',to=$('#toCity')?.value?.trim()||'',distance=Number($('#distance')?.value)||0;
- if(!from||!to){el.classList.add('hidden');return;}
- try{
-  const q=new URLSearchParams({...IOMA_CATALOG.formFields(),from,to,mode:selectedMode||'',distance:String(distance)});
-  const d=await fetch('/api/rates/recommend?'+q.toString()).then(r=>r.json());
-  const pool=(d.matches||[]).filter(x=>Number.isFinite(Number(x.rate)));
-  const best=pool[0];
-  if(best){
-    const rate=` — ${best.rate} ${best.currency||'RUB'}`;
-    el.textContent=lang==='ru'?`Совет: присмотритесь к ${best.company}${rate}. Есть сохранённая ставка по похожему направлению.`:lang==='en'?`Tip: consider ${best.company}${rate}. A saved rate exists for a similar route.`:lang==='zh'?`建议关注 ${best.company}${rate}。数据库中有相似路线的历史运价。`:lang==='de'?`Tipp: Schauen Sie sich ${best.company}${rate} an. Für eine ähnliche Route gibt es einen gespeicherten Tarif.`:lang==='fr'?`Conseil : regardez ${best.company}${rate}. Un tarif enregistré existe pour un itinéraire similaire.`:lang==='tr'?`İpucu: ${best.company}${rate} seçeneğine bakın. Benzer bir güzergâh için kayıtlı fiyat var.`:`Tip: consider ${best.company}${rate}. A saved rate exists for a similar route.`;
-    el.classList.remove('hidden');
-  } else el.classList.add('hidden');
- }catch{el.classList.add('hidden')}
-}
 function normalizeTextCompany(s=''){return String(s).toLowerCase().replace(/[^a-zа-яё0-9]+/gi,'')}
 
 const UNIT_SCALE={mm:1,cm:10,m:1000};
@@ -398,7 +381,7 @@ async function autoDistance(){
  const [ca,cb]=await Promise.all([resolveCityCoordinates(a,'china'),resolveCityCoordinates(b,'russia')]);
  if(requestId!==distanceRequestId||!ca||!cb)return;
  const km=Math.round(haversineKm(ca,cb));$('#distance').value=km;$('#distance').dataset.auto='1';
- showRecommendation(selectedForwarder);
+
 }
 
 function fitsContainer(dims, container){

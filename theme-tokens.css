@@ -58,3 +58,12 @@
     --ui-success: #096553;
   }
 }
+
+/* Global typography reset; CRM geometry is intentionally untouched. */
+@layer planner {
+  html body:not(#_) {font-family:Inter,-apple-system,sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;line-height:1.4!important}
+  html body :is(h1,h2,h3,h4,h5,h6,p,span,small,strong,b,label,button,input,select,textarea,li,a,td,th,summary,div):not(#workView):not(#workView *):not(svg *):not(.brand):not(.brand *) {
+    font-family:Inter,-apple-system,sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;line-height:1.4!important;
+  }
+  html body #workView,html body #workView :not(svg *){letter-spacing:normal!important}
+}

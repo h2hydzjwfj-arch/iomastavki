@@ -60,17 +60,18 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
       const y = await call('g', 'GET', '/api/rates/recommend?from=Shanghai&to=' + encodeURIComponent('Москва') + '&mode=air');
       ok(x.matches.length === 0 && y.matches.length === 0, JSON.stringify([x.matches,y.matches]));
     });
-    await check('КП: используется только ставка точного маршрута и выбранного транспорта', async () => {
-      const q = await call('g', 'POST', '/api/quotes', { from: 'Шанхай', to: 'Москва', mode: 'rail', weight: 1200 });
-      ok(q.ok && q.quote.mode === 'rail' && q.quote.price > 0 && /40/.test(q.quote.container || ''), JSON.stringify(q)); // цена — из пакета ставок, меняется вместе с ним
-      const a = await call('g', 'POST', '/api/quotes', { from: 'Шанхай', to: 'Москва', mode: 'air', weight: 1200 });
-      const d = await call('g', 'POST', '/api/quotes', { from: 'Шанхай', to: 'Владивосток', mode: 'rail', weight: 1200 });
-      ok(a._status === 404 || (a.ok && a.quote.mode === 'air' && a.quote.basis === 'kg'), 'ставка ЖД использована для авиа: ' + JSON.stringify(a)); // авиа-ставка Шанхай → Москва есть в пакете — главное, что не ЖД
-      ok(d._status === 404, 'ставка до Москвы использована для Владивостока: ' + JSON.stringify(d));
+    await check('КП: публичный запрос без выбранного тарифа не раскрывает закупку', async () => {
+      for(const mode of ['rail','air']) {
+        const q=await call('g','POST','/api/quotes',{from:'Шанхай',to:'Москва',mode,weight:1200});
+        ok(q._status===404,JSON.stringify(q));
+      }
+      const e=await call('g','POST','/api/estimate',{from:'Шанхай',to:'Москва',weight:1200});
+      const q=await call('g','POST','/api/quotes',{from:'Шанхай',to:'Москва',kind:'lcl_rail',weight:1200,internal:true});
+      ok(q.ok&&q.quote.mode==='rail'&&q.quote.price===e.options.find(o=>o.kind==='lcl_rail').price&&!q.quote.baseRate,JSON.stringify(q));
     });
     let gq;
     await check('Гость: сохраняет расчёт (КП по ссылке)', async () => {
-      const j = await call('g', 'POST', '/api/quotes', { from: 'Shanghai', to: 'Москва', mode: 'rail', weight: 1200 });
+      const j = await call('g', 'POST', '/api/quotes', { from: 'Shanghai', to: 'Москва', kind: 'lcl_rail', weight: 1200 });
       ok(j.ok && j.quote && j.quote.price > 0, JSON.stringify(j)); ok(!j.quote.company, 'в КП видно агента'); gq = j.quote;
       const p = await call('x', 'GET', '/api/quotes/' + gq.id); ok(p.quote && p.quote.number === gq.number, 'ссылка на КП не открывается');
     });
@@ -158,7 +159,7 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
     await check('Курс ЦБ: динамика — неверные параметры отклоняются', async () => { ok((await call('g', 'GET', '/api/currency/dynamics?code=XXX'))._status === 400); ok((await call('g', 'GET', '/api/currency/dynamics?code=CNY&from=2026-05-01&to=2026-04-01'))._status === 400); });
     let cq;
     await check('Клиент: КП сохраняется в «Мои КП»', async () => {
-      const j = await call('c', 'POST', '/api/quotes', { from: 'Shanghai', to: 'Москва', mode: 'rail', weight: 500 }); ok(j.ok); cq = j.quote;
+      const j = await call('c', 'POST', '/api/quotes', { from: 'Shanghai', to: 'Москва', kind: 'lcl_rail', weight: 500 }); ok(j.ok); cq = j.quote;
       ok((await call('c', 'GET', '/api/my/quotes')).items.some(q => q.id === cq.id));
     });
     await check('Кейсы: видят все, добавляет только администратор', async () => {

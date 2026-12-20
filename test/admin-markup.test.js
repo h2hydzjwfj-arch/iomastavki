@@ -67,3 +67,13 @@ test('калькулятор не перезаписывает API аккаун�
   for(const f of ['app.js','pages.js'])assert.match(read(f),/IOMA_CALC_HUB\?\.select\?\./);
   assert.match(read('hub.js'),/window\.IOMA_HUB=/);
 });
+
+test('публичный калькулятор без совета CRM даже при входе администратора',()=>{
+ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+ assert.doesNotMatch(read('app.js'),/showRecommendation|Совет: присмотритесь|api\/rates\/recommend/);
+ assert.doesNotMatch(read('index.html'),/id="recommendation"/);
+ const ux=read('calc-ux.js');
+ assert.match(ux,/phRoutes/);assert.match(ux,/field.placeholder=value/);
+ assert.match(read('studio.js'),/aside.inert=true/);
+ assert.match(read('concierge.css'),/#knowledgeBook\[open\]/);
+});

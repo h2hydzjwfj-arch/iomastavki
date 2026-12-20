@@ -352,6 +352,7 @@ app.get('/oformlenie', (req, res) => res.redirect(301, '/tnved')); // стары
 app.get('/', (req,res) => { res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex('/', req)); });
 // Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
 const PAGE_PATHS = ['/raschet', '/raschet/usloviya', '/raschet/sohranennye', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn'];
+app.get('/work', (req,res) => res.redirect(302,isAdminReq(req)?'/rabota':'/vhod'));
 app.get('/assistent', (req, res) => res.redirect(301, '/')); // ИИ-ассистент убран: вместо него — робот-помощник администратора
 app.get(PAGE_PATHS, (req,res) => { if(['/rabota','/ekspeditory'].includes(req.path)&&!isAdminReq(req))return res.redirect(302,'/vhod');res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });

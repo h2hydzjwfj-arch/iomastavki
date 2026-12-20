@@ -51,13 +51,7 @@
     $('hubLeadClose').onclick=()=>$('hubLead').close();
     $('hubLeadForm').elements.contact.addEventListener('input',function(){const v=this.value;if(!/^\+?7[\d ()-]*$|^8[\d ()-]*$/.test(v))return;const d=v.replace(/\D/g,'').slice(1,11);this.value='+7'+(d?' ('+d.slice(0,3)+(d.length>=3?') '+d.slice(3,6):'')+(d.length>6?'-'+d.slice(6,8):'')+(d.length>8?'-'+d.slice(8,10):''):'');});
     select(tabs.find(id=>$(id)?.getAttribute('aria-selected')==='true')||'shippingTab');
-    let i=0,stopped=false;
-    const examples=[['Шанхай','Москва'],['Иу','Санкт-Петербург'],['Гуанчжоу','Екатеринбург'],['Нинбо','Новосибирск']];
-    for(const id of ['fromCity','toCity'])$(id).addEventListener('focus',()=>{stopped=true;});
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{
-      if(stopped||val('fromCity')||val('toCity')||document.hidden)return;
-      i=(i+1)%examples.length;['fromCity','toCity'].forEach((id,j)=>{const e=$(id);e.placeholder=T(examples[i][j]);e.animate([{opacity:.65},{opacity:1}],{duration:260});});
-    },4000);
+
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

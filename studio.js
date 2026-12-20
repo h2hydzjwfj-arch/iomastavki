@@ -350,7 +350,7 @@
     if(!document.body.classList.contains('role-admin'))return;
     if(document.querySelector('#knowledgeBook[open]'))return;
     const request=window.IOMA_HUB.request, previous=document.activeElement;
-    const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Книга знаний');
+    const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Книга знаний');box.setAttribute('aria-busy','true');
     document.body.append(box);
     let chapter=2,limit=30,kind='',historyId='',data,dirty=false,working=false;
     const titles=['4. География','3. Ставки','1. Правила и формулы','2. Глоссарий (РУ, СГР, Честный ЗНАК)','История изменений'],order=[2,3,1,0,4];
@@ -380,6 +380,9 @@
     const notice=node(main,'p');notice.className='book-notice';notice.setAttribute('role','status');
     const filters=node(main,'div');filters.className='book-filters';
     const content=node(main,'div');content.className='book-pages';
+    const skeleton=node(content,'div');skeleton.className='book-skeleton';skeleton.setAttribute('aria-hidden','true');
+    for(let i=0;i<5;i++)node(skeleton,'div');
+    aside.inert=true;input.disabled=true;add.disabled=true;
     const norm=x=>String(x).toLowerCase().replace(/ё/g,'е');
     const date=x=>x?new Date(x).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'';
     const groups=()=>[data.catalog||window.IOMA_PLACES,data.tariffs,[...data.systemMethods.map((text,i)=>({id:'system-'+i,text,system:true})),...data.rules],data.glossary,data.log];
@@ -495,8 +498,10 @@
       draw();
     }
     input.oninput=async()=>{if(dirty){dirty=false;if(!await window.IOMA_CONFIRM('Отменить редактирование и начать поиск?')){dirty=true;input.value='';return}}limit=30;kind='';draw()};
-    box.showModal();input.focus();
-    try{await refresh()}catch(err){showMessage(err.message)}
+    box.showModal();x.focus({preventScroll:true});
+    try{await refresh();if(!box.isConnected)return;aside.inert=false;input.disabled=false;add.disabled=false;}
+    catch(err){skeleton.remove();if(box.isConnected)showMessage(err.message)}
+    finally{box.setAttribute('aria-busy','false')}
   }
   window.Studio = { open, security, handbook };
 })();

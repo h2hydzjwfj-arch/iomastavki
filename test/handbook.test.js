@@ -20,7 +20,8 @@ test('Стенд: Шанхай → Москва, 20 т, 60 м³, права и �
  assert.ok(admin&&user);
  for(const [who,code] of [['',401],[user,403]])for(const url of ['knowledge','knowledge/preview','knowledge/commit'])assert.equal((await request(url,url==='knowledge'?null:{},who)).status,code);
  const route={from:'Shanghai',to:'Москва',weight:20000,volume:60};
- const quote=async()=> (await request('estimate',route)).options.find(o=>o.kind==='fcl_rail');
+ const quote=async()=> (await request('estimate',{...route,internal:true},admin)).options.find(o=>o.kind==='fcl_rail');
+ const publicQuote=async cookie=>(await request('estimate',{...route,internal:true},cookie)).options.find(o=>o.kind==='fcl_rail');
  const write=props=>fs.writeFileSync(file,JSON.stringify({records:[{...r,rate:2345,validFrom:'2019-01-01',approximateAfterValidity:false,...props}]}));
  for(const props of [{validUntil:'2020-01-01'},{validUntil:'2099-01-01',status:'archived'},{status:'draft'},{validFrom:'2099-01-01'}]){
    write(props);assert.notEqual((await quote())?.source,'base');
@@ -28,11 +29,14 @@ test('Стенд: Шанхай → Москва, 20 т, 60 м³, права и �
    assert.deepEqual(result.matches,[]);
  }
  write({validUntil:'2020-01-01',approximateAfterValidity:true});
- const hist=(await request('estimate',route,admin)).options.find(o=>o.kind==='fcl_rail');
+ const hist=(await request('estimate',{...route,internal:true},admin)).options.find(o=>o.kind==='fcl_rail');
  assert.equal(hist.historical,true);assert.equal(hist.price,2350);
- assert.equal((await quote()).historical,undefined);
+ assert.equal((await publicQuote('')).historical,undefined);
  write({validUntil:'2099-01-01'});
  assert.equal((await quote()).price,2350);
+ const baseline=(await publicQuote('')).price;
+ assert.notEqual(baseline,2350);assert.equal((await publicQuote(user)).price,baseline);
+ assert.equal((await request('estimate',route,admin)).options.find(o=>o.kind==='fcl_rail').price,baseline);
  const get=()=>request('knowledge',null,admin),id=(await get()).tariffs[0].id;
  const preview=await request('knowledge/preview',{command:'Обнови ставку '+id+' на 4000'},admin);
  assert.ok(preview.token);assert.equal((await quote()).price,2350);
@@ -40,6 +44,9 @@ test('Стенд: Шанхай → Москва, 20 т, 60 м³, права и �
  assert.equal((await commit(preview.token)).revision,1);
  assert.equal((await commit(preview.token)).status,409);
  assert.equal((await quote()).price,4000);
+ assert.equal((await publicQuote('')).price,baseline);assert.equal((await publicQuote(user)).price,baseline);
+ assert.equal((await request('quotes',{...route,mode:'rail'},user)).status,404);
+ const customerKp=await request('quotes',{...route,kind:'fcl_rail',internal:true},user);assert.equal(customerKp.quote.price,baseline);assert.equal(customerKp.quote.baseRate,undefined);
  assert.equal(JSON.parse(fs.readFileSync(file)).records[0].rate,2345);
  const rollback=await request('knowledge/preview',{undo:1},admin);
  assert.equal((await commit(rollback.token)).revision,2);

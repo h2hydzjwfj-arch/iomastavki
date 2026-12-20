@@ -423,7 +423,7 @@ function setup(app, opts) {
   let botUser = process.env.TELEGRAM_BOT_USERNAME || '';
   const botName = async () => { if (botUser) return botUser.replace(/^@/, ''); try { const r = tg.ready() ? await tg.api('getMe', {}) : null; botUser = (r && r.result && r.result.username) || ''; } catch {} return botUser; };
   const LOGIST = require('./logist').setup(app, { store, upload, roleOf, tg, botName, deliverKp, sendMail: async (to, subj, text, att) => { if (!mail.enabled()) return false; await mail.send(to, subj, text, att); return true; }, ai: opts.ai, rates: opts.rates || (async () => null),
-    fileText: require('./robot').fileText, estimate: (b, usd) => runEstimate(b, usd), rateList: (f, t, m) => (opts.rateList ? opts.rateList(f, t, m) : []),
+    fileText: require('./robot').fileText, estimate: (b, usd, internal=false) => runEstimate(b, usd, internal), rateList: (f, t, m) => (opts.rateList ? opts.rateList(f, t, m) : []),
     dutyOf: async code => { const info = await TNV.fetchTnved(code, tnvedDeps.get); return info && info.duty && info.duty.text; },
     context: t => require('./knowledge').make(store).context(t, { admin: false }) });
   if (process.env.NODE_ENV !== 'test') { setTimeout(() => REM.tgTick().catch(() => {}), 90e3).unref(); setInterval(() => REM.tgTick().catch(() => {}), 15 * 60e3).unref(); }
@@ -737,14 +737,15 @@ function setup(app, opts) {
     }
     return null;
   };
-  function runEstimate(b, usdRub) { return EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})||baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId},true)); }
+  function runEstimate(b, usdRub, internal=false) { return EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), internal ? (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})||baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId},true) : null); }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
   app.post('/api/estimate', quoteLimiter, async (req, res) => {
     let usd = 0; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; } catch {}
     const b = req.body || {}, points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
-    const r = runEstimate({...b,...points}, usd);
-    Object.assign(r,{route:points});if(roleOf(req).role==='admin')r.revision=require('./handbook').stamp();
+    const isAdmin=roleOf(req).role==='admin';
+    const r = runEstimate({...b,...points}, usd, isAdmin && b.internal===true);
+    Object.assign(r,{route:points});if(isAdmin && b.internal===true)r.revision=require('./handbook').stamp();
     const src = { map: 'Карта на главной', calc: 'Калькулятор', home: 'Главная' }[String(b.source || '')] || 'Калькулятор';
     if (!r.ok) { log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), result: 'Не посчитано: ' + (r.error || ''), source: src }); return res.status(400).json(r); }
     const best = r.options.find(o => o.kind === r.recommended) || r.options[0];
@@ -752,7 +753,7 @@ function setup(app, opts) {
     log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: r.weight, volume: r.volume, places: num(b.places), dangerous: !!r.dangerous,
       mode: best && best.mode, option: best && KIND_RU[best.kind], price: best && best.price, currency: 'USD', days: best && best.days.join('–'),
       result: r.options.map(o => `${KIND_RU[o.kind] || o.kind}: ${o.price} $ (${o.days.join('–')} дн.)`).join('; '), source: src });
-    if(roleOf(req).role!=='admin')for(const o of r.options){delete o.historical; if(o.source==='base')o.note='Предварительный расчёт перевозки';}
+    if(!isAdmin || b.internal!==true)for(const o of r.options){delete o.historical; if(o.source==='base')o.note='Предварительный расчёт перевозки';}
     for(const o of r.options){const local=Math.min(o.price,Math.max(0,Number(o.exwFee)||0));o.breakdown=[{label:'Перевозка (суммарный тариф)',amount:o.price-local}];if(local)o.breakdown.push({label:'Локальные расходы в Китае (EXW)',amount:local});}
     res.json(r);
   });
@@ -773,11 +774,11 @@ function setup(app, opts) {
     if (b.kind && Object.hasOwn(EST.MODE,String(b.kind))) {
       // КП по выбранному варианту из сравнения — цена считается здесь же, на сервере
       let usd=0;try{const rt=await Promise.race([opts.rates?.(),new Promise(ok=>setTimeout(()=>ok(null),2500))]);usd=Number(rt?.rates?.USD)||0}catch{}
-      const e = runEstimate(b,usd); const o = e.ok && e.options.find(x => x.kind === b.kind);
+      const e = runEstimate(b,usd,who.role==='admin' && b.internal===true); const o = e.ok && e.options.find(x => x.kind === b.kind);
       if (!o) return res.status(400).json({ ok: false, error: 'Этот вариант не подходит для такого груза — пересчитайте' });
       const NAMES = { air: 'Авиа', ltl_auto: 'Авто, сборный груз', lcl_rail: 'ЖД, сборный груз', lcl_sea: 'Море + ЖД, сборный груз', fcl_rail: 'ЖД, контейнер 40\'', ftl_auto: 'Авто, машина целиком', fcl_sea:'Море + ЖД, контейнер 40′' };
       best = { rate: o.price, currency: 'USD', mode: o.mode, transitDays: o.days.join('–'), basis: NAMES[o.kind], container: o.kind === 'fcl_rail' ? '40HC' : '', company: o.source === 'base' ? 'база ставок' : 'ориентир по рынку', historical:!!o.historical, notes: [o.historical?'Ориентировочно по прошлому периоду':'',o.note, e.assumedVolume ? 'Объём не указан, расчётный объём ' + e.volume + ' м³.' : '', e.dangerous ? 'Опасный груз — с надбавкой.' : ''].filter(Boolean).join(' '), _noCommission: true };
-    } else best = await engine({ ...points,from, to, mode: str(b.mode, 20), distance: num(b.distance) });
+    } else if(who.role==='admin') best = await engine({ ...points,from, to, mode: str(b.mode, 20), distance: num(b.distance) });
     if (!best || !Number.isFinite(Number(best.rate))) return res.status(404).json({ ok: false, error: 'В базе нет ставки для этого маршрута — оставьте заявку, посчитаем вручную' });
     const now = Date.now(); const id = newId(8);
     const chinese = !best._noCommission && /中国|china|chinese|\.cn$/i.test(`${best.company || ''} ${best.source || ''} ${best.notes || ''}`);
@@ -843,7 +844,7 @@ function setup(app, opts) {
     try { await notify(`Новый клиент зарегистрировался на сайте\n${name} · ${email}${company ? '\n' + company : ''}${phone ? '\n' + phone : ''}`); } catch {}
     return { user: u };
   }
-  return { runEstimate: (b, usd) => runEstimate(b, usd), verifyHash, roleOf, need, admin, findClient, registerClient, store, journal, log, crm, crm2, tnved, adminPasswordOk: pw => adminPasswordOk(pw, envAdminCheck), setEnvAdminCheck: f => { envAdminCheck = f; }, tg, mail, tellUser: (u, s2, t) => tellUser(u, s2, t) };
+  return { runEstimate: (b, usd) => runEstimate(b, usd, true), verifyHash, roleOf, need, admin, findClient, registerClient, store, journal, log, crm, crm2, tnved, adminPasswordOk: pw => adminPasswordOk(pw, envAdminCheck), setEnvAdminCheck: f => { envAdminCheck = f; }, tg, mail, tellUser: (u, s2, t) => tellUser(u, s2, t) };
 }
 
 

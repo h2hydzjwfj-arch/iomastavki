@@ -200,7 +200,7 @@ function prepare(body,records){
 function mount(app,portal,read){
  settings=()=>portal.store.load().settings||{};rates=read;
  app.post('/api/glossary/lookup',(req,res)=>res.set('Cache-Control','private, no-store').json({ok:true,answer:glossaryReply(String(req.body?.text||'').slice(0,20000),portal.roleOf(req).role==='admin')}));
- app.use('/api/knowledge',portal.admin,(req,res,next)=>{res.set('Cache-Control','private, no-store');next()});
+ app.use('/api/knowledge',(req,res,next)=>{res.set('Cache-Control','private, no-store');res.set('Vary','Cookie');next()},portal.admin);
  app.get('/api/knowledge',(req,res)=>{
    const tariffs=keyed(rates().records).map(({id,current:r})=>({id,description:describe(r),status:policy.status(r),from:r.validFrom,until:r.validUntil,source:r.source||r.sourceType||'Источник не указан',record:r}));
    res.json({ok:true,revision:version(),tariffs,defaults:est.mergeTariffs(settings().tariffs),methods:methodology(true),log:state.log.map(({previous,...rest})=>rest).reverse(),places:geo.catalog.filter(p=>p.custom),catalog:geo.catalog,glossary:glossary(),rules:rules(),systemMethods:methodology(true,false)});

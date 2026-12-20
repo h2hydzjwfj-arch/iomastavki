@@ -40,13 +40,25 @@
 
   /* ---------------- 1. подсказки в пустых полях ---------------- */
   // A single native placeholder remains aligned at all text sizes and on focus.
+  var phIndex=0;
+  const phRoutes=[
+    [['Шанхай','Shanghai','上海'],['Москва','Moscow','莫斯科']],
+    [['Иу','Yiwu','义乌'],['Санкт-Петербург','Saint Petersburg','圣彼得堡']],
+    [['Гуанчжоу','Guangzhou','广州'],['Екатеринбург','Yekaterinburg','叶卡捷琳堡']]
+  ];
   function phLang() {
-    const placeholders={fromCity:T(['Шанхай','Shanghai','上海']),toCity:T(['Москва','Moscow','莫斯科']),weight:T(['Например: 500','Example: 500','例如：500']),pieces:'1'};
+    const route=phRoutes[phIndex];
+    const placeholders={fromCity:T(route[0]),toCity:T(route[1]),weight:T(['Например: 500','Example: 500','例如：500']),pieces:'1'};
     for (const [id,value] of Object.entries(placeholders)) {
       const field=document.getElementById(id);
-      if(field)field.placeholder=value;
+      if(field && document.activeElement!==field)field.placeholder=value;
     }
   }
+  if(!reduce)setInterval(()=>{
+    const fields=['fromCity','toCity'].map(id=>document.getElementById(id));
+    if(document.hidden||fields.some(f=>!f||f.value||f===document.activeElement))return;
+    phIndex=(phIndex+1)%phRoutes.length;phLang();
+  },4000);
 
   /* ---------------- 2. маршрут ---------------- */
   var CHIP2MAP = { auto: 'road', rail: 'rail', sea: 'sea', air: 'air' };
