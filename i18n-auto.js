@@ -15,30 +15,30 @@
     return mem[l];
   }
   function store(l) { try { var c = mem[l], k = Object.keys(c); if (k.length > 6000) { var n = {}; k.slice(-5000).forEach(function (x) { n[x] = c[x]; }); mem[l] = c = n; } localStorage.setItem('ioma_tr_' + l, JSON.stringify(c)); } catch (e) {} }
-  var SKIP = 'script,style,noscript,textarea,code,pre,svg,[contenteditable="true"],[data-no-tr],.rb-m.me,.io-toast';
+  var SKIP = 'script,style,noscript,textarea,code,pre,svg,[hidden],[aria-hidden="true"],[contenteditable="true"],[data-no-tr],.rb-m.me,.io-toast';
   function skip(el) { return !el || (el.closest && el.closest(SKIP)); }
 
   // готовый словарь всего сайта (переведён заранее и хранится в базе) — одним запросом при выборе языка
-  var dict = {};
+  var dict = {}, canTranslate = {}, attempted = {};
   function loadDict(l, done) {
     if (dict[l]) return done();
     dict[l] = 'wait';
     fetch('/api/i18n/dict?lang=' + l).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d && d.map) { var c = cache(l); Object.keys(d.map).forEach(function (k) { c[k] = d.map[k]; }); store(l); } })
+      .then(function (d) { if (d && d.map) { canTranslate[l] = d.canTranslate === true; var c = cache(l); Object.keys(d.map).forEach(function (k) { c[k] = d.map[k]; }); store(l); } })
       .catch(function () {}).then(function () { dict[l] = 1; done(); });
   }
   function scan() {
     var l = lang();
     if (!LANGS[l]) { restore(); return; }
     if (dict[l] !== 1) { if (!dict[l]) loadDict(l, scan); return; }
-    var c = cache(l), want = 0;
+    var c = cache(l), want = 0, sent = attempted[l] || (attempted[l] = new Set());
     var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
     while ((n = w.nextNode())) {
       var v = n.nodeValue; if (!v || !CY.test(v) || skip(n.parentElement)) continue;
       var src = origText.has(n) ? origText.get(n) : v, key = src.trim(); if (!key || key.length > 1500) continue;
       var k2 = key.replace(/\s+/g, ' '); if (!c[key] && c[k2]) c[key] = c[k2];
       if (c[key]) { if (!origText.has(n)) origText.set(n, src); touched.add(n); var nv = src.replace(key, c[key]); if (n.nodeValue !== nv) n.nodeValue = nv; }
-      else { pending[key] = 1; want++; }
+      else if (canTranslate[l] && !sent.has(key)) { pending[key] = 1; want++; }
     }
     Array.prototype.forEach.call(document.querySelectorAll('[placeholder],[title],[aria-label]'), function (el) {
       if (skip(el) && !/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
@@ -46,7 +46,7 @@
         var v = el.getAttribute(a); if (!v || !CY.test(v)) return;
         var o = origAttr.get(el) || {}; var src = o[a] != null ? o[a] : v, key = src.trim();
         if (c[key]) { o[a] = src; origAttr.set(el, o); touched.add(el); if (v !== c[key]) el.setAttribute(a, c[key]); }
-        else { pending[key] = 1; want++; }
+        else if (canTranslate[l] && !sent.has(key)) { pending[key] = 1; want++; }
       });
     });
     if (want) flush();
@@ -60,7 +60,7 @@
   }
   function flush() {
     if (busy) return; var l = lang(), keys = Object.keys(pending).slice(0, 60); if (!keys.length || !LANGS[l]) return;
-    busy = true; keys.forEach(function (k) { delete pending[k]; });
+    busy = true; keys.forEach(function (k) { attempted[l].add(k); delete pending[k]; });
     fetch('/api/i18n', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: l, items: keys }) })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { if (d && d.map) { var c = cache(l); Object.keys(d.map).forEach(function (k) { c[k] = d.map[k]; }); store(l); } })

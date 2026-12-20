@@ -210,9 +210,9 @@
   });
   document.addEventListener('change', function (e) { if (e.target.id === 'caSame') { same = e.target.checked; draw(); refresh(); } });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.unit-choice')) setTimeout(function () { draw(); refresh(); }, 30); }, true);
-  // без габаритов не считаем: подсвечиваем и показываем, что заполнить
+  // Габариты можно пропустить целиком. Если ввод начат, проверяем заполнение.
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('#calculate'); if (!b || !missing()) return;
+    var b = e.target.closest && e.target.closest('#calculate'); if (!b || !all().some(function (d) { return d.some(Boolean); }) || !missing()) return;
     e.preventDefault(); e.stopImmediatePropagation();
     var host = $('.ca-dims'); if (host) { host.classList.add('ca-need'); host.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     var msg = $('#caNeed'); if (!msg && host) { msg = document.createElement('p'); msg.id = 'caNeed'; msg.className = 'ca-warn'; host.appendChild(msg); }

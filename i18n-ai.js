@@ -81,7 +81,7 @@ function setup(app, { store, ai, siteText, signedIn }) {
     const lang = String(req.query.lang || ''); if (!T.NAMES[lang]) return res.status(400).json({ ok: false, error: 'Язык не поддерживается' });
     const d = store.load(), c = ((d.settings || {}).i18nCache || {})[lang] || {}, map = {};
     for (const k of site()) if (c[k]) map[k] = c[k];
-    res.set('Cache-Control', 'public, max-age=300'); res.json({ ok: true, lang, total: site().length, map });
+    res.set('Cache-Control', 'public, max-age=300'); res.json({ ok: true, lang, total: site().length, canTranslate: !!(ai && ai.enabled()), map });
   });
   // фоновой прогрев: переводим весь сайт заранее, порциями, и храним в базе
   async function warm() {

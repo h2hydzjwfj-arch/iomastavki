@@ -1528,6 +1528,12 @@ window.IOMA_DICT_TDF = {
 };
 // инструменты, работа, ответы сервера, города и страны: RU → [EN, ZH, TR, DE, FR]
 window.IOMA_DICT_MORE = {
+  'Габариты места': ['Package dimensions', '货件尺寸', 'Parça ölçüleri', 'Packstückmaße', 'Dimensions du colis'],
+  'Габариты мест': ['Package dimensions', '货件尺寸', 'Parça ölçüleri', 'Packstückmaße', 'Dimensions des colis'],
+  'Габариты одного места': ['Dimensions per package', '单件尺寸', 'Tek parça ölçüleri', 'Maße je Packstück', 'Dimensions par colis'],
+  'Объём посчитается сам': ['Volume is calculated automatically', '自动计算体积', 'Hacim otomatik hesaplanır', 'Das Volumen wird automatisch berechnet', 'Le volume est calculé automatiquement'],
+  'Из чего цена и маршрут': ['Price and route details', '费用和路线', 'Fiyat ve rota', 'Preis und Route im Detail', 'Détail du prix et de l’itinéraire'],
+  'Оформить заявку →': ['Request a quote →', '申请报价 →', 'Teklif isteyin →', 'Angebot anfragen →', 'Demander un devis →'],
   "Москва": [
   "Moscow",
   "莫斯科",

@@ -193,12 +193,12 @@ function updateCityPlaceholders(){
  clearInterval(window.cityPlaceholderTimer); if(window.IOMA_CALC_PH)return; /* подсказки в полях расчёта теперь рисует calc-ux.js — свои не ставим, иначе тексты накладываются */ const tick=()=>{if(!$('#fromCity')?.value)$('#fromCity').placeholder=arr[0][i%arr[0].length];if(!$('#toCity')?.value)$('#toCity').placeholder=arr[1][i%arr[1].length];i++};tick();window.cityPlaceholderTimer=setInterval(tick,2000);
 }
 
-async function loadRates(){try{const r=await fetch('/api/rates',{credentials:'same-origin'});if(r.ok){const d=await r.json();rates=d||{};window.rateRecords=Array.isArray(d.records)?d.records:[]}}catch{} renderForwarderMenu();renderTransportMenu()}
+async function loadRates(){if(!$('#workView'))return;try{const r=await fetch('/api/rates',{credentials:'same-origin'});if(r.ok){const d=await r.json();rates=d||{};window.rateRecords=Array.isArray(d.records)?d.records:[]}}catch{} renderForwarderMenu();renderTransportMenu()}
 function companyModes(company){
   const found=agentDirectory.filter(a=>a.company===company).flatMap(a=>a.modes||[]);
   return [...new Set(found.concat(rates[company]?.modes||[]))];
 }
-async function loadAgents(){try{const r=await fetch('/api/agents',{cache:'no-store',credentials:'same-origin'});const d=r.ok?await r.json():null;if(Array.isArray(d?.records)&&d.records.length){const seen=new Set(agentDirectory.map(a=>[normalizeTextCompany(a.company),normalizeTextCompany(a.contact),normalizeTextCompany(a.email),normalizeTextCompany(a.phone)].join('|')));d.records.forEach(a=>{const k=[normalizeTextCompany(a.company),normalizeTextCompany(a.contact),normalizeTextCompany(a.email),normalizeTextCompany(a.phone)].join('|');if(!seen.has(k)){agentDirectory.push(a);seen.add(k)}})}}catch{}renderForwarderMenu();renderDirectory();}
+async function loadAgents(){if(!$('#forwardersView'))return;try{const r=await fetch('/api/agents',{cache:'no-store',credentials:'same-origin'});const d=r.ok?await r.json():null;if(Array.isArray(d?.records)&&d.records.length){const seen=new Set(agentDirectory.map(a=>[normalizeTextCompany(a.company),normalizeTextCompany(a.contact),normalizeTextCompany(a.email),normalizeTextCompany(a.phone)].join('|')));d.records.forEach(a=>{const k=[normalizeTextCompany(a.company),normalizeTextCompany(a.contact),normalizeTextCompany(a.email),normalizeTextCompany(a.phone)].join('|');if(!seen.has(k)){agentDirectory.push(a);seen.add(k)}})}}catch{}renderForwarderMenu();renderDirectory();}
 function allForwarderNames(){return [...new Set(agentDirectory.map(a=>a.company).filter(Boolean).concat(Object.keys(rates)))];}
 function forwarderModes(name){return companyModes(name)}
 function filteredAgents(){return agentDirectory.filter(a=>{
@@ -541,11 +541,12 @@ function renderDirectory(){
  filters.innerHTML=''; const allModes=[['all',tr('all')],...modeGroups.map(([k,key])=>[k,tr(key)])];
  allModes.forEach(([key,label])=>{const b=document.createElement('button');b.className='directory-filter'+(key==='all'?' active':'');b.textContent=label;b.onclick=()=>{filters.querySelectorAll('.directory-filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderDirectoryItems(key)};filters.appendChild(b)});
  // поиск по справочнику («лупа»): компания, контакт, почта, телефон, направления
- let dirMode='all', dirQ=(document.getElementById('directorySearch')||{}).value||'';
- if(!document.getElementById('directorySearch')){const w=document.createElement('label');w.className='directory-search';w.innerHTML='<span aria-hidden="true">⌕</span><input id="directorySearch" type="search" autocomplete="off" placeholder="Найти: компания, контакт, почта, направление…" aria-label="Поиск по экспедиторам">';filters.parentNode.insertBefore(w,filters.nextSibling);w.querySelector('input').addEventListener('input',e=>{dirQ=e.target.value;renderDirectoryItems(dirMode)});}
+ let dirMode='all';
+ if(!document.getElementById('directorySearch')){const w=document.createElement('label');w.className='directory-search';w.innerHTML='<span aria-hidden="true">⌕</span><input id="directorySearch" type="search" autocomplete="off" placeholder="Найти: компания, контакт, почта, направление…" aria-label="Поиск по экспедиторам">';filters.before(w);}
+ document.getElementById('directorySearch').oninput=()=>renderDirectoryItems(dirMode);
  renderDirectoryItems('all');
  function renderDirectoryItems(mode){
-  dirMode=mode; const q=String(dirQ||'').trim().toLowerCase();
+  dirMode=mode; const q=String(document.getElementById('directorySearch')?.value||'').trim().toLowerCase();
   grid.innerHTML='';
   const groups=new Map();
   agentDirectory.filter(a=>mode==='all'||(a.modes||[]).includes(mode)||(mode==='rail'&&(a.modes||[]).includes('multimodal'))||(mode==='sea'&&(a.modes||[]).includes('multimodal'))).filter(a=>!q||[a.company,a.contact,a.email,a.phone,a.site,a.notes,(a.transport||[]).join(' ')].join(' ').toLowerCase().includes(q)).forEach(a=>{

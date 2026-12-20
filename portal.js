@@ -740,7 +740,13 @@ function setup(app, opts) {
     log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: r.weight, volume: r.volume, places: num(b.places), dangerous: !!r.dangerous,
       mode: best && best.mode, option: best && KIND_RU[best.kind], price: best && best.price, currency: 'USD', days: best && best.days.join('–'),
       result: r.options.map(o => `${KIND_RU[o.kind] || o.kind}: ${o.price} $ (${o.days.join('–')} дн.)`).join('; '), source: src });
-    res.json(r);
+    const isAdmin = roleOf(req).role === 'admin';
+    res.json(isAdmin ? r : {
+      ...r,
+      options: r.options.map(option => option.source === 'base'
+        ? { ...option, note: '' }
+        : option)
+    });
   });
   app.get('/api/tariffs', admin, (req, res) => res.json({ ok: true, tariffs: tariffs(), defaults: EST.DEFAULT_TARIFFS }));
   app.put('/api/tariffs', admin, (req, res) => {

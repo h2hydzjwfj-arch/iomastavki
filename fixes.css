@@ -1188,3 +1188,45 @@ html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-grp :is(.chip,but
 html body:not(.manual-dark):is(:not(.night),.manual-light) .hx-panel .hx-panel:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border:0!important;box-shadow:none!important}
 html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-kcol:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border-radius:16px!important;background:rgba(255,255,255,.55)!important;border:1px solid rgba(15,23,42,.06)!important}
 html body:not(.manual-dark):is(:not(.night),.manual-light) .cx-kc:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(.b2x){border-radius:12px!important}
+
+/* Put the price comparison next to the input throughout the estimate. */
+html:root body #calculatorView#calculatorView .v3-calc-grid:is(.cx-pre,.cx-res):not(#_):not(#_):not(#_):not(#_) {
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr) !important;
+  grid-template-areas: "params opts" "params hero" "more more" "cur cur" !important;
+  align-items: start;
+  grid-template-rows: auto !important;
+}
+html:root body #calculatorView .v3-calc-grid #v3opts {
+  display: block !important;
+  grid-area: opts;
+  min-width: 0;
+  min-height: 240px !important;
+}
+html:root body #calculatorView#calculatorView .v3-calc-grid #cxRoute:not(#_):not(#_):not(#_) { display: none !important; }
+html:root body #calculatorView .v3-calc-grid .v3c-hero { grid-area: hero; }
+.calc-comparison { border-collapse: collapse; width: 100%; }
+.calc-comparison :is(th,td) { padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--line); text-align: start; }
+.calc-comparison td .v3o { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0.125rem; }
+.calc-details { min-width: 0; }
+.calc-details summary { cursor: pointer; font-weight: 600; }
+html:root body #forwardersView .directory-table-wrap { overflow: auto !important; min-height: 170px; }
+html:root body #forwardersView .directory-table { min-width: 920px; }
+html:root body #forwardersView .directory-head { position: sticky; top: 0; z-index: 2; background: var(--v-card, var(--white)); }
+html:root body #forwardersView .directory-search { min-width: 0; max-width: 100%; }
+html:root body #workView :is(.jrn-wrap,.cx-tbl,.cx-table-wrap,.cx-rates,.cx-agents) { overflow-x: auto !important; max-width: 100%; min-width: 0; }
+html:root body #workView :is(.jrn-wrap,.cx-tbl,.cx-table-wrap) { min-height: 150px; }
+html:root body #workView .cx-rates .cx-tr { min-width: 650px; }
+html:root body #workView .cx-agents .cx-tr { min-width: 580px; }
+html:root body .view-layer.open > :is(.article-shell,.directory-panel,.v3p-narrow) { min-height: min(360px, 65svh); }
+@media (max-width: 760px) {
+  html:root body #calculatorView#calculatorView .v3-calc-grid:is(.cx-pre,.cx-res):not(#_):not(#_):not(#_):not(#_) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "params" "opts" "hero" "more" "cur" !important;
+  }
+  html:root body #calculatorView .v3c-params > :is(.v3c-title,.route,.v3c-two) { order: -2; }
+  html:root body #calculatorView .v3c-params > :is(#calculate,#v3dg) { order: -1; }
+}
+
+html:root body #calculatorView #v3opts .calc-comparison .v3o:not(#_):not(#_):not(#_) { display: inline-flex !important; min-height: 38px !important; padding: 6px 10px !important; flex-wrap: wrap; }
+html:root body #workView #cxSecurity { overflow-x: auto; max-width: 100%; min-width: 0; }
+html:root body #workView :is(#jrnBox,#cxAgentRates) { min-height: 170px; }
