@@ -59,3 +59,11 @@ test('главная и расчёт используют единственну
   assert.match(home,/\[A-Z\]\{4\}\\d\{7\}/);
   assert.match(home,/\/api\/my\/shipments/);
 });
+
+test('калькулятор не перезаписывает API аккаунта и прямые ссылки используют отдельный хаб',()=>{
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+  assert.match(read('home-quick.js'),/window\.IOMA_CALC_HUB=\{select\}/);
+  assert.doesNotMatch(read('home-quick.js'),/window\.IOMA_HUB=/);
+  for(const f of ['app.js','pages.js'])assert.match(read(f),/IOMA_CALC_HUB\?\.select\?\./);
+  assert.match(read('hub.js'),/window\.IOMA_HUB=/);
+});

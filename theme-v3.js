@@ -204,7 +204,7 @@
       h+='</tbody></table></div><p class="v3o-note">Расчёт предварительный. Выберите подходящий вариант; точную стоимость подтвердит логист.</p>';
       box.innerHTML=h;box.hidden=false;
       $$('.rate-expand',box).forEach(b=>b.addEventListener('click',()=>{const row=document.getElementById(b.getAttribute('aria-controls')),open=row.hidden;$$('.rate-detail',box).forEach(e=>e.hidden=true);$$('.rate-expand',box).forEach(e=>e.setAttribute('aria-expanded','false'));row.hidden=!open;b.setAttribute('aria-expanded',String(open));}));
-      $$('.v3o',box).forEach(function(c){c.addEventListener('click',function(){const o=last?.options.find(x=>x.kind===c.dataset.kind);if(o&&!document.body.classList.contains('role-admin'))window.IOMA_HUB_LEAD?.(o);else pick(c.dataset.kind)})});
+      $$('.v3o',box).forEach(function(c){c.addEventListener('click',function(){const o=last?.options.find(x=>x.kind===c.dataset.kind);if(o&&!document.body.classList.contains('role-admin'))window.IOMA_HUB_LEAD?.({...o,displayName:T(NM[o.kind])});else pick(c.dataset.kind)})});
     }
     function showSelected(){
       const mode=$('.v3c-chips .chip.on')?.dataset.m;

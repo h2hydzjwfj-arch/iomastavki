@@ -10,7 +10,7 @@
     $('calculatorView')?.setAttribute('aria-hidden',String(id!=='shippingTab'));
   }
   function openInfo(page,title){const d=$('frDialog');$('frHeading').textContent=T(title);$('frContent').hidden=true;$('rtAbout').hidden=false;d.dataset.page=page;if(!d.open)d.showModal();}
-  window.IOMA_HUB={select};
+  window.IOMA_CALC_HUB={select};
   const popular={from:['Шанхай','Иу','Гуанчжоу','Нинбо','Циндао','Шэньчжэнь'],to:['Москва','Санкт-Петербург','Екатеринбург','Новосибирск','Краснодар']};
   let lead=null;
   function current(){return {from:val('fromCity'),to:val('toCity'),...window.IOMA_CATALOG?.formFields(),mode:document.querySelector('.v3c-chips .on')?.dataset.m||'auto',weight:val('weight'),volume:window.IOMA_CARGO_DIMENSIONS?.volume()||'',pieces:val('pieces'),length:val('length'),width:val('width'),height:val('height')}}
@@ -28,7 +28,7 @@
   window.IOMA_HUB_LEAD=function(option,file,onSuccess){
     const dialog=$('hubLead'),form=$('hubLeadForm'),status=$('hubLeadStatus'),summary=$('hubLeadSummary'),submit=form.querySelector('[type=submit]');
     const route=current(),packages=window.IOMA_CARGO_DIMENSIONS?.packages()||[],same=packages.every(d=>d.join()===packages[0]?.join()),dims=same?(packages[0]||[]).join(' × ')+' мм × '+packages.length:packages.map((d,i)=>(i+1)+': '+d.join(' × ')+' мм').join('; '),data=file?{}:{...window.IOMA_CATALOG.formFields(),from:route.from,to:route.to,weight:route.weight,volume:route.volume,mode:option?.mode||'',estimate:option?option.price+' USD':'',comment:'Инкотермс: '+val('incotermSelect')+'; мест: '+(route.pieces||1)+'; габариты: '+dims};
-    status.textContent='';summary.textContent=file?file.name:[route.from+' → '+route.to,val('incotermSelect'),route.weight+' кг',route.volume+' м³',data.estimate,data.comment].join(' · ');
+    status.textContent='';summary.textContent=file?file.name:[route.from+' → '+route.to,val('incotermSelect'),option?.displayName||'',route.weight+' кг',route.volume+' м³',data.estimate,data.comment].filter(Boolean).join(' · ');
     submit.hidden=false;submit.disabled=false;
     form.onsubmit=async e=>{
       e.preventDefault();if(submit.disabled)return;submit.disabled=true;status.textContent='Отправляем заявку…';
@@ -50,7 +50,7 @@
     $('rtChat').onclick=()=>window.IOMA_ROBOT?.toggle();
     $('hubLeadClose').onclick=()=>$('hubLead').close();
     $('hubLeadForm').elements.contact.addEventListener('input',function(){const v=this.value;if(!/^\+?7[\d ()-]*$|^8[\d ()-]*$/.test(v))return;const d=v.replace(/\D/g,'').slice(1,11);this.value='+7'+(d?' ('+d.slice(0,3)+(d.length>=3?') '+d.slice(3,6):'')+(d.length>6?'-'+d.slice(6,8):'')+(d.length>8?'-'+d.slice(8,10):''):'');});
-    select('shippingTab');
+    select(tabs.find(id=>$(id)?.getAttribute('aria-selected')==='true')||'shippingTab');
     let i=0,stopped=false;
     const examples=[['Шанхай','Москва'],['Иу','Санкт-Петербург'],['Гуанчжоу','Екатеринбург'],['Нинбо','Новосибирск']];
     for(const id of ['fromCity','toCity'])$(id).addEventListener('focus',()=>{stopped=true;});

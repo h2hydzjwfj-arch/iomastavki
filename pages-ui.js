@@ -20,7 +20,7 @@
 
   var ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>';
   function addBack(v) {
-    if (!v || v.id === 'homeView' || v.querySelector('.pg-back')) return;
+    if (!v || v.id === 'homeView' || v.id === 'calculatorView' || v.querySelector('.pg-back')) return;
     // кнопка — внутри содержимого страницы, чтобы стоять ровно по его левому краю
     var host = v.querySelector(':scope > :is(.v3p-wide,.tl-shell,.cx-wide,.agent-import-shell,.tarot-shell,div):not(.pg-back)') || v;
     if (host !== v && host.firstElementChild && /^(DIV|SECTION)$/.test(host.firstElementChild.tagName) && host.firstElementChild.children.length > 1 && host.children.length === 1) host = host.firstElementChild;

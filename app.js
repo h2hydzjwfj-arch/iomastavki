@@ -66,7 +66,7 @@ const $$ = s => [...document.querySelectorAll(s)];
     const id=viewMap[name]; if(!id) return false;
     const target=document.getElementById(id); if(!target) return false;
     document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')});
-    if(name==='calculator')window.IOMA_HUB?.select('shippingTab');
+    if(name==='calculator')window.IOMA_CALC_HUB?.select?.('shippingTab');
     target.classList.add('open'); target.setAttribute('aria-hidden','false'); document.body.classList.add('view-open');
         // Отрисовка содержимого при открытии вида
     try {
@@ -77,7 +77,7 @@ const $$ = s => [...document.querySelectorAll(s)];
     } catch (err) { console.warn('view render:', err); }
     return true;
   };
-  const close = () => { document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')}); document.body.classList.remove('view-open'); window.IOMA_HUB?.select('shippingTab'); };
+  const close = () => { document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')}); document.body.classList.remove('view-open'); window.IOMA_CALC_HUB?.select?.('shippingTab'); };
   window.__iomaOpenView=open; window.__iomaCloseViews=close;
   // Окно закрывается только кликом по фону: нажали И отпустили мышь за окном.
   // Если зажали внутри окна (например, выделяли текст) и отпустили снаружи — окно остаётся.
