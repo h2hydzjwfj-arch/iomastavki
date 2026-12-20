@@ -46,7 +46,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         await navTo(p,'calculator');
         await p.waitForSelector('#cxRoute');
         if(!(await p.innerText('#cxRoute')).includes('Шанхай'))throw Error('Не построен маршрут');
-        await p.fill('#weight','500');await p.fill('#pieces','1');for(const id of ['length','width','height'])await p.fill('#'+id,'1000');
+        await p.fill('#weight','500');await p.locator('#calcAdditional summary').click();await p.fill('#pieces','1');for(const id of ['length','width','height'])await p.fill('#'+id,'1000');
         await p.click('#calculate');await p.waitForSelector('#v3opts .rate-compare tbody tr:not(.rate-detail)');
         const rows=await p.locator('#v3opts .rate-expand').count();if(rows<4)throw Error('Меньше четырёх видов');
         await p.locator('#v3opts .rate-expand').first().click();await p.waitForSelector('#v3opts .rate-detail:not([hidden])');
@@ -56,9 +56,16 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         const overflow=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
         if(overflow)throw Error('Горизонтальная прокрутка страницы');
         await shot(p,'b2b_mobile');
-        await p.click('[data-cx-open=calcTermsView]');await p.waitForSelector('#calcTermsPopover:popover-open');
-        const bounds=await p.locator('#calcTermsPopover').boundingBox();if(bounds.x<0||bounds.x+bounds.width>375||bounds.y+bounds.height>667)throw Error('Поповер выходит за экран');
-        await p.keyboard.press('Escape');
+        if(await p.locator('#calculatorView button button,#calcTermsPopover,#v3ring,#calculatorView .v3c-hero').count())throw Error('Старая разметка осталась');
+        if(!await p.isVisible('#incotermSelect')||await p.locator('[data-click-for=rateFileUpload]').count())throw Error('Некорректные поля гостя');
+        const request=p.waitForRequest(r=>r.url().endsWith('/api/estimate')&&r.method()==='POST');
+        await p.selectOption('#incotermSelect','FOB');
+        if((await request).postDataJSON().incoterms!=='FOB')throw Error('Инкотермс не передан в авторасчёт');
+        await p.waitForSelector('#v3opts .rate-compare');
+        const table=await p.locator('#v3opts table').evaluate(t=>({layout:getComputedStyle(t).tableLayout,scroll:getComputedStyle(t.parentElement).overflowX,rows:t.querySelectorAll('tr:not([hidden])').length}));
+        if(table.layout!=='auto'||table.scroll!=='auto'||table.rows<5)throw Error(JSON.stringify(table));
+        await p.reload();await p.waitForSelector('#calculatorView.open');await p.waitForFunction(()=>!document.documentElement.classList.contains('ioma-route-loading'));
+        if(await p.locator('#calcAdditional[open],#calculatorView .v3c-hero,#calculatorView button button').count())throw Error('Старый DOM после reload');
         const confirm= p.evaluate(()=>IOMA_CONFIRM('Проверка'));
         await p.waitForSelector('.ioma-confirm[open]');await p.click('.ioma-confirm button[value=cancel]');if(await confirm)throw Error('Отмена не работает');
       }finally{await q.c.close()}
@@ -363,7 +370,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       const qa=await ctx({viewport:{width:1470,height:900}});const p=qa.p;
       try{
       await navTo(p,'calculator');
-      await p.waitForSelector('.ca-dims > .dimensions > .grid.three');
+      await p.locator('#calcAdditional summary').click();await p.waitForSelector('.ca-dims > .dimensions > .grid.three');
       await p.evaluate(()=>{IOMA_CALC_PUBLIC.prefill({from:'Янпу',to:'Санкт-Петербург',mode:'road'});});
       const immediate=await p.evaluate(()=>{
         const from=document.querySelector('#fromCity'),to=document.querySelector('#toCity');
@@ -381,10 +388,9 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
           const el=document.querySelector('.ca-dims > .dimensions > .grid.three');
           const parent=el.parentElement;
           const token=(e,t)=>{const h=getComputedStyle(e).getPropertyValue(t).trim().slice(1);return 'rgb('+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(', ')+')'};
-          const day=document.querySelector('#v3dayl');
-          return {width:el.getBoundingClientRect().width,parent:parent.getBoundingClientRect().width,day:getComputedStyle(day).color,expected:token(day,'--ui-muted')};
+          return {width:el.getBoundingClientRect().width,parent:parent.getBoundingClientRect().width,ring:!!document.querySelector('#v3ring')};
         });
-        if(got.width<380||got.width<got.parent*.85||got.day!==got.expected)throw Error(theme+' '+JSON.stringify(got));
+        if(got.width<300||got.width<got.parent*.85||got.ring)throw Error(theme+' '+JSON.stringify(got));
       }
       }finally{await qa.c.close();}
     });
@@ -448,15 +454,15 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       if(await p.locator('#cxRoute .cx-timeline li').count()!==4||await p.locator('#calculatorView .v3c-map,#cxRoute svg').count())throw Error('Маршрут должен состоять из четырёх этапов без карты');
       if(!await p.locator('#fromCity').getAttribute('data-place')||!await p.locator('#toCity').getAttribute('data-place'))throw Error('Не сохранён ID выбранного города');
       await p.fill('#fromCity', 'Shanghai'); await p.fill('#toCity', 'Москва'); await p.fill('#weight', '1200');
-      await p.fill('#length','1000');
+      await p.locator('#calcAdditional:not([open]) summary').click();await p.fill('#length','1000');
       await p.click('#dimensionUnit + button');await p.keyboard.press('End');await p.keyboard.press('Enter');
       if(Number(await p.inputValue('#length'))!==1)throw Error('Ошибка перевода в метры');
       await p.click('#dimensionUnit + button');await p.keyboard.press('Home');await p.keyboard.press('Enter');
       if(Number(await p.inputValue('#length'))!==1000)throw Error('Ошибка перевода в мм');
       await p.fill('#length', '1200'); await p.fill('#width', '800'); await p.fill('#height', '1000'); // без габаритов сайт не считает — так задумано
       await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.click('.v3c-chips [data-m=rail]'); await p.click('#calculate');
-      await p.waitForSelector('#result .result-price:not(.muted)', { timeout: 8000 });
-      if(!/ЖД/.test(await p.innerText('#result .result-meta')))throw Error('Выбранная ЖД заменена другим транспортом');
+      await p.waitForSelector('#v3opts .v3o.on', { timeout: 8000 });
+      if(!/ЖД/.test(await p.locator('#v3opts tr:has(.v3o.on)').innerText()))throw Error('Выбранная ЖД заменена другим транспортом');
       const quoteActions = await p.evaluate(() => ['.v3p-cta','.v3p-savebtn'].map(selector => {
         const el = document.querySelector('#result .result-price-window ' + selector);
         if (!el) return { selector, missing: true };
@@ -561,7 +567,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Шапка администратора и служебные поля калькулятора',async()=>{
       await headerRole(A.p,'admin');
       await A.p.evaluate(()=>__iomaOpenView('calculator'));
-      await A.p.click('[data-cx-open=calcTermsView]');
+      await A.p.locator('#calcAdditional summary').click();
       if(!await A.p.isVisible('#forwarderBtn')||!await A.p.locator('#adminRateBreakdown').count())throw Error('Недоступны служебные поля');
       await A.p.keyboard.press('Escape');
       await A.p.evaluate(()=>__iomaCloseViews());
@@ -574,17 +580,14 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         await p.reload();await p.waitForFunction(()=>document.body.classList.contains('role-admin'));
         await navTo(p,'calculator');
         await p.fill('#fromCity','Шанхай');await p.fill('#toCity','Москва');
-        await p.fill('#weight','15000');await p.fill('#pieces','1');
+        await p.fill('#weight','15000');await p.locator('#calcAdditional summary').click();await p.fill('#pieces','1');
         for(const id of ['length','width','height'])await p.fill('#'+id,'100');
         await p.waitForFunction(()=>document.querySelector('#caAdvice').textContent.includes('Проверьте габариты'));
         for(const theme of ['light','dark']){
           await p.evaluate(t=>IOMA_THEME.set(t),theme);
-          await p.click('[data-cx-open=calcTermsView]');await p.waitForSelector('#calcTermsPopover:popover-open');await p.waitForURL('**/raschet');
-          const layout=await p.locator('#calcTermsPopover').evaluate(v=>{const r=v.getBoundingClientRect();return {width:r.width,left:r.left,right:r.right,bottom:r.bottom,viewport:innerWidth,height:innerHeight};});
-          if(layout.width>460||layout.left<0||layout.right>layout.viewport||layout.bottom>layout.height)throw Error(JSON.stringify(layout));
-          if(!await p.locator('#calcTermsPopover').evaluate(e=>e.querySelector('.cx-terms-done').getBoundingClientRect().top>=e.querySelector('.v3c-morecard').getBoundingClientRect().bottom))throw Error('Кнопка должна быть под формой');
-          if(theme==='light')await p.keyboard.press('Escape');else await p.click('#calcTermsPopover .cx-terms-done');
-          await p.waitForSelector('#calcTermsPopover:popover-open',{state:'hidden'});
+          const layout=await p.locator('#incotermSelect').evaluate(v=>{const r=v.getBoundingClientRect();return {width:r.width,left:r.left,right:r.right,bottom:r.bottom,viewport:innerWidth};});
+          if(layout.left<0||layout.right>layout.viewport||layout.width<80)throw Error(JSON.stringify(layout));
+          if(await p.locator('#calculatorView button button,#calcTermsPopover').count())throw Error('Старый интерфейс');
           await p.waitForSelector('#calculatorView.open');await p.waitForURL('**/raschet');
           if(await p.inputValue('#weight')!=='15000'||await p.inputValue('#fromCity')!=='Шанхай')throw Error('Черновик потерян');
         }
@@ -818,7 +821,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Шапка клиента и закрытые служебные поля калькулятора',async()=>{
       await headerRole(C.p,'client');
       await C.p.evaluate(()=>__iomaOpenView('calculator'));
-      await C.p.click('[data-cx-open=calcTermsView]');
+      await C.p.locator('#calcAdditional summary').click();
       if(await C.p.isVisible('#forwarderBtn')||await C.p.locator('#adminRateBreakdown').count())throw Error('Видны служебные поля');
       await C.p.keyboard.press('Escape');
       await C.p.evaluate(()=>__iomaCloseViews());
@@ -835,7 +838,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
     await step('Клиент: «Мои грузы»', async () => { await navTo(C.p, 'hubView'); await C.p.click('#accountPanel [data-am=ships]'); await C.p.waitForSelector('#v3cabList .v3p-ship'); await shot(C.p, '09_client_cabinet'); });
     await step('Клиент: расчёт сохраняется как КП автоматически', async () => {
       await C.p.evaluate(() => window.__iomaOpenView('calculator')); await C.p.fill('#fromCity', 'Shanghai'); await C.p.fill('#toCity', 'Москва'); await C.p.fill('#weight', '300');
-      await C.p.fill('#length', '600'); await C.p.fill('#width', '400'); await C.p.fill('#height', '400');
+      if(!await C.p.locator('#calcAdditional[open]').count())await C.p.locator('#calcAdditional summary').click();await C.p.fill('#length', '600'); await C.p.fill('#width', '400'); await C.p.fill('#height', '400');
       await C.p.waitForTimeout(1200); await C.p.keyboard.press('Escape'); await C.p.click('#calculate'); await C.p.waitForSelector('.v3p-saved', { timeout: 8000 }); await shot(C.p, '10_client_calc_saved');
       await C.p.evaluate(() => window.__v3open('cabinetView')); await C.p.click('#v3cabTabs [data-ctab=quotes]'); await C.p.waitForSelector('#v3cabQuotes .v3p-qrow'); await shot(C.p, '11_client_quotes');
     });

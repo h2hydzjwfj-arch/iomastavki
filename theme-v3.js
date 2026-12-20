@@ -158,39 +158,6 @@
   });
   /* Header theme buttons are owned by the single controller in app.js. */
 
-  /* 14. calculator result -> big price, ruble estimate, delivery ring, breakdown */
-  safe(function(){
-    var res=$('#result');if(!res)return;
-    function num(t){t=String(t||'').replace(/\s| /g,'').replace(',','.');var m=t.match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):NaN}
-    function money(n){return isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:0}):'—'}
-    function rate(cur){var id={USD:'usdRate',CNY:'cnyRate',EUR:'eurRate'}[String(cur).toUpperCase()];var e=id&&document.getElementById(id);return e?num(e.textContent):NaN}
-    function ring(days){var rf=$('#v3rf'),b=$('#v3days'),l=$('#v3dayl');if(!rf)return;if(isFinite(days)){b.textContent=days;l.textContent='дней';rf.style.strokeDashoffset=339*(1-Math.min(days,45)/45)}else{b.textContent='—';l.textContent='срок уточнить';rf.style.strokeDashoffset=339}}
-    function bars(rows){var box=$('#v3break');if(!box)return;box.innerHTML=rows.map(function(r){return '<div><em>'+r[0]+' <span>'+r[1]+'</span></em><i class="'+(r[3]||'')+'" style="width:0" data-w="'+r[2]+'%"></i></div>'}).join('');setTimeout(function(){$$('i[data-w]',box).forEach(function(i){i.style.width=i.dataset.w+'%'})},60)}
-    var busy=false;
-    function apply(){
-      if(busy)return;busy=true;
-      try{
-        var pe=$('.result-price',res),facts=$('#v3facts');
-        if(!pe||res.classList.contains('hidden')||pe.classList.contains('muted')){ring(NaN);bars([['Ставка экспедитора','—',0],['Комиссия перевозчика','—',0],['Терминальные расходы','уточнить',100,'dash']]);facts&&(facts.innerHTML='');return}
-        var cur=(($('span',pe)||{}).textContent||'USD').trim(),price=num(pe.getAttribute('aria-label')|| (pe.firstChild?pe.firstChild.textContent:pe.textContent));
-        // ruble estimate
-        var r=rate(cur),meta=$('.result-meta',res);
-        if(isFinite(r)&&isFinite(price)&&!$('.v3c-rub',res)){var d=document.createElement('div');d.className='v3c-rub';d.textContent='≈ '+money(price*r)+' ₽ по курсу ЦБ '+r.toLocaleString('ru-RU',{maximumFractionDigits:3});(meta||pe).insertAdjacentElement('afterend',d)}
-        // count-up
-        if(!reduce&&isFinite(price)&&!pe.dataset.v3){pe.dataset.v3='1';var node=pe.firstChild,t0=performance.now();(function f(t){var k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);node.textContent=money(price*e)+' ';if(k<1)requestAnimationFrame(f);else node.textContent=money(price)+' '})(t0)}
-        // days from notes/meta text
-        var txt=res.textContent,m=txt.match(/(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*(?:дн|дней|сут|days|天)/i);ring(m?Number(m[2]||m[1]):NaN);
-        // breakdown
-        var base=NaN,rows=[];$$('.result-grid span',res).forEach(function(sp){var b=$('b',sp),lab=sp.firstChild?sp.firstChild.textContent.trim():'';if(/Ставка|Base rate/i.test(lab))base=num(b&&b.textContent);else rows.push([lab,b?b.textContent:''])});
-        var com=$('.commission-note',res)&&isFinite(base)?price-base:0;
-        bars([['Ставка экспедитора',isFinite(base)?money(base)+' '+cur:'—',isFinite(base)&&price>0?Math.round(base/price*100):0],['Комиссия перевозчика 5%',isFinite(base)?(com?money(com)+' '+cur:'нет'):'—',com?Math.max(3,Math.round(com/price*100)):0],['Терминальные расходы','уточнить',100,'dash']]);
-        if(facts)facts.innerHTML=rows.map(function(r){return '<span>'+r[0]+'<b>'+r[1]+'</b></span>'}).join('');
-        var nb=$('.v3c-hero');nb&&nb.classList.add('has-result');
-      }finally{setTimeout(function(){busy=false},0)}
-    }
-    new MutationObserver(function(){setTimeout(apply,0)}).observe(res,{childList:true,attributes:true,attributeFilter:['class']});
-    apply();
-  });
   /* 15. subtitle: <br> -> " · " so it reads as one line like the demo */
   safe(function(){var p=$('.hero-copy p');if(!p)return;function fix(){var br=$('br',p);if(br){br.replaceWith(document.createTextNode(' '))}}fix();new MutationObserver(fix).observe(p,{childList:true})});
   /* 16. расчёт сразу по всем подходящим видам транспорта (сборный груз не считается как целый контейнер) */
@@ -216,18 +183,13 @@
     function volume(){try{if(typeof dimensionsMm==='function'){var d=dimensionsMm(),n=Number(val('pieces'))||1,v=d[0]*d[1]*d[2]/1e9*n;if(v>0)return Math.round(v*1000)/1000}}catch(e){}return null}
     function pick(kind){
       if(!last)return;var o=last.options.find(function(x){return x.kind===kind});if(!o)return;
-      window.__v3est={kind:o.kind,seq:seq,dangerous:last.dangerous};
+      window.__v3est={kind:o.kind,seq:seq,dangerous:last.dangerous,price:o.price,currency:"USD"};
       try{selectedMode={air:'air',auto:'road',rail:'rail',sea:'sea'}[o.mode]||selectedMode}catch(e){}
       window.__v3setMode&&window.__v3setMode(o.mode,false);
       var d=o.days[0]+'–'+o.days[1]+' '+T(DAYS),r=usd();
       var to=val('toCity'),moscow=/моск|moscow|москв/i.test(to);
-      res.innerHTML='<div class="result-price-window"><div class="result-kicker">'+T(['ОРИЕНТИРОВОЧНАЯ СТОИМОСТЬ','ESTIMATED COST','预估费用','TAHMİNİ MALİYET'])+'</div><div class="result-price">'+money(o.price)+' <span>USD</span></div>'
-        +'<div class="result-meta"><b>'+T(NM[o.kind])+'</b> · '+d+(o.units>1?' · '+o.units+' ×':'')+'</div>'
-        +'<div class="result-grid"><span>'+T(['Срок','Transit','时效','Süre'])+'<b>'+d+'</b></span><span>'+T(['Вес','Weight','重量','Ağırlık'])+'<b>'+money(last.weight)+' кг</b></span><span>'+T(['Объём','Volume','体积','Hacim'])+'<b>'+String(last.volume).replace('.',',')+' '+T(['м³','m³','立方米','m³'])+(last.assumedVolume?'*':'')+'</b></span>'+(o.chargeable?'<span>'+T(['Расчётный вес','Chargeable','计费重','Ücretli ağırlık'])+'<b>'+money(o.chargeable)+' кг</b></span>':'')+'</div>'
-        +(o.source==='base'?'<div class="terminal-warning">⚠️ '+T(['Предварительная ставка'+(o.note?' ('+String(o.note).replace(/</g,'&lt;')+')':'')+'. Без таможенных платежей и терминальных расходов, точную сумму подтвердит менеджер.','Preliminary rate. Excludes customs payments and terminal charges.','代理报价运价，不含关税和码头费。','Acente teklifi.'])+'</div>':'<div class="terminal-warning">⚠️ '+T(['Ориентир по рынку'+': без таможенных платежей и терминальных расходов. Подтверждённая ставка: по запросу.','Market estimate'+', excluding customs payments and terminal charges. A manager will confirm the exact rate.','市场参考价'+'，不含关税和码头费用，具体运价由经理确认。','Piyasa tahmini'+': gümrük ödemeleri ve terminal masrafları hariç. Kesin fiyatı yöneticimiz iletecek.'])+'</div>')
-        +(o.historical&&document.body.classList.contains('role-admin')?'<p class="result-notes">Ориентировочно по прошлому периоду</p>':'')+(o.note?'<div class="result-notes">'+String(o.note).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>':'')+'</div>';
+      res.innerHTML='<div class="result-price-window calc-actions"><span class="result-price" hidden>'+money(o.price)+' <span>USD</span></span><p class="terminal-warning">'+(o.source==='base'?'Предварительная ставка: без таможенных платежей и терминальных расходов.':'Ориентир по рынку. Подтверждённая ставка — по запросу; таможенные платежи и терминальные расходы отдельно.')+'</p>'+(o.historical&&document.body.classList.contains('role-admin')?'<p>Ориентировочно по прошлому периоду</p>':'')+'</div>';
       res.classList.remove('hidden');
-      animatePrice($('.result-price',res),o.price);
       $$('.v3o',box).forEach(function(c){c.classList.toggle('on',c.dataset.kind===kind);c.setAttribute('aria-pressed',c.dataset.kind===kind)});
     }
     function render(){
@@ -247,7 +209,7 @@
     function showSelected(){
       const mode=$('.v3c-chips .chip.on')?.dataset.m;
       const option=last.options.find(item=>item.mode===mode);
-      if(option || !mode)return pick(option?.kind || last.recommended);
+      if(option || (!mode&&last.options.length))return pick(option?.kind || last.recommended || last.options[0].kind);
       window.__v3est=null;
       res.replaceChildren();
       const msg=document.createElement('p');
@@ -259,21 +221,22 @@
     function run(){
       var w=Number(val('weight'))||0;
       if(!val('fromCity')||!val('toCity')||!w){res.classList.remove('hidden');res.innerHTML='<div class="result-price-window"><div class="result-kicker">'+T(['НУЖНО ЕЩЁ ЧУТЬ-ЧУТЬ','ALMOST THERE','还差一点','AZ KALDI'])+'</div><div class="result-price muted">—</div><p>'+T(['Укажите откуда, куда и вес груза — и мы сразу покажем цену и срок для всех подходящих видов транспорта.','Enter origin, destination and weight to see price and transit time for every suitable transport.','请填写起运地、目的地和重量，即可看到各种运输方式的价格和时效。','Fiyat ve süreyi görmek için çıkış, varış ve ağırlığı girin.'])+'</p></div>';box.hidden=true;return}
-      last=null;window.__v3est=null;box.hidden=true;seq++;var my=seq;if(estimateController)estimateController.abort();var controller=typeof AbortController!=='undefined'?new AbortController():null;estimateController=controller;
+      last=null;window.__v3est=null;box.hidden=true;$('#calcRateUpload').hidden=true;$('.calc-output').setAttribute('aria-busy','true');seq++;var my=seq;if(estimateController)estimateController.abort();var controller=typeof AbortController!=='undefined'?new AbortController():null;estimateController=controller;
       res.classList.remove('hidden');res.innerHTML='<div class="result-loading">'+T(['Считаем варианты…','Calculating options…','正在计算方案…','Seçenekler hesaplanıyor…'])+'</div>';
       var dg=$('#v3dg');
-      var body=JSON.stringify({...IOMA_CATALOG.formFields(),from:val('fromCity'),to:val('toCity'),weight:w,volume:volume(),places:Number(val('pieces'))||1,incoterms:($('#incotermBtn span')?.textContent||'').trim(),dangerClass:val('dangerClass'),dangerous:!!(dg&&dg.getAttribute('aria-pressed')==='true')});
+      var body=JSON.stringify({...IOMA_CATALOG.formFields(),from:val('fromCity'),to:val('toCity'),weight:w,volume:volume(),places:Number(val('pieces'))||1,incoterms:val('incotermSelect'),dangerClass:val('dangerClass'),dangerous:!!(dg&&dg.getAttribute('aria-pressed')==='true')});
       var go=function(n){return fetch('/api/estimate',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:body,signal:controller?controller.signal:undefined}).catch(function(e){if(e&&e.name==='AbortError')throw e;if(n>0)return new Promise(function(ok){setTimeout(ok,1800)}).then(function(){return go(n-1)});var x=new Error(T(['Сервер не ответил — проверьте интернет и нажмите «Рассчитать» ещё раз.','The server did not respond — check the connection and try again.','服务器未响应，请检查网络后重试。','Sunucu yanıt vermedi — tekrar deneyin.']));x.net=1;throw x})};
       go(2)
         .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Ошибка расчёта');return d})})
-        .then(function(d){if(my!==seq)return;last=d;render();showSelected();if(window.innerWidth<1100){var h=$('.v3c-hero');h&&h.scrollIntoView({behavior:'smooth',block:'start'})}})
-        .catch(function(e){if(my!==seq)return;res.innerHTML='<div class="result-price-window"><div class="result-kicker">'+T(['НЕ ПОЛУЧИЛОСЬ ПОСЧИТАТЬ','COULD NOT CALCULATE','无法计算','HESAPLANAMADI'])+'</div><div class="result-price muted">—</div><p>'+String(e.message).replace(/</g,'&lt;')+'</p></div>';box.hidden=true});
+        .then(function(d){if(my!==seq)return;last=d;render();showSelected();$('.calc-output').setAttribute('aria-busy','false');$('#calcRateUpload').hidden=!$('#calcRateUpload button[data-roles=admin]');})
+        .catch(function(e){if(my!==seq)return;$('.calc-output').setAttribute('aria-busy','false');res.innerHTML='<div class="result-price-window"><div class="result-kicker">'+T(['НЕ ПОЛУЧИЛОСЬ ПОСЧИТАТЬ','COULD NOT CALCULATE','无法计算','HESAPLANAMADI'])+'</div><div class="result-price muted">—</div><p>'+String(e.message).replace(/</g,'&lt;')+'</p></div>';box.hidden=true});
     }
-    for(const id of ['fromCity','toCity','weight','pieces','length','width','height','dangerClass']){
+    for(const id of ['fromCity','toCity','weight','pieces','length','width','height','dangerClass','dimensionUnit']){
       const field=document.getElementById(id);
-      const reset=()=>{if(!last&&!estimateController)return;last=null;window.__v3est=null;seq++;estimateController?.abort();estimateController=null;box.hidden=true;res.classList.add('hidden');res.replaceChildren()};
+      const reset=()=>{if(!last&&!estimateController)return;last=null;window.__v3est=null;seq++;estimateController?.abort();estimateController=null;box.hidden=true;$('#calcRateUpload').hidden=true;$('.calc-output').setAttribute('aria-busy','false');res.classList.add('hidden');res.replaceChildren()};
       field?.addEventListener('input',reset);field?.addEventListener('change',reset);
     }
+    $('#incotermSelect').addEventListener('change',function(){if(val('fromCity')&&val('toCity')&&Number(val('weight'))>0)btn.click()});
     btn.onclick=null;btn.addEventListener('click',function(e){e.preventDefault();run()});
     window.__v3calc=run;
     $$('.v3c-chips .chip').forEach(function(c){c.addEventListener('click',function(){if(last)showSelected()})});

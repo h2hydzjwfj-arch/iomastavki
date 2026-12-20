@@ -80,14 +80,14 @@
 
   /* ---------- расчёт для гостя и клиента: ориентир + заявка ---------- */
   var res=$('#result');
-  res&&new MutationObserver(function(){if(role==='admin')return;setTimeout(function(){
+  res&&new MutationObserver(function(){if(role==='admin')return;(function(){
     var w=$('.result-price-window',res);if(!w||$('.v3p-cta',w))return;
     var k=$('.result-kicker',w),pr=$('.result-price',w),found=pr&&!pr.classList.contains('muted');
     if(k&&found)k.textContent='ОРИЕНТИРОВОЧНАЯ СТОИМОСТЬ';
     var meta=$('.result-meta',w);if(meta)meta.innerHTML=meta.innerHTML.replace(/^<b>(—)?<\/b>\s*·\s*/,'').replace(/\bcontainer\b/,'контейнер').replace(/\bshipment\b/,'отправка').replace(/\brail\b/,'ЖД').replace(/\bsea\b/,'море').replace(/\broad\b/,'авто').replace(/\bair\b/,'авиа');
     var b=document.createElement('button');b.type='button';b.className='v3p-cta';b.setAttribute('data-open-view','leadView');
     b.textContent=found?'Получить точную ставку от менеджера →':'Оставить заявку — посчитаем вручную →';w.appendChild(b);
-  },20)}).observe(res,{childList:true});
+  })()}).observe(res,{childList:true});
 
   /* ---------- кабинет клиента ---------- */
   function steps(s){var i=STK.indexOf(s);if(s==='done')i=STK.length;return '<ol class="v3p-steps">'+STK.map(function(k,j){return '<li class="'+(j<i?'done':j===i?'cur':'')+'"><i></i><span>'+ST[k]+'</span></li>'}).join('')+'</ol>'}
@@ -148,16 +148,16 @@
   var clients=[];
   function loadLeadCount(){api('/api/leads').then(function(d){var n=d.items.filter(function(l){return l.status==='new'}).length;var c=$('#v3leadCount');if(c)c.textContent=n?'· новых: '+n:''}).catch(function(){})}
   function loadWork(){loadLeads();loadClients().then(loadShips);loadAllQuotes();if(window.CX){window.CX.show(window.CX.lastTab()||'inbox');window.CX.badges()}}
-  function loadLeads(){var box=$('#v3leadsList');if(!box)return loadLeadCount();api('/api/leads').then(function(d){
+  function loadLeads(){var box=$('#v3leadsList');if(!box)return loadLeadCount();box.innerHTML='<p class="cx-load">Загрузка заявок…</p>';api('/api/leads').then(function(d){
     box.innerHTML=d.items.length?d.items.map(function(l){var c=String(l.contact||''),href=/^@/.test(c)?'https://t.me/'+encodeURIComponent(c.slice(1)):/^[+\d][\d\s()-]{6,}$/.test(c)?'tel:'+c.replace(/[^\d+]/g,''):'';
       return '<article class="k v3p-lead s-'+esc(l.status)+'"><header><div><b>'+esc(l.name)+'</b> · '+(href?'<a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(c)+'</a>':esc(c))+'<small>'+dtime(l.createdAt)+'</small></div><select data-lead="'+esc(l.id)+'">'+Object.keys(LS).map(function(k){return '<option value="'+k+'"'+(k===l.status?' selected':'')+'>'+LS[k]+'</option>'}).join('')+'</select></header>'
         +'<p><b>'+esc(l.from||'—')+' → '+esc(l.to||'—')+'</b>'+(l.mode?' · '+(MODE[l.mode]||''):'')+'</p><p>'+esc(l.cargo||'')+(l.weight!=null?' · '+fmt(l.weight)+' кг':'')+(l.volume!=null?' · '+fmt(l.volume)+' м³':'')+(l.estimate?' · оценка: '+esc(l.estimate):'')+'</p>'+(l.comment?'<p class="v3p-muted">'+esc(l.comment)+'</p>':'')
         +'<button type="button" class="v3c-link" data-mkclient="'+esc(l.id)+'">Сделать клиентом →</button></article>'}).join(''):'<div class="k v3p-empty"><b>Заявок пока нет</b><small>Заявки с сайта появятся здесь и придут вам в Telegram, если он подключён.</small></div>';
     box._items=d.items;loadLeadCount()}).catch(function(x){box.innerHTML='<p class="v3p-err">'+esc(x.message)+'</p>'})}
-  function loadClients(){var box=$('#v3clientsList');return api('/api/clients').then(function(d){clients=d.items;
+  function loadClients(){var box=$('#v3clientsList');if(box)box.innerHTML='<p class="cx-load">Загрузка клиентов…</p>';return api('/api/clients').then(function(d){clients=d.items;
     $('#v3shipClient').innerHTML='<option value="">— выберите —</option>'+clients.filter(function(c){return c.active}).map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+(c.company?' · '+esc(c.company):'')+'</option>'}).join('');
     box.innerHTML=clients.length?clients.map(function(c){return '<article class="k v3p-client'+(c.active?'':' off')+'"><div><b>'+esc(c.name)+'</b>'+(c.company?' · '+esc(c.company):'')+'<small>'+esc(c.email)+(c.phone?' · '+esc(c.phone):'')+'</small></div><div class="v3p-actions"><button type="button" class="v3c-link" data-reset="'+esc(c.id)+'">Новый пароль</button><button type="button" class="v3c-link" data-active="'+esc(c.id)+'" data-val="'+(c.active?'0':'1')+'">'+(c.active?'Отключить доступ':'Включить доступ')+'</button></div></article>'}).join(''):'<div class="k v3p-empty"><b>Клиентов пока нет</b><small>Создайте доступ — клиент войдёт по почте и паролю и увидит свои грузы.</small></div>'}).catch(function(x){box.innerHTML='<p class="v3p-err">'+esc(x.message)+'</p>'})}
-  function loadShips(){var box=$('#v3shipsList');api('/api/shipments').then(function(d){CBR=d.cbr||CBR;var by={};clients.forEach(function(c){by[c.id]=c.name});
+  function loadShips(){var box=$('#v3shipsList');if(box)box.innerHTML='<p class="cx-load">Загрузка грузов…</p>';api('/api/shipments').then(function(d){CBR=d.cbr||CBR;var by={};clients.forEach(function(c){by[c.id]=c.name});
     box.innerHTML=d.items.length?d.items.map(function(s){return shipCard(s,true,by[s.clientId]||'клиент удалён')}).join(''):'<div class="k v3p-empty"><b>Грузов пока нет</b><small>Нажмите «+ Новый груз» — клиент сразу увидит его в своём кабинете.</small></div>';if(window.IOMA_OPS)window.IOMA_OPS.ships()}).catch(function(x){box.innerHTML='<p class="v3p-err">'+esc(x.message)+'</p>'})}
   window.IOMA_PORTAL={loadShips:function(){loadShips()}};
   function showPw(email,pw){var ok=$('#v3clientOk');ok.innerHTML='Доступ для <b>'+esc(email)+'</b>: пароль <code>'+esc(pw)+'</code> — передайте клиенту. Пароль показан один раз. Вход: '+esc(location.origin);}
@@ -255,16 +255,16 @@
   function kpMoney(v,c){return Math.round(Number(v)||0).toLocaleString('ru-RU')+' '+({CNY:'¥',USD:'$',EUR:'€',RUB:'₽'}[c]||c||'')}
   function kpRow(k){return '<article class="k v3p-qrow v3p-kprow"><div><b>'+esc(k.title||'Коммерческое предложение')+(k.number?' № '+esc(k.number):'')+'</b>'+(k.route?' · '+esc(k.route):'')+'<small>'+date(k.createdAt)+(k.cargo?' · '+esc(k.cargo):'')+(k.valid?' · ставка до '+esc(k.valid):'')+'</small></div><div class="v3p-kpsum"><b>'+kpMoney(k.total,k.currency)+'</b>'+(k.rub?'<small>≈ '+kpMoney(k.rub,'RUB')+'</small>':'')+'</div><button type="button" class="v3p-btn ghost" data-kpopen="'+esc(k.id)+'">Открыть</button></article>'}
   function openKp(id){api('/api/my/kps/'+encodeURIComponent(id)).then(function(d){var k=d.item;if(window.CX&&window.CX.modal){var md=window.CX.modal('Коммерческое предложение','<div class="kp-wrap">'+k.html+'</div><div class="cv-setb"><button type="button" class="cx-btn primary" data-kppdf>Скачать PDF</button></div>',false,{wide:true});var b=md.el.querySelector('[data-kppdf]');if(b)b.addEventListener('click',function(){if(window.IOMA_KP_PRINT)window.IOMA_KP_PRINT(k.html);else{var bx=document.getElementById('kpPrint');if(!bx){bx=document.createElement('div');bx.id='kpPrint';document.body.appendChild(bx)}bx.innerHTML=k.html;document.documentElement.classList.add('kp-printing');var dn=function(){document.documentElement.classList.remove('kp-printing');window.removeEventListener('afterprint',dn)};window.addEventListener('afterprint',dn);setTimeout(function(){window.print()},60)}})}}).catch(function(x){alert(x.message)})}
-  function loadMyQuotes(){var box=$('#v3cabQuotes');Promise.all([api('/api/my/kps').catch(function(){return {items:[]}}),api('/api/my/quotes')]).then(function(rr){var kp=rr[0].items||[],d=rr[1];box.innerHTML=(kp.length?'<h3 class="v3p-kph">КП от менеджера</h3>'+kp.map(kpRow).join('')+(d.items.length?'<h3 class="v3p-kph">Мои расчёты на сайте</h3>':''):'')+(d.items.length?d.items.map(function(q){return quoteRow(q)}).join(''):kp.length?'':'<div class="k v3p-empty"><b>Пока нет КП</b><small>Посчитайте ставку — КП сохранится здесь автоматически. КП от менеджера тоже появятся здесь.</small><button type="button" class="calculate" data-open-view="calculator">Рассчитать ставку</button></div>')}).catch(function(x){box.innerHTML='<p class="v3p-err">'+esc(x.message)+'</p>'})}
+  function loadMyQuotes(){var box=$('#v3cabQuotes');box.innerHTML='<p class="cx-load" role="status">Загрузка…</p>';Promise.all([api('/api/my/kps').catch(function(){return {items:[]}}),api('/api/my/quotes')]).then(function(rr){var kp=rr[0].items||[],d=rr[1];box.innerHTML=(kp.length?'<h3 class="v3p-kph">КП от менеджера</h3>'+kp.map(kpRow).join('')+(d.items.length?'<h3 class="v3p-kph">Мои расчёты на сайте</h3>':''):'')+(d.items.length?d.items.map(function(q){return quoteRow(q)}).join(''):kp.length?'':'<div class="k v3p-empty"><b>Пока нет КП</b><small>Посчитайте ставку — КП сохранится здесь автоматически. КП от менеджера тоже появятся здесь.</small><button type="button" class="calculate" data-open-view="calculator">Рассчитать ставку</button></div>')}).catch(function(x){box.innerHTML='<p class="v3p-err">'+esc(x.message)+'</p>'})}
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-kpopen]');if(b)openKp(b.dataset.kpopen)});
-  function loadAllQuotes(){var box=$('#v3quotesList');if(!box)return;api('/api/quotes').then(function(d){box.innerHTML=d.items.length?d.items.map(function(q){return quoteRow(q,q.ownerName)}).join(''):'<div class="k v3p-empty"><b>КП пока нет</b><small>Здесь будут все расчёты клиентов и гостей, которые сохранили КП.</small></div>'}).catch(function(){})}
+  function loadAllQuotes(){var box=$('#v3quotesList');if(!box)return;box.innerHTML='<p class="cx-load">Загрузка КП…</p>';api('/api/quotes').then(function(d){box.innerHTML=d.items.length?d.items.map(function(q){return quoteRow(q,q.ownerName)}).join(''):'<div class="k v3p-empty"><b>КП пока нет</b><small>Здесь будут все расчёты клиентов и гостей, которые сохранили КП.</small></div>'}).catch(function(){})}
   $$('#v3cabTabs .chip').forEach(function(t){t.addEventListener('click',function(){$$('#v3cabTabs .chip').forEach(function(x){x.classList.toggle('on',x===t)});var q=t.dataset.ctab==='quotes';$('#v3cabList').hidden=q;$('#v3cabQuotes').hidden=!q;if(q)loadMyQuotes()})});
 
   /* сохранение КП после расчёта */
   var LSK='iomaQuotes';function lsGet(k,d){try{return JSON.parse(window.safeGetStorage?window.safeGetStorage(k,null):null)||d}catch(e){return d}}function lsSet(k,v){if(window.safeSetStorage)window.safeSetStorage(k,JSON.stringify(v))}
   function calcInput(){var v=function(id){var e=document.getElementById(id);return e?String(e.value||'').trim():''};var vol=((($('#autoVolume')||{}).textContent||'').match(/[\d.,]+/)||[''])[0].replace(',','.');
     var mode='';try{mode=typeof selectedMode!=='undefined'&&selectedMode?selectedMode:''}catch(e){}
-    var est=window.__v3est||{};return {...IOMA_CATALOG.formFields(),from:v('fromCity'),to:v('toCity'),weight:v('weight'),places:v('pieces'),volume:parseFloat(vol)>0?vol:'',distance:v('distance'),mode:mode,kind:est.kind||'',dangerous:!!est.dangerous,dangerClass:v('dangerClass'),dealId:role==='admin'?(window.__crmDeal||''):'',incoterms:((($('#incotermBtn span')||{}).textContent)||'').trim()}}
+    var est=window.__v3est||{};return {...IOMA_CATALOG.formFields(),from:v('fromCity'),to:v('toCity'),weight:v('weight'),places:v('pieces'),volume:parseFloat(vol)>0?vol:'',distance:v('distance'),mode:mode,kind:est.kind||'',dangerous:!!est.dangerous,dangerClass:v('dangerClass'),dealId:role==='admin'?(window.__crmDeal||''):'',incoterms:v('incotermSelect')}}
   function renderSaved(){var box=$('#v3saved');if(!box)return;var list=lsGet(LSK,[]);if(role!=='guest'||!list.length){box.hidden=true;return}
     box.hidden=false;box.innerHTML='<b>Ваши сохранённые расчёты</b>'+list.slice(0,5).map(function(q){return '<button type="button" class="v3c-link" data-kpopen="'+esc(q.id)+'">'+esc(q.number)+' · '+esc(q.from)+' → '+esc(q.to)+'</button>'}).join('')}
   function saveQuote(extra,silent){var body=calcInput();for(var k in extra)body[k]=extra[k];
@@ -286,7 +286,7 @@
 
   /* память калькулятора: ввод не теряется при перезагрузке */
   var CK='iomaCalc';
-  var CF=['fromCity','toCity','weight','pieces','distance','length','width','height'];
+  var CF=['fromCity','toCity','weight','pieces','distance','length','width','height','incotermSelect'];
   // ввод держим только в этой вкладке (sessionStorage): перезагрузка не теряет данные, а новый визит начинается с чистых полей с подсказками
   function ssGet(k,d){try{return JSON.parse(window.safeGetSession?window.safeGetSession(k,null):null)||d}catch(e){return d}}function ssSet(k,v){if(window.safeSetSession)window.safeSetSession(k,JSON.stringify(v))}
   if(window.safeRemoveStorage)window.safeRemoveStorage(CK)
@@ -295,7 +295,7 @@
   // выбор города из подсказки меняет поле без события — сохраняем и после клика по подсказке, и перед расчётом
   document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.suggestions,.suggestion,[class*=suggest],#calculate,#v3go'))setTimeout(saveCalc,80)},true);
   window.addEventListener('pagehide',saveCalc);
-  (function(){var m=ssGet(CK,{});Object.keys(m).forEach(function(id){var e=document.getElementById(id);if(e&&!e.value&&m[id]){e.value=m[id];e.dispatchEvent(new Event('input',{bubbles:true}))}})})();
+  (function(){var m=ssGet(CK,{});Object.keys(m).forEach(function(id){var e=document.getElementById(id);if(e&&(!e.value||id==='incotermSelect')&&m[id]){e.value=m[id];e.dispatchEvent(new Event('input',{bubbles:true}))}})})();
 
   /* ---------- регистрация, показ пароля, вход сразу в кабинет ---------- */
   // ссылка «Создать аккаунт» из Telegram-бота: ?tg=код — после регистрации кабинет сам подключится к чату
@@ -354,7 +354,7 @@
   };
   window.addEventListener('click',function(e){if(bypass||!ask)return;if(!leaving(e.target))return;var info=dirtyInfo();if(!info)return;
     e.preventDefault();e.stopImmediatePropagation();var t=e.target;showAsk(info,function(){bypass=true;try{t.click()}finally{bypass=false}})},true);
-  window.addEventListener('keydown',function(e){if(e.key!=='Escape'||!ask||document.querySelector('dialog[open],.rb-panel:not([hidden]),#calcTermsPopover:popover-open'))return;if(!ask.hidden){e.stopImmediatePropagation();ask.hidden=true;pending=null;return}var info=dirtyInfo();if(!info)return;e.stopImmediatePropagation();showAsk(info,function(){window.__iomaCloseViews&&window.__iomaCloseViews()})},true);
+  window.addEventListener('keydown',function(e){if(e.key!=='Escape'||!ask||document.querySelector('dialog[open],.rb-panel:not([hidden])'))return;if(!ask.hidden){e.stopImmediatePropagation();ask.hidden=true;pending=null;return}var info=dirtyInfo();if(!info)return;e.stopImmediatePropagation();showAsk(info,function(){window.__iomaCloseViews&&window.__iomaCloseViews()})},true);
   ask&&ask.addEventListener('click',function(e){var b=e.target.closest('[data-ask]');if(!b&&(e.target!==ask||window.__iomaDownOn!==ask))return;var a=b?b.dataset.ask:'stay',p=pending;
     if(a==='stay'||!p){ask.hidden=true;pending=null;return}
     if(a==='leave'){ask.hidden=true;pending=null;discard(openId());p.go();return}

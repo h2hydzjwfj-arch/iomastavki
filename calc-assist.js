@@ -12,16 +12,6 @@
   /* ---------- 1. города ---------- */
   var norm = function (s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[\s\-–—().,]+/g, ''); };
   /* ---------- 2. габариты под весом ---------- */
-  function moveDims() {
-    var params = $('.v3c-params'), dims = $('.v3c-morecard .dimensions'), strip = $('.v3c-morecard .auto-calc-strip'), two = $('.v3c-params .v3c-two');
-    if (!params || !dims || !two || params.querySelector('.dimensions')) return;
-    var wrap = document.createElement('div'); wrap.className = 'ca-dims';
-    wrap.innerHTML = '<div class="ca-dims-h"><b>Габариты одного места</b><small>Объём посчитается сам</small></div>';
-    wrap.appendChild(dims); if (strip) { strip.classList.add('ca-strip'); wrap.appendChild(strip); }
-    two.insertAdjacentElement('afterend', wrap);
-    $$('#length,#width,#height').forEach(function (i) { i.setAttribute('inputmode', 'decimal'); });
-  }
-
   /* ---------- 3–4. подсказка транспорта и проверка маршрута ---------- */
   function cityOf(id) {
     var field=document.getElementById(id);
@@ -79,7 +69,7 @@
     box.innerHTML = h; box.hidden = !h;
   }
   function init() {
-    moveDims();
+
     var chips = $('.v3c-chips');
     if (chips && !$('#caAdvice')) { var d = document.createElement('div'); d.id = 'caAdvice'; d.className = 'ca-advice'; d.hidden = true; chips.insertAdjacentElement('afterend', d); }
     ['fromCity', 'toCity', 'weight', 'pieces', 'length', 'width', 'height'].forEach(function (id) { var el = document.getElementById(id); if (el) { el.addEventListener('input', check); el.addEventListener('change', check); } });
@@ -117,7 +107,7 @@
       .then(function (r) { return r.json(); }).then(function (d) {
         busy = false;
         if (!d.ok || !d.terminals) { box.innerHTML = '<p class="tq-note">Терминальные не посчитались — откройте «Инструменты → Терминальные в Шереметьево».</p>'; return; }
-        var rubEl = res.querySelector('.v3c-rub'), freight = rubEl ? num((rubEl.textContent.match(/≈\s*([\d\s ,.]+)₽/) || [])[1]) : 0;
+        var freight = Number(window.__v3est?.price||0)*num(document.getElementById('usdRate')?.textContent);
         var rows = d.terminals.map(function (t) {
           return '<tr><td>' + t.name + '</td><td data-l="Терминальные, с НДС">' + money(t.total) + '</td>' + (freight ? '<td data-l="Итого с перевозкой"><b>' + money(freight + t.total) + '</b></td>' : '') + '</tr>';
         }).join('');
@@ -194,13 +184,13 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#calculate'); if (!b || !missing()) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    var host = $('.ca-dims'); if (host) { host.classList.add('ca-need'); host.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    var host = $('.ca-dims'); if (host) { document.getElementById('calcAdditional').open=true; host.classList.add('ca-need'); host.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     var msg = $('#caNeed'); if (!msg && host) { msg = document.createElement('p'); msg.id = 'caNeed'; msg.className = 'ca-warn'; host.appendChild(msg); }
     if (msg) msg.textContent = pieces() > 1 && !same ? 'Укажите габариты каждого места — или отметьте «Все места одинаковые».' : 'Укажите длину, ширину и высоту места — без них объём и ставка будут неточными.';
     var empty = ['length', 'width', 'height'].map(function (id) { return document.getElementById(id); }).find(function (x) { return x && !n(x.value); }) || $('#caPlaces input:placeholder-shown');
     if (empty) setTimeout(function () { empty.focus(); }, 300);
   }, true);
   document.addEventListener('input', function () { var m = $('#caNeed'); if (m && !missing()) m.remove(); });
-  function start() { if ($('.ca-dims')) { draw(); } else setTimeout(start, 300); }
+  function start() { if ($('.ca-dims')) draw(); }
   start();
 })();

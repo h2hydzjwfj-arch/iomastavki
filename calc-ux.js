@@ -111,12 +111,12 @@
   /* ---------------- 3. ставка появляется только после расчёта ---------------- */
   function hasRes() { return !!(res && !res.classList.contains('hidden') && res.innerHTML.trim()); }
   var snap = '';
-  function params() { return ['fromCity', 'toCity', 'weight', 'pieces'].map(val).join('|') + '|' + mode() + '|' + (($('#v3dg') || {}).className || ''); }
+  function params() { return ['fromCity', 'toCity', 'weight', 'pieces','incotermSelect','length','width','height','dimensionUnit'].map(val).join('|') + '|' + mode() + '|' + (($('#v3dg') || {}).className || ''); }
   function state() {
     var on = hasRes(), was = grid.classList.contains('cx-res');
     if (on !== was) {
       grid.classList.toggle('cx-res', on); grid.classList.toggle('cx-pre', !on);
-      if (on && !reduce) { hero.classList.remove('cx-in'); void hero.offsetWidth; hero.classList.add('cx-in'); }
+
       draw(true);
     }
     if (on && !$('.result-loading', res)) { snap = params(); hero.classList.remove('cx-stale'); }
@@ -125,16 +125,6 @@
   function staleCheck() { if(!grid)return; if (grid.classList.contains('cx-res') && snap) { hero.dataset.stale = T(W.stale); hero.classList.toggle('cx-stale', params() !== snap); } steps(); }
 
   /* ---------------- 4. «Габариты и условия» — свёрнуто ---------------- */
-  function more() {
-    var mc = $('.v3c-morecard'); if (!mc || mc.dataset.cx) return; mc.dataset.cx = '1';
-    var t = $('.v3c-title', mc), b = document.createElement('button');
-    b.type = 'button'; b.className = 'cx-more-b'; b.setAttribute('aria-expanded', 'false');
-    function lbl() { b.innerHTML = '<span><b>' + T(W.moreT) + '</b><small>' + T(W.moreS) + '</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'; }
-    lbl(); b._lbl = lbl;
-    if (t) t.insertAdjacentElement('afterend', b); else mc.insertBefore(b, mc.firstChild);
-    b.addEventListener('click', function () { var o = !mc.classList.contains('cx-open'); mc.classList.toggle('cx-open', o); b.setAttribute('aria-expanded', o); });
-  }
-
   /* ---------------- 5. заполнить расчёт снаружи ---------------- */
   function set(id, v) { if (v == null || v === '') return; var e = document.getElementById(id); if (!e) return; if(e.value!==String(v))delete e.dataset.place; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }
   function prefill(o) {
@@ -154,12 +144,12 @@
 
   /* ---------------- запуск ---------------- */
   function init() {
-    grid = $('.v3-calc-grid'); res = document.getElementById('result'); hero = $('.v3c-hero');
+    grid = $('.calc-workspace'); res = document.getElementById('result'); hero = $('.calc-output');
     if (!grid || !res || !hero || grid.dataset.cx) return; grid.dataset.cx = '1';
     grid.classList.add('cx-pre');
     card = document.createElement('div'); card.className = 'k cx-route'; card.id = 'cxRoute'; card.dataset.noI18n='';card.dataset.noTr='';
     grid.appendChild(card);
-    more();
+
     phLang();
     if(!val("fromCity"))set("fromCity","Шанхай");if(!val("toCity"))set("toCity","Москва");
     // пустые обязательные поля — подсвечиваем вместо пустого «нужно ещё чуть-чуть»

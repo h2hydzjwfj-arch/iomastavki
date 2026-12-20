@@ -349,28 +349,28 @@ function renderIndex(p, req) {
     .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(site + p)}">`);
 }
 app.get('/oformlenie', (req, res) => res.redirect(301, '/tnved')); // старый адрес раздела оформления → ТН ВЭД
-app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex('/', req)); });
+app.get('/', (req,res) => { res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex('/', req)); });
 // Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
 const PAGE_PATHS = ['/raschet', '/raschet/usloviya', '/raschet/sohranennye', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn'];
 app.get('/assistent', (req, res) => res.redirect(301, '/')); // ИИ-ассистент убран: вместо него — робот-помощник администратора
-app.get(PAGE_PATHS, (req,res) => { if(['/rabota','/ekspeditory'].includes(req.path)&&!isAdminReq(req))return res.redirect(302,'/vhod');res.set('Cache-Control', 'no-cache'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
-app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
-app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
-app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
-app.get('/portal-ui.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'portal-ui.js'), { cacheControl: false }); });
-app.get('/routes-kb.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'routes-kb.js'), { cacheControl: false }); });
-app.get('/i18n-v3.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'i18n-v3.js'), { cacheControl: false }); });
-app.get('/crm-ui.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'crm-ui.js'), { cacheControl: false }); });
-app.get('/kb.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'kb.js'), { cacheControl: false }); });
-app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
-app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
+app.get(PAGE_PATHS, (req,res) => { if(['/rabota','/ekspeditory'].includes(req.path)&&!isAdminReq(req))return res.redirect(302,'/vhod');res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
+app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
+app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
+app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
+app.get('/portal-ui.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'portal-ui.js'), { cacheControl: false }); });
+app.get('/routes-kb.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'routes-kb.js'), { cacheControl: false }); });
+app.get('/i18n-v3.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'i18n-v3.js'), { cacheControl: false }); });
+app.get('/crm-ui.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'crm-ui.js'), { cacheControl: false }); });
+app.get('/kb.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'kb.js'), { cacheControl: false }); });
+app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
+app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
 // Новые модули главной и кабинета: карта-калькулятор, трекинг груза, динамика курса, экскурсия, журнал
 app.get('/type/:family/:file',(req,res)=>{
  const {family,file}=req.params;
  if(!['lora','manrope'].includes(family)||!new RegExp('^'+family+'-(latin|cyrillic)-(400|500|600|700)-(normal|italic)\\.woff2$').test(file))return res.sendStatus(404);
  res.sendFile(path.join(ROOT,'node_modules','@fontsource',family,'files',file),{maxAge:'30d'});
 });
-for (const f of ['studio.js','marine.css','freight.css','theme-tokens.css','article-theme.js','route-planner.css','concierge.css','roman.js','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js', 'b2b-clean.css', 'design-system-2026.css', 'neon.css','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
+for (const f of ['studio.js','marine.css','freight.css','theme-tokens.css','article-theme.js','route-planner.css','concierge.css','roman.js','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js', 'b2b-clean.css', 'design-system-2026.css', 'neon.css','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)

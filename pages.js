@@ -34,7 +34,7 @@
   var last = current(), fromPop = false;
 
   function openPage(p) {
-    if(p&&p[1]==='calcTermsView'){window.__iomaOpenView?.('calculator');setTimeout(()=>document.querySelector('[data-cx-open=calcTermsView]')?.click(),400);return;}
+    if(p&&p[1]==='calcTermsView'){window.__iomaOpenView?.('calculator');document.getElementById('incotermSelect')?.focus();return;}
     if (!p) { if (window.__iomaCloseViews) window.__iomaCloseViews(); return; }
     if (p[3] && window.__iomaOpenView) window.__iomaOpenView(p[3]);
     else if (window.__v3open) window.__v3open(p[1]);
@@ -60,7 +60,7 @@
   // страховка: если окно браузера всё-таки сдвинуло страницу так, что шапка ушла, — шапка закреплена (pages.css)
   function start() {
     watch();
-    const done=()=>document.documentElement.classList.remove("ioma-route-loading");setTimeout(done,4500);
+    const done=()=>document.documentElement.classList.remove("ioma-route-loading");
     var p = byPath[location.pathname.replace(/\/+$/, '') || '/'];
     if (!p){done();return;}
     // разделы для администратора и кабинета ждут, пока станет известна роль (иначе откроется «Вход»)
@@ -69,7 +69,7 @@
       if(location.pathname.replace(/\/+$/, '') !== p[0])return;
       var known = /\brole-(admin|client|guest)\b/.test(document.body.className);
       if (((p[1]!=='calcTermsView'&&!document.getElementById(p[1])) || (needsRole && !known)) && Date.now() - t0 < 4000) return setTimeout(go, 120);
-      fromPop = true; openPage(p); if (current() === last) fromPop = false; titleFor(current());done();
+      fromPop = true; openPage(p); if (current() === last) fromPop = false; titleFor(current());requestAnimationFrame(done);
     })();
   }
   // A deferred script can already see 'interactive' before the remaining view scripts run.

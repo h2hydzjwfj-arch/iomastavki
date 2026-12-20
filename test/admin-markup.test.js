@@ -21,3 +21,18 @@ test('скрипты рабочего места не попадают в гос
   for (const f of ['crm-ui.js', 'crm-calc-ui.js', 'fact.js', 'crm-fact-ui.js', 'contract.js', 'site-edit.js']) assert.ok(!pub.includes('src="/' + f), f);
   for (const f of ['app.js', 'portal-ui.js', 'crm-kit.js', 'robot-ui.js', 'hub.js']) assert.ok(pub.includes('src="/' + f), f);
 });
+
+test('калькулятор имеет единственный inline select, детали и таблицу без старой карточки',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  const calc=html.slice(html.indexOf('id="calculatorView"'),html.indexOf('id="forwardersView"'));
+  assert.match(calc, /class="v3-head"><h1[^>]*>[^<]+<\/h1><p>[^<]+<\/p><\/div>/);
+  assert.match(calc, /id="incotermSelect"[^>]*><option>EXW<\/option><option>FCA<\/option><option>FOB<\/option><option>CIF<\/option><option>DAP<\/option><option>DDP<\/option>/);
+  const details=calc.slice(calc.indexOf('<details id="calcAdditional"'),calc.indexOf('</details>'));
+  for(const id of ['pieces','length','width','height','autoVolumetricWeight','v3dg'])assert.ok(details.includes('id="'+id+'"'),id);
+  assert.ok(!calc.includes('id="v3ring"')&&!calc.includes('class="k v3c-hero"'));
+  assert.ok(calc.indexOf('id="calcRateUpload"')>calc.indexOf('id="v3opts"'));
+  assert.match(calc, /data-roles="admin" data-click-for="rateFileUpload"/);
+  const script=fs.readFileSync(path.join(__dirname,'..','pages-ui.js'),'utf8');
+  assert.ok(!script.includes('calcTermsPopover'));
+  assert.ok(!script.includes('#workView tbody')&&!script.includes('#cabinetView tbody'));
+});

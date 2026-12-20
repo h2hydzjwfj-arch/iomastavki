@@ -51,11 +51,13 @@
     if(rows.length>MAX)h+='<p class="v3p-muted">Показаны последние '+MAX+' из '+rows.length+'. Уточните поиск или скачайте всё для Excel.</p>';
     box.innerHTML=h;
   }
+  var loadSeq=0;
   function load(m){
+    const request=++loadSeq;state.data=null;
     var box=$('#jrnBox');if(!box)return;box.innerHTML='<p class="cx-load" role="status">Загружаю журнал…</p>';
     fetch('/api/journal'+(m?'?month='+encodeURIComponent(m):''),{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){if(!r.ok||d.ok===false)throw new Error(d.error||'Ошибка '+r.status);return d})})
-      .then(function(d){state.data=d;state.month=d.month;draw()})
-      .catch(function(e){box.innerHTML='<p class="v3p-err">'+esc(e.message)+'</p>'});
+      .then(function(d){if(request!==loadSeq)return;state.data=d;state.month=d.month;draw()})
+      .catch(function(e){if(request!==loadSeq)return;box.innerHTML='<p class="v3p-err">'+esc(e.message)+'</p>'});
   }
   window.IOMA_JOURNAL={load:function(){load(state.month)}};
   document.addEventListener('click',function(e){
