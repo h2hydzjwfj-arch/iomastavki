@@ -1,8 +1,8 @@
 /* The standalone article pages share the application preference. */
 (function () {
   const root = document.documentElement, key = 'iomastavka_theme3';
-  let mode = 'dark';
-  try { if (localStorage.getItem(key) === 'light') mode = 'light'; } catch {}
+  let mode = 'light';
+  try { if (localStorage.getItem(key) === 'dark' && localStorage.getItem('ioma_b2b_theme_v1')) mode = 'dark'; } catch {}
   function apply() {
     root.dataset.iomaTheme = mode;
     const b = document.getElementById('articleTheme');

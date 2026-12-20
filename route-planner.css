@@ -541,3 +541,19 @@
  #iomaRouteLoading span{display:block;height:16px;border-radius:8px;background:var(--ui-line);animation:rate-skeleton 1.2s infinite alternate}
  #iomaRouteLoading span:last-child{width:65%}
 }
+
+/* Popover is an independent one-column form, not a calculator grid child. */
+@layer planner {
+ #calculatorView #calcTermsPopover:popover-open{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:12px!important;grid-template:none!important}
+ #calculatorView #calcTermsPopover>.v3c-morecard{order:0!important;grid-area:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;width:100%!important;max-width:none!important;gap:10px!important}
+ #calculatorView #calcTermsPopover .v3c-morecard>.v3c-dist,#calculatorView #calcTermsPopover .v3c-morecard>.grid.four{width:100%!important;grid-area:auto!important;gap:10px!important;margin:0!important}
+ #calculatorView #calcTermsPopover .cx-terms-done{order:1!important;width:100%!important;flex:none!important;min-height:44px!important}
+ #calculatorView #calcTermsPopover .hover-menu.open{max-height:148px!important}
+ #calculatorView .v3-calc-grid.cx-res:has(#v3opts:not([hidden])){grid-template-areas:"params opts" "params hero" "route route" "more more" "cur cur"!important}
+ #calculatorView .v3c-params #calculate{grid-column:2!important;grid-row:auto!important}
+ #calculatorView .v3c-params #v3dg{grid-column:1!important}
+ @media(max-width:900px){
+   #calculatorView .v3-calc-grid.cx-res:has(#v3opts:not([hidden])){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"params" "opts" "hero" "route" "more" "cur"!important}
+   #calculatorView .v3c-params #calculate,#calculatorView .v3c-params #v3dg{grid-column:1/-1!important}
+ }
+}

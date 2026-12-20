@@ -128,7 +128,7 @@ function page({ site, path, title, desc, body, jsonld }) {
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} — iomastavka</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(site + path)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="article"><meta property="og:url" content="${esc(site + path)}">
-<link rel="stylesheet" href="/theme-tokens.css?v=20261219-stage3"><script src="/article-theme.js?v=20261219-stage3"></script><style>${CSS}</style>${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}</head>
+<link rel="stylesheet" href="/theme-tokens.css?v=20261220-b2b1"><script src="/article-theme.js?v=20261220-b2b2"></script><style>${CSS}</style>${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}</head>
 <body><header><a class="logo" href="/">iomastavka</a><div class="article-actions"><button type="button" id="articleTheme" aria-label="Переключить тему">Тема</button> <a class="cta" href="/#calc">Рассчитать доставку</a></div></header><main>${body}
 <div class="box"><p><b>Посчитаем доставку вашего груза</b><br>Цена и срок сразу для всех подходящих видов транспорта — авиа, авто, ЖД и море.</p><a class="cta" href="/#calc">Рассчитать онлайн</a></div></main>
 <footer>iomastavka — логистика и ВЭД Китай → Россия · <a href="/stati">Статьи</a> · <a href="/novosti">Новости ВЭД</a></footer></body></html>`;

@@ -46,7 +46,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         await navTo(p,'calculator');
         await p.waitForSelector('#cxRoute');
         if(!(await p.innerText('#cxRoute')).includes('Шанхай'))throw Error('Не построен маршрут');
-        await p.fill('#weight','500');await p.fill('#pieces','1');
+        await p.fill('#weight','500');await p.fill('#pieces','1');for(const id of ['length','width','height'])await p.fill('#'+id,'1000');
         await p.click('#calculate');await p.waitForSelector('#v3opts .rate-compare tbody tr:not(.rate-detail)');
         const rows=await p.locator('#v3opts .rate-expand').count();if(rows<4)throw Error('Меньше четырёх видов');
         await p.locator('#v3opts .rate-expand').first().click();await p.waitForSelector('#v3opts .rate-detail:not([hidden])');
@@ -582,6 +582,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
           await p.click('[data-cx-open=calcTermsView]');await p.waitForSelector('#calcTermsPopover:popover-open');await p.waitForURL('**/raschet');
           const layout=await p.locator('#calcTermsPopover').evaluate(v=>{const r=v.getBoundingClientRect();return {width:r.width,left:r.left,right:r.right,bottom:r.bottom,viewport:innerWidth,height:innerHeight};});
           if(layout.width>460||layout.left<0||layout.right>layout.viewport||layout.bottom>layout.height)throw Error(JSON.stringify(layout));
+          if(!await p.locator('#calcTermsPopover').evaluate(e=>e.querySelector('.cx-terms-done').getBoundingClientRect().top>=e.querySelector('.v3c-morecard').getBoundingClientRect().bottom))throw Error('Кнопка должна быть под формой');
           if(theme==='light')await p.keyboard.press('Escape');else await p.click('#calcTermsPopover .cx-terms-done');
           await p.waitForSelector('#calcTermsPopover:popover-open',{state:'hidden'});
           await p.waitForSelector('#calculatorView.open');await p.waitForURL('**/raschet');
