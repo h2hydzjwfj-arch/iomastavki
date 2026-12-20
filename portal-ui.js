@@ -62,6 +62,7 @@
 
   }
   var lead=$('#v3leadForm');
+  lead?.elements.contact.addEventListener('input',function(){let v=this.value;if(!/^\+?7[\d ()-]*$|^8[\d ()-]*$/.test(v))return;let d=v.replace(/\D/g,'').slice(1,11);this.value='+7'+(d?' ('+d.slice(0,3)+(d.length>=3?') '+d.slice(3,6):'')+(d.length>6?'-'+d.slice(6,8):'')+(d.length>8?'-'+d.slice(8,10):''):'');});
   lead&&lead.addEventListener('submit',function(e){e.preventDefault();var err=$('#v3leadErr');err.textContent='';
     if(!lead.name.value.trim()||!lead.contact.value.trim()){err.textContent='Укажите имя и телефон или Telegram';return}
     if(!lead.consent.checked){err.textContent='Отметьте согласие на обработку данных';return}
@@ -174,12 +175,12 @@
     if(t.dataset.lead)api('/api/leads/'+encodeURIComponent(t.dataset.lead),{method:'PATCH',body:{status:t.value}}).then(loadLeads).catch(function(x){alert(x.message)});
     if(t.dataset.upl&&t.files&&t.files[0]){var fd=new FormData();fd.append('file',t.files[0]);api('/api/shipments/'+encodeURIComponent(t.dataset.upl)+'/docs',{method:'POST',body:fd}).then(loadShips).catch(function(x){alert(x.message)})}
   });
-  document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('button');if(!t||!t.closest('#workView'))return;
+  document.addEventListener('click',async function(e){var t=e.target.closest&&e.target.closest('button');if(!t||!t.closest('#workView'))return;
     if(t.dataset.setstage){var fm=$('.trk-form[data-ship="'+t.dataset.ship+'"]');if(fm){var sl=$('[data-f=stage]',fm);sl.value=t.dataset.setstage;var art=t.closest('.v3p-ship');$$('.trk-stops li',art).forEach(function(li){li.classList.toggle('pick',li.contains(t))});sl.classList.add('flash');setTimeout(function(){sl.classList.remove('flash')},900);var nc=$('[data-f=nowCity]',fm);if(t.dataset.setstage==='ru'&&nc)nc.focus()}}
     if(t.dataset.trksave){var id=t.dataset.trksave,fm2=$('.trk-form[data-ship="'+id+'"]'),body={};$$('[data-f]',fm2).forEach(function(i){body[i.dataset.f]=i.value});if(!body.stage)delete body.stage;if(!body.eventNote)delete body.eventNote;if(!body.eta)delete body.eta;t.disabled=true;
       api('/api/shipments/'+encodeURIComponent(id),{method:'PATCH',body:body}).then(function(){toast('Сохранено — клиент получит уведомление, если оно подключено');loadShips()}).catch(function(x){alert(x.message);t.disabled=false})}
-    if(t.dataset.delship&&confirm('Удалить груз? Клиент перестанет его видеть.'))api('/api/shipments/'+encodeURIComponent(t.dataset.delship),{method:'DELETE'}).then(loadShips).catch(function(x){alert(x.message)});
-    if(t.dataset.deldoc&&confirm('Удалить документ?'))api('/api/shipments/'+encodeURIComponent(t.dataset.ship)+'/docs/'+encodeURIComponent(t.dataset.deldoc),{method:'DELETE'}).then(loadShips).catch(function(x){alert(x.message)});
+    if(t.dataset.delship&&await window.IOMA_CONFIRM('Удалить груз? Клиент перестанет его видеть.'))api('/api/shipments/'+encodeURIComponent(t.dataset.delship),{method:'DELETE'}).then(loadShips).catch(function(x){alert(x.message)});
+    if(t.dataset.deldoc&&await window.IOMA_CONFIRM('Удалить документ?'))api('/api/shipments/'+encodeURIComponent(t.dataset.ship)+'/docs/'+encodeURIComponent(t.dataset.deldoc),{method:'DELETE'}).then(loadShips).catch(function(x){alert(x.message)});
     if(t.dataset.reset)api('/api/clients/'+encodeURIComponent(t.dataset.reset)+'/reset',{method:'POST'}).then(function(d){var c=clients.find(function(x){return x.id===t.dataset.reset});$('#workView [data-tab=clients]').click();var dd=$('.crm-access');if(dd)dd.open=true;showPw(c?c.email:'',d.password)}).catch(function(x){alert(x.message)});
     if(t.dataset.active)api('/api/clients/'+encodeURIComponent(t.dataset.active),{method:'PATCH',body:{active:t.dataset.val==='1'}}).then(loadClients).catch(function(x){alert(x.message)});
     if(t.dataset.mkclient){var l=($('#v3leadsList')._items||[]).find(function(x){return x.id===t.dataset.mkclient});$('#workView [data-tab=clients]').click();var dd=$('.crm-access');if(dd)dd.open=true;if(l){cf.name.value=l.name||'';cf.phone.value=/^[+\d]/.test(l.contact)?l.contact:'';if(/@.+\./.test(l.contact))cf.email.value=l.contact;cf.email.focus()}}
@@ -353,7 +354,7 @@
   };
   window.addEventListener('click',function(e){if(bypass||!ask)return;if(!leaving(e.target))return;var info=dirtyInfo();if(!info)return;
     e.preventDefault();e.stopImmediatePropagation();var t=e.target;showAsk(info,function(){bypass=true;try{t.click()}finally{bypass=false}})},true);
-  window.addEventListener('keydown',function(e){if(e.key!=='Escape'||!ask||document.querySelector('dialog[open],.rb-panel:not([hidden])'))return;if(!ask.hidden){e.stopImmediatePropagation();ask.hidden=true;pending=null;return}var info=dirtyInfo();if(!info)return;e.stopImmediatePropagation();showAsk(info,function(){window.__iomaCloseViews&&window.__iomaCloseViews()})},true);
+  window.addEventListener('keydown',function(e){if(e.key!=='Escape'||!ask||document.querySelector('dialog[open],.rb-panel:not([hidden]),#calcTermsPopover:popover-open'))return;if(!ask.hidden){e.stopImmediatePropagation();ask.hidden=true;pending=null;return}var info=dirtyInfo();if(!info)return;e.stopImmediatePropagation();showAsk(info,function(){window.__iomaCloseViews&&window.__iomaCloseViews()})},true);
   ask&&ask.addEventListener('click',function(e){var b=e.target.closest('[data-ask]');if(!b&&(e.target!==ask||window.__iomaDownOn!==ask))return;var a=b?b.dataset.ask:'stay',p=pending;
     if(a==='stay'||!p){ask.hidden=true;pending=null;return}
     if(a==='leave'){ask.hidden=true;pending=null;discard(openId());p.go();return}

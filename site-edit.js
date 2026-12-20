@@ -199,7 +199,7 @@
     [[50, 'Половина'], [75, 'Три четверти'], [100, 'Во всю ширину']].forEach(function (w) {
       t.appendChild(link(w[1], function () { api('/api/site/edits/media/' + m.id, { width: w[0] }).then(function () { m.width = w[0]; var f = $('.se-media[data-id="' + m.id + '"]'); if (f) f.style.maxWidth = w[0] + '%'; }).catch(function (e) { toast(e.message); }); }));
     });
-    t.appendChild(link('Удалить', function () { if (!confirm('Удалить этот файл с сайта?')) return; api('/api/site/edits/media/' + m.id, { remove: true }).then(function () { E.media = E.media.filter(function (x) { return x.id !== m.id; }); apply(); toast('Удалено'); }).catch(function (e) { toast(e.message); }); }, 'se-danger'));
+    t.appendChild(link('Удалить', async function () { if (!await window.IOMA_CONFIRM('Удалить этот файл с сайта?')) return; api('/api/site/edits/media/' + m.id, { remove: true }).then(function () { E.media = E.media.filter(function (x) { return x.id !== m.id; }); apply(); toast('Удалено'); }).catch(function (e) { toast(e.message); }); }, 'se-danger'));
     return t;
   }
 

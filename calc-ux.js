@@ -161,6 +161,7 @@
     grid.appendChild(card);
     more();
     phLang();
+    if(!val("fromCity"))set("fromCity","Шанхай");if(!val("toCity"))set("toCity","Москва");
     // пустые обязательные поля — подсвечиваем вместо пустого «нужно ещё чуть-чуть»
     document.addEventListener('click', function (e) {
       if (!(e.target.closest && e.target.closest('#calculate'))) return;

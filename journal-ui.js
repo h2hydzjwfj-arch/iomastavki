@@ -52,7 +52,7 @@
     box.innerHTML=h;
   }
   function load(m){
-    var box=$('#jrnBox');if(!box)return;if(!state.data)box.innerHTML='<p class="v3p-muted">Загружаю журнал…</p>';
+    var box=$('#jrnBox');if(!box)return;box.innerHTML='<p class="cx-load" role="status">Загружаю журнал…</p>';
     fetch('/api/journal'+(m?'?month='+encodeURIComponent(m):''),{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){if(!r.ok||d.ok===false)throw new Error(d.error||'Ошибка '+r.status);return d})})
       .then(function(d){state.data=d;state.month=d.month;draw()})
       .catch(function(e){box.innerHTML='<p class="v3p-err">'+esc(e.message)+'</p>'});

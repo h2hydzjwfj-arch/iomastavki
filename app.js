@@ -210,7 +210,7 @@ document.addEventListener('click',function(e){
  setTheme(explicit==='light'||explicit==='dark'?explicit:(document.body.classList.contains('manual-dark')?'light':'dark'));
 },true);
 setTheme.change=0;
-setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','dark'):'dark');
+setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','light'):'light');
 window.IOMA_THEME={set:setTheme,toggle:toggleTheme,current:()=>document.body.classList.contains('manual-dark')?'dark':'light'};
 
 function openAgentImporter(){

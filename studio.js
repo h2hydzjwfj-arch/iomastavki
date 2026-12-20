@@ -41,7 +41,7 @@
         btn.disabled=true;box.dataset.saving='1';message('');
         try {
         const action = m.active ? 'disable' : code.hidden ? 'start' : 'confirm';
-        if (action === 'disable' && !confirm('Отключить вход по одноразовому коду?')) return;
+        if (action === 'disable' && !await window.IOMA_CONFIRM('Отключить вход по одноразовому коду?')) return;
         const result = await request(url, {
           password: password.value,
           action,
@@ -361,7 +361,7 @@
       parent.append(e);return e;
     }
     function button(parent,text,action){return node(parent,'button',text,action)}
-    function leave(action){if(working)return;if(dirty&&!window.confirm('Выйти без сохранения изменений?'))return;dirty=false;action()}
+    async function leave(action){if(working)return;if(dirty&&!await window.IOMA_CONFIRM('Выйти без сохранения изменений?'))return;dirty=false;action()}
     function close(){leave(()=>box.close())}
     box.addEventListener('cancel',e=>{e.preventDefault();close()});
     box.addEventListener('close',()=>{box.remove();if(onClose)onClose();else previous?.focus({preventScroll:true})},{once:true});
@@ -494,7 +494,7 @@
       info.textContent='Версия '+data.revision+' · '+IOMA_PLACES.length.toLocaleString('ru-RU')+' пунктов · '+data.tariffs.filter(r=>r.status==='Активна').length+' действующих ставок · '+data.tariffs.filter(r=>r.status==='Архив').length+' архивных';
       draw();
     }
-    input.oninput=()=>{if(dirty){dirty=false;if(!window.confirm('Отменить редактирование и начать поиск?')){dirty=true;input.value='';return}}limit=30;kind='';draw()};
+    input.oninput=async()=>{if(dirty){dirty=false;if(!await window.IOMA_CONFIRM('Отменить редактирование и начать поиск?')){dirty=true;input.value='';return}}limit=30;kind='';draw()};
     box.showModal();input.focus();
     try{await refresh()}catch(err){showMessage(err.message)}
   }

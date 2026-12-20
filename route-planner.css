@@ -453,3 +453,91 @@
     #calculatorView .v3c-params .ca-advice {margin:0!important;}
   }
 }
+
+/* Clean B2B surfaces. Keep the alternate theme available, without changing geometry. */
+@layer planner {
+  :root[data-ioma-theme=light] body,
+  :root[data-ioma-theme=light] body #hx,
+  :root[data-ioma-theme=light] body .view-layer {background:var(--bg-page)!important;background-image:none!important;color:var(--text-primary)!important}
+  :root[data-ioma-theme=light] :is(#weatherScene,.sea-lines,.io-bg){display:none!important}
+  :root[data-ioma-theme=light] body .topbar {background:var(--bg-surface)!important;border-bottom:1px solid var(--border-color)!important}
+  :root[data-ioma-theme=light] body :is(#hx .rt-tab,.v3c-chips .chip,.cx-seg button) {background:var(--bg-subtle)!important;color:var(--text-secondary)!important}
+  :root[data-ioma-theme=light] body :is(.v3c-chips .chip.on,.cx-seg button.on) {background:var(--brand-soft)!important;color:var(--brand-primary)!important}
+  :root[data-ioma-theme=light] body :is(#calculate,.rt-action,.rt-submit,.cx-btn.primary,.tl-go,.v3p-btn,.rb-go,.hx-btn-o,.ac-save) {background:var(--brand-primary)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:var(--brand-primary)!important;box-shadow:none!important}
+  :root[data-ioma-theme=light] body :is(.k,.tl-card,.sv-c,.rt-rate,.book-main,.book-nav) {background:var(--bg-surface)!important;border-color:var(--border-color)!important;box-shadow:none!important}
+  :root[data-ioma-theme=light] #hx .rt-stage {padding:3dvh 0 5dvh!important}
+  :root[data-ioma-theme=light] #hx #rtQuote:not([hidden]) {gap:clamp(24px,5dvh,64px)!important}
+  #calculatorView *,#calculatorView *::before,#calculatorView *::after {box-sizing:border-box!important}
+  #calculatorView :is(.v3c-hero,.v3-calc-grid,.v3c-params,.v3c-opts) {min-width:0!important;max-width:100%!important}
+  #calculatorView #calculate {max-width:100%!important;width:100%!important;margin-inline:0!important}
+  #calculatorView .cx-terms-pop {position:fixed!important;right:auto!important;bottom:auto!important;margin:0!important;width:min(460px,calc(100vw - 24px))!important;max-height:min(420px,calc(100dvh - 24px))!important;overflow:auto!important;padding:16px!important;background:var(--ui-panel)!important;color:var(--ui-ink)!important;border:1px solid var(--ui-line)!important;border-radius:16px!important;box-shadow:var(--ui-float-shadow)!important}
+  #calculatorView .cx-terms-pop:not(:popover-open){display:none!important}
+  #calculatorView .cx-terms-pop:popover-open{display:grid!important;gap:12px!important}
+  #calculatorView .cx-terms-pop .v3c-morecard {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;padding:0!important;border:0!important;box-shadow:none!important}
+  #calculatorView .cx-terms-pop .v3c-morecard :is(.grid,.v3c-dist,.field){min-width:0!important;width:100%!important;max-width:100%!important}
+  #calculatorView .cx-terms-pop .v3c-morecard .grid.four {grid-template-columns:1fr!important}
+  #calculatorView .cx-terms-pop .v3c-morecard :is(.v3c-title,.cx-more-b,.auto-calc-strip){display:none!important}
+  #calculatorView .cx-terms-pop #forwarderBtn b {color:var(--ui-muted)!important}
+  #calculatorView .cx-terms-pop #forwarderBtn::after{display:none!important}
+  #calculatorView .cx-terms-pop .hover-menu.open {position:relative!important;inset:auto!important;max-height:165px!important;overflow:auto!important}
+  #calculatorView .cx-terms-done{background:var(--ui-primary)!important;color:var(--ui-on-primary)!important;border:0!important;min-height:40px}
+  .rate-table-scroll {max-width:100%;min-width:0;width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+  #v3opts .rate-compare {width:100%!important;min-width:680px!important;border-collapse:collapse!important;table-layout:auto!important;color:var(--ui-ink)!important}
+  #v3opts .rate-compare :is(td,th) {padding:12px!important;text-align:left!important;border-bottom:1px solid var(--ui-line)!important;vertical-align:middle;white-space:normal!important;background:var(--ui-panel)!important}
+  #v3opts .rate-compare th {color:var(--ui-muted)!important;font-weight:600!important}
+  #v3opts .rate-compare .rate-total {font-size:19px!important;font-weight:700;white-space:nowrap!important}
+  #v3opts .rate-total small {display:block;font-size:12px;color:var(--ui-muted)}
+  #v3opts .rate-tags {display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+  #v3opts .rate-tags em {font-size:11px;font-style:normal;background:var(--ui-selected);color:var(--ui-accent);padding:3px 7px;border-radius:8px}
+  #v3opts .rate-compare :is(.rate-expand,.v3o) {display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;min-height:36px!important;min-width:0!important;padding:7px 10px!important;border:1px solid var(--ui-line)!important;border-radius:8px!important;background:var(--ui-panel)!important;color:var(--ui-accent)!important;cursor:pointer!important;font-size:13px!important;line-height:1.3!important;box-shadow:none!important}
+  #v3opts .rate-compare .v3o.on {background:var(--ui-selected)!important;border-color:var(--ui-accent)!important}
+  #v3opts .rate-detail[hidden]{display:none!important}
+  #v3opts .rate-detail-body {display:grid;grid-template-columns:1fr 1fr;gap:24px;background:var(--ui-field);border-radius:12px;padding:16px;animation:rate-in .2s ease-out}
+  #v3opts .rate-detail-body h3 {margin:0 0 10px;font-size:16px}
+  #v3opts .rate-detail-body dl {display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:0}
+  #v3opts .rate-detail-body dd {margin:0;text-align:right}
+  #v3opts .rate-detail-body p{font-size:13px;color:var(--ui-muted)}
+  @keyframes rate-in {from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+  .ioma-confirm {width:min(400px,calc(100vw - 32px))!important;padding:24px!important;border:1px solid var(--ui-line)!important;border-radius:16px!important;background:var(--ui-panel)!important;color:var(--ui-ink)!important;box-shadow:var(--ui-float-shadow)!important}
+  .ioma-confirm::backdrop {background:rgba(15,23,42,.32)}
+  .ioma-confirm h2{font-size:20px;margin:0 0 12px;color:var(--ui-ink)!important}
+  .ioma-confirm p{line-height:1.5;margin:0 0 20px;color:var(--ui-ink)!important}
+  .ioma-confirm form>div{display:flex;gap:8px;justify-content:flex-end}
+  .ioma-confirm button{border:1px solid var(--ui-line)!important;border-radius:8px!important;background:var(--ui-panel)!important;color:var(--ui-ink)!important;padding:10px 14px!important;min-height:40px}
+  .ioma-confirm button.primary{background:var(--ui-primary)!important;color:var(--ui-on-primary)!important}
+  .cx-load,.tl-load,.result-loading{min-height:60px!important;position:relative!important;padding:12px!important;color:var(--ui-muted)!important}
+  .cx-load::after,.tl-load::after,.result-loading::after{content:"";display:block;height:12px;width:80%;border-radius:8px;background:var(--ui-line);margin-top:12px;animation:rate-skeleton 1.2s ease-in-out infinite alternate}
+  @keyframes rate-skeleton{to{opacity:.35}}
+  .ioma-table-scroll{max-width:100%;width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+  .ioma-table-scroll>table{min-width:max-content!important;max-width:none!important}
+  #servicesView .sv-c :is(h3,p){white-space:normal!important;word-spacing:normal!important;overflow-wrap:normal!important;letter-spacing:normal!important}
+  @media(max-width:700px){
+    body .topbar .v3-nav{display:none!important}
+    body .topbar{flex-wrap:nowrap!important;gap:5px!important;padding:0 10px!important}
+    body .topbar .brand{font-size:clamp(18px,5.4vw,24px)!important}
+    body .topbar #v3theme{width:34px!important;height:34px!important;flex-basis:34px!important}
+    body .topbar #frMenuButton{width:36px!important;min-width:36px!important;height:36px!important}
+    body footer{padding-bottom:80px!important}
+    #hx .rt-links{padding-bottom:80px!important}
+    #v3opts .rate-compare{min-width:0!important;display:block!important}
+    #v3opts .rate-compare thead{display:none!important}
+    #v3opts .rate-compare tbody{display:grid!important;gap:8px}
+    #v3opts .rate-compare tr:not(.rate-detail){display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center;border:1px solid var(--ui-line);border-radius:12px;padding:10px}
+    #v3opts .rate-compare tr:not(.rate-detail)>td{padding:2px!important;border:none!important}
+    #v3opts .rate-compare tr:not(.rate-detail)>td:nth-child(3){grid-row:3;grid-column:1/-1}
+    #v3opts .rate-compare tr:not(.rate-detail)>td:nth-child(5){grid-row:2;grid-column:2}
+    #v3opts .rate-detail:not([hidden]),#v3opts .rate-detail:not([hidden])>td{display:block!important;width:100%!important}
+    #v3opts .rate-detail-body{grid-template-columns:1fr;gap:12px}
+  }
+  @media(prefers-reduced-motion:reduce){.cx-load::after,.tl-load::after,.result-loading::after,.rate-detail-body{animation:none!important}}
+}
+
+@layer planner {#hx .rt-breakdown{grid-column:1/-1;font-size:14px;color:var(--ui-ink);padding:6px 0}#hx .rt-breakdown summary{cursor:pointer;color:var(--ui-accent)}#hx .rt-breakdown p{margin:8px 0;color:var(--ui-muted)} }
+
+@layer planner {
+ #iomaRouteLoading{display:none}
+ html.ioma-route-loading #main{visibility:hidden!important}
+ html.ioma-route-loading #iomaRouteLoading{display:grid;gap:16px;width:min(900px,calc(100vw - 32px));margin:32px auto;padding:24px;border:1px solid var(--ui-line);border-radius:16px;color:var(--ui-muted);background:var(--ui-panel)}
+ #iomaRouteLoading span{display:block;height:16px;border-radius:8px;background:var(--ui-line);animation:rate-skeleton 1.2s infinite alternate}
+ #iomaRouteLoading span:last-child{width:65%}
+}

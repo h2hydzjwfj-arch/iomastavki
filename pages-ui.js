@@ -219,10 +219,11 @@
     var more = $('.v3c-morecard', calc), saved = document.getElementById('v3saved'), head = $('.v3-head', calc);
     var links = document.createElement('div'); links.className = 'cx-links';
     if (more) {
-      var body = mk('calcTermsView', 'Условия поставки', 'Необязательно: базис поставки и дополнительные параметры расчёта');
-      body.appendChild(more); more.classList.add('cx-open');
+      var pop=document.createElement('div');pop.id='calcTermsPopover';pop.setAttribute('popover','auto');pop.setAttribute('aria-label','Условия поставки');pop.className='cx-terms-pop';pop.appendChild(more);more.classList.add('cx-open');calc.appendChild(pop);
+      var done=document.createElement('button');done.type='button';done.className='cx-btn primary cx-terms-done';done.textContent='Готово';done.onclick=()=>pop.hidePopover();pop.appendChild(done);
       var b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'cx-link'; b1.setAttribute('data-cx-open', 'calcTermsView');
-      b1.innerHTML = '<span>Условия поставки</span><em id="cxTermsVal"></em>'; links.appendChild(b1);
+      b1.innerHTML = '<span>Условия поставки</span><em id="cxTermsVal"></em>'; links.appendChild(b1);b1.setAttribute('aria-haspopup','dialog');b1.setAttribute('aria-expanded','false');
+      b1.onclick=function(e){e.stopPropagation();if(pop.matches(':popover-open')){pop.hidePopover();return}const r=b1.getBoundingClientRect();pop.style.left=Math.max(12,Math.min(r.left,innerWidth-Math.min(460,innerWidth-24)-12))+'px';pop.style.top=Math.min(r.bottom+8,Math.max(12,innerHeight-440))+'px';pop.showPopover();};pop.addEventListener('toggle',()=>b1.setAttribute('aria-expanded',String(pop.matches(':popover-open'))));
       var upd = function () { var s = $('#incotermBtn span'); var e = document.getElementById('cxTermsVal'); if (e) e.textContent = s ? s.textContent.trim() : ''; };
       upd(); new MutationObserver(upd).observe(more, { subtree: true, childList: true, characterData: true });
     }
@@ -236,7 +237,8 @@
     }
     var upl = $('.v3c-upl', calc); if (upl) { upl.classList.add('cx-link'); links.appendChild(upl); }
     if (head) head.appendChild(links);
-    document.addEventListener('click', function (e) { var k = e.target.closest && e.target.closest('[data-cx-open]'); if (!k) return; e.preventDefault(); if (window.__v3open) window.__v3open(k.getAttribute('data-cx-open')); });
+    const popup=calc.querySelector('#calcTermsPopover');if(popup)new MutationObserver(()=>{if(!calc.classList.contains('open')&&popup.matches(':popover-open'))popup.hidePopover()}).observe(calc,{attributes:true,attributeFilter:['class']});
+    document.addEventListener('click', function (e) { var k = e.target.closest && e.target.closest('[data-cx-open]'); if (!k || k.getAttribute('data-cx-open')==='calcTermsView') return; e.preventDefault(); if (window.__v3open) window.__v3open(k.getAttribute('data-cx-open')); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(setup, 300); }); else setTimeout(setup, 300);
 })();
@@ -289,3 +291,11 @@
 })();
 /* Кнопка «выбрать файл» без встроенного onclick (строгая политика безопасности запрещает встроенные обработчики) */
 document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-click-for]'); if (!b) return; var f = document.getElementById(b.getAttribute('data-click-for')); if (f) f.click(); });
+
+(function(){
+  function wrap(root){if(!root?.querySelectorAll)return;const tables=[...(root.matches?.('table')?[root]:[]),...root.querySelectorAll('table')];for(const t of tables){
+    if(!t.closest('.view-layer,.cx-ov,dialog')||t.closest('.kp-wrap,#kpPrint,.kp-inc,.rate-table-scroll,.jrn-wrap,.tl-scroll,.cx-ar-sc,.fx-xl,.ioma-table-scroll'))continue;
+    const box=document.createElement('div');box.className='ioma-table-scroll';box.tabIndex=0;box.setAttribute('role','region');box.setAttribute('aria-label','Таблица');t.before(box);box.append(t);
+  }}
+  wrap(document);new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)wrap(n)}).observe(document.body,{subtree:true,childList:true});
+})();

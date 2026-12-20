@@ -334,11 +334,13 @@ function renderIndex(p, req) {
     function removeSession(key){try{w.sessionStorage.removeItem(String(key));return true}catch(e){return false}}
     w.safeGetStorage=getStorage;w.safeSetStorage=setStorage;w.safeRemoveStorage=removeStorage;
     w.safeGetSession=getSession;w.safeSetSession=setSession;w.safeRemoveSession=removeSession;
-    var mode=getStorage('iomastavka_theme3','dark');if(mode!=='light')mode='dark';
+    if(location.pathname!=='/' && !location.pathname.startsWith('/stati/'))d.documentElement.classList.add('ioma-route-loading');
+    if(!getStorage('ioma_b2b_theme_v1','')){setStorage('iomastavka_theme3','light');setStorage('ioma_b2b_theme_v1','1')}
+    var mode=getStorage('iomastavka_theme3','light');if(mode!=='dark')mode='light';
     d.documentElement.setAttribute('data-ioma-theme',mode);d.documentElement.classList.toggle('ioma-theme-dark',mode==='dark');
     var skin=getStorage('ioma_skin','');
   })(window,document)</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
-  const bodyBoot = `<script nonce="${nonce}">(function(){var h=document.documentElement,b=document.body,t=h.getAttribute('data-ioma-theme')||'dark';b.classList.add('night');b.classList.toggle('manual-dark',t==='dark');b.classList.toggle('manual-light',t!=='dark')})()</script>`;
+  const bodyBoot = `<script nonce="${nonce}">(function(){var h=document.documentElement,b=document.body,t=h.getAttribute('data-ioma-theme')||'light';b.classList.add('night');b.classList.toggle('manual-dark',t==='dark');b.classList.toggle('manual-light',t!=='dark')})()</script>`;
   return BASE.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + pre).replace('<body class="night">', '<body class="night">' + bodyBoot).replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
@@ -351,7 +353,7 @@ app.get('/', (req,res) => { res.set('Cache-Control', 'no-cache'); res.set('Vary'
 // Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
 const PAGE_PATHS = ['/raschet', '/raschet/usloviya', '/raschet/sohranennye', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn'];
 app.get('/assistent', (req, res) => res.redirect(301, '/')); // ИИ-ассистент убран: вместо него — робот-помощник администратора
-app.get(PAGE_PATHS, (req,res) => { res.set('Cache-Control', 'no-cache'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
+app.get(PAGE_PATHS, (req,res) => { if(['/rabota','/ekspeditory'].includes(req.path)&&!isAdminReq(req))return res.redirect(302,'/vhod');res.set('Cache-Control', 'no-cache'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
 app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
 app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, max-age=3600'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });

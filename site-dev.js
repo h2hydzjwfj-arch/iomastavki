@@ -142,18 +142,18 @@
     if(window.safeRemoveSession)window.safeRemoveSession('iomaDevOn')
   }
   function empty() { var b = bar && $('.sd-body', bar); if (b) b.innerHTML = '<div class="sd-empty"><b>Выберите блок на странице</b><span>Наведите — блок подсветится, нажмите — здесь появятся настройки. «+» над и под блоком — новый блок.</span></div>'; }
-  function stop() {
+  async function stop() {
     if (!on) return;
-    if(dirty){if(confirm('Сбросить неопубликованные изменения блоков?')){dirty=false;location.reload()}return}
+    if(dirty){if(await window.IOMA_CONFIRM('Сбросить неопубликованные изменения блоков?')){dirty=false;location.reload()}return}
     select(null); on = false; document.body.classList.remove('sd-on', 'sd-pick'); document.documentElement.classList.remove('sd-dock');
     document.removeEventListener('mousemove', onMove, true); document.removeEventListener('click', onClick, true); document.removeEventListener('keydown', onKey, true);
     if (hov) hov.classList.remove('sd-hov'); hov = null; bar && bar.remove(); bar = null;
   }
   function setPick(v) { pick = v; document.body.classList.toggle('sd-pick', v); bar._seg[0].classList.toggle('on', v); bar._seg[1].classList.toggle('on', !v); if (!v) select(null); if (hov) { hov.classList.remove('sd-hov'); hov = null; } say(hint()); }
   // «Назад» — сайт возвращается к версии до последнего изменения (тексты, фото и блоки)
-  function undo() {
-    if(dirty){if(confirm('Сбросить черновик блоков?')){dirty=false;location.reload()}return}
-    if (!confirm('Вернуть сайт к версии до последнего изменения?')) return;
+  async function undo() {
+    if(dirty){if(await window.IOMA_CONFIRM('Сбросить черновик блоков?')){dirty=false;location.reload()}return}
+    if (!await window.IOMA_CONFIRM('Вернуть сайт к версии до последнего изменения?')) return;
     api('/api/site/edits/restore', { id: 'last' }).then(function () { reopen(); }).catch(function (e) { say(e.message); });
   }
   function reopen() { if(window.safeSetSession)window.safeSetSession('iomaDevOn',on?'dev':(document.body.classList.contains('se-on')?'edit':'')); location.reload(); }
@@ -301,8 +301,8 @@
     }
     var o = { id: uid(), t: 'hide', key: keyOf(el) }; el.classList.add('se-hid'); stamp(el, o.id); push(o, 'Блок скрыт для посетителей — здесь он полупрозрачный'); select(el);
   }
-  function removeBlock(el) {
-    if (!confirm('Удалить этот блок?')) return;
+  async function removeBlock(el) {
+    if (!await window.IOMA_CONFIRM('Удалить этот блок?')) return;
     var id = el.dataset.id; 
     OPS = OPS.filter(function (o) { return o.id !== id && o.key !== 'blk:' + id && o.ref !== 'blk:' + id; });
     select(null); el.remove(); save('Блок удалён');
@@ -383,7 +383,7 @@
     var d = drag; drag = null; if (d && d.ref) move(d.el, d.ref, d.where); else say('Не поняли, куда поставить — попробуйте ещё раз');
   }
 
-  window.IOMA_DEV = { start: start, stop: stop, toggle: function () { on ? stop() : start(); }, reload: load, history: history, undo: function (from) { if (!confirm('Вернуть сайт к версии до последнего изменения?')) return; api('/api/site/edits/restore', { id: 'last' }).then(function () { if(window.safeSetSession)window.safeSetSession('iomaDevOn',from||'edit'); location.reload(); }).catch(function (e) { alert(e.message); }); } };
+  window.IOMA_DEV = { start: start, stop: stop, toggle: function () { on ? stop() : start(); }, reload: load, history: history, undo: async function (from) { if (!await window.IOMA_CONFIRM('Вернуть сайт к версии до последнего изменения?')) return; api('/api/site/edits/restore', { id: 'last' }).then(function () { if(window.safeSetSession)window.safeSetSession('iomaDevOn',from||'edit'); location.reload(); }).catch(function (e) { alert(e.message); }); } };
   addEventListener('scroll', function () { pos(); }, true); addEventListener('resize', function () { pos(); });
   new MutationObserver(function (list) { if (applying) return; for (var i = 0; i < list.length; i++) { var t = list[i].target; if (t.nodeType === 1 && t.closest && t.closest('.sd-ui,.se-ui')) continue; later(); return; } }).observe(document.body, { childList: true, subtree: true });
   new MutationObserver(function () { if (on && !isAdmin()) stop(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });

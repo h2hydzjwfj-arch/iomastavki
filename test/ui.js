@@ -39,6 +39,30 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
 
   try {
     const { p } = await ctx();
+    await step('B2B: светлая по умолчанию, тарифы, смета и мобильная геометрия',async()=>{
+      const q=await ctx({viewport:{width:1470,height:820}}),p=q.p;
+      try {
+        if(await p.evaluate(()=>document.documentElement.dataset.iomaTheme)!=='light')throw Error('Не светлая тема по умолчанию');
+        await navTo(p,'calculator');
+        await p.waitForSelector('#cxRoute');
+        if(!(await p.innerText('#cxRoute')).includes('Шанхай'))throw Error('Не построен маршрут');
+        await p.fill('#weight','500');await p.fill('#pieces','1');
+        await p.click('#calculate');await p.waitForSelector('#v3opts .rate-compare tbody tr:not(.rate-detail)');
+        const rows=await p.locator('#v3opts .rate-expand').count();if(rows<4)throw Error('Меньше четырёх видов');
+        await p.locator('#v3opts .rate-expand').first().click();await p.waitForSelector('#v3opts .rate-detail:not([hidden])');
+        if(!(await p.innerText('#v3opts .rate-detail:not([hidden])')).includes('Итого'))throw Error('Нет сметы');
+        await shot(p,'b2b_desktop');
+        await p.setViewportSize({width:375,height:667});await p.waitForTimeout(200);
+        const overflow=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
+        if(overflow)throw Error('Горизонтальная прокрутка страницы');
+        await shot(p,'b2b_mobile');
+        await p.click('[data-cx-open=calcTermsView]');await p.waitForSelector('#calcTermsPopover:popover-open');
+        const bounds=await p.locator('#calcTermsPopover').boundingBox();if(bounds.x<0||bounds.x+bounds.width>375||bounds.y+bounds.height>667)throw Error('Поповер выходит за экран');
+        await p.keyboard.press('Escape');
+        const confirm= p.evaluate(()=>IOMA_CONFIRM('Проверка'));
+        await p.waitForSelector('.ioma-confirm[open]');await p.click('.ioma-confirm button[value=cancel]');if(await confirm)throw Error('Отмена не работает');
+      }finally{await q.c.close()}
+    });
     await step('Шапка гостя: одна кнопка входа, кабинет и выход скрыты в обеих темах',()=>headerRole(p,'guest'));
     await step('Темы внутренних страниц и SEO-статей, вычисленный фон и один H1',async()=>{
       const {p:page,c}=await ctx();
@@ -46,7 +70,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         for(const theme of ['dark','light']){
           await page.evaluate(m=>IOMA_THEME.set(m),theme);
           const bg=theme==='dark'?'rgb(21, 44, 80)':'rgb(255, 255, 255)';
-          const ink=theme==='dark'?'rgb(245, 248, 255)':'rgb(16, 24, 40)';
+          const ink=theme==='dark'?'rgb(245, 248, 255)':'rgb(15, 23, 42)';
           const views=[
             ['calculator','calculatorView','.v3c-params'],['customsView','customsView','.customs-shell'],['news','newsView','.news-shell'],
             ['kbView','kbView','.kb-pulse'],['fitView','fitView','.tl-card'],['volumeView','volumeView','.tl-card'],['leadView','leadView','.v3p-form'],['article','articleView','.article-shell']
@@ -74,7 +98,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
           for(const url of ['/stati','/stati/dostavka-iz-kitaya-2026']){
             await page.goto(B+url);await page.waitForSelector('#articleTheme');
             const actual=await page.evaluate(()=>[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.body).color,document.querySelectorAll('h1').length,document.documentElement.dataset.iomaTheme]);
-            if(actual[0]!== (theme==='dark'?'rgb(9, 21, 45)':'rgb(248, 249, 252)')||actual[1]!==ink||actual[2]!==1||actual[3]!==theme)throw Error(url+' '+actual);
+            if(actual[0]!== (theme==='dark'?'rgb(9, 21, 45)':'rgb(248, 250, 252)')||actual[1]!==ink||actual[2]!==1||actual[3]!==theme)throw Error(url+' '+actual);
           }
           await page.goto(B+'/');
           await page.waitForFunction(()=>!!window.IOMA_THEME);
@@ -539,6 +563,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await A.p.evaluate(()=>__iomaOpenView('calculator'));
       await A.p.click('[data-cx-open=calcTermsView]');
       if(!await A.p.isVisible('#forwarderBtn')||!await A.p.locator('#adminRateBreakdown').count())throw Error('Недоступны служебные поля');
+      await A.p.keyboard.press('Escape');
       await A.p.evaluate(()=>__iomaCloseViews());
     });
     await step('Видео: верстка условий, назад к черновику, меню ВЭД и контраст новостей',async()=>{
@@ -554,14 +579,11 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
         await p.waitForFunction(()=>document.querySelector('#caAdvice').textContent.includes('Проверьте габариты'));
         for(const theme of ['light','dark']){
           await p.evaluate(t=>IOMA_THEME.set(t),theme);
-          await p.click('[data-cx-open=calcTermsView]');await p.waitForURL('**/raschet/usloviya');
-          const layout=await p.evaluate(()=>{
-            const v=document.querySelector('#calcTermsView .cx-sub');
-            const h=v.querySelector('.cx-sub-h').getBoundingClientRect(),b=v.querySelector('.cx-sub-body').getBoundingClientRect(),f=v.querySelector('.cx-sub-f').getBoundingClientRect();
-            return {direction:getComputedStyle(v).flexDirection,width:b.width,header:h.bottom,body:b.top,bottom:b.bottom,footer:f.top};
-          });
-          if(layout.direction!=='column'||layout.width<500||layout.body<layout.header||layout.footer<layout.bottom)throw Error(JSON.stringify(layout));
-          await p.click(theme==='light'?'#calcTermsView .pg-back':'#calcTermsView .cx-sub-done');
+          await p.click('[data-cx-open=calcTermsView]');await p.waitForSelector('#calcTermsPopover:popover-open');await p.waitForURL('**/raschet');
+          const layout=await p.locator('#calcTermsPopover').evaluate(v=>{const r=v.getBoundingClientRect();return {width:r.width,left:r.left,right:r.right,bottom:r.bottom,viewport:innerWidth,height:innerHeight};});
+          if(layout.width>460||layout.left<0||layout.right>layout.viewport||layout.bottom>layout.height)throw Error(JSON.stringify(layout));
+          if(theme==='light')await p.keyboard.press('Escape');else await p.click('#calcTermsPopover .cx-terms-done');
+          await p.waitForSelector('#calcTermsPopover:popover-open',{state:'hidden'});
           await p.waitForSelector('#calculatorView.open');await p.waitForURL('**/raschet');
           if(await p.inputValue('#weight')!=='15000'||await p.inputValue('#fromCity')!=='Шанхай')throw Error('Черновик потерян');
         }
@@ -797,6 +819,7 @@ async function step(name, fn) { try { await fn(); results.push('✅ ' + name); }
       await C.p.evaluate(()=>__iomaOpenView('calculator'));
       await C.p.click('[data-cx-open=calcTermsView]');
       if(await C.p.isVisible('#forwarderBtn')||await C.p.locator('#adminRateBreakdown').count())throw Error('Видны служебные поля');
+      await C.p.keyboard.press('Escape');
       await C.p.evaluate(()=>__iomaCloseViews());
     });
     await step('Клиент: Роман открывает только свои грузы и отказывает в доступе к сделкам',async()=>{

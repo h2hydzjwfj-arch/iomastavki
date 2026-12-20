@@ -46,6 +46,14 @@
       $('[data-ok]', m.el).addEventListener('click', function () { done = true; resolve(true); m.close(); });
     });
   }
+  // Native dialog as a styled top-layer component, including when a book dialog is open.
+  window.IOMA_CONFIRM=function(message){
+    return new Promise(resolve=>{
+      const prev=document.activeElement,d=document.createElement('dialog');d.className='ioma-confirm';d.setAttribute('aria-label','Подтверждение');
+      d.innerHTML='<form method="dialog"><h2>Подтверждение</h2><p></p><div><button value="cancel" autofocus>Отмена</button><button class="primary" value="ok">Подтвердить</button></div></form>';
+      d.querySelector('p').textContent=message;document.body.append(d);d.addEventListener('close',()=>{const ok=d.returnValue==='ok';d.remove();prev?.focus({preventScroll:true});resolve(ok)},{once:true});d.showModal();
+    });
+  };
   function promptBox(title, label, value) {
     return new Promise(function (resolve) {
       var done = false;

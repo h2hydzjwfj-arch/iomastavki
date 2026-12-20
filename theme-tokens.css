@@ -32,25 +32,28 @@
   }
   :root[data-ioma-theme="light"] {
     --ui-scheme: light;
-    --ui-ground: #f8f9fc;
-    --ui-action:#1946a0;
+    --bg-page:#F8FAFC;--bg-surface:#FFFFFF;--bg-subtle:#F1F5F9;--border-color:#E2E8F0;
+    --text-primary:#0F172A;--text-secondary:#334155;--text-muted:#64748B;--brand-primary:#2563EB;--brand-soft:#EFF6FF;
+    --radius-card:16px;--radius-input:11px;--radius-btn:8px;
+    --ui-ground:var(--bg-page);--control-radius:var(--radius-input);--panel-radius:var(--radius-card);
+    --ui-action:var(--brand-primary);
     --ui-warning:#70540b;
     --ui-end: #e1eaf8;
-    --ui-back: linear-gradient(180deg, var(--ui-ground), #ffffff 36%, #fafbfe 69%, var(--ui-end));
-    --ui-ink: #101828;
-    --ui-muted: #475467;
-    --ui-accent: #1946a0;
+    --ui-back:var(--bg-page);
+    --ui-ink:var(--text-primary);
+    --ui-muted:var(--text-muted);
+    --ui-accent:var(--brand-primary);
     --ui-focus: #1252b2;
-    --ui-line: #dce3ee;
+    --ui-line:var(--border-color);
     --ui-edge: #687993;
-    --ui-panel: #fff;
-    --ui-field: #f5f7fb;
-    --ui-hover: #e7eefb;
-    --ui-selected: #edf3ff;
+    --ui-panel:var(--bg-surface);
+    --ui-field:var(--bg-surface);
+    --ui-hover:var(--bg-subtle);
+    --ui-selected:var(--brand-soft);
     --ui-float-shadow: 0 10px 34px #152e551a,0 2px 6px #152e550e;
-    --ui-primary: #1946a0;
+    --ui-primary:var(--brand-primary);
     --ui-on-primary: #fff;
-    --ui-primary-hover: #103777;
+    --ui-primary-hover:#1D4ED8;
     --ui-error: #a31b39;
     --ui-success: #096553;
   }

@@ -348,10 +348,16 @@
             const desc=el('div','',T(name)+unit);
             desc.append(el('small','',o.days.join('–')+' '+T('дн.')));
             const price=el('b','',format(o.price)+' '+o.currency);
-            row.append(desc,price,button('Оставить заявку','rt-action',()=>ask(q,o)));
+            row.append(desc,price,button('Выбрать','rt-action',()=>ask(q,o)));
+            const detail=el('details','rt-breakdown');detail.append(el('summary','','Из чего цена и маршрут'));
+            const crossing=o.mode==='air'?'аэропорт прибытия':o.mode==='sea'?'морской порт и наземное плечо':'сухопутный погранпереход (уточняется)';
+            detail.append(el('p','',q.from+' → '+crossing+' → '+q.to));
+            for(const line of (o.breakdown||[{label:'Перевозка (суммарный тариф)',amount:o.price}]))detail.append(el('p','',line.label+' — '+format(line.amount)+' '+o.currency));
+            detail.append(el('p','rt-caption','Терминальные расходы, страхование и таможенные платежи уточняются отдельно.'));
+            row.append(detail);
             result.append(row);
           }
-          if(data.revision!=null)content.append(el('p','rt-caption','Источник — Справочник · версия '+data.revision));
+
           if(data.assumedVolume)content.append(el('p','',T('Расчётный объём')+' ≈ '+format(data.volume)+' м³'));
           const regional=q.to!=='Москва' && data.options.some(o=>o.source==='tariff');
           if(regional)content.append(el('p','rt-caption',T('Для базовых тарифов указан ориентир до Москвы. Доставку до вашего города рассчитаем отдельно.')));

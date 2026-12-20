@@ -709,7 +709,7 @@ function setup(app, opts) {
   const quoteLimiter = rateLimit ? rateLimit({ windowMs: 60 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много расчётов. Попробуйте позже.' } }) : (q, s, n) => n();
   const MODE_RU = { road: 'Авто', auto: 'Авто', rail: 'ЖД', sea: 'Море', air: 'Авиа', multimodal: 'Море + ЖД' };
   function publicQuote(q) {
-    const { company, notes, source, ownerUid, guestEmail, baseRate, commission, historical, dealId, ...pub } = q; return pub;
+    const { company, notes, source, ownerUid, guestEmail, baseRate, commission, historical, dealId, revision, ...pub } = q; return pub;
   }
   function quoteText(q) {
     return `${q.number} · iomastavka\n${q.from} → ${q.to}${q.mode ? ' · ' + (MODE_RU[q.mode] || q.mode) : ''}\n` +
@@ -744,7 +744,7 @@ function setup(app, opts) {
     const b = req.body || {}, points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
     const r = runEstimate({...b,...points}, usd);
-    Object.assign(r,{route:points,revision:require('./handbook').stamp()});
+    Object.assign(r,{route:points});if(roleOf(req).role==='admin')r.revision=require('./handbook').stamp();
     const src = { map: 'Карта на главной', calc: 'Калькулятор', home: 'Главная' }[String(b.source || '')] || 'Калькулятор';
     if (!r.ok) { log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), result: 'Не посчитано: ' + (r.error || ''), source: src }); return res.status(400).json(r); }
     const best = r.options.find(o => o.kind === r.recommended) || r.options[0];
@@ -753,6 +753,7 @@ function setup(app, opts) {
       mode: best && best.mode, option: best && KIND_RU[best.kind], price: best && best.price, currency: 'USD', days: best && best.days.join('–'),
       result: r.options.map(o => `${KIND_RU[o.kind] || o.kind}: ${o.price} $ (${o.days.join('–')} дн.)`).join('; '), source: src });
     if(roleOf(req).role!=='admin')for(const o of r.options){delete o.historical; if(o.source==='base')o.note='Предварительный расчёт перевозки';}
+    for(const o of r.options){const local=Math.min(o.price,Math.max(0,Number(o.exwFee)||0));o.breakdown=[{label:'Перевозка (суммарный тариф)',amount:o.price-local}];if(local)o.breakdown.push({label:'Локальные расходы в Китае (EXW)',amount:local});}
     res.json(r);
   });
   app.get('/api/tariffs', admin, (req, res) => res.json({ ok: true, tariffs: tariffs(), defaults: EST.DEFAULT_TARIFFS }));
