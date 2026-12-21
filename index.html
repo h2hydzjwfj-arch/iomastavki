@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="clay">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#F8FAFC"><title>iomastavka — логистика и ВЭД Китай → Россия: расчёт ставок, ТН ВЭД, новости</title>
 <meta name="description" content="Расчёт ставок на перевозку из Китая в Россию (авто, ЖД, море, авиа), проверка кодов ТН ВЭД, база экспедиторов, AI-ассистент и свежие новости ВЭД.">
@@ -16,6 +16,8 @@
 <script src="/site-custom.js?v=20261219-stage3"></script>
 <link rel="stylesheet" href="/b2b-clean.css?v=20261219-stage3"><link rel="stylesheet" href="/design-system-2026.css?v=20261219-stage3">
 <link rel="stylesheet" href="/freight.css?v=20261219-route-book4"><link rel="stylesheet" href="/theme-tokens.css?v=20261219-stage3"><link rel="stylesheet" href="/route-planner.css?v=20261219-qa5"><link rel="stylesheet" href="/concierge.css?v=20261219-book3">
+<link rel="stylesheet" href="/clay-midnight.css?v=4">
+<script src="/modal-controller.js?v=1"></script>
 </head>
 <body class="night">
 <div id="weatherScene" class="weather-scene" aria-hidden="true"><div class="stars"></div><div class="sun"></div><div class="moon"></div><div class="cloud cloud-a"></div><div class="cloud cloud-b"></div><div class="rain"></div><div class="snow"></div><div class="wave wave-back"></div><div class="wave wave-mid"></div><div class="wave wave-front"></div></div>
@@ -61,8 +63,8 @@
   </div>
   <div class="hx-in">
   <div class="rt-tabs" role="tablist" aria-label="Доставка">
-   <button id="shippingTab" type="button" role="tab" aria-selected="true" aria-controls="rtQuote">Расчёт по параметрам</button>
-   <button id="invoiceTab" type="button" role="tab" aria-selected="false" aria-controls="frDocs" tabindex="-1">Расчёт по инвойсу</button>
+   <button id="shippingTab" type="button" role="tab" aria-selected="false" aria-controls="rtQuote" tabindex="-1">Расчёт по параметрам</button>
+   <button id="invoiceTab" type="button" role="tab" aria-selected="true" aria-controls="frDocs">Расчёт по инвойсу</button>
    <button id="trackingTab" type="button" role="tab" aria-selected="false" aria-controls="frTracking" tabindex="-1">Отследить груз</button>
   </div>
   <div class="rt-stage">

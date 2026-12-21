@@ -349,7 +349,7 @@ function renderIndex(p, req) {
     .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(site + p)}">`);
 }
 
-app.get(['/raschet', '/tracking', '/uslugi', '/tools', '/work', '/news', '/cabinet', '/cases', '/calc'], (req, res) => {
+app.get(['/tracking', '/tools', '/work', '/news', '/cabinet', '/cases', '/calc'], (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
@@ -370,10 +370,12 @@ app.get('/crm-ui.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'
 app.get('/kb.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'kb.js'), { cacheControl: false }); });
 app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
 app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
+app.get('/clay-midnight.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'clay-midnight.css'), { cacheControl: false }); });
+app.get('/modal-controller.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'modal-controller.js'), { cacheControl: false }); });
 // Новые модули главной и кабинета: карта-калькулятор, трекинг груза, динамика курса, экскурсия, журнал
 app.get('/type/:family/:file',(req,res)=>{
  const {family,file}=req.params;
- if(!['lora','manrope'].includes(family)||!new RegExp('^'+family+'-(latin|cyrillic)-(400|500|600|700)-(normal|italic)\\.woff2$').test(file))return res.sendStatus(404);
+ if(!['lora','manrope','inter'].includes(family)||!new RegExp('^'+family+'-(latin|cyrillic)-(400|500|600|700)-(normal|italic)\\.woff2$').test(file))return res.sendStatus(404);
  res.sendFile(path.join(ROOT,'node_modules','@fontsource',family,'files',file),{maxAge:'30d'});
 });
 for (const f of ['studio.js','marine.css','freight.css','theme-tokens.css','article-theme.js','route-planner.css','concierge.css','roman.js','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'skin.css','minimal.css','site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js', 'b2b-clean.css', 'design-system-2026.css', 'neon.css','i18n-auto.js','fixes.css','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });

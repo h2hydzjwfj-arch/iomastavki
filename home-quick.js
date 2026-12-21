@@ -3,10 +3,15 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const val=id=>$(id)?.value||'';
-  const tabs=['shippingTab','invoiceTab','trackingTab'];
+  const tabs=['invoiceTab','shippingTab'];
   const T=s=>window.IOMA_T?.(s)||s;
   function select(id){
-    for(const key of tabs){const b=$(key),active=key===id;if(!b)continue;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;const p=$(b.getAttribute('aria-controls'));if(p)p.hidden=!active;}
+    for(const key of ['invoiceTab','shippingTab','trackingTab']){
+      const b=$(key),active=key===id;
+      if(b){b.setAttribute('aria-selected',String(active));if(tabs.includes(key))b.tabIndex=active?0:-1;}
+      const p=$(b?.getAttribute('aria-controls')||({invoiceTab:'frDocs',shippingTab:'rtQuote',trackingTab:'frTracking'}[key]));
+      if(p)p.hidden=!active;
+    }
     $('calculatorView')?.setAttribute('aria-hidden',String(id!=='shippingTab'||!$('calculatorView').classList.contains('open')));
   }
   function openInfo(page,title){const d=$('frDialog');$('frHeading').textContent=T(title);$('frContent').hidden=true;$('rtAbout').hidden=false;d.dataset.page=page;if(!d.open)d.showModal();}
@@ -18,6 +23,7 @@
   window.IOMA_PLANNER={popular,current,takeLead(){const v=lead;lead=null;return v;},update(patch,submit=false){
     window.__iomaOpenView?.('calculator');select('shippingTab');
     for(const [k,id] of Object.entries({from:'fromCity',to:'toCity',weight:'weight',pieces:'pieces',length:'length',width:'width',height:'height'}))if(k in patch)set(id,patch[k]);
+    if(patch.incoterm){const field=$('incotermSelect');if(field){field.value=patch.incoterm;field.dispatchEvent(new Event('change',{bubbles:true}));}}
     for(const k of ['from','to'])if(patch[k+'Id'])$(k+'City').dataset.place=patch[k+'Id'];
     if(patch.mode)window.__v3setMode?.(patch.mode==='road'?'auto':patch.mode,false);
     // A total volume does not determine package dimensions; never invent them.
@@ -287,7 +293,7 @@
 
     $('routeContinue').onclick=()=>{
       hidePicker();
-      const patch={...cities,...locationFields()};
+      const patch={...cities,...locationFields(),weight:val('homeWeight'),pieces:val('homePieces'),length:val('homeLength'),width:val('homeWidth'),height:val('homeHeight'),incoterm:val('homeIncoterm')};
       if(mode!=='all')patch.mode=mode;
       window.IOMA_PLANNER.update(patch);
       $('weight').focus({preventScroll:true});
@@ -299,13 +305,14 @@
   }
   function init(){
     initRoute();
-    tabs.forEach((id,i)=>{const b=$(id);b.onclick=()=>select(id);b.onkeydown=e=>{const n={ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2}[e.key];if(n!=null){e.preventDefault();$(tabs[n]).focus();select(tabs[n]);}}});
+    tabs.forEach((id,i)=>{const b=$(id);b.onclick=()=>select(id);b.onkeydown=e=>{const n={ArrowRight:(i+1)%2,ArrowLeft:(i+1)%2,Home:0,End:1}[e.key];if(n!=null){e.preventDefault();$(tabs[n]).focus();select(tabs[n]);}}});
+    $('trackingTab').onclick=()=>select('trackingTab');
     $('rtContact').onclick=()=>openInfo('contact','Обсудить поставку');
     $('rtInfo').onclick=()=>openInfo('info','О доставке');
     $('rtChat').onclick=()=>window.IOMA_ROBOT?.toggle();
     $('hubLeadClose').onclick=()=>$('hubLead').close();
     $('hubLeadForm').elements.contact.addEventListener('input',function(){const v=this.value;if(!/^\+?7[\d ()-]*$|^8[\d ()-]*$/.test(v))return;const d=v.replace(/\D/g,'').slice(1,11);this.value='+7'+(d?' ('+d.slice(0,3)+(d.length>=3?') '+d.slice(3,6):'')+(d.length>6?'-'+d.slice(6,8):'')+(d.length>8?'-'+d.slice(8,10):''):'');});
-    select(tabs.find(id=>$(id)?.getAttribute('aria-selected')==='true')||'shippingTab');
+    select(tabs.find(id=>$(id)?.getAttribute('aria-selected')==='true')||'invoiceTab');
 
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

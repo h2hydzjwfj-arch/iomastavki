@@ -58,41 +58,22 @@ const $$ = s => [...document.querySelectorAll(s)];
 })();
 
 
-// HARDENED UI BOOT: these handlers are intentionally independent from the rest of the app.
-// If an optional module fails later, the core windows, close buttons and theme controls still work.
-(() => {
-  const viewMap = {calculator:'calculatorView',assistant:'assistantView',forwarders:'forwardersView',news:'newsView',article:'articleView',customsView:'customsView'};
-  const open = (name) => {
-    const id=viewMap[name]; if(!id) return false;
-    const target=document.getElementById(id); if(!target) return false;
-    document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')});
-    if(name==='calculator')window.IOMA_CALC_HUB?.select?.('shippingTab');
-    target.classList.add('open'); target.setAttribute('aria-hidden','false'); document.body.classList.add('view-open');
-        // Отрисовка содержимого при открытии вида
-    try {
-      if (name === 'forwarders' && typeof renderDirectory === 'function') renderDirectory();
-      if (name === 'news' && typeof loadNews === 'function') loadNews();
-      if (name === 'assistant') setTimeout(function(){ document.getElementById('assistantInput')?.focus(); }, 120);
-      if (name === 'customsView') setTimeout(function(){ document.getElementById('customsCode')?.focus(); }, 120);
-    } catch (err) { console.warn('view render:', err); }
-    return true;
-  };
-  const close = () => { document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')}); document.body.classList.remove('view-open'); window.IOMA_CALC_HUB?.select?.('shippingTab'); };
-  window.__iomaOpenView=open; window.__iomaCloseViews=close;
-  // Окно закрывается только кликом по фону: нажали И отпустили мышь за окном.
-  // Если зажали внутри окна (например, выделяли текст) и отпустили снаружи — окно остаётся.
-  let downOn=null;
-  document.addEventListener('pointerdown',e=>{downOn=e.target;window.__iomaDownOn=e.target},true);
-  // решение владельца: окно закрывается только крестиком — случайный щелчок мимо ничего не закрывает
-  window.__iomaBackdropClick=()=>false;
-  document.addEventListener('click',(e)=>{
-    const trigger=e.target.closest?.('[data-open-view]');
-    if(trigger){ const name=trigger.getAttribute('data-open-view'); if(open(name)){e.preventDefault();e.stopPropagation();return;} }
-    const closeBtn=e.target.closest?.('[data-close-view],.view-close');
-    if(closeBtn){ close(); e.preventDefault(); e.stopPropagation(); return; }
-    if(window.__iomaBackdropClick(e)){close();}
-  }, true);
-})();
+// The modal controller owns all public view and native-dialog transitions.
+window.__iomaOpenView = (name) => window.IOMA_MODAL?.open(name) || false;
+window.__iomaCloseViews = () => window.IOMA_MODAL?.close();
+document.addEventListener('ioma:modal-open', (event) => {
+  const name = event.detail?.name;
+  if (name === 'calculator') window.IOMA_CALC_HUB?.select?.('shippingTab');
+  try {
+    if (name === 'forwarders' && typeof renderDirectory === 'function') renderDirectory();
+    if (name === 'news' && typeof loadNews === 'function') loadNews();
+    if (name === 'assistant') setTimeout(() => document.getElementById('assistantInput')?.focus(), 120);
+    if (name === 'customsView') setTimeout(() => document.getElementById('customsCode')?.focus(), 120);
+  } catch (err) {
+    console.warn('view render:', err);
+  }
+});
+document.addEventListener('ioma:modal-close', () => window.IOMA_CALC_HUB?.select?.('shippingTab'));
 
 const I18N = {
   ru:{title:'Расчёт ставки',from:'Откуда',to:'Куда',cargo:'ГРУЗ',weight:'Вес, кг',pieces:'Количество мест',distance:'Расстояние, км',auto:'Автоматически',dimensions:'ГАБАРИТЫ ОДНОГО МЕСТА',volumeAll:'Объём — по всем местам',length:'Длина',width:'Ширина',height:'Высота',forwarder:'Экспедитор',transport:'Вид транспорта',incoterms:'Условия поставки',dimWeight:'Объёмный вес',chooseForwarder:'Выберите экспедитора',chooseTransport:'Выберите транспорт',selected:'ЭКСПЕДИТОР',none:'Не выбран',calculate:'Рассчитать',agents:'Экспедиторы',assistant:'ИИ-ассистент',assistantSub:'Спросите что угодно по логистике',assistantHelp:'Можно писать обычным языком: маршрут, ставка, Incoterms, таможня, расчёт веса или новая ставка.',send:'Отправить',news:'Новости',newsSub:'Логистика · Китай · Таможня',logout:'Выйти',thinking:'Думаю над вашим ответом…',aiOff:'ИИ не подключён. Добавьте OPENAI_API_KEY в Render.',newsLoading:'Загружаю новости…',noNews:'Новости пока недоступны.',weatherError:'Погода временно недоступна.',todayDate:'—',home:'Главная',heroEyebrow:'ЛОГИСТИКА · КИТАЙ → РОССИЯ',heroText:'Купим в Китае. Привезём в Россию.\nОплатим поставщику, доставим авиа, авто, ЖД или морем, растаможим и сертифицируем — под ключ. Можем просто привезти ваш груз.',tileRates:'Расчёт ставок',tileRatesSub:'Маршрут, ставка и транспорт',tileAI:'AI-ассистент',tileAISub:'Текстом или голосом',tileAgents:'Экспедиторы',tileAgentsSub:'Контакты и направления перевозок',tileNews:'Новости ВЭД',tileNewsSub:'Китай · логистика · таможня',directoryEyebrow:'СПРАВОЧНИК',directorySub:'Поставщики и контакты по направлениям.',intelligence:'ИНТЕЛЛЕКТ',assistantSub2:'Логистика, расчёты и ВЭД — голосом или текстом.',attach:'Файл',fileHint:'Файл можно добавить вместе с сообщением',voice:'Микрофон',intelligenceFeed:'ИНФОРМАЦИОННАЯ ЛЕНТА',newsSub2:'Китай · логистика · таможня',chargeWeight:'Расчётный вес',company:'Компания',contact:'Контакт',phone:'Телефон',email:'Email',website:'Сайт',directions:'Направления',note:'Примечание',all:'Все',close:'Закрыть',weatherUpdating:'',distanceWaiting:'',autoByTransport:'Автоматически по транспорту',transportRail:'ЖД',transportRoad:'Авто',transportAir:'Авиа',transportSea:'Море',transportMulti:'Море + ЖД',menu:'Меню',ready:'Готов к разговору',listen:'Слушаю…',transcribe:'Расшифровываю…',recognized:'Речь распознана',fail:'Не удалось распознать голос',mic:'Нет доступа к микрофону',unavailable:'Голос недоступен',currencyCny:'CNY',currencyUsd:'USD',currencyEur:'EUR',oneCny:'1 CNY',oneUsd:'1 USD',oneEur:'1 EUR',cbr:'ЦБ РФ',articleLoading:'Готовлю статью…',articleError:'Не удалось подготовить статью.',articleListen:'Аудиоподкаст',articlePlay:'Слушать',articlePause:'Пауза',articleSource:'Материал подготовлен на основе новости',articleBack:'К новостям',autoVolumeLabel:'Объём',autoVolumetricLabel:'Объёмный вес',factorLabel:'Фактор',themeLight:'Светлая тема',themeDark:'Тёмная тема',themeToggle:'Сменить тему',customsEyebrow:'ТАМОЖЕННЫЙ КОНТРОЛЬ',customsTitle:'Проверка ТН ВЭД',customsHelp:'Укажите 10 цифр кода — покажу пошлину, НДС и разрешительные документы. Со стоимостью товара (в любой валюте) — суммы и таможенный сбор.',customsPlaceholder:'Например, 8467890000',customsCheck:'Проверить код'},
@@ -200,7 +181,7 @@ document.addEventListener('click',e=>{const dock=$('#controlDock');if(dock?.clas
 $('#customsButton')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.__iomaOpenView?.('customsView')});
 $('#agentImportButton')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openAgentImporter()});
 $('#logoutButton')?.addEventListener('click',async()=>{try{await fetch('/api/logout',{method:'POST'})}finally{location.href='/'}});
-function toggleTheme(){setTheme(document.body.classList.contains('manual-dark')?'light':'dark')}
+function toggleTheme(){setTheme(document.documentElement.dataset.theme==='midnight'?'clay':'midnight')}
 $('#themeToggleButton')?.addEventListener('click',toggleTheme);
 $('#v3theme')?.addEventListener('click',function(e){e.preventDefault();toggleTheme()});
 document.addEventListener('click',function(e){
@@ -211,15 +192,114 @@ document.addEventListener('click',function(e){
 },true);
 setTheme.change=0;
 setTheme(window.safeGetStorage?window.safeGetStorage('iomastavka_theme3','light'):'light');
-window.IOMA_THEME={set:setTheme,toggle:toggleTheme,current:()=>document.body.classList.contains('manual-dark')?'dark':'light'};
+window.IOMA_THEME={set:setTheme,toggle:toggleTheme,current:()=>document.documentElement.dataset.theme==='midnight'?'dark':'light'};
+
+function initClayHome() {
+  const nav = document.querySelector('.v3-nav');
+  if (nav) {
+    nav.classList.add('clay-nav');
+    nav.innerHTML = '<details><summary>Инструменты ВЭД <span aria-hidden="true">⌄</span></summary><div class="clay-tools-menu"><button type="button" data-open-view="customsView">ТН ВЭД и Честный знак</button><button type="button" data-open-view="volumeView">Калькулятор объёма</button><button type="button" data-open-view="etrnView">ЭТрН</button></div></details><button type="button" data-open-view="casesView">Кейсы</button><button type="button" data-clay-how>Как мы работаем</button><a href="#frContact">Контакты</a>';
+    nav.querySelector('[data-clay-how]')?.addEventListener('click', () => document.getElementById('rtInfo')?.click());
+  }
+
+  const brand = document.querySelector('.topbar .brand');
+  if (brand && brand.tagName !== 'A') {
+    const link = document.createElement('a');
+    link.className = brand.className;
+    link.href = '/';
+    link.dataset.nav = 'home';
+    link.setAttribute('aria-label', 'iomastavka — на главную');
+    link.textContent = 'iomastavka';
+    brand.replaceWith(link);
+  }
+
+  document.querySelectorAll('.lx-menu [data-lang]').forEach((item) => {
+    if (!['ru', 'en', 'zh'].includes(item.dataset.lang)) item.remove();
+  });
+  const themeButton = document.getElementById('v3theme');
+  if (themeButton) {
+    themeButton.setAttribute('aria-label', 'Переключить тему');
+    themeButton.title = 'Переключить тему';
+  }
+
+  const topActions = document.querySelector('.top-actions');
+  const trackingTab = document.getElementById('trackingTab');
+  if (topActions && trackingTab) {
+    trackingTab.classList.add('clay-track');
+    trackingTab.textContent = 'Отследить груз';
+    trackingTab.removeAttribute('role');
+    trackingTab.removeAttribute('aria-controls');
+    trackingTab.removeAttribute('aria-selected');
+    trackingTab.removeAttribute('tabindex');
+    const login = document.querySelector('.v3-loginbtn');
+    topActions.insertBefore(trackingTab, login || null);
+  }
+  const login = document.querySelector('.v3-loginbtn');
+  if (login) login.textContent = 'Кабинет';
+
+  const home = document.getElementById('homeView');
+  const hub = document.getElementById('hx');
+  if (!home || !hub) return;
+
+  const intro = document.createElement('section');
+  intro.className = 'clay-hero-intro';
+  const badge = document.createElement('span');
+  badge.className = 'clay-eyebrow';
+  badge.textContent = 'Китай → Россия · доставка под ключ';
+  const title = document.createElement('h1');
+  title.textContent = 'Рассчитайте доставку вашего груза';
+  const copy = document.createElement('p');
+  copy.textContent = 'Загрузите инвойс или укажите параметры — сравним маршруты и подготовим расчёт.';
+  intro.append(badge, title, copy);
+  home.insertBefore(intro, hub);
+
+  const routeStart = document.getElementById('routeStart');
+  const journey = routeStart?.querySelector('.rt-journey');
+  if (routeStart && journey && !document.getElementById('homeWeight')) {
+    const fields = document.createElement('div');
+    fields.className = 'clay-param-grid';
+    fields.innerHTML = '<label class="clay-param-field"><span>Вес, кг</span><input id="homeWeight" type="number" min="0" inputmode="decimal" placeholder="Например, 500"></label><div class="clay-param-field"><span>Объём</span><output id="homeVolume" class="clay-volume-output">Посчитаем по габаритам</output></div>';
+    const details = document.createElement('details');
+    details.className = 'clay-extra';
+    details.innerHTML = '<summary>Дополнительные параметры</summary><div class="clay-extra-grid"><label>Места<input id="homePieces" type="number" min="1" inputmode="numeric" placeholder="1"></label><label>Длина, мм<input id="homeLength" type="number" min="0" inputmode="decimal" placeholder="1200"></label><label>Ширина, мм<input id="homeWidth" type="number" min="0" inputmode="decimal" placeholder="800"></label><label>Высота, мм<input id="homeHeight" type="number" min="0" inputmode="decimal" placeholder="900"></label><label>Инкотермс<select id="homeIncoterm"><option>EXW</option><option>FCA</option><option>FOB</option><option>CIF</option><option>DAP</option><option>DDP</option></select></label></div>';
+    journey.after(fields, details);
+
+    const updateVolume = () => {
+      const values = ['homeLength', 'homeWidth', 'homeHeight'].map(id => Number(document.getElementById(id).value));
+      const pieces = Math.max(1, Number(document.getElementById('homePieces').value) || 1);
+      const output = document.getElementById('homeVolume');
+      output.textContent = values.every(value => value > 0) ? `${(values.reduce((a, b) => a * b, 1) * pieces / 1e9).toFixed(3)} м³` : 'Посчитаем по габаритам';
+    };
+    ['homePieces', 'homeLength', 'homeWidth', 'homeHeight'].forEach(id => document.getElementById(id).addEventListener('input', updateVolume));
+  }
+
+  const benefits = document.createElement('section');
+  benefits.className = 'clay-benefits';
+  benefits.setAttribute('aria-label', 'Преимущества расчёта');
+  benefits.innerHTML = '<div class="clay-benefit"><strong>Около 30 секунд</strong><span>на первичный расчёт</span></div><div class="clay-benefit"><strong>4 вида транспорта</strong><span>авто, ЖД, море и авиа</span></div><div class="clay-benefit"><strong>ТН ВЭД и маркировка</strong><span>проверка таможенных требований</span></div>';
+
+  const stepsTitle = document.createElement('h2');
+  stepsTitle.className = 'clay-steps-title';
+  stepsTitle.textContent = 'Как мы работаем';
+  const steps = document.createElement('section');
+  steps.className = 'clay-steps';
+  steps.setAttribute('aria-label', 'Этапы доставки');
+  steps.innerHTML = '<div class="clay-step"><strong>01 · Заявка</strong><span>Получаем параметры груза</span></div><div class="clay-step"><strong>02 · Расчёт</strong><span>Подбираем маршрут и ставку</span></div><div class="clay-step"><strong>03 · Перевозка</strong><span>Контролируем движение груза</span></div><div class="clay-step"><strong>04 · Доставка</strong><span>Передаём груз получателю</span></div>';
+  hub.after(benefits, stepsTitle, steps);
+
+  document.getElementById('weatherScene')?.remove();
+  document.getElementById('tarotView')?.remove();
+}
+
+initClayHome();
 
 function openAgentImporter(){
   let v=$('#agentImportView'); if(!v){v=document.createElement('section');v.id='agentImportView';v.className='view-layer';v.innerHTML=`<div class="agent-import-shell"><button class="close-button" data-agent-import-close>×</button><span class="eyebrow">ИМПОРТ ЭКСПЕДИТОРОВ</span><h2>Обновить справочник</h2><p>Вставь текст или прикрепи КП/контакты. ИИ выделит компании, контакты, телефоны, почты, сайты и направления и добавит их в справочник.</p><textarea id="agentImportText" placeholder="Вставь сюда текст…"></textarea><div class="agent-import-actions"><label class="attach-button icon-only" for="agentImportFile" title="Прикрепить файл"><svg viewBox="0 0 24 24"><path d="M8.5 12.5 14.9 6.1a3.3 3.3 0 0 1 4.7 4.7l-8.9 8.9a5 5 0 0 1-7.1-7.1l9.2-9.2a2.9 2.9 0 0 1 4.1 4.1l-8.8 8.8a1.4 1.4 0 0 1-2-2l7.9-7.9"/></svg></label><input id="agentImportFile" type="file" accept=".pdf,.txt,.csv,.xlsx,.xls,.docx,.rtf,.json,.png,.jpg,.jpeg,.webp"><button id="agentImportRun" class="calculate">Обновить справочник</button></div><div id="agentImportStatus"></div></div>`;document.querySelector('main').appendChild(v);v.querySelector('[data-agent-import-close]').onclick=()=>window.__iomaCloseViews?.();v.addEventListener('click',e=>{if(e.target===v&&window.__iomaDownOn===v)v.classList.remove('open')});$('#agentImportFile').onchange=()=>{const f=$('#agentImportFile').files?.[0];if(f)$('#agentImportStatus').textContent=f.name};$('#agentImportRun').onclick=async()=>{const st=$('#agentImportStatus');st.textContent='Обрабатываю…';try{let text=$('#agentImportText').value.trim();const f=$('#agentImportFile').files?.[0];if(f)text+=(text?'\n\n':'')+await extractAttachment(f);if(!text)throw new Error('Добавь текст или файл');const r=await fetch('/api/agents/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Не удалось обновить');if(Array.isArray(d.records)&&d.records.length){agentDirectory=agentDirectory.concat(d.records);renderDirectory();}st.textContent=`Добавлено новых контактов: ${d.added||d.records?.length||0}`;setTimeout(()=>window.__iomaCloseViews?.(),900)}catch(e){st.textContent=e.message||'Ошибка'}}}
-  document.querySelectorAll('.view-layer').forEach(x=>{x.classList.remove('open');x.setAttribute('aria-hidden','true')}); v.classList.add('open'); v.setAttribute('aria-hidden','false'); document.body.classList.add('view-open'); window.scrollTo(0,0);
+  window.__iomaOpenView?.('agentImportView'); window.scrollTo(0,0);
 }
 
 function setTheme(mode){
- mode=mode==='dark'?'dark':'light';const dark=mode==='dark',html=document.documentElement;
+ mode=mode==='dark'||mode==='midnight'?'dark':'light';const dark=mode==='dark',html=document.documentElement;
  if(html.getAttribute('data-ioma-theme')!==mode){
    html.classList.add('theme-switching');
    const token=++setTheme.change;
@@ -228,14 +308,14 @@ function setTheme(mode){
    }));
  }
  const meta=document.querySelector('meta[name="theme-color"]');
- if(meta)meta.content=dark?'#09152d':'#f8f9fc';
- html.setAttribute('data-ioma-theme',mode);html.classList.toggle('ioma-theme-dark',dark);
+ if(meta)meta.content=dark?'#0F1419':'#F6F3EE';
+ html.setAttribute('data-ioma-theme',mode);html.setAttribute('data-theme',dark?'midnight':'clay');html.classList.toggle('ioma-theme-dark',dark);
  document.body.classList.toggle('manual-dark',dark);document.body.classList.toggle('manual-light',!dark);
  if(window.safeSetStorage)window.safeSetStorage('iomastavka_theme3',mode);
- const label=dark?tr('themeLight'):tr('themeDark'),b=$('#themeToggleButton'),i=$('#themeIcon'),v3=$('#v3theme');
+ const label=dark?'Тема: Полночь':'Тема: Глина',b=$('#themeToggleButton'),i=$('#themeIcon'),v3=$('#v3theme');
  if(i)i.textContent=dark?'☾':'☀';
  if(b){b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(dark));}
- if(v3){v3.title=label;v3.setAttribute('aria-label',label);v3.setAttribute('aria-pressed',String(dark));}
+ if(v3){v3.textContent=dark?'Полночь':'Глина';v3.title=label;v3.setAttribute('aria-label',label);v3.setAttribute('aria-pressed',String(dark));}
  document.dispatchEvent(new CustomEvent('ioma:themechange',{detail:{mode:mode}}));
 }
 let newsCache=[];
