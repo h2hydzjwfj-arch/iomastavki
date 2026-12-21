@@ -63,11 +63,10 @@ const $$ = s => [...document.querySelectorAll(s)];
 (() => {
   const viewMap = {calculator:'calculatorView',assistant:'assistantView',forwarders:'forwardersView',news:'newsView',article:'articleView',customsView:'customsView'};
   const open = (name) => {
-    const id=viewMap[name]; if(!id) return false;
+    if(name==='calculator'||name==='calculatorView') return window.IOMA_MODAL.open('calculator');
+    const id=viewMap[name] || (name==='privacyView'?'privacyView':null); if(!id) return false;
     const target=document.getElementById(id); if(!target) return false;
-    document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')});
-    if(name==='calculator')window.IOMA_CALC_HUB?.select?.('shippingTab');
-    target.classList.add('open'); target.setAttribute('aria-hidden','false'); document.body.classList.add('view-open');
+    window.IOMA_MODAL.open(id);
         // Отрисовка содержимого при открытии вида
     try {
       if (name === 'forwarders' && typeof renderDirectory === 'function') renderDirectory();
@@ -77,7 +76,7 @@ const $$ = s => [...document.querySelectorAll(s)];
     } catch (err) { console.warn('view render:', err); }
     return true;
   };
-  const close = () => { document.querySelectorAll('.view-layer').forEach(v=>{v.classList.remove('open');v.setAttribute('aria-hidden','true')}); document.body.classList.remove('view-open'); window.IOMA_CALC_HUB?.select?.('shippingTab'); };
+  const close = () => window.IOMA_MODAL.close();
   window.__iomaOpenView=open; window.__iomaCloseViews=close;
   // Окно закрывается только кликом по фону: нажали И отпустили мышь за окном.
   // Если зажали внутри окна (например, выделяли текст) и отпустили снаружи — окно остаётся.
@@ -411,7 +410,7 @@ let distanceTimer=null;
 ['fromCity','toCity'].forEach(id=>$('#'+id)?.addEventListener('change',autoDistance));
 
 // AI chat: полностью локальный бесплатный режим. Файлы извлекаются в браузере.
-function getCalculatorContext(){return {...IOMA_CATALOG.formFields(),from:$('#fromCity')?.value||'',to:$('#toCity')?.value||'',distanceKm:Number($('#distance')?.value)||null,weightKg:Number($('#weight')?.value)||null,pieces:Number($('#pieces')?.value)||null,lengthMm:dimensionsMm()[0]||null,widthMm:dimensionsMm()[1]||null,heightMm:dimensionsMm()[2]||null,forwarder:selectedForwarder||'',transport:selectedMode?modeName(selectedMode):'',incoterms:$('#incotermSelect')?.value||'EXW'};}
+function getCalculatorContext(){if(window.IOMA_MAIN_CALC)return window.IOMA_MAIN_CALC.context();return {...IOMA_CATALOG.formFields(),from:$('#fromCity')?.value||'',to:$('#toCity')?.value||'',distanceKm:Number($('#distance')?.value)||null,weightKg:Number($('#weight')?.value)||null,pieces:Number($('#pieces')?.value)||null,lengthMm:dimensionsMm()[0]||null,widthMm:dimensionsMm()[1]||null,heightMm:dimensionsMm()[2]||null,forwarder:selectedForwarder||'',transport:selectedMode?modeName(selectedMode):'',incoterms:$('#incotermSelect')?.value||'EXW'};}
 function setAIThinking(on,error=''){const box=$('#chatMessages');if(!box)return;const old=box.querySelector('.ai-thinking-bubble');if(old)old.remove();if(on){const d=document.createElement('div');d.className='chat-bubble assistant ai-thinking-bubble';d.innerHTML=`<span class=thinking-dots>•••</span><i></i><i></i><i></i>`;box.appendChild(d);box.scrollTop=box.scrollHeight}else if(error){const d=document.createElement('div');d.className='chat-bubble assistant ai-error-bubble';d.textContent=error;box.appendChild(d);box.scrollTop=box.scrollHeight}}
 function addChat(role,text,shouldSpeak=false){const d=document.createElement('div');d.className=`chat-bubble ${role}`;d.textContent=text;$('#chatMessages').appendChild(d);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;if(role==='assistant'&&shouldSpeak)speakAI(text)}
 async function extractAttachment(file){
@@ -428,6 +427,7 @@ function detectRequestedAction(msg=''){const x=msg.toLowerCase();if(/перев�
 async function parseRatesLocally(){ return []; }
 async function importLocalRates(records){if(!records.length)return 0;const r=await fetch('/api/rates/import-local',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({records})});if(!r.ok)throw new Error('Не удалось сохранить ставки');const d=await r.json();return Number(d.added||0)}
 async function sendAI(fromVoice=false){
+ if(window.IOMA_PUBLIC_ASSISTANT_SEND)return window.IOMA_PUBLIC_ASSISTANT_SEND(fromVoice);
  if(!fromVoice){try{window.speechSynthesis?.cancel()}catch{}}
  const input=$('#assistantInput'), msg=input.value.trim(), files=[...($('#aiFile')?.files||[])];
  if(!msg&&!files.length){setAIThinking(false);addChat('assistant',lang==='tr'?'Bir soru yazın veya dosya ekleyin.':lang==='en'?'Write a question or attach a file.':lang==='zh'?'请输入问题或附加文件。':lang==='de'?'Schreiben Sie eine Frage oder hängen Sie eine Datei an.':lang==='fr'?'Écrivez une question ou joignez un fichier.':'Напишите вопрос или прикрепите файл.',false);return;}

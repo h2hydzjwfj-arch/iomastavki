@@ -446,6 +446,13 @@ function setup(app, ctx) {
     for (const [name, short, inn] of [['ООО «Азия Импорт»', 'Азия Импорт', '5047278025'], ['ООО «Аралия Трек»', 'Аралия Трек', '']]) s.entities.push(entBody({ name, name_short: short, inn, vat_rate: '22%' }, { id: newId(4), contractTypes: [], templates: {} }));
     s.entitiesSeeded = true; store.save(d);
   }
+  // Only an explicitly selected public legal entity may appear in the footer.
+  // Never expose staff, templates or the full settings object to public callers.
+  app.get('/api/company/public', (req, res) => {
+    const s = db().settings || {}, entity = (s.entities || []).find(e => e.id === s.publicEntityId);
+    const legal = entity ? Object.fromEntries(['name','inn','kpp','ogrn','address','bik','bank_name','account','korr_account'].filter(k => entity[k]).map(k => [k, entity[k]])) : null;
+    res.json({ ok: true, legal });
+  });
   app.get('/api/company', admin, (req, res) => { const d = db(); const s = company(d); seedEntities(d, s); res.json({ ok: true, company: s.company, staff: s.staff.map(m => ({ ...m, offNow: offOn(d, m.name) })), entities: s.entities, templates: s.templates }); });
   app.put('/api/company', admin, (req, res) => { const d = db(); const s = company(d); const b = req.body || {}; for (const f of COMPANY_F) if (b[f] != null) s.company[f] = str(b[f], 200); store.save(d); res.json({ ok: true, company: s.company }); });
   app.post('/api/company/staff', admin, (req, res) => {

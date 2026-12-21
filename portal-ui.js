@@ -26,10 +26,10 @@
   var MY={loginView:1,leadView:1,cabinetView:1,workView:1,accountView:1,resetView:1,quoteView:1,kbView:1,trackView:1,etrnView:1,fitView:1,volumeView:1,terminalView:1,russiaView:1,phoneView:1,propisView:1};
   function openView(id){
     if(id==='cabinetView'&&role==='guest')id='loginView';
+    if(id==='cabinetView'&&role==='admin')id='workView';
     if((id==='workView'||id==='kbView')&&role!=='admin')id='loginView';if((id==='accountView'||id==='hubView'||id==='settingsView')&&role==='guest')id='loginView';
     var t=document.getElementById(id);if(!t)return;
-    $$('.view-layer').forEach(function(v){v.classList.remove('open');v.setAttribute('aria-hidden','true')});
-    t.classList.add('open');t.setAttribute('aria-hidden','false');document.body.classList.add('view-open');
+    window.IOMA_MODAL.open(id);
     if(id==='leadView')prefillLead();if(id==='cabinetView')loadCabinet();if(id==='workView')loadWork();if(id==='accountView')loadAccount();if(id==='kbView'&&window.IOMA_KB)window.IOMA_KB.render();if(id==='etrnView'&&window.IOMA_ETRNA)window.IOMA_ETRNA.render();
     if(id==='loginView')setTimeout(function(){var f=$('#v3loginForm'),i=f&&$('input[name=login]',f);if(i&&!f.contains(document.activeElement)&&!i.value)i.focus()},120);
   }

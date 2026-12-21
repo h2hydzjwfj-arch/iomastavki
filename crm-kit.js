@@ -23,7 +23,8 @@
   var stack = [];
   function modal(title, body, foot, opts) {
     opts = opts || {};
-    var ov = document.createElement('div'); ov.className = 'cx-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    var ov = document.createElement('div'); ov.className = window.IOMA_MODAL ? 'cx-ov view-layer' : 'cx-ov'; ov.id = 'cxDialog' + Date.now() + Math.random().toString(36).slice(2,6);
+    var previousView = window.IOMA_MODAL && window.IOMA_MODAL.activeModal; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
     ov.innerHTML = '<div class="cx-modal' + (opts.wide ? ' wide' : '') + (opts.side ? ' side' : '') + '"><div class="cx-mh"><b>' + esc(title) + '</b><button type="button" class="cx-x" aria-label="Закрыть" title="Закрыть">×</button></div><div class="cx-mb"></div>' + (foot !== false ? '<div class="cx-mf"></div>' : '') + '</div>';
     var box = $('.cx-mb', ov); if (typeof body === 'string') box.innerHTML = body; else if (body) box.appendChild(body);
     var mf = $('.cx-mf', ov); if (mf) { if (typeof foot === 'string') mf.innerHTML = foot; else mf.innerHTML = '<button type="button" class="cx-btn ghost" data-cx="close">Закрыть</button>'; }
@@ -31,9 +32,21 @@
     ov.setAttribute('aria-label',title);
     if(!opts.wide&&box.querySelectorAll('input:not([type=hidden]),select,textarea').length>=5)ov.firstChild.classList.add('side');
     ov.addEventListener('click', function (e) { if (e.target.closest('.cx-x,[data-cx=close]')) close(); }); // щелчок мимо окна ничего не закрывает
-    function close() { if (!stack.includes(api2))return; if (opts.onClose && opts.onClose() === false) return; ov.classList.remove('on'); setTimeout(function () { ov.remove(); }, 160); stack = stack.filter(function (x) { return x !== api2; }); if(returnTo?.isConnected)returnTo.focus({preventScroll:true}); }
+    var closed = false;
+    function close() {
+      if (closed || (opts.onClose && opts.onClose() === false)) return;
+      closed = true;
+      ov.__modalClose = null;
+      if (window.IOMA_MODAL && window.IOMA_MODAL.activeModal === ov.id) {
+        window.IOMA_MODAL.close();
+        if (previousView) window.IOMA_MODAL.open(previousView);
+      }
+      ov.classList.remove('on');
+      setTimeout(function () { ov.remove(); }, 160);
+      stack = stack.filter(function (x) { return x !== api2; });
+    }
     var api2 = { el: ov, body: box, foot: mf, close: close };
-    document.body.appendChild(ov); requestAnimationFrame(function () { ov.classList.add('on'); });
+    document.body.appendChild(ov); if (window.IOMA_MODAL) { ov.__modalClose = close; window.IOMA_MODAL.open(ov.id); } requestAnimationFrame(function () { ov.classList.add('on'); });
     stack.push(api2);
     setTimeout(function () { var f = $('[autofocus],input:not([type=hidden]):not([readonly]),textarea,select', box); if (stack.at(-1)===api2 && !opts.noFocus) try { (f?.__ui?.btn||f||$('.cx-x',ov)).focus(); } catch (e) {} }, 60);
     return api2;

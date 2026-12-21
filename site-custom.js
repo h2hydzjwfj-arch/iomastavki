@@ -37,6 +37,7 @@
     });
   }
   function styles() {
+    if (document.documentElement.dataset.shell === 'b2b') return;
     var id = 'iomaSiteCss', st = document.getElementById(id);
     if (!S.styles.length) { if (st) st.remove(); return; }
     var t = S.styles.map(function (x) { return (x.target ? 'html:root body [data-ioma-st~="' + x.id + '"]' : sel(x.selector)) + '{' + css(x) + '}'; }).join('\n');
@@ -46,8 +47,9 @@
   // Preserve intentional accent edits without recolouring every rule or semantic colour.
   var SKINS = { neon: '#3265B2' };
   function skinName() { return 'neon'; }
-  function skinClasses() { document.documentElement.classList.add('skin-neon'); }
+  function skinClasses() { if(document.documentElement.dataset.shell !== 'b2b') document.documentElement.classList.add('skin-neon'); }
   function theme() {
+    if (document.documentElement.dataset.shell === 'b2b') return;
     skinClasses();
     var id = 'iomaSiteTheme', st = document.getElementById(id);
     var a = S.theme && S.theme.accent;

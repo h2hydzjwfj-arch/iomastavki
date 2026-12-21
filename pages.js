@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   var PAGES = [
+    ['/privacy', 'privacyView', 'Конфиденциальность', 'privacyView'],
     ['/raschet', 'calculatorView', 'Расчёт ставки', 'calculator'],
     ['/raschet/usloviya', 'calcTermsView', 'Условия поставки', ''],
     ['/raschet/sohranennye', 'calcSavedView', 'Сохранённые расчёты', ''],
@@ -49,7 +50,7 @@
     titleFor(id);
     if (location.pathname !== path) history[fromPop ? 'replaceState' : 'pushState']({ view: id, calcParent: !fromPop && prev==='calculatorView' && /^calc(?:Terms|Saved)View$/.test(id) }, '', path + (p ? '' : location.search) + location.hash);
     fromPop = false;
-    window.scrollTo(0, 0);
+    if (!window.IOMA_MODAL) window.scrollTo(0, 0);
     // блоки, которые меряют себя (карта-калькулятор), открылись из скрытого состояния — пусть пересчитают размеры
     setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 40);
   });

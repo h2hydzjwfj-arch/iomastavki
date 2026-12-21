@@ -8,3 +8,6 @@ agents.json
 rates.json
 rates-seed/
 *.secret.json
+
+# Local browser captures and isolated test data
+artifacts/

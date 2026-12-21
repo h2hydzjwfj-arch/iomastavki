@@ -739,13 +739,27 @@ function setup(app, opts) {
   };
   function runEstimate(b, usdRub, internal=false) { return EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), internal ? (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})||baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId},true) : null); }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
+  // Read-only document analysis for the public calculator. Never creates a lead
+  // or sends documents to a manager before the user submits the universal form.
+  if (upload) app.post('/api/documents/analyze', quoteLimiter, upload.array('files', 6), async (req, res) => {
+    const files = (req.files || []).map(f => ({ name: Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 160), mime: f.mimetype, buf: f.buffer }));
+    if (!files.length || files.some(f => !DOC_EXT.test(f.name))) return res.status(400).json({ ok: false, error: 'Прикрепите PDF, Excel, Word или фото.' });
+    if (files.reduce((n, f) => n + f.buf.length, 0) > 40 * 1024 * 1024) return res.status(413).json({ ok: false, error: 'Общий размер файлов — не более 40 МБ.' });
+    let timer;
+    try {
+      const parsed = await Promise.race([docParse.analyze(files, opts.ai), new Promise(resolve => { timer = setTimeout(() => resolve({ ok: false, reason: 'timeout' }), 65000); })]);
+      if (!parsed.ok || !parsed.data) return res.status(422).json({ ok: false, error: parsed.reason === 'ai-off' ? 'Автоматический разбор временно недоступен. Введите параметры вручную или отправьте документы логисту.' : 'Не удалось надёжно разобрать документы. Введите параметры вручную или отправьте документы логисту.' });
+      const d = parsed.data;
+      res.json({ ok: true, data: { from: d.loadingCityRu || d.loading || '', to: d.destinationCityRu || '', incoterms: d.incoterms || '', currency: d.currency || '', dangerous: !!d.isDangerous, totals: d.totals || {}, items: (d.items || []).slice(0, 100).map(i => ({ name: i.name, qty: i.qty, total: i.total, hsHint: i.hsHint || '' })) }, summary: parsed.summary || '' });
+    } finally { clearTimeout(timer); }
+  });
   app.post('/api/estimate', quoteLimiter, async (req, res) => {
-    let usd = 0; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; } catch {}
+    let usd = 0, currencySnapshot = null; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; if(rt && rt.date && usd>0)currencySnapshot={date:rt.date,rates:rt.rates}; } catch {}
     const b = req.body || {}, points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
     const isAdmin=roleOf(req).role==='admin';
     const r = runEstimate({...b,...points}, usd, isAdmin && b.internal===true);
-    Object.assign(r,{route:points});if(isAdmin && b.internal===true)r.revision=require('./handbook').stamp();
+    Object.assign(r,{route:points,currencySnapshot,calculatedAt:new Date().toISOString()});if(isAdmin && b.internal===true)r.revision=require('./handbook').stamp();
     const src = { map: 'Карта на главной', calc: 'Калькулятор', home: 'Главная' }[String(b.source || '')] || 'Калькулятор';
     if (!r.ok) { log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), result: 'Не посчитано: ' + (r.error || ''), source: src }); return res.status(400).json(r); }
     const best = r.options.find(o => o.kind === r.recommended) || r.options[0];

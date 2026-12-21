@@ -20,7 +20,7 @@
 
   var ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>';
   function addBack(v) {
-    if (!v || v.id === 'homeView' || v.id === 'calculatorView' || v.querySelector('.pg-back')) return;
+    if (window.IOMA_MODAL || !v || v.id === 'homeView' || v.id === 'calculatorView' || v.querySelector('.pg-back')) return;
     // кнопка — внутри содержимого страницы, чтобы стоять ровно по его левому краю
     var host = v.querySelector(':scope > :is(.v3p-wide,.tl-shell,.cx-wide,.agent-import-shell,.tarot-shell,div):not(.pg-back)') || v;
     if (host !== v && host.firstElementChild && /^(DIV|SECTION)$/.test(host.firstElementChild.tagName) && host.firstElementChild.children.length > 1 && host.children.length === 1) host = host.firstElementChild;
@@ -76,7 +76,7 @@
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('brand')) { e.preventDefault(); home(); } });
   // страница не закрывается кликом по пустому месту вокруг содержимого
   ['mousedown', 'mouseup', 'click'].forEach(function (ev) {
-    window.addEventListener(ev, function (e) { if (e.target && e.target.classList && e.target.classList.contains('view-layer')) e.stopImmediatePropagation(); }, true);
+    window.addEventListener(ev, function (e) { if (!window.IOMA_MODAL && e.target && e.target.classList && e.target.classList.contains('view-layer')) e.stopImmediatePropagation(); }, true);
   });
 
   // Theme colors are inherited from CSS. Never overwrite application styles after paint.

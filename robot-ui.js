@@ -33,7 +33,7 @@
   function build() {
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rb-btn'; btn.setAttribute('aria-label','Роман — открыть чат с помощником');btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');
     btn.title='Роман · помощник по сайту и доставке';
-    $('.rm-face', $('#rtChat')).innerHTML=ROBOT;
+    const face=$('.rm-face', $('#rtChat')); if(face)face.innerHTML=ROBOT;
     btn.innerHTML = ROBOT;
     document.body.appendChild(btn); placeDefault();
     btn.addEventListener('pointerdown', function (e) { if (e.button !== 0) return; var r = btn.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, bx: r.left, by: r.top, moved: false }; try { btn.setPointerCapture(e.pointerId); } catch (er) {} });
@@ -53,7 +53,7 @@
       + '<form class="rb-in"><div class="rb-file" hidden></div><div class="rb-row"><label class="rb-att" title="Приложить инвойс, упаковочный лист, фото или скриншот" aria-label="Приложить файл">' + CLIP + '<input type="file" hidden accept=".xlsx,.xls,.xlsm,.docx,.txt,.csv,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp,.json"></label>'
       + '<textarea rows="1" aria-label="Сообщение Роману" placeholder="Напишите Роману…"></textarea><button type="submit" class="rb-send" aria-label="Отправить">' + UP + '</button></div></form>'
       + '<div class="rb-drop" aria-hidden="true">Отпустите файл — разберу</div><span class="rb-grip tl" title="Потяните, чтобы изменить размер"></span><span class="rb-grip br" title="Потяните, чтобы изменить размер"></span>';
-    document.body.appendChild(panel);
+    if(window.IOMA_MODAL){var wrapper=document.createElement('section');wrapper.id='romanView';wrapper.className='view-layer';wrapper.hidden=true;wrapper.inert=true;wrapper.append(panel);document.body.append(wrapper);}else document.body.appendChild(panel);
     log = $('.rb-log', panel);log.dataset.noTr='';log.dataset.noI18n=''; ta = $('textarea', panel); fileIn = $('input[type=file]', panel);
     $('.rb-x', panel).addEventListener('click', dismiss);
     var ex = $('.rb-exp', panel); if (ex) ex.addEventListener('click', exportChat);
@@ -128,12 +128,22 @@
   function dismiss(){
     if(!panel||panel.hidden)return;
     toggle();
-    (btn.offsetWidth?btn:$('#rtChat')).focus({preventScroll:true});
+    (btn.offsetWidth?btn:$('#rtChat')||btn).focus({preventScroll:true});
   }
   function toggle() {
     if (!panel) buildPanel();
+    if(window.IOMA_MODAL){
+      var opening=panel.hidden, wrapper=document.getElementById('romanView');
+      if(opening){
+        var previousView=window.IOMA_MODAL.activeModal;
+        panel.hidden=false;
+        wrapper.__modalClose=function(){wrapper.__modalClose=null;panel.hidden=true;btn.classList.remove('on');window.IOMA_MODAL.close();if(previousView)window.IOMA_MODAL.open(previousView);};
+        window.IOMA_MODAL.open('romanView');status();setTimeout(function(){ta.focus()},60);
+      }else if(wrapper.__modalClose){wrapper.__modalClose();}else{panel.hidden=true;window.IOMA_MODAL.close();}
+      btn.classList.toggle('on',opening);btn.setAttribute('aria-expanded',String(opening));return;
+    }
     var open = panel.hidden; panel.hidden = !open; btn.classList.toggle('on', open);
-    [btn,$('#rtChat')].forEach(b=>{b.setAttribute('aria-expanded',String(open));b.setAttribute('aria-controls',panel.id)});
+    [btn,$('#rtChat')].filter(Boolean).forEach(b=>{b.setAttribute('aria-expanded',String(open));b.setAttribute('aria-controls',panel.id)});
     var dim = document.querySelector('.rb-dim'); if (!dim) { dim = document.createElement('div'); dim.className = 'rb-dim'; dim.addEventListener('click', function () { if (panel && !panel.hidden) toggle(); }); document.body.appendChild(dim); }
     dim.classList.toggle('on',open);document.documentElement.classList.toggle('rm-open',open);
     if(open){
@@ -460,7 +470,7 @@
   // клик вне окна робота — окно прячется, переписка остаётся
   document.addEventListener('pointerdown', function (e) {
     if (!panel || panel.hidden || !btn) return; var t = e.target;
-    if (!t || !t.isConnected || panel.contains(t) || btn.contains(t) || $('#rtChat').contains(t) || (t.closest && t.closest('.io-toast,.rb-keep'))) return;
+    if (!t || !t.isConnected || panel.contains(t) || btn.contains(t) || $('#rtChat')?.contains(t) || (t.closest && t.closest('.io-toast,.rb-keep'))) return;
     toggle();
   }, true);
   window.addEventListener('keydown',function(e){

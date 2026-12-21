@@ -264,6 +264,8 @@
   const fonts = new Set(['Lora', 'Manrope', 'Onest', '']);
   function style(design) {
     current = design;
+    // Layout keys from the retired homepage must not recolour or resize the new shell.
+    const protectedShell = el => document.documentElement.dataset.shell === 'b2b' && (el === document.body || !!el.closest('#homeView,#siteHeader,#siteFooter'));
     const marked = new Set(),
       rules = [];
     const order = Object.keys(design).sort((a, b) => a.split('>').length - b.split('>').length);
@@ -273,7 +275,7 @@
     }
     order.forEach((key, i) => {
       const el = find(key);
-      if (!el) return;
+      if (!el || protectedShell(el)) return;
       const d = design[key],
         font = d.font || '';
       if (!/^[a-zA-Z0-9 ._-]*$/.test(font)) return;
