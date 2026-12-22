@@ -339,10 +339,10 @@ body:not(.role-admin) [data-staff]{display:none!important}
 body.section-open #siteHeader{position:fixed!important;inset:0 0 auto!important;z-index:1100!important;display:block!important;visibility:visible!important}
 body.section-open .b2b-assistant{display:none!important}
 body.b2b-layout.section-open #modalRoot .view-layer.open[data-section]{
- inset:64px 0 0!important;background:#f5f8fa!important;backdrop-filter:none!important;padding:32px 4vw!important;outline:0!important;
+ position:static!important;display:block!important;inset:auto!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;background:#f5f8fa!important;backdrop-filter:none!important;padding:32px 4vw!important;outline:0!important;
 }
 body.b2b-layout.section-open #modalRoot .view-layer.open[data-section]>:first-child{
- max-width:1150px!important;padding:32px!important;overflow:visible!important;box-shadow:0 4px 20px #14344a08!important;
+ max-width:1150px!important;margin:0 auto!important;padding:32px!important;overflow:visible!important;box-shadow:0 4px 20px #14344a08!important;
 }
 body.b2b-layout.section-open #modalRoot #workView.open>:first-child{max-width:1550px!important}
 @media(max-width:1190px){.b2b-navigation nav{gap:10px}#mainCabinet{max-width:154px}}

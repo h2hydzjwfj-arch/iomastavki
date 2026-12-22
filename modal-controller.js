@@ -7,7 +7,7 @@
   let activeModal = null, opener = null, previousOverflow = '', changing = false;
   const root = document.createElement('div'); root.id = 'modalRoot'; document.body.append(root);
   const views = () => [...document.querySelectorAll('.view-layer')];
-  const pageIds=new Set(['servicesView','casesView','cabinetView','workView','newsView','customsView','accountView','kbView','privacyView','forwardersView','etrnView','volumeView','fitView','russiaView','propisView','terminalView','phoneView','calcSavedView','trackView']);
+  const pageIds=new Set(['calculatorView','servicesView','casesView','cabinetView','workView','newsView','customsView','accountView','kbView','privacyView','forwardersView','etrnView','volumeView','fitView','russiaView','propisView','terminalView','phoneView','calcSavedView','trackView']);
   function prepare(v) {
     if (v.parentElement !== root) root.append(v);
     if(pageIds.has(v.id)){
@@ -36,6 +36,14 @@
   }
   function close() {
     if (!activeModal) return;
+    if (pageIds.has(activeModal)) {
+      const old = activeModal;
+      activeModal = null;
+      render();
+      if (location.pathname !== '/') history.pushState({view:''}, '', '/');
+      window.dispatchEvent(new CustomEvent('ioma:page-close', { detail: { id: old } }));
+      return;
+    }
     const externalClose = document.getElementById(activeModal)?.__modalClose;
     if (externalClose) return externalClose();
     activeModal = null; render();
@@ -43,9 +51,7 @@
     window.dispatchEvent(new CustomEvent('ioma:modal', { detail: { activeModal } }));
   }
   function open(name) {
-    if (name === 'calculator' || name === 'calculatorView') {
-      close(); window.IOMA_MAIN_CALC?.showParameters(); return true;
-    }
+    if (name === 'calculator' || name === 'calculatorView') name = 'calculatorView';
     const id = aliases[name] || name;
     const v = document.getElementById(id);
     if (!v || !v.classList.contains('view-layer')) return false;

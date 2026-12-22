@@ -35,14 +35,20 @@
   var last = current(), fromPop = false;
 
   function openPage(p) {
-    if(!p||p[1]==='calculatorView'||p[1]==='calcTermsView'){
+    if(!p){
       const path=p?p[0]:'/';
       if(current()){window.__iomaCloseViews();last=''}
       if(location.pathname!==path&&!fromPop)history.pushState({view:p?.[1]||''},'',path);
       titleFor(p?.[1]||'');
       if(!p){window.scrollTo(0,0);return}
     }
-    if(p&&p[1]==='calcTermsView'){window.__iomaOpenView?.('calculator');const d=document.querySelector('#mainCalcForm details');if(d)d.open=true;document.querySelector('#mainCalcForm [name=incoterms]')?.focus();return;}
+    if(p&&p[1]==='calcTermsView'){
+      if(location.pathname!==p[0])history[fromPop?'replaceState':'pushState']({view:p[1]},'',p[0]);
+      window.__iomaOpenView?.('calculatorView');
+      const d=document.querySelector('#mainCalcForm details');if(d)d.open=true;
+      document.querySelector('#mainCalcForm [name=incoterms]')?.focus();
+      titleFor(p[1]);return;
+    }
 
     if(['etrnView','forwardersView','kbView','workView','terminalView','russiaView','phoneView','propisView'].includes(p[1])&&!document.body.classList.contains('role-admin')){
       if(document.body.classList.contains('role-client'))window.__v3open('cabinetView');
