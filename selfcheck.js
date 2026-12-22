@@ -12,6 +12,17 @@ function get(port, path) {
 }
 const timed = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('нет ответа за ' + Math.round(ms / 1000) + ' с')), ms).unref())]);
 
+async function checkPages(port) {
+  const {titles}=require('./public-site');
+  const failures=[];
+  for(const [path,title] of Object.entries(titles)){
+    const {status,body}=await get(port,path);
+    if(status!==200 || !body.includes('<title>'+title+' — iomastavka</title>') ||
+      (path==='/' && (/<form|<dialog|view-layer/.test(body)||!body.includes('data-lead'))) ||
+      (path==='/calculator' && !['id="estimate"','id="invoice"'].every(id=>body.includes(id))))failures.push(path);
+  }
+  return {total:Object.keys(titles).length,failures};
+}
 function make(ctx) {
   async function run() {
     const out = []; const add = (name, ok, note) => out.push({ name, ok: !!ok, note: note || '' });
@@ -29,11 +40,9 @@ function make(ctx) {
     add('Почта', !!process.env.RESEND_API_KEY || !!process.env.SMTP_HOST, process.env.RESEND_API_KEY || process.env.SMTP_HOST ? 'подключена' : 'нет RESEND_API_KEY — КП на почту не уходят');
     // страницы и кнопки
     if (ctx.port) {
-      const home = await get(ctx.port, '/');
-      const need = [['data-hx-drop', 'загрузка инвойса'], ['data-hx-track', 'отслеживание'], ['id="calculatorView"', 'калькулятор'], ['robot-ui.js', 'робот-помощник'], ['id="leadView"', 'заявка']];
-      const miss = need.filter(([k]) => !home.body.includes(k)).map(([, n]) => n);
-      add('Главная страница', home.status === 200 && !miss.length, home.status !== 200 ? 'код ' + home.status : miss.length ? 'нет: ' + miss.join(', ') : 'кнопки на месте');
-      for (const [p, n] of [['/novosti', 'Новости'], ['/stati', 'Статьи'], ['/sitemap.xml', 'Карта сайта'], ['/api/health', 'Сервер']]) { const r = await get(ctx.port, p); add(n, r.status === 200, r.status === 200 ? 'открывается' : 'код ' + (r.status || 'нет ответа')); }
+      const {total,failures}=await checkPages(ctx.port);
+      add('Страницы сайта', !failures.length, failures.length?'Проверьте '+failures.join(', '):total+' разделов работают');
+      for (const [p, n] of [ ['/stati', 'Статьи'], ['/sitemap.xml', 'Карта сайта'], ['/api/health', 'Сервер']]) { const r = await get(ctx.port, p); add(n, r.status === 200, r.status === 200 ? 'открывается' : 'код ' + (r.status || 'нет ответа')); }
     }
     return out;
   }
@@ -53,4 +62,4 @@ function make(ctx) {
   }
   return { run, text, report, daily };
 }
-module.exports = { make };
+module.exports = { make,checkPages };

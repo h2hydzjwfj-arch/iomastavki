@@ -218,7 +218,7 @@ function setup(app, ctx) {
     ['declarant.ecp', 'Декларант под ЭЦП клиента, ₽', 0, 1e6], ['declarant.broker', 'Декларант под печать нашего брокера, ₽', 0, 1e6], ['declarant.codesIncluded', 'Кодов ТН ВЭД включено', 0, 100],
     ['declarant.perCode', 'Каждый следующий код, ₽', 0, 1e5], ['chz.first', 'Честный знак: первое обращение (регистрация, кабинет), ₽', 0, 1e6], ['chz.work', 'Честный знак: дальше — работа, ₽', 0, 1e6], ['chz.perUnit', 'Честный знак: за единицу товара, ₽', 0, 100],
     ['markups.exw.amount', 'Наценка EXW (забор в Китае), $', 0, 1e5], ['markups.sea.amount', 'Наценка фрахт море, $', 0, 1e5], ['markups.air.amount', 'Наценка авиа, $', 0, 1e5], ['markups.rail.amount', 'Наценка ЖД, ₽', 0, 1e6],
-    ['markups.auto.amount', 'Наценка автотранспорт, ₽', 0, 1e6], ['markups.delivery.amount', 'Наценка авто-вывоз по РФ, ₽', 0, 1e6], ['markups.terminal.amount', 'Наценка терминал, ₽ за кг', 0, 100],
+    ['markups.auto.amount', 'Наценка автотранспорт, ₽', 0, 1e6], ['markups.delivery.amount', 'Наценка авто-вывоз по РФ, ₽', 0, 1e6], ['markups.terminal.amount', 'Наценка терминал, ₽ за единицу транспорта', 0, 100000],
   ];
   const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
   const setPath = (o, p, v) => { const ks = p.split('.'); let a = o; for (const k of ks.slice(0, -1)) { a[k] = a[k] && typeof a[k] === 'object' ? a[k] : {}; a = a[k]; } a[ks[ks.length - 1]] = v; };

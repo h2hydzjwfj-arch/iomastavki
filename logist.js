@@ -125,7 +125,7 @@ function routeKm(f, kind, rt) {
   if (parts.some(x => x == null)) return null;
   return Math.round(parts.reduce((x, y) => x + y, 0) / 50) * 50;
 }
-const MARKUP_OF = { air: 'air', ltl_auto: 'auto', ftl_auto: 'auto', lcl_rail: 'rail', fcl_rail: 'rail', lcl_sea: 'sea', fcl_sea: 'sea' };
+
 
 // Из чего складывается цена — для клиента (как в «Калькуляторе ВЭД»): внутренние строки спрятаны внутри доставки
 function clientRows(k) {
@@ -260,11 +260,11 @@ function make(ctx) {
         const km = Math.round(Math.hypot(b.lat - a.lat, (b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180)) * 111 * 1.25);
         const C = cfg(), ftl = pick && /fcl|ftl/.test(pick.kind) || (+f.gross || 0) >= 5000;
         const rub = ftl ? Math.max(C.ftlMinRub, km * C.ftlPerKm) : Math.max(C.ltlMinRub, Math.max(+f.gross || 0, (+f.volume || 0) * 250) * km * C.ltlRubPerKgKm);
-        dom = { km, rub: Math.round(rub / 100) * 100, label: (ftl ? 'выделенная машина' : 'сборное авто') + ' Москва → ' + f.to + ' (≈' + fmtNum(km) + ' км)' };
+        dom = { km, rub: Math.round(rub / 100) * 100 + CONTRACT.DEFAULTS.markups.delivery.amount, label: (ftl ? 'выделенная машина' : 'сборное авто') + ' Москва → ' + f.to + ' (≈' + fmtNum(km) + ' км)' };
       }
     }
     const S = (() => { const s = db().settings || {}, v = Object.assign({}, VED.DEFAULTS, s.ved || {}); return Object.assign({}, s.contract || {}, { feeScale: v.feeScale, radioFee: v.radioFee, taxPct: v.taxOnExpensesPct }); })();
-    const MK = Object.assign({}, CONTRACT.DEFAULTS.markups, S.markups || {});
+
     const cur = ['CNY', 'USD', 'EUR', 'RUB'].includes(String(f.currency || '').toUpperCase()) ? String(f.currency).toUpperCase() : 'CNY';
     // пошлина по коду ТН ВЭД (из инвойса или подобранному по описанию)
     const items = [];
@@ -276,7 +276,7 @@ function make(ctx) {
     const freight = [];
     if (pick) freight.push({ label: KIND_RU[pick.kind] || 'Доставка', amount: pick.price, currency: pick.currency || 'USD', inCV: true });
     if (dom) freight.push({ label: 'Доставка по России: ' + dom.label, amount: dom.rub, currency: 'RUB', inCV: false });
-    const markups = []; if (pick && MK[MARKUP_OF[pick.kind]]) { const m = MK[MARKUP_OF[pick.kind]]; if (!m.perKg) markups.push({ label: 'Наценка', amount: m.amount, currency: m.currency }); }
+    const markups = []; // runEstimate includes customer margins.
     const input = { mode: scheme === 'turnkey' ? 'our' : 'client', currency: cur, items, freight, markups, payment: 'cbr', td: false,
       borderShare: S.borderSplitPercent != null ? S.borderSplitPercent : 30, includeCustoms: scheme === 'own_customs', declarant: scheme === 'own' ? 'none' : scheme === 'own_customs' ? 'ecp' : undefined };
     const k = CONTRACT.calc(input, { rates: R, rateDate: rates && rates.date, settings: S });
@@ -415,7 +415,7 @@ function make(ctx) {
   }
 
   async function message({ req, who, text, files, calcId, history, onExtract }) {
-    let c = calcId && find(calcId); if (c && c.uid && who.uid && c.uid !== who.uid) c = null;
+    let c = calcId && find(calcId); if (c && who.role!=='admin' && (c.role==='admin' || (c.uid && c.uid !== who.uid))) c = null;
     if (c && c.closed) c = null;
     // «отмена», «не надо считать», «передумал» — сразу останавливаемся
     if (!files.length && isCancel(text)) {
@@ -516,7 +516,7 @@ function make(ctx) {
       }
       // всё для доставки есть: предварительные варианты по выбранным видам доставки
       let vars = [], exwNote = '';
-      try { const est = ctx.estimate({ incoterms: c.facts.incoterms || '', from: c.facts.from, to: rt.direct ? c.facts.to : 'Москва', weight: c.facts.gross, volume: c.facts.volume, places: c.facts.places, dangerous: !!((c.facts.risks || {}).dangerous || (c.facts.risks || {}).batteries) }, 0);
+      try { const est = ctx.estimate({ incoterms: c.facts.incoterms || '', from: c.facts.from, to: rt.direct ? c.facts.to : 'Москва', weight: c.facts.gross, volume: c.facts.volume, places: c.facts.places, dangerous: !!((c.facts.risks || {}).dangerous || (c.facts.risks || {}).batteries) }, Number((await ctx.rates?.())?.rates?.USD)||0);
         const want = (c.facts.modes || []).filter(x => x !== 'any');
         if (est && est.exwApplied) exwNote = 'В цены по тарифу включены ~' + est.exwFee + ' $ локальных расходов в Китае: условия ' + (c.facts.incoterms ? c.facts.incoterms.toUpperCase() : 'поставки не указаны — считаю как EXW') + ' (вывоз с фабрики, экспортная декларация). Если поставщик довезёт до порта (FOB) — эта сумма уходит.';
         vars = (est && est.ok ? est.options : []).filter(o => !rt.avoid.includes(o.kind)).filter(o => !want.length || want.some(m => (m === 'air' && o.kind === 'air') || (m === 'auto' && /auto/.test(o.kind)) || (m === 'rail' && /rail/.test(o.kind)) || (m === 'sea' && /sea/.test(o.kind))))
@@ -601,6 +601,13 @@ function setup(app, ctx) {
   app.post('/api/logist', limit, files, async (req, res) => {
     try {
       const who = ctx.roleOf(req), b = req.body || {};
+      if(who.role!=='admin'){
+        const send=res.json.bind(res);
+        const refuse=()=>send({ok:true,answer:'Контакты подрядчиков закрыты. Свяжитесь с нашим логистом по телефону +7 953 550-56-54.'});
+        const privateData = require('./private-contacts').contains;
+        if(privateData([b.text,b.history]) || /(?:контакт|телефон|почт|адрес).{0,45}(?:подрядчик|экспедитор|агент|перевозчик)/iu.test(b.text))return refuse();
+        res.json=data=>privateData(data)?refuse():send(data);
+      }
       const fs = (req.files || []).map(f => { const t = ctx.fileText(f) || {}; return Object.assign({}, t, { raw: f.buffer, size: f.size, name: t.name || Buffer.from(f.originalname || 'файл', 'latin1').toString('utf8') }); });
       let history = []; try { history = typeof b.history === 'string' ? JSON.parse(b.history) : (b.history || []); } catch {}
       const text = String(b.text || '').slice(0, 4000);
@@ -616,7 +623,7 @@ function setup(app, ctx) {
       const lang = String(b.lang || ''), I = require('./hooks').i18n;
       if (I && lang && lang !== 'ru') { try { out = await I.reply(lang, out); } catch {} }
       res.json(out);
-    } catch (e) { res.status(500).json({ ok: false, error: 'Не получилось: ' + String(e.message || e).slice(0, 160) }); }
+    } catch (e) { res.status(500).json({ ok: false, error: 'Не удалось обработать запрос. Попробуйте ещё раз.' }); }
   });
   return L;
 }

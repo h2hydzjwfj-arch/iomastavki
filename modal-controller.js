@@ -29,7 +29,7 @@
       if (v.getAttribute('aria-hidden') !== String(!on)) v.setAttribute('aria-hidden', String(!on));
     });
     if (document.body.classList.contains('view-open') !== !!activeModal) document.body.classList.toggle('view-open', !!activeModal);
-    document.body.style.overflow = activeModal ? 'hidden' : previousOverflow;
+    document.body.style.overflow = activeModal && !pageIds.has(activeModal) ? 'hidden' : previousOverflow;
     ['homeView', 'siteHeader', 'siteFooter'].forEach(id => { const el = document.getElementById(id); if (el) el.inert = !!activeModal && !(id==='siteHeader'&&pageIds.has(activeModal)); });
     document.body.classList.toggle('section-open',pageIds.has(activeModal));
     changing = false;
@@ -37,11 +37,7 @@
   function close() {
     if (!activeModal) return;
     if (pageIds.has(activeModal)) {
-      const old = activeModal;
-      activeModal = null;
-      render();
-      if (location.pathname !== '/') history.pushState({view:''}, '', '/');
-      window.dispatchEvent(new CustomEvent('ioma:page-close', { detail: { id: old } }));
+      location.assign('/');
       return;
     }
     const externalClose = document.getElementById(activeModal)?.__modalClose;
@@ -64,6 +60,11 @@
     window.dispatchEvent(new CustomEvent('ioma:modal', { detail: { activeModal } }));
     return true;
   }
+  window.addEventListener('click', event=>{
+    const link=event.target.closest('#siteHeader a[href],.b2b-skip');
+    if(!link)return;
+    event.stopImmediatePropagation();
+  },true);
   window.IOMA_MODAL = { open, close, get activeModal() { return activeModal; } };
   window.__iomaCloseViews = close;
   views().forEach(prepare); render();

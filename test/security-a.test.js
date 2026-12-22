@@ -12,7 +12,8 @@ test('этап A на живом сервере', async () => {
     const r = await fetch(B + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'admin', password: 'ci-admin-pass-123' }) });
     assert.strictEqual(r.status, 200); const ck = r.headers.get('set-cookie').split(';')[0];
     const a = await fetch(B + '/crm-calc-ui.js', { headers: { cookie: ck } }); assert.strictEqual(a.status, 200); assert.match(a.headers.get('cache-control'), /private/);
-    const ha = await (await fetch(B + '/', { headers: { cookie: ck } })).text(); assert.ok(ha.includes('crm-calc-ui.js'));
+    assert.ok(!(await (await fetch(B + '/', {headers:{cookie:ck}})).text()).includes('crm-calc-ui.js'));
+    const ha = await (await fetch(B + '/rabota', { headers: { cookie: ck } })).text(); assert.ok(ha.includes('crm-calc-ui.js'));
     const hg = await (await fetch(B + '/api/health')).json(); assert.ok(hg.ok && !('storageIssue' in hg));
     assert.strictEqual((await fetch(B + '/api/tools/sources')).status, 401);
   } finally { s.proc.kill(); }

@@ -86,13 +86,13 @@ test('решения из ответов: ТД вместе с +6%, сбор о�
   function r2(v) { return K.round(v, 2); }
 });
 
-test('декларант 25 000 ₽ (решение владельца 19.11.2026), до 3 кодов включено, +350 ₽ за код; Честный знак — отдельной строкой: 15 000 ₽ первый раз / 8 000 ₽ дальше + 0,62 ₽ за единицу', () => {
+test('декларант 25 625 ₽, до 3 кодов включено, +350 ₽ за код; Честный знак — отдельной строкой: 15 000 ₽ первый раз / 8 000 ₽ дальше + 0,52 ₽ за единицу', () => {
   const items = ['6201', '6202', '6203', '6204', '6205'].map((c, i) => ({ code: c + '000000', value: 1000, gross: 10, duty: '10%', chz: i < 3, chzUnits: i < 3 ? 1000 : 0 }));
   const r = K.calc({ mode: 'our', items, declarant: 'broker' }, { rates });
   assert.equal(r.declarant.codes, 5); assert.equal(r.declarant.chzCodes, 3);
-  assert.equal(r.declarant.rub, 25000 + 2 * 350);
-  assert.equal(r.lines.find(l => l.key === 'chz').rub, 8000 + 0.62 * 3000);
-  assert.equal(K.calc({ mode: 'our', items, chzFirst: true }, { rates }).lines.find(l => l.key === 'chz').rub, 15000 + 1860);
+  assert.equal(r.declarant.rub, 25625 + 2 * 350);
+  assert.equal(r.lines.find(l => l.key === 'chz').rub, 8000 + 0.52 * 3000);
+  assert.equal(K.calc({ mode: 'our', items, chzFirst: true }, { rates }).lines.find(l => l.key === 'chz').rub, 15000 + 1560);
   assert.equal(K.calc({ mode: 'our', items, declarantRub: 18000 }, { rates }).declarant.rub, 18000);
 });
 
@@ -151,9 +151,9 @@ test('формула владельца: ТС = инвойс + фрахт + ст
   assert.ok(Math.abs(r.customs.paymentsRub - (r.customs.dutyRub + r.customs.vatRub + r.customs.feeRub)) < 0.02);
 });
 
-test('по умолчанию — как в таблице владельца (19.11.2026): рублёвые строки по «ЦБ − 1», декларант 25 000 ₽', () => {
+test('исторический тариф владельца (19.11.2026): рублёвые строки по «ЦБ − 1», декларант 25 000 ₽', () => {
   // условные данные; курс ЦБ 11,3 → рублёвые строки по 10,3
-  const r = K.calc({ mode: 'our', currency: 'CNY', payment: 'bank', paymentPct: 3, insuranceFixedRub: 10000, insuranceInCV: true,
+  const r = K.calc({ mode: 'our', declarantRub: 25000, currency: 'CNY', payment: 'bank', paymentPct: 3, insuranceFixedRub: 10000, insuranceInCV: true,
     items: [{ name: 'ААА', value: 70296, duty: '12.5%' }], freight: [{ label: 'Фрахт', amount: 25800, currency: 'CNY' }], margin: 6400 }, { rates: { CNY: 11.3, USD: 80 } });
   near(lineOf(r, 'fee'), 4924 / 10.3, 0.01, 'сбор по ЦБ − 1'); near(lineOf(r, 'declarant'), 25000 / 10.3, 0.01, 'декларант 25 000 ₽');
   near(lineOf(r, 'customs'), 36157.41, 0.02, 'пошлина + НДС'); near(r.sum, 147820.45, 0.02, 'итог как в таблице');

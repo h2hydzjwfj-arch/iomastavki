@@ -351,12 +351,15 @@ function renderIndex(p, req) {
 }
 
 app.get('/oformlenie', (req, res) => res.redirect(301, '/tnved')); // старый адрес раздела оформления → ТН ВЭД
-app.get('/', (req,res) => { res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex('/', req)); });
-// Разделы сайта — отдельные адреса (pages.js открывает нужный раздел); остальные пути по-прежнему 404
-const PAGE_PATHS = ['/privacy', '/raschet', '/raschet/usloviya', '/raschet/sohranennye', '/uslugi', '/kejsy', '/tnved', '/ekspeditory', '/novosti', '/gid', '/zayavka', '/vhod', '/kabinet', '/rabota', '/akkaunt', '/vlezet', '/propis', '/obem', '/telefon', '/terminal', '/po-rossii', '/otsledit', '/etrn', '/tracking', '/tools', '/news', '/cabinet', '/cases', '/calc'];
-app.get('/work', (req,res) => res.redirect(302,isAdminReq(req)?'/rabota':'/vhod'));
-app.get('/assistent', (req, res) => res.redirect(301, '/')); // ИИ-ассистент убран: вместо него — робот-помощник администратора
-app.get(PAGE_PATHS, (req,res) => { if(['/rabota','/ekspeditory','/gid'].includes(req.path)&&!isAdminReq(req))return res.redirect(302,'/vhod');res.set('Cache-Control', 'private, no-store'); res.set('Vary', 'Cookie'); res.type('html').send(renderIndex(req.path, req)); });
+require('./public-site').mount(app,portal);
+const PAGE_PATHS = ['/ekspeditory','/rabota','/akkaunt','/etrn','/terminal','/po-rossii','/telefon','/propis'];
+app.get('/work',(req,res)=>res.redirect(302,isAdminReq(req)?'/rabota':'/lk'));
+app.get('/gid',(req,res)=>res.redirect(302,'/knowledge'));
+app.get(PAGE_PATHS, (req,res) => {
+  const role=portal.roleOf(req).role;
+  if(role==='guest'||(role!=='admin'&&req.path!=='/akkaunt'))return res.redirect(302,'/lk');
+  res.set('Cache-Control','private, no-store').vary('Cookie').type('html').send(renderIndex(req.path,req));
+});
 app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
 app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
 app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
@@ -379,7 +382,7 @@ const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
 app.get('/fonts/:f', (req, res) => { const f = String(req.params.f); if (!/^(tt2020-base|tt2020-e)\.woff2$|^(Onest|Inter)\.ttf$/.test(f)) return res.status(404).end(); res.set('Cache-Control', 'public, max-age=31536000, immutable'); res.type(/\.ttf$/.test(f) ? 'font/ttf' : 'font/woff2'); res.sendFile(path.join(ROOT, 'fonts', f), { cacheControl: false }); });
 app.get('/robots.txt', (req,res) => { res.type('text/plain').send('User-agent: *\nDisallow: /\n'); });
-app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(['/', '/raschet', '/uslugi', '/kejsy', '/tnved', '/novosti', '/etrn', '/zayavka'].concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
+app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(Object.keys(require('./public-site').titles).filter(p=>p!=='/lk').concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
 let seoPages = null;
 // Почему хранилище не подключилось — без значений ключей, только что не так (видно в проверке сайта и в «Работе»).
 let cloudError = '';
@@ -449,17 +452,41 @@ async function fetchText(url) {
   return r.text();
 }
 // Курсы ЦБ на сегодня для калькулятора ВЭД и финансов сделки (кеш 30 минут). IOMA_FIXED_RATES — только для автотестов.
-let cbrToday = { at: 0, data: null };
+const cbrPath = path.join(DATA_DIR, 'cbr-last.json');
+let cbrToday = { at: 0, data: null }, pendingRates;
+const validRates = data => !!data?.date && ['USD','CNY','EUR'].every(c=>Number.isFinite(data.rates?.[c]) && data.rates[c]>0);
+try {
+  const data=JSON.parse(fs.readFileSync(cbrPath,'utf8'));
+  if(validRates(data)) cbrToday.data=data;
+} catch {}
+function saveRates(data){
+  if(!validRates(data))return;
+  cbrToday={at:Date.now(),data};
+  try {
+    fs.writeFileSync(cbrPath+'.new',JSON.stringify(data));
+    fs.renameSync(cbrPath+'.new',cbrPath);
+  } catch { console.warn('Не удалось записать кэш курсов ЦБ'); }
+}
+app.get('/api/fx',async (req,res)=>{
+  const data=await cbrRatesToday();
+  res.json({...data,ok:validRates(data)});
+});
 async function cbrRatesToday() {
   if (process.env.IOMA_FIXED_RATES) { try { return { date: 'тест', rates: JSON.parse(process.env.IOMA_FIXED_RATES) }; } catch {} }
   if (cbrToday.data && Date.now() - cbrToday.at < 30 * 60 * 1000) return cbrToday.data;
+  if(!pendingRates)pendingRates=refreshRates().finally(()=>{pendingRates=null});
+  if(cbrToday.data) return {...cbrToday.data,stale:true};
+  return pendingRates;
+}
+async function refreshRates(){
   let data = null;
   // курс, действующий СЕГОДНЯ по Москве (вечером ЦБ уже публикует завтрашний — его не берём)
   const msk = new Date(Date.now() + 3 * 3600e3), today = `${pad2(msk.getUTCDate())}/${pad2(msk.getUTCMonth() + 1)}/${msk.getUTCFullYear()}`;
-  try { const p = parseCbrDaily(await fetchText('https://www.cbr.ru/scripts/XML_daily.asp?date_req=' + today)); if (p.items.USD) { const rates = {}; for (const k of Object.keys(p.items)) rates[k] = p.items[k].value; data = { date: p.date, rates }; } } catch {}
+  try { const p = parseCbrDaily(await fetchText('https://www.cbr.ru/scripts/XML_daily.asp?date_req=' + today)); if (p.items.USD && p.items.EUR && p.items.CNY) { const rates = {}; for (const k of Object.keys(p.items)) rates[k] = p.items[k].value; data = { date: p.date, rates }; } } catch {}
   if (!data) { try { const j = JSON.parse(await fetchText('https://www.cbr-xml-daily.ru/daily_json.js')); const rates = {}; for (const k of Object.keys(CBR_IDS)) { const x = j.Valute && j.Valute[k]; const ahead = String(j.Date).slice(0, 10) > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); if (x && (ahead ? x.Previous : x.Value)) rates[k] = +((ahead ? x.Previous : x.Value) / (x.Nominal || 1)).toFixed(4); } if (rates.USD) { const d = new Date(String(j.Date).slice(0, 10) > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10) ? j.PreviousDate : j.Date); data = { date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, rates }; } } catch {} }
-  if (data) cbrToday = { at: Date.now(), data };
-  return data || (cbrToday.data || { date: '', rates: {} });
+  if(validRates(data)) saveRates(data);
+  return cbrToday.data || {date:'',rates:{}};
+
 }
 // Ряд курсов ЦБ за период по одной валюте (для бота: «как менялся юань с … по сегодня»)
 async function cbrSeries(code, from, to) {
@@ -479,6 +506,10 @@ async function cbrRatesOn(day) {
   } catch { return null; }
 }
 app.get('/api/currency', async (req,res) => {
+  if(!req.query.date && process.env.IOMA_FIXED_RATES){
+    const {date,rates}=await cbrRatesToday();
+    return res.json({ok:true,date,items:Object.fromEntries(Object.entries(rates).map(([k,value])=>[k,{value}]))});
+  }
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
   let day = today;
   if (req.query.date) {
@@ -502,6 +533,10 @@ app.get('/api/currency', async (req,res) => {
       for (const code of Object.keys(CBR_IDS)) { const x = j.Valute && j.Valute[code]; if (x && x.Value) items[code] = { nominal: 1, value: +(x.Value / (x.Nominal || 1)).toFixed(4), prev: x.Previous ? +(x.Previous / (x.Nominal || 1)).toFixed(4) : undefined }; }
       if (items.USD && items.EUR && items.CNY) { const d = new Date(j.Date); if(!Number.isFinite(+d))throw Error('Нет даты'); data = { ok: true, source: 'cbr-xml-daily.ru', date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, items }; }
     } catch {}
+  }
+  if(!req.query.date && !data && cbrToday.data){
+    const {date,rates}=cbrToday.data;
+    return res.json({ok:true,stale:true,date,source:'ЦБ РФ · кэш',items:Object.fromEntries(Object.entries(rates).map(([k,value])=>[k,{value}]))});
   }
   if (!data) return res.status(502).json({ ok: false, error: req.query.date ? 'Нет курса ЦБ на эту дату — попробуйте другую' : 'CBR unavailable' });
   // Динамика за 30 дней до выбранной даты (для мини-графиков и изменения за день).
@@ -1055,7 +1090,11 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
   try {
     if (cloud) {
       await cloud.ensureBucket();
-      await cloud.syncFiles(DATA_DIR, ['rates.json', 'agents.json']);
+      await cloud.syncFiles(DATA_DIR, ['rates.json', 'agents.json','cbr-last.json']);
+      try{
+        const snapshot=JSON.parse(fs.readFileSync(cbrPath,'utf8'));
+        if(validRates(snapshot))cbrToday.data=snapshot;
+      }catch{}
       // справочник агентов живёт в базе (Supabase), а не в репозитории: если в базе его ещё нет — переносим один раз
       try { const af = path.join(DATA_DIR, 'agents.json'); if (!fs.existsSync(af)) { let seed = []; try { seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'agents.json'), 'utf8')); } catch {} if (!Array.isArray(seed) || !seed.length) seed = BUILTIN_AGENTS; if (seed.length) { fs.writeFileSync(af, JSON.stringify(seed, null, 2)); await cloud.put('state/agents.json', fs.readFileSync(af), 'application/json'); console.log('Агенты: справочник перенесён в базу —', seed.length); } } } catch (e) { console.error('Агенты: перенос в базу', e.message); }
       console.log('Хранилище: Supabase (' + cloud.bucket + ')');
@@ -1079,7 +1118,12 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
     }
   } catch (e) { console.error('Ошибка подключения хранилища:', e.message); if (cloud) cloudError = String(e.message || e).replace(/eyJ[\w.-]+/g, '***'); }
   app.use(RES.errorHandler()); // последним: любая ошибка маршрута — вменяемый ответ, процесс живёт
-  app.listen(PORT, () => { console.log(`iomastavka listening on ${PORT}`); setTimeout(() => { AI_CHAIN.probe().then(r => { const t = r.map(x => (x.ok ? '✅ ' : '❌ ') + x.label + ' — ' + x.info).join('\n'); console.log('Проверка ключей ИИ:\n' + t); }).catch(e => console.error('Проверка ключей ИИ:', e.message)); }, 5000); try { WATCH.start(); } catch (e) { console.error('watchdog:', e.message); } try { const st = portal.store.load().settings || {}; console.log('Безопасность: пароль администратора — ' + (st.adminHash ? 'свой (изменён на сайте)' : process.env.ADMIN_PASSWORD_HASH ? 'свой (Render, хэш)' : 'ПО УМОЛЧАНИЮ ИЗ КОДА — смените') + (process.env.ADMIN_PASSWORD ? '; запасной ADMIN_PASSWORD задан' : '') + '; кодовое слово — ' + (st.adminCodeHash ? 'включено' : 'не задано')); } catch {} RES.startKeepAlive({ site: 'https://iomastavki.onrender.com' }); });
+  void cbrRatesToday().catch(()=>{});
+  app.listen(PORT, () => {
+    require('./selfcheck').checkPages(PORT).then(({total,failures})=>{
+      console.log('Public routes:',total-failures.length+'/'+total,failures.join(', '));
+    }).catch(()=>console.warn('Не удалось проверить публичные страницы'));
+    console.log(`iomastavka listening on ${PORT}`); setTimeout(() => { AI_CHAIN.probe().then(r => { const t = r.map(x => (x.ok ? '✅ ' : '❌ ') + x.label + ' — ' + x.info).join('\n'); console.log('Проверка ключей ИИ:\n' + t); }).catch(e => console.error('Проверка ключей ИИ:', e.message)); }, 5000); try { WATCH.start(); } catch (e) { console.error('watchdog:', e.message); } try { const st = portal.store.load().settings || {}; console.log('Безопасность: пароль администратора — ' + (st.adminHash ? 'свой (изменён на сайте)' : process.env.ADMIN_PASSWORD_HASH ? 'свой (Render, хэш)' : 'ПО УМОЛЧАНИЮ ИЗ КОДА — смените') + (process.env.ADMIN_PASSWORD ? '; запасной ADMIN_PASSWORD задан' : '') + '; кодовое слово — ' + (st.adminCodeHash ? 'включено' : 'не задано')); } catch {} RES.startKeepAlive({ site: 'https://iomastavki.onrender.com' }); });
 })();
 // Перед остановкой сохраняем несохранённое.
 process.on('SIGTERM', async () => { try { await portal.store.flush(); } catch {} try { await portal.journal.flush(); } catch {} try { await portal.tnved.flush(); } catch {} process.exit(0); });

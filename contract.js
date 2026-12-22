@@ -10,7 +10,7 @@
      → Фрахт (как дал агент, с его надбавкой к курсу) → Страхование (0,15% от инвойса, входит в ТС)
      → Таможенные платежи: пошлина + НДС (ТС = инвойс + фрахт + страхование; можно взять в ТС только часть фрахта до границы)
      → Таможенный сбор (по шкале от стоимости товара в ₽; радиоэлектроника — 73 860 ₽)
-     → Декларант (наш контракт — только под печать нашего брокера, 25 000 ₽; контракт клиента — 25 000 ₽ с ЭЦП клиента / 30 000 ₽ под печать брокера; до 3 кодов, +350 ₽ за код; ЧЗ — 2 500 ₽ за 2 кода, +500 ₽)
+     → Декларант (под печать брокера 25 625 ₽, под ЭЦП клиента 20 000 ₽).
      → Разрешительные документы → Прочие расходы → Маржа (по умолчанию 2 × «на налоги») → На налоги 2,2% → Итого.
    Таможенные платежи считаются в рублях по чистому курсу ЦБ до копейки, как в декларации, и переводятся в валюту инвойса по ЦБ.
    Рублёвые расходы переводятся по курсу «ЦБ − 1 ₽» (запас). Валютные — по кросс-курсу ЦБ.
@@ -31,12 +31,12 @@
     insurancePct: 0.15,
     taxPct: 2.2,
     marginFactor: 2,            // маржа = 2 × «на налоги»
-    declarant: { ecp: 20000, broker: 25000, codesIncluded: 3, perCode: 350, chzBase: 2500, chzIncluded: 2, chzPerCode: 500 },
+    declarant: { ecp: 20000, broker: 25625, codesIncluded: 3, perCode: 350, chzBase: 2500, chzIncluded: 2, chzPerCode: 500 },
     clientMarkupsUSD: { exw: 150, sea: 200, rail: 150, auto: 150, air: 100 }, // старые расчёты; новые — markups
     // Честный знак (Юрий): первое обращение — регистрация и личный кабинет, дальше — только работа; плюс за каждую единицу товара с маркировкой
-    chz: { first: 15000, work: 8000, perUnit: 0.62 },
+    chz: { first: 15000, work: 8000, perUnit: 0.52 },
     // Наценки к себестоимости — кнопками в расчёте; клиент видит только итоговые цены
-    markups: { exw: { amount: 150, currency: 'USD' }, sea: { amount: 325, currency: 'USD' }, rail: { amount: 15000, currency: 'RUB' }, terminal: { amount: 2.5, currency: 'RUB', perKg: true },
+    markups: { exw: { amount: 150, currency: 'USD' }, sea: { amount: 325, currency: 'USD' }, rail: { amount: 15000, currency: 'RUB' }, terminal: { amount: 2500, currency: 'RUB' },
       auto: { amount: 20000, currency: 'RUB' }, delivery: { amount: 5000, currency: 'RUB' }, air: { amount: 100, currency: 'USD' } },
     clientTaxPct: 0,
     feeBase: 'invoice',         // сбор — от стоимости товара (решение владельца); 'cv' — от таможенной стоимости
@@ -243,7 +243,7 @@
       line('fee', C.feeRadio ? 'Таможенный сбор (радиоэлектроника)' : 'Таможенный сбор', feeCur, { rub: C.feeRub });
     }
     if (declRub) line('declarant', 'Декларант', declRub / rubRate, { rub: declRub, note: declNote });
-    // Честный знак — отдельной строкой: первое обращение 15 000 ₽, дальше работа 8 000 ₽ + 0,62 ₽ за единицу с маркировкой
+    // Честный знак — отдельной строкой: первое обращение 15 000 ₽, дальше работа 8 000 ₽ + 0,52 ₽ за единицу с маркировкой
     var chzUnits = items.filter(function (it) { return it.chz; }).reduce(function (s, it) { return s + it.chzUnits; }, 0), chzRub = 0;
     if (items.some(function (it) { return it.chz; }) && !inp.legacyEcp) {
       var Z = S.chz, zFirst = !!inp.chzFirst;

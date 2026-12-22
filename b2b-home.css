@@ -255,7 +255,14 @@ html:root body.b2b-layout .view-layer { font-family:Inter,Manrope,system-ui,sans
 @media(prefers-reduced-motion:reduce) { .b2b-hero .b2b-eyebrow::before { animation:none; } }
 /* Closed native dialogs and the retired route skeleton never enter page flow. */
 html:root body.b2b-layout #iomaRouteLoading,html:root body.b2b-layout dialog:not([open]) { display:none!important; }
-#publicPageScroll { display:contents; }
+/* This bundle is used only by the authenticated workspace. The CRM modules
+   bind legacy fields during boot, then mount active sections in modalRoot. */
+html:root body.b2b-layout #publicPageScroll,
+html:root body.b2b-layout .b2b-assistant-dock,
+html:root body.b2b-layout .b2b-assistant { display:none!important }
+html:root body.b2b-layout.section-open {height:auto!important;overflow-y:auto!important}
+body.b2b-layout.section-open #modalRoot{display:block!important;position:static!important;padding-top:64px;overflow:visible!important}
+body.b2b-layout.section-open #modalRoot .view-layer.open[data-section]>:first-child>.view-close{display:none!important}
 .b2b-assistant-dock { display:none; }
 html:root body.b2b-layout #workView.open> :first-child { max-width:1320px!important; }
 html:root body.b2b-layout #romanView.open { justify-content:flex-end!important; padding:0!important; }

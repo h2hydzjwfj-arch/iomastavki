@@ -136,7 +136,10 @@ test('Логистика — обязательные поля, комиссия
  for(const key of Object.keys(cargo)){
    for(const path of ['estimate','quotes']){
      const bad=await post(path,{...cargo,[key]:''});
-     assert.equal(bad.status,400);assert.ok(bad.errors[key]);assert.equal(bad.options,undefined);
+     if(key==='from'||key==='to'){
+       if(path==='estimate'){assert.equal(bad.status,200);assert.equal(bad.assumedRoute,true);assert.equal(bad.route[key],cargo[key]);}
+       else assert.equal(bad.status,400); // no selected quote kind
+     }else{assert.equal(bad.status,400);assert.ok(bad.errors[key]);assert.equal(bad.options,undefined);}
    }
  }
  const preview=percent=>post('knowledge/preview',{edit:{kind:'commission',action:'edit',fields:{percent}}},admin);

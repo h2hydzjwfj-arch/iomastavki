@@ -53,7 +53,8 @@ function make(store) {
     const learned = memory.context(query, { role, limit: 20, maxChars: opt.notesChars || 7000 })
       .split('\n').filter(line=>!/(?:ставк|тариф|фрахт|тамож|ндс|пошлин|коэффициент|город|маршрут|кг\/м|[0-9] *[%$₽])/i.test(line)).join('\n');
     if (learned) personal += '\n\n=== ВЫУЧЕНО ОТ АДМИНИСТРАТОРА (утверждённые знания; применяй) ===\n' + learned;
-    return (out+personal).trim();
+    const context=(out+personal).trim();
+    return opt.admin || !require('./private-contacts').contains(context) ? context : '';
   }
   function approve(id, by) { migrate(); const r = memory.approve(id, actor(by)); return r ? view(r) : null; }
   function revise(id, patch, by) { migrate(); const r = memory.revise(id, patch, actor(by)); return r ? view(r) : null; }

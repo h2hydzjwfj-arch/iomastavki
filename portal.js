@@ -87,7 +87,7 @@ function createStore(dataDir, cloud) {
 function publicShipment(s) {
   return {
     id: s.id, number: s.number, status: s.status, from: s.from, to: s.to, mode: s.mode,
-    stage: s.stage || (s.status && STATUS_STAGE[s.status]) || '', customsAt: s.customsAt || 'inland', crossing: s.crossing || '', whCity: s.whCity || '',
+    stageName: STAGE_RU[s.stage || STATUS_STAGE[s.status]] || 'Груз оформлен', stage: s.stage || (s.status && STATUS_STAGE[s.status]) || '', customsAt: s.customsAt || 'inland', crossing: s.crossing || '', whCity: s.whCity || '',
     nowCity: s.nowCity || '', customsPlace: s.customsPlace || '', address: s.address || '', stageAt: s.stageAt || {}, trackNo: s.trackNo || '',
     cargo: s.cargo, weight: s.weight, volume: s.volume, places: s.places, dims: s.dims,
     eta: s.eta, costs: s.costs || [], events: s.events || [],
@@ -728,7 +728,7 @@ function setup(app, opts) {
   function quoteText(q) {
     return `${q.number} · iomastavka\n${q.from} → ${q.to}${q.mode ? ' · ' + (MODE_RU[q.mode] || q.mode) : ''}\n` +
       `${q.weight != null ? 'Вес ' + q.weight + ' кг' : ''}${q.volume ? ' · объём ' + q.volume + ' м³' : ''}\n` +
-      `Ставка: ${Number(q.price).toLocaleString('ru-RU')} ${q.currency}${q.transitDays ? ' · срок ' + q.transitDays + ' дн.' : ''}\n` +
+      `Ставка: ${Number(q.price).toLocaleString('ru-RU')}${q.maxPrice>q.price?'–'+q.maxPrice.toLocaleString('ru-RU'):''} ${q.currency}${q.transitDays ? ' · срок ' + q.transitDays + ' дн.' : ''}\n` +
       `${q.historical?'Предварительная стоимость, подтверждается менеджером.':'Действует до '+new Date(q.validUntil).toLocaleDateString('ru-RU')+'.'} Терминальные расходы в пункте прибытия уточняются.\n${SITE}/#kp=${q.id}`;
   }
   // ---------- сравнение видов транспорта (ориентир) ----------
@@ -761,21 +761,32 @@ function setup(app, opts) {
     return errors;
   }
   function validateCargo(req,res,next){
-    const errors=cargoErrors(req.body||{});
+    const b=req.body ||= {};
+    if(Array.isArray(b)||typeof b!=='object'||['from','to'].some(k=>b[k]!=null&&typeof b[k]!=='string'))
+      return res.status(400).json({ok:false,error:'Проверьте маршрут'});
+    if(!b.from?.trim?.() || !b.to?.trim?.()){
+      req.assumedRoute=true;
+      if(!b.from?.trim?.()) b.from='Шанхай';
+      if(!b.to?.trim?.()) b.to='Москва';
+    }
+    const errors=cargoErrors(b);
     if(Object.keys(errors).length)return res.status(400).json({ok:false,error:Object.values(errors).join('. '),errors});
     return next();
   }
   function runEstimate(b, usdRub, internal=false) {
     const errors=cargoErrors(b);
     if(Object.keys(errors).length)return {ok:false,error:Object.values(errors).join('. '),errors};
-    const result=EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), internal ? (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})||baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId},true) : null);
-    const percent=internal?0:require('./handbook').commission();
-    if(result.ok&&percent)for(const o of result.options){
-      o.freight=o.price;
-      o.commission=Math.round(o.price*percent)/100;
-      o.price=Math.round((o.price+o.commission)*100)/100;
-    }
-    return result;
+    const agents={};
+    const lookup=(from,to,mode,container)=>{
+      const ids={fromId:b.fromId,toId:b.toId};
+      const rate=baseRate(from,to,mode,container,ids) || (internal && baseRate(from,to,mode,container,ids,true));
+      if(!internal && rate?.publicTariff!==true)return null;
+      if(rate) agents[{rail:'fcl_rail',auto:'ftl_auto',multimodal:'fcl_sea'}[mode]]=rate;
+      return rate;
+    };
+    const result=EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), lookup);
+    if(internal) return result;
+    return require('./customer-pricing').price(result,b,usdRub,require('./handbook').commission(),agents,store.load().settings?.contract);
   }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
   // Read-only document analysis for the public calculator. Never creates a lead
@@ -793,12 +804,12 @@ function setup(app, opts) {
     } finally { clearTimeout(timer); }
   });
   app.post('/api/estimate', quoteLimiter, validateCargo, async (req, res) => {
-    let usd = 0, currencySnapshot = null; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; if(rt && rt.date && usd>0)currencySnapshot={date:rt.date,rates:rt.rates}; } catch {}
+    let usd = 0, currencySnapshot = null; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; if(rt && rt.date && usd>0)currencySnapshot={date:rt.date,rates:rt.rates,stale:!!rt.stale}; } catch {}
     const b = req.body || {}, points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
     const isAdmin=roleOf(req).role==='admin';
     const r = runEstimate({...b,...points}, usd, isAdmin && b.internal===true);
-    Object.assign(r,{route:points,currencySnapshot,calculatedAt:new Date().toISOString()});if(isAdmin && b.internal===true)r.revision=require('./handbook').stamp();
+    Object.assign(r,{route:{from:b.from,to:b.to,...points},assumedRoute:!!req.assumedRoute,currencySnapshot,calculatedAt:new Date().toISOString()});if(isAdmin && b.internal===true)r.revision=require('./handbook').stamp();
     const src = { map: 'Карта на главной', calc: 'Калькулятор', home: 'Главная' }[String(b.source || '')] || 'Калькулятор';
     if (!r.ok) { log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), result: 'Не посчитано: ' + (r.error || ''), source: src }); return res.status(400).json(r); }
     const best = r.options.find(o => o.kind === r.recommended) || r.options[0];
@@ -807,7 +818,7 @@ function setup(app, opts) {
       mode: best && best.mode, option: best && KIND_RU[best.kind], price: best && best.price, currency: 'USD', days: best && best.days.join('–'),
       result: r.options.map(o => `${KIND_RU[o.kind] || o.kind}: ${o.price} $ (${o.days.join('–')} дн.)`).join('; '), source: src });
     if(!isAdmin || b.internal!==true)for(const o of r.options){delete o.historical; if(o.source==='base')o.note='Предварительный расчёт перевозки';}
-    for(const o of r.options){const local=Math.min(o.price,Math.max(0,Number(o.exwFee)||0));o.breakdown=[{label:'Перевозка (суммарный тариф)',amount:o.price-local}];if(local)o.breakdown.push({label:'Локальные расходы в Китае (EXW)',amount:local});}
+    for(const o of r.options){if(o.breakdown)continue;const local=Math.min(o.price,Math.max(0,Number(o.exwFee)||0));o.breakdown=[{label:'Перевозка (суммарный тариф)',amount:o.price-local}];if(local)o.breakdown.push({label:'Локальные расходы в Китае (EXW)',amount:local});}
     res.json(r);
   });
   app.get('/api/tariffs', admin, (req, res) => res.json({ ok: true, tariffs: tariffs(), defaults: EST.DEFAULT_TARIFFS }));
@@ -823,6 +834,7 @@ function setup(app, opts) {
     Object.assign(b,points);
     const from = str(b.from, 120), to = str(b.to, 120);
     if (!from || !to) return res.status(400).json({ ok: false, error: 'Укажите откуда и куда' });
+    if(req.assumedRoute&&!b.kind)return res.status(400).json({ok:false,error:'Выберите вариант перевозки'});
     let best = null;
     if (b.kind && Object.hasOwn(EST.MODE,String(b.kind))) {
       // КП по выбранному варианту из сравнения — цена считается здесь же, на сервере
@@ -830,7 +842,7 @@ function setup(app, opts) {
       const e = runEstimate(b,usd,who.role==='admin' && b.internal===true); const o = e.ok && e.options.find(x => x.kind === b.kind);
       if (!o) return res.status(400).json({ ok: false, error: 'Этот вариант не подходит для такого груза — пересчитайте' });
       const NAMES = { air: 'Авиа', ltl_auto: 'Авто, сборный груз', lcl_rail: 'ЖД, сборный груз', lcl_sea: 'Море + ЖД, сборный груз', fcl_rail: 'ЖД, контейнер 40\'', ftl_auto: 'Авто, машина целиком', fcl_sea:'Море + ЖД, контейнер 40′' };
-      best = { rate: o.price, currency: 'USD', mode: o.mode, transitDays: o.days.join('–'), basis: NAMES[o.kind], container: o.kind === 'fcl_rail' ? '40HC' : '', company: o.source === 'base' ? 'база ставок' : 'ориентир по рынку', historical:!!o.historical, notes: [o.historical?'Ориентировочно по прошлому периоду':'',o.note, e.assumedVolume ? 'Объём не указан, расчётный объём ' + e.volume + ' м³.' : '', e.dangerous ? 'Опасный груз — с надбавкой.' : ''].filter(Boolean).join(' '), _noCommission: true };
+      best = { rate: o.price, maxPrice:o.maxPrice, breakdown:o.breakdown, currency: 'USD', mode: o.mode, transitDays: o.days.join('–'), basis: NAMES[o.kind], container: o.kind === 'fcl_rail' ? '40HC' : '', company: o.source === 'base' ? 'база ставок' : 'ориентир по рынку', historical:!!o.historical, notes: [o.historical?'Ориентировочно по прошлому периоду':'',o.note, e.assumedVolume ? 'Объём не указан, расчётный объём ' + e.volume + ' м³.' : '', e.dangerous ? 'Опасный груз — с надбавкой.' : ''].filter(Boolean).join(' '), _noCommission: true };
     } else if(who.role==='admin') best = await engine({ ...points,from, to, mode: str(b.mode, 20), distance: num(b.distance) });
     if (!best || !Number.isFinite(Number(best.rate))) return res.status(404).json({ ok: false, error: 'В базе нет ставки для этого маршрута — оставьте заявку, посчитаем вручную' });
     const now = Date.now(); const id = newId(8);
@@ -840,7 +852,7 @@ function setup(app, opts) {
       ...points, revision:require('./handbook').version(),id, number: 'КП-' + new Date(now).toISOString().slice(2, 10).replace(/-/g, '') + '-' + id.slice(0, 4).toUpperCase(),
       createdAt: new Date(now).toISOString(), validUntil: new Date(now + 7 * 864e5).toISOString(),
       from, to, mode: best.mode || str(b.mode, 20), weight: num(b.weight), volume: num(b.volume), places: num(b.places), incoterms: str(b.incoterms, 10),
-      price: Math.round((base + commission) * 100) / 100, baseRate: base, commission, currency: str(best.currency || 'USD', 5).toUpperCase(),
+      maxPrice:best.maxPrice, breakdown:best.breakdown, assumedRoute:!!req.assumedRoute, price: Math.round((base + commission) * 100) / 100, baseRate: base, commission, currency: str(best.currency || 'USD', 5).toUpperCase(),
       transitDays: str(best.transitDays, 20), basis: str(best.basis, 40), container: str(best.container, 40),
       historical:!!best.historical, company: str(best.company, 120), notes: str(best.notes, 600), ownerUid: who.role === 'client' ? who.uid : null,
     };

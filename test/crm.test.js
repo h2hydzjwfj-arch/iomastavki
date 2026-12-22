@@ -333,7 +333,7 @@ test('«Изменить данные»: только с причиной, в п
   const o = (await call('GET', '/api/calc/' + c.id)).body;
   assert.equal(o.contract.declarant.rub, 32000); assert.equal(o.contract.payPct, 5.5); assert.equal(o.contract.paymentNote, 'по курсу ЦБ + 5,5%'); assert.equal(o.cset.declarant.broker, 32000);
   assert.equal((await call('PUT', '/api/contract/settings', { values: { 'declarant.broker': 32000 }, reason: 'то же' })).status, 400); // ничего не изменилось
-  await call('PUT', '/api/contract/settings', { values: { 'declarant.broker': '' }, reason: 'вернуть' }); assert.equal((await call('GET', '/api/calc/' + c.id)).body.contract.declarant.rub, 25000); // по умолчанию 25 000 ₽ (решение владельца 19.11.2026)
+  await call('PUT', '/api/contract/settings', { values: { 'declarant.broker': '' }, reason: 'вернуть' }); assert.equal((await call('GET', '/api/calc/' + c.id)).body.contract.declarant.rub, 25625); // действующий тариф брокера
 });
 
 test('история расчёта: кто, когда, что было и что стало; правки подряд — одной записью', async () => {

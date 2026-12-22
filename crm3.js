@@ -135,7 +135,11 @@ function setup(app, ctx) {
   function allAgents(d) {
     const own = d.crmAgents.map(a => ({ ...a, own: true }));
     const pub = pubAgents().filter(a => a && a.company && !own.some(x => sameAgent(x, a))).map(a => ({ id: 'pub' + a.id, company: a.company, contact: a.contact || '', phone: a.phone || '', email: a.email || '', site: a.site || '', modes: (a.modes || []).map(m => m === 'auto' ? 'road' : m), transport: a.transport || [], notes: a.notes || '', own: false }));
-    return own.concat(pub);
+    const all=own.concat(pub);
+    require('./private-contacts').contacts.forEach(([company,contact],i)=>{
+      if(!all.some(a=>sameAgent(a,{company,contact})))all.push({id:'manager-'+i,company,contact,modes:[],transport:[],own:false});
+    });
+    return all;
   }
 
   /* ---------- база агентов ---------- */
