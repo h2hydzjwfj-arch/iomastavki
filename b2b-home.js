@@ -13,8 +13,9 @@
   async function api(url, body) {
     const options = {credentials:'same-origin'};
     if (body) { options.method = 'POST'; if (body instanceof FormData) options.body = body; else { options.headers = {'Content-Type':'application/json'}; options.body = JSON.stringify(body); } }
-    const response = await fetch(url, options);
-    const data = await response.json().catch(() => ({}));
+    options.signal=AbortSignal.timeout(url.includes('documents')?75000:45000);
+    const response = await fetch(url, options).catch(()=>{throw new Error('Не удалось получить ответ. Проверьте соединение и повторите попытку.');});
+    const data = await response.json().catch(() => {throw new Error('Сервис временно недоступен. Повторите попытку.');});
     if (!response.ok || data.ok === false) throw new Error(data.error || 'Сервис временно недоступен. Попробуйте ещё раз.');
     return data;
   }
@@ -56,24 +57,43 @@
     finally{assistantBusy=false;$('#sendAI').disabled=false;}
   };
   function notice(id, text, error) { const el = $(id); el.textContent = text || ''; el.dataset.error = String(!!error); }
-  function tab(name, focus) {
-    document.querySelectorAll('[data-calc-tab]').forEach(el => {
-      const on = el.dataset.calcTab === name;
-      el.setAttribute('aria-selected', String(on)); el.tabIndex = on ? 0 : -1;
-      $('#' + el.getAttribute('aria-controls')).hidden = !on;
-      if (on && focus) el.focus();
-    });
+  function tab(name) {
+    const target=name==='parameters'?fields.from:$('#invoiceFiles');
+    target.focus();target.scrollIntoView({block:'center'});
   }
-  document.querySelectorAll('[data-calc-tab]').forEach(el => {
-    el.addEventListener('click', () => tab(el.dataset.calcTab));
-    el.addEventListener('keydown', e => {
-      if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) { e.preventDefault(); tab(e.key === 'Home' ? 'invoice' : e.key === 'End' ? 'parameters' : el.dataset.calcTab === 'invoice' ? 'parameters' : 'invoice', true); }
-    });
+  $('#openLogisticsBook').onclick=()=>window.Studio?.handbook();
+  $('#goCalculate').onclick=()=>{if($('#parametersPanel').hidden)$('.directions button').click()};
+  const routes=[
+    ['Из Китая — в Россию. Под ключ.',$('#routeDescription').textContent],
+    ['Из Европы — в Россию.','Расскажите, откуда забрать груз. Логист проверит ограничения, доступные маршруты и сроки.'],
+    ['Выкуп и оплата','Передайте логисту инвойс. Проверим поставщика, условия оплаты и документы для выкупа.']
+  ];
+  document.querySelectorAll('.directions button').forEach((button,i)=>button.onclick=()=>{
+    if(busy)return;
+    document.querySelectorAll('.directions button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    $('.neon-copy h1').textContent=routes[i][0];
+    $('#routeDescription').textContent=routes[i][1];
+    $('#parametersPanel').hidden=!!i;$('.neon-note').hidden=!!i;
+    $('.neon-path').hidden=!!i;$('#routeLead').hidden=!i;
+    $('#invoicePanel').hidden=!!i;$('.neon-card h2').textContent=i?'Связаться с логистом':'Расчёт по инвойсу';
+    invalidate();
   });
+  function invalidate(){
+    seq++;result=null;$('#mainQuote').hidden=true;notice('#calculationStatus','');
+  }
+  form.addEventListener('input',e=>{e.target.setCustomValidity?.('');invalidate()});
+  function clearErrors(){for(const field of form.querySelectorAll('[required]'))field.setCustomValidity('')}
+  form.addEventListener('invalid',e=>{
+    const field=e.target;
+    const hint={from:'Укажите город отправления',to:'Укажите город доставки',weight:'Введите вес больше нуля, кг',volume:'Введите объём больше нуля, м³'}[field.name];
+    if(hint)field.setCustomValidity(hint);
+    notice('#calculationStatus','Проверьте выделенные поля.',true);
+  },true);
   window.IOMA_MAIN_CALC = {
     context() { const q=read(); return {from:q.from,to:q.to,weightKg:q.weight,volumeM3:q.volume,pieces:q.places,transport:MODE[q.mode],incoterms:q.incoterms,dangerous:q.dangerous}; },
-    showParameters() { tab('parameters'); $('#mainCalculator').scrollIntoView({behavior:'smooth', block:'start'}); },
+    showParameters() { if($('#parametersPanel').hidden)$('.directions button').click(); tab('parameters'); },
     prefill(q) {
+      clearErrors();invalidate();
       ['from','to','weight','volume','incoterms','places'].forEach(k => { if (q[k] != null) fields[k].value = q[k]; });
       if (q.mode) fields.mode.value = q.mode === 'road' ? 'auto' : q.mode;
       this.showParameters();
@@ -105,7 +125,7 @@
     const scale = {mm:0.001,cm:0.01,m:1}[fields.unit.value];
     const volume = values[0]*values[1]*values[2]*scale**3*values[3];
     if (!Number.isFinite(volume) || volume <= 0) { notice('#dimensionsStatus','Проверьте размеры.',true); return; }
-    fields.volume.value = Number(volume.toPrecision(9));
+    invalidate();fields.volume.setCustomValidity(''); fields.volume.value = Number(volume.toPrecision(9));
     notice('#dimensionsStatus','Общий объём: ' + num(volume) + ' м³. Значение перенесено в расчёт.');
   });
   function read() {
@@ -117,7 +137,7 @@
     if (!next.length) return;
     if (next.length > 6 || next.some(f => f.size > 15*1024*1024) || next.reduce((n,f)=>n+f.size,0)>40*1024*1024) { notice('#invoiceStatus','До 6 файлов: 15 МБ каждый, не более 40 МБ вместе.',true); return; }
     if (next.some(f => !/\.(pdf|xlsx|xls|docx|doc|csv|txt|jpe?g|png|webp)$/i.test(f.name))) { notice('#invoiceStatus','Поддерживаются PDF, Excel, Word, CSV и изображения.',true); return; }
-    files = next; invoiceSeq++; $('#mainQuote').hidden=true; result=null; $('#invoiceSelection').hidden = false;
+    invalidate(); $('#invoiceReview').hidden=true; files = next; invoiceSeq++; $('#mainQuote').hidden=true; result=null; $('#invoiceSelection').hidden = false;
     $('#invoiceFileList').innerHTML = files.map(f => '<li>'+esc(f.name)+' · '+num(f.size/1024)+' КБ</li>').join('');
     $('#invoiceReview').hidden = true; notice('#invoiceStatus','');
   }
@@ -126,14 +146,14 @@
   ['dragenter','dragover'].forEach(name => drop.addEventListener(name,e => {e.preventDefault(); drop.classList.add('dragging');}));
   ['dragleave','drop'].forEach(name => drop.addEventListener(name,e => {e.preventDefault(); drop.classList.remove('dragging');}));
   drop.addEventListener('drop',e => selectFiles(e.dataTransfer.files));
-  $('#clearInvoice').addEventListener('click', () => { files = []; invoiceSeq++; $('#invoiceFiles').value=''; $('#invoiceSelection').hidden=true; $('#invoiceProgress').hidden=true; $('#invoiceReview').hidden=true; notice('#invoiceStatus',''); });
+  $('#clearInvoice').addEventListener('click', () => { invalidate();files = []; invoiceSeq++; $('#invoiceFiles').value=''; $('#invoiceSelection').hidden=true; $('#invoiceProgress').hidden=true; $('#invoiceReview').hidden=true; notice('#invoiceStatus',''); });
   function progress(step, done) {
     $('#invoiceProgress').hidden = false;
     [...$('#invoiceProgress').children].forEach((el,i) => el.dataset.state = i<step || done ? 'done' : i===step ? 'active' : 'waiting');
   }
   $('#analyzeInvoice').addEventListener('click', async () => {
     if (!files.length || busy) return;
-    const mine = ++invoiceSeq; busy = true; result=null; $('#mainQuote').hidden=true; $('#invoicePanel').setAttribute('aria-busy','true');
+    const mine = ++invoiceSeq; busy = true; result=null; $('#mainQuote').hidden=true; $('#invoicePanel').setAttribute('aria-busy','true');form.inert=true;
     $('#analyzeInvoice').disabled = true; $('#clearInvoice').disabled = true; $('#invoiceFiles').disabled = true;
     progress(0); notice('#invoiceStatus','Читаем документы. Это может занять больше 30 секунд.');
     const body = new FormData(); files.forEach(file => body.append('files',file));
@@ -141,7 +161,7 @@
       const response = await api('/api/documents/analyze',body);
       if (mine!==invoiceSeq) return;
       const d=response.data, t=d.totals||{}; progress(1);
-      fields.from.value=d.from||''; fields.to.value=d.to||''; fields.weight.value=t.grossKg||''; fields.volume.value=t.volumeM3||''; fields.places.value=t.places||1;fields.netWeight.value=t.netKg||'';fields.customsFreight.value='';fields.customsQuantity.value='';
+      clearErrors();fields.from.value=d.from||''; fields.to.value=d.to||''; fields.weight.value=t.grossKg||''; fields.volume.value=t.volumeM3||''; fields.places.value=t.places||1;fields.netWeight.value=t.netKg||'';fields.customsFreight.value='';fields.customsQuantity.value='';
       fields.incoterms.value=d.incoterms==='UNKNOWN'?'':d.incoterms; fields.dangerous.value=String(!!d.dangerous);
       fields.goodsCurrency.value=['USD','CNY','EUR','RUB'].includes(d.currency)?d.currency:'USD';
       const items=d.items||[];
@@ -152,18 +172,23 @@
       $('#invoiceReview').innerHTML='<strong>Проверьте данные из документов</strong><p>'+esc([d.from||'Город отправления не указан',d.to||'Город доставки не указан'].join(' → '))+'</p><p>'+esc(items.slice(0,3).map(i=>i.name).join(', '))+'</p><p>Коды ТН ВЭД из документов требуют подтверждения. Для нескольких товаров таможенные платежи уточняются по каждой позиции.</p><button type="button" class="b2b-text" id="reviewParameters">Проверить и изменить параметры →</button>';
       $('#reviewParameters').onclick=()=>tab('parameters');
       const q=read();
-      if (q.from && q.to && (q.weight>0 || q.volume>0)) { progress(2); await calculate(q); progress(2,true); notice('#invoiceStatus','Документы прочитаны. Предварительный расчёт — ниже.'); }
-      else { notice('#invoiceStatus','Документы прочитаны. Уточните маршрут и вес или объём в параметрах груза.'); progress(1); }
+      if (q.from && q.to && (q.weight>0 && q.volume>0)) { progress(2); await calculate(q); progress(2,true); notice('#invoiceStatus','Документы прочитаны. Предварительный расчёт — ниже.'); }
+      else { notice('#invoiceStatus','Документы прочитаны. Уточните маршрут и вес и объём в параметрах груза.'); progress(1); }
     } catch(e) { notice('#invoiceStatus',e.message,true); $('#invoiceProgress').hidden=true; }
-    finally {busy=false; $('#invoicePanel').setAttribute('aria-busy','false'); $('#analyzeInvoice').disabled=false; $('#clearInvoice').disabled=false; $('#invoiceFiles').disabled=false;}
+    finally {busy=false; $('#invoicePanel').setAttribute('aria-busy','false');form.inert=false; $('#analyzeInvoice').disabled=false; $('#clearInvoice').disabled=false; $('#invoiceFiles').disabled=false;}
   });
   form.addEventListener('submit', async e => {
     e.preventDefault(); if (busy) return;
     const q=read();
-    if (!q.from || !q.to || !(q.weight>0 || q.volume>0)) { notice('#calculationStatus','Укажите маршрут и положительный вес или объём груза.',true); return; }
-    busy=true; $('#mainCalculate').disabled=true;
+    for(const key of ['from','to','weight','volume']){
+      if(!q[key]||(['weight','volume'].includes(key)&&q[key]<=0)){
+        fields[key].setCustomValidity('Заполните поле');fields[key].reportValidity();return;
+      }
+    }
+    if(q.from.toLowerCase()===q.to.toLowerCase()){notice('#calculationStatus','Выберите разные города отправления и доставки.',true);fields.to.focus();return;}
+    busy=true; $('#mainCalculate').disabled=true; form.setAttribute('aria-busy','true');
     try { await calculate(q); } catch(e) { notice('#calculationStatus',e.message,true); }
-    finally {busy=false; $('#mainCalculate').disabled=false;}
+    finally {busy=false; $('#mainCalculate').disabled=false; form.removeAttribute('aria-busy');}
   });
   async function calculate(q) {
     const mine=++seq; result=null; selected=null; customs=null; customsError=''; $('#mainQuote').hidden=true;
@@ -187,9 +212,9 @@
   function priced(value,cur) { return value!=null && Number.isFinite(Number(value)) ? num(value)+' '+cur : 'Нужно уточнить'; }
   function renderQuote() {
     const q=query,o=selected,r=result,snap=r.currencySnapshot;
-    const monetary=[['Фрахт','Стоимость перевозки по выбранному варианту.',priced(o.price,o.currency||'USD')],['Таможенная пошлина','Зависит от подтверждённого кода ТН ВЭД, стоимости и характеристик товара.',priced(customs?.dutyExact??customs?.dutyAmount,'₽')],['НДС','Рассчитывается от таможенной стоимости с учётом пошлины.',priced(customs?.vatAmount,'₽')],['Сборы','Таможенные сборы за оформление декларации.',priced(customs?.fee,'₽')],['Страховка','Условия и стоимость согласуются отдельно.','По согласованию'],['Доставка до двери','Включение последней мили проверяется по выбранному маршруту.','Уточнить адрес и включение']];
+    const monetary=[['Фрахт','Стоимость перевозки по выбранному варианту.',priced(o.freight??o.price,o.currency||'USD')],...(o.commission?[['Комиссия компании','Уже включена в ставку.',priced(o.commission,'USD')]]:[]),['Таможенная пошлина','Зависит от подтверждённого кода ТН ВЭД, стоимости и характеристик товара.',priced(customs?.dutyExact??customs?.dutyAmount,'₽')],['НДС','Рассчитывается от таможенной стоимости с учётом пошлины.',priced(customs?.vatAmount,'₽')],['Сборы','Таможенные сборы за оформление декларации.',priced(customs?.fee,'₽')],['Страховка','Условия и стоимость согласуются отдельно.','По согласованию'],['Доставка до двери','Включение последней мили проверяется по выбранному маршруту.','Уточнить адрес и включение']];
     const quote=$('#mainQuote'); quote.hidden=false;
-    quote.innerHTML='<p class="b2b-eyebrow">Предварительное коммерческое предложение</p><h2 id="mainQuoteTitle">'+esc(q.from)+' → '+esc(q.to)+'</h2><p class="b2b-caption">'+num(r.weight)+' кг · '+num(r.volume)+' м³'+(r.assumedVolume?' · объём оценён системой, уточните по упаковочному листу':'')+'</p><div class="b2b-options">'+r.options.map((opt,i)=>'<button type="button" data-quote-option="'+i+'" aria-pressed="'+(opt===o)+'">'+esc(KIND[opt.kind]||MODE[opt.mode]||opt.mode)+'<strong>'+esc(priced(opt.price,opt.currency||'USD'))+'</strong><small>'+esc((opt.days||[]).join('–'))+' дней · ориентир</small></button>').join('')+'</div><h3>Из чего складывается стоимость</h3><dl class="b2b-breakdown">'+monetary.map(row=>'<div><dt><abbr title="'+esc(row[1])+'" tabindex="0">'+row[0]+'</abbr></dt><dd>'+esc(row[2])+'</dd></div>').join('')+'</dl><p class="b2b-caption">Стоимость перевозки не является итогом «под ключ». Неуточнённые расходы не равны нулю. Для таможенных платежей укажите код, стоимость товара и перевозку до границы в дополнительных параметрах. Коды и платежи требуют проверки по товарным позициям.</p>'+(customsError?'<p class="b2b-caption">Таможенные платежи не рассчитаны: '+esc(customsError)+'</p>':'')+'<p class="b2b-caption">'+(snap?.date?'Курс ЦБ РФ на '+esc(snap.date)+': '+Object.entries(snap.rates||{}).filter(([k])=>['USD','CNY','EUR'].includes(k)).map(([k,v])=>'1 '+esc(k)+' = '+num(v)+' ₽').join(' · '):'Курс ЦБ РФ недоступен. Пересчёт в рубли не выполнен.')+'</p><p class="b2b-caption">Расчёт: '+esc(new Date(r.calculatedAt||Date.now()).toLocaleString('ru-RU'))+'</p><div class="b2b-actions"><button class="b2b-secondary" type="button" id="quotePdf">Скачать КП в PDF</button><button class="b2b-secondary" type="button" id="quoteShare">Отправить в Telegram / на почту</button><button class="b2b-primary" type="button" id="quoteLead">Оформить заявку по расчёту</button></div><p class="b2b-caption" id="quoteActionStatus" role="status"></p>';
+    quote.innerHTML='<p class="b2b-eyebrow">Предварительное коммерческое предложение</p><h2 id="mainQuoteTitle">'+esc(q.from)+' → '+esc(q.to)+'</h2><p class="b2b-caption">'+num(r.weight)+' кг · '+num(r.volume)+' м³'+(r.assumedVolume?' · объём оценён системой, уточните по упаковочному листу':'')+'</p><div class="b2b-options">'+r.options.map((opt,i)=>'<button type="button" data-quote-option="'+i+'" aria-pressed="'+(opt===o)+'">'+esc(KIND[opt.kind]||MODE[opt.mode]||opt.mode)+'<strong>'+esc(priced(opt.price,opt.currency||'USD'))+'</strong><small>'+esc((opt.days||[]).join('–'))+' дней · ориентир</small></button>').join('')+'</div><h3>Из чего складывается стоимость</h3><dl class="b2b-breakdown">'+monetary.map(row=>'<div><dt><abbr title="'+esc(row[1])+'" tabindex="0">'+row[0]+'</abbr></dt><dd>'+esc(row[2])+'</dd></div>').join('')+'</dl><p class="b2b-caption">Стоимость перевозки не является итогом «под ключ». Неуточнённые расходы не равны нулю. Для таможенных платежей укажите код, стоимость товара и перевозку до границы в дополнительных параметрах. Коды и платежи требуют проверки по товарным позициям.</p>'+(customs?.bookNote?'<p class="b2b-caption">'+esc(customs.bookNote)+'</p>':'')+(customsError?'<p class="b2b-caption">Таможенные платежи не рассчитаны: '+esc(customsError)+'</p>':'')+'<p class="b2b-caption">'+(snap?.date?'Курс ЦБ РФ на '+esc(snap.date)+': '+Object.entries(snap.rates||{}).filter(([k])=>['USD','CNY','EUR'].includes(k)).map(([k,v])=>'1 '+esc(k)+' = '+num(v)+' ₽').join(' · '):'Курс ЦБ РФ недоступен. Пересчёт в рубли не выполнен.')+'</p><p class="b2b-caption">Расчёт: '+esc(new Date(r.calculatedAt||Date.now()).toLocaleString('ru-RU'))+'</p><div class="b2b-actions"><button class="b2b-secondary" type="button" id="quotePdf">Скачать КП в PDF</button><button class="b2b-secondary" type="button" id="quoteShare">Отправить в Telegram / на почту</button><button class="b2b-primary" type="button" id="quoteLead">Оформить заявку по расчёту</button></div><p class="b2b-caption" id="quoteActionStatus" role="status"></p>';
     quote.querySelectorAll('[data-quote-option]').forEach(button=>button.addEventListener('click',async()=>{
       if(busy) return; busy=true; selected=r.options[Number(button.dataset.quoteOption)]; customs=null; customsError=''; const mine=++seq;
       quote.querySelectorAll('button').forEach(b=>b.disabled=true);

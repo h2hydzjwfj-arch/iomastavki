@@ -48,7 +48,7 @@
     'Почта для входа':['Sign-in email','登录邮箱','Giriş e-postası','Anmelde-E-Mail','E-mail de connexion'],
     'Новый пароль от 8 символов':['New password (at least 8 characters)','新密码（至少8个字符）','Yeni parola (en az 8 karakter)','Neues Passwort (mindestens 8 Zeichen)','Nouveau mot de passe (8 caractères minimum)']
   });
-  const titles={book:'Справочник',mfa:'Двухфакторный вход',root:'Мой аккаунт',settings:'Настройки',profile:'Личные данные',pw:'Сменить пароль',site:'Управление сайтом',company:'Настройки компании',look:'Оформление',lang:'Язык интерфейса',notify:'Уведомления'};
+  const titles={book:'Логистика',mfa:'Двухфакторный вход',root:'Мой аккаунт',settings:'Настройки',profile:'Личные данные',pw:'Сменить пароль',site:'Управление сайтом',company:'Настройки компании',look:'Оформление',lang:'Язык интерфейса',notify:'Уведомления'};
   let btn,menu,me={},stack=[],accountRole='',requestId=0;
   const admin=()=>role()==='admin';
   const theme=()=>window.IOMA_THEME.current();

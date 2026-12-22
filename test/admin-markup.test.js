@@ -39,9 +39,9 @@ test('калькулятор имеет единственный inline select, 
 
 test('главная использует единый B2B-виджет и одну универсальную заявку',()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
- for(const id of ['invoiceTab','parametersTab','mainCalculator','mainQuote','mainCabinet','mainLanguage','v3leadForm','fromCity','toCity','incotermSelect'])assert.strictEqual(html.split('id="'+id+'"').length-1,1,id);
- assert.match(html, /id="invoiceTab"[^>]*aria-selected="true"/);
- assert.match(html, /id="parametersPanel"[^>]*hidden/);
+ for(const id of ['invoicePanel','parametersPanel','mainCalculator','mainQuote','mainCabinet','mainLanguage','v3leadForm','fromCity','toCity','incotermSelect'])assert.strictEqual(html.split('id="'+id+'"').length-1,1,id);
+ assert.doesNotMatch(html, /id="invoicePanel"[^>]*hidden/);
+ assert.doesNotMatch(html, /id="parametersPanel"[^>]*hidden/);
  assert.ok(!html.includes('id="hubLeadForm"'));
  for(const id of ['mainFrom','mainTo']){
   const input=html.match(new RegExp('<input[^>]*id="'+id+'"[^>]*>'))[0];
@@ -52,12 +52,12 @@ test('главная использует единый B2B-виджет и од�
  assert.match(shell,/IOMA_MAIN_CALC/);assert.doesNotMatch(shell,/window\.IOMA_HUB=/);
 });
 
-test('калькулятор не перезаписывает API аккаунта и прямые ссылки используют отдельный хаб',()=>{
+test('калькулятор не перезаписывает API аккаунта и трекинг открывается по прямой ссылке',()=>{
   const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
   assert.match(read('home-quick.js'),/window\.IOMA_CALC_HUB=\{select\}/);
   assert.doesNotMatch(read('home-quick.js'),/window\.IOMA_HUB=/);
   assert.match(read('app.js'),/IOMA_MODAL\.open/);
-  assert.match(read('pages.js'),/IOMA_CALC_HUB\?\.select\?\./);
+  assert.match(read('pages.js'),/otsledit', 'trackView/);
   assert.match(read('hub.js'),/window\.IOMA_HUB=/);
 });
 
@@ -68,15 +68,15 @@ test('публичный калькулятор без совета CRM даже
  const ux=read('calc-ux.js');
  assert.match(ux,/phRoutes/);assert.match(ux,/field.placeholder=value/);
  assert.match(read('studio.js'),/aside.inert=true/);
- assert.match(read('concierge.css'),/#knowledgeBook\[open\]/);
+ assert.match(read('book.css'),/#knowledgeBook\[open\]/);
 });
 
-test('главная содержит понятный ввод маршрута, метрики и отдельный трекинг',()=>{
+test('главная содержит понятный ввод маршрута, этапы и отдельный трекинг',()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  const main=html.slice(html.indexOf('id="homeView"'),html.indexOf('id="calculatorView"'));
  assert.match(main,/id="mainFrom"[^>]+placeholder="Город или порт в Китае"/);
  assert.match(main,/id="mainTo"[^>]+placeholder="Город в России"/);
- assert.match(main,/class="b2b-facts"/);
+ assert.match(main,/class="neon-path"/);
  assert.match(html,/data-open-view="trackView"/);
  assert.ok(!html.includes('id="routeStart"'));
 });

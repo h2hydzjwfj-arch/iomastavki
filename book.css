@@ -1,0 +1,76 @@
+#knowledgeBook{--ui-panel:white;--ui-bg:#f4f8fa;--ui-field:white;--ui-line:#dbe6ea;--ui-muted:#526270;--ui-ink:#101923;--ui-primary:#007b69;--ui-accent:#007b69;--ui-hover:#e4f9f5;--ui-on-primary:white;--ui-primary-hover:#006657;--ui-error:#b42318;--ui-focus:#009c83;--ui-edge:#cfdde0}
+@layer marine {
+  html:has(#knowledgeBook[open]){overflow:hidden}
+  html body #knowledgeBook {
+    position:fixed!important;inset:0!important;margin:auto!important;width:90vw!important;max-width:1600px!important;height:90dvh!important;max-height:90dvh!important;
+    padding:0!important;overflow:hidden!important;box-sizing:border-box!important;border:1px solid var(--ui-line)!important;border-radius:18px!important;background:var(--ui-bg)!important;color:var(--ui-ink)!important;
+  }
+  #knowledgeBook[open]{display:grid!important;grid-template-rows:auto minmax(0,1fr)}
+  #knowledgeBook::backdrop{background:rgba(3,12,28,.65)}
+  #knowledgeBook .book-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 24px;border-bottom:1px solid var(--ui-line);background:var(--ui-panel)!important}
+  #knowledgeBook h2{font-size:clamp(22px,2.5vw,32px)!important;margin:0!important;line-height:1.2!important;color:var(--ui-ink)!important}
+  #knowledgeBook h3{font-size:20px!important;margin:0!important;color:var(--ui-ink)!important}
+  #knowledgeBook h4{font-size:18px!important;color:var(--ui-ink)!important;margin:0}
+  #knowledgeBook small{font-size:13px!important;color:var(--ui-muted)!important;line-height:1.5}
+  #knowledgeBook .book-layout{display:grid;grid-template-columns:minmax(220px,270px) minmax(0,1fr);min-height:0}
+  #knowledgeBook .book-sidebar,#knowledgeBook .book-main{min-width:0;min-height:0;overflow:auto;padding:24px;overscroll-behavior:contain}
+  #knowledgeBook .book-sidebar{background:var(--ui-panel)!important;border-right:1px solid var(--ui-line);display:flex;flex-direction:column;gap:16px}
+  #knowledgeBook .book-index{display:grid;gap:6px}
+  #knowledgeBook .book-outline{display:grid;gap:4px;padding-left:12px;border-left:1px solid var(--ui-line)}
+  #knowledgeBook .book-outline:empty{display:none}
+  #knowledgeBook .book-outline .book-outline-link{border:0!important;background:transparent!important;text-align:left!important;min-height:34px!important;padding:6px!important;color:var(--ui-muted)!important}
+  #knowledgeBook .book-diff{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,3fr);gap:4px 12px;margin:8px 0}
+  #knowledgeBook .book-diff dt{color:var(--ui-muted)!important}
+  #knowledgeBook .book-diff dd{margin:0!important;white-space:pre-wrap;overflow-wrap:anywhere}
+  #knowledgeBook details summary{cursor:pointer;color:var(--ui-accent)!important}
+  #knowledgeBook .book-index button{text-align:left!important;justify-content:flex-start!important;width:100%}
+  #knowledgeBook button{min-height:40px!important;height:auto!important;white-space:normal!important;line-height:1.35!important;padding:8px 12px!important;border-radius:9px!important;border:1px solid var(--ui-line)!important;background:var(--ui-field)!important;color:var(--ui-ink)!important;font-size:14px!important;cursor:pointer!important}
+  #knowledgeBook button:is(:hover,[aria-pressed=true]){border-color:var(--ui-accent)!important;color:var(--ui-accent)!important}
+  #knowledgeBook .book-primary{background:var(--ui-primary)!important;color:var(--ui-on-primary)!important;font-weight:600}
+  #knowledgeBook button:focus-visible,#knowledgeBook :is(input,textarea,select):focus-visible{outline:2px solid var(--ui-focus)!important;outline-offset:2px}
+  #knowledgeBook .book-close{font-size:24px!important;min-width:44px!important}
+  #knowledgeBook .book-main{display:flex;flex-direction:column;gap:12px;padding:24px 36px}
+  #knowledgeBook .book-notice{margin:0!important;color:var(--ui-ink)!important}
+  #knowledgeBook .book-notice:empty,#knowledgeBook .book-filters:empty{display:none}
+  #knowledgeBook .book-pages{min-width:0;overflow-wrap:anywhere;display:grid;gap:12px}
+  #knowledgeBook .book-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  #knowledgeBook .book-pages article{display:grid;gap:8px;padding:18px 20px;border:1px solid var(--ui-line)!important;border-radius:12px!important;background:var(--ui-panel)!important;color:var(--ui-ink)!important;line-height:1.6}
+  #knowledgeBook .book-pages p{white-space:pre-wrap;margin:0!important;color:var(--ui-ink)!important;font-size:15px!important}
+  #knowledgeBook .book-actions,#knowledgeBook .book-filters{display:flex;flex-wrap:wrap;gap:8px}
+  #knowledgeBook .book-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #knowledgeBook .book-form label{display:grid;gap:6px;color:var(--ui-ink)!important;font-size:14px!important}
+  #knowledgeBook .book-form label:has(textarea),#knowledgeBook .book-form .book-actions{grid-column:1/-1}
+  #knowledgeBook :is(input,textarea,select){display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;padding:10px 12px!important;min-height:42px!important;border:1px solid var(--ui-line)!important;border-radius:9px!important;background:var(--ui-field)!important;color:var(--ui-ink)!important;font:inherit!important;box-sizing:border-box!important}
+  #knowledgeBook textarea{resize:vertical}
+  #knowledgeBook .book-preview{display:grid;gap:10px;border-top:1px solid var(--ui-line);padding-top:14px}
+  @media(max-width:700px){
+    html body #knowledgeBook{width:calc(100vw - 16px)!important;height:calc(100dvh - 16px)!important;max-height:calc(100dvh - 16px)!important;border-radius:12px!important}
+    #knowledgeBook .book-head{padding:12px}
+    #knowledgeBook .book-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+    #knowledgeBook .book-sidebar{padding:12px;gap:8px;border-right:0;border-bottom:1px solid var(--ui-line)}
+    #knowledgeBook .book-sidebar h3,#knowledgeBook .book-outline{display:none}
+    #knowledgeBook .book-index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+    #knowledgeBook .book-index button{width:100%;min-height:34px!important;padding:5px 8px!important;font-size:12px!important}
+    #knowledgeBook .book-main{padding:12px}
+    #knowledgeBook .book-pages article{padding:12px}
+    #knowledgeBook .book-form{grid-template-columns:1fr}
+  }
+}
+
+@layer planner {
+  html body #knowledgeBook[open] {
+    position:fixed!important;inset:0!important;margin:auto!important;
+    width:min(90vw,1600px)!important;min-width:0!important;max-width:min(90vw,1600px)!important;
+    height:90dvh!important;min-height:90dvh!important;max-height:90dvh!important;
+    grid-template-rows:auto minmax(0,1fr)!important;display:grid!important;
+    transform:none!important;animation:none!important;transition:none!important;
+    box-sizing:border-box!important;overflow:hidden!important;
+  }
+  #knowledgeBook .book-head small{display:block;min-height:2.8em}
+  #knowledgeBook[aria-busy=true] .book-sidebar{visibility:hidden}
+  #knowledgeBook .book-skeleton {display:grid;gap:16px;min-width:0}
+  #knowledgeBook .book-skeleton div {height:68px;border-radius:12px;background:var(--ui-hover);animation:bookPulse 1.4s ease-in-out infinite alternate}
+  @keyframes bookPulse {from{opacity:.55}to{opacity:1}}
+  @media(prefers-reduced-motion:reduce){#knowledgeBook .book-skeleton div{animation:none}}
+  @media(max-width:700px){html body #knowledgeBook[open]{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;height:calc(100dvh - 16px)!important;min-height:calc(100dvh - 16px)!important;max-height:calc(100dvh - 16px)!important}}
+}

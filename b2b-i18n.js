@@ -2,6 +2,13 @@
    language persistence, text-node restoration and dynamic content. */
 (function () {
   const dictionary = {
+    'Из Китая — в Россию.':['From China to Russia.','中国至俄罗斯。'],
+    'Под ключ.':['Door to door.','门到门。'],
+    'Сравните стоимость и сроки доставки авто, по железной дороге, морем и авиа. Поможем с таможней и доставим груз до склада.':['Compare road, rail, sea and air rates and transit times. We handle customs and deliver to your warehouse.','比较公路、铁路、海运和空运的费用和时效。我们协助清关并送货到仓。'],
+    'Откуда *':['Origin *','起运地 *'],'Куда *':['Destination *','目的地 *'],
+    'Вес, кг *':['Weight, kg *','重量，公斤 *'],'Объём, м³ *':['Volume, m³ *','体积，立方米 *'],
+    '* Обязательные поля. Расчёт предварительный, итоговую ставку подтвердит логист.':['* Required fields. A logistics specialist will confirm the final rate.','* 必填项。最终运价由物流专员确认。'],
+    'Отследить груз ↗':['Track shipment ↗','跟踪货物 ↗'],
     'Маршруты, документы и расчёты.':['Routes, documents and estimates.','路线、文件与费用估算。'],
     '30 секунд':['30 seconds','30秒'],
     'на разбор инвойса и предварительный расчёт':['to read an invoice and prepare an estimate','用于读取发票并进行初步估算'],

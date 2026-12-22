@@ -200,11 +200,12 @@ function make(ctx) {
     if (!o.gross && o.items) { const g = o.items.reduce((s, x) => s + (x.gross || 0), 0); if (g) o.gross = g; }
     return o;
   }
-  // без чего ставку не посчитать: откуда, куда, вес или объём, вид доставки (стоимость товара нужна только для растаможки и «под ключ»)
+  // без чего ставку не посчитать: откуда, куда, вес и объём, вид доставки (стоимость товара нужна только для растаможки и «под ключ»)
   function missing(f) {
     const m = [];
     if (!f.from) m.push('откуда везём (город или адрес поставщика)'); if (!f.to || /^(росси[яи]|рф|russia|россию)$/i.test(String(f.to).trim())) m.push('куда доставить (город в России)');
-    if (!(+f.gross > 0) && !(+f.volume > 0)) m.push('вес или объём груза');
+    if (!(+f.gross > 0)) m.push('вес брутто, кг');
+    if (!(+f.volume > 0)) m.push('объём, м³');
     if (!(f.modes && f.modes.length)) m.push('вид доставки: авиа, авто, ЖД или море (можно несколько — сравню)');
     return m;
   }
@@ -233,7 +234,7 @@ function make(ctx) {
     if (f.comment) L.push('Комментарий: ' + f.comment);
     const r = f.risks || {}, rs = [r.certification && 'нужны сертификаты/декларации ЕАЭС', r.chestnyZnak && 'обязательная маркировка «Честный знак»', (r.dangerous || r.batteries) && 'опасный груз / батареи — особые условия перевозки', r.sanctions && 'возможны санкционные ограничения — проверим до отгрузки'].filter(Boolean);
     if (rs.length) L.push('Риски: ' + rs.join('; '));
-    if (!(f.docs || []).includes('packing') && (f.docs || []).includes('invoice') && !f.volume) L.push('Упаковочного листа нет — объём оценю по весу; пришлите packing list, расчёт станет точнее');
+    if (!(f.docs || []).includes('packing') && (f.docs || []).includes('invoice') && !f.volume) L.push('Упаковочного листа нет — уточните объём в м³; пришлите packing list, расчёт станет точнее');
     return L.join('\n');
   }
   // ставка без точного адреса — ориентировочная
@@ -474,7 +475,7 @@ function make(ctx) {
       if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: who.role === 'admin' ? 'Не могу прочитать данные: ни один ИИ-ключ сейчас не отвечает. Проверьте ключи в Render (раздел Environment).' : 'Сейчас не могу разобрать данные автоматически. Оставьте телефон — менеджер посчитает вручную.' });
       let facts;
       const known = c && c.facts ? '\n\nУже известно по расчёту: ' + JSON.stringify(Object.assign({}, c.facts, { items: (c.facts.items || []).slice(0, 5) })).slice(0, 2500) : '';
-      try { facts = await extract(files, text, hist + known); } catch (e) { return reply({ answer: 'Не получилось прочитать' + (files.length ? ' документ' : ' сообщение') + (who.role === 'admin' ? ' (' + String(e.message || e).slice(0, 160) + ')' : '') + '. ' + (files.length ? 'Пришлите инвойс в PDF, Excel или чётким фото.' : 'Напишите, пожалуйста, иначе: откуда, куда, вес или объём и как везти.') }); }
+      try { facts = await extract(files, text, hist + known); } catch (e) { return reply({ answer: 'Не получилось прочитать' + (files.length ? ' документ' : ' сообщение') + (who.role === 'admin' ? ' (' + String(e.message || e).slice(0, 160) + ')' : '') + '. ' + (files.length ? 'Пришлите инвойс в PDF, Excel или чётким фото.' : 'Напишите, пожалуйста, иначе: откуда, куда, вес и объём и как везти.') }); }
       if(onExtract&&files.length)onExtract((facts.items||[]).map(x=>[x.name,x.code].filter(Boolean).join(' ')).join('\n'));
       // явные ответы — без ИИ: «нет стоимости», «0», «не важна»
       const tt = String(text || '').trim();

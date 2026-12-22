@@ -110,7 +110,15 @@ function glossaryReply(query,admin=false){
 function context(admin,query){return 'Справочник v'+version()+' · '+policy.moscow()+' МСК\n'+methodology(admin).join('\n')+'\n'+glossaryReply(query,admin)}
 function describe(r){return [r.from+' → '+r.to,r.mode,r.company,r.container,r.rate,r.currency,r.basis,policy.status(r)].filter(Boolean).join(' · ')}
 function fail(message){throw new Error(message)}
+const commission=()=>state.changes['company-fee']?.percent??0;
 function structured(edit,records){
+ if(edit.kind==='commission'){
+   const raw=String(edit.fields?.percent??'').trim().replace(',','.');
+   if(edit.action!=='edit'||!/^\d{1,3}(?:\.\d{1,2})?$/.test(raw)||Number(raw)>100)
+     fail('Укажите комиссию от 0 до 100 % с точностью до сотых.');
+   const percent=Number(raw);
+   return {id:'company-fee',before:commission()+' %',after:percent+' %',action:'Комиссия компании',value:{type:'commission',percent}};
+ }
  const {kind,action,id,fields:f={}}=edit;
  if(!['add','edit','archive'].includes(action)||!['glossary','rule','place','rate'].includes(kind))fail('Неизвестное действие');
  const key=action==='add'?kind+'-'+crypto.randomUUID():String(id||'');
@@ -203,7 +211,7 @@ function mount(app,portal,read){
  app.use('/api/knowledge',portal.admin,(req,res,next)=>{res.set('Cache-Control','private, no-store');next()});
  app.get('/api/knowledge',(req,res)=>{
    const tariffs=keyed(rates().records).map(({id,current:r})=>({id,description:describe(r),status:policy.status(r),from:r.validFrom,until:r.validUntil,source:r.source||r.sourceType||'Источник не указан',record:r}));
-   res.json({ok:true,revision:version(),tariffs,defaults:est.mergeTariffs(settings().tariffs),methods:methodology(true),log:state.log.map(({previous,...rest})=>rest).reverse(),places:geo.catalog.filter(p=>p.custom),catalog:geo.catalog,glossary:glossary(),rules:rules(),systemMethods:methodology(true,false)});
+   res.json({ok:true,revision:version(),commission:commission(),tariffs,defaults:est.mergeTariffs(settings().tariffs),methods:methodology(true),log:state.log.map(({previous,...rest})=>rest).reverse(),places:geo.catalog.filter(p=>p.custom),catalog:geo.catalog,glossary:glossary(),rules:rules(),systemMethods:methodology(true,false)});
  });
  const owner=req=>hash([req.headers.cookie,req.who.name]);
  app.post('/api/knowledge/preview',(req,res)=>{
@@ -235,4 +243,4 @@ function mount(app,portal,read){
    finally{busy=false}
  });
 }
-module.exports={apply,mount,init,version,context,stamp,glossaryReply};
+module.exports={commission,apply,mount,init,version,context,stamp,glossaryReply};

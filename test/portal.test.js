@@ -173,8 +173,8 @@ test('восстановление пароля: понятный ответ, с
 test('КП: считается на сервере, сохраняется, без названия агента, уходит клиенту', async () => {
   const { app, admin, tgSent, mailSent } = make();
   const c = await clientWith(app, admin);
-  assert.strictEqual((await app.call('POST', '/api/quotes', { body: { from: 'Урюпинск', to: 'Москва' } })).code, 404);
-  const q = await app.call('POST', '/api/quotes', { cookie: c.sess, body: { from: 'Шанхай', to: 'Москва', weight: 1200, kind: 'air', price: 1, internal:true } });
+  assert.strictEqual((await app.call('POST', '/api/quotes', { body: { from: 'Урюпинск', to: 'Москва', weight: 100, volume: 1 } })).code, 404);
+  const q = await app.call('POST', '/api/quotes', { cookie: c.sess, body: { from: 'Шанхай', to: 'Москва', weight: 1200, volume: 3, kind: 'air', price: 1, internal:true } });
   assert.strictEqual(q.out.quote.price, 8700); assert.strictEqual(q.out.quote.company, undefined); assert.strictEqual(q.out.quote.notes, undefined); assert.strictEqual(q.out.quote.baseRate, undefined); assert.strictEqual(q.out.quote.commission, undefined);
   assert.match(q.out.quote.number, /^КП-\d{6}-[A-F0-9]{4}$/);
   assert.ok(q.out.delivered.email); assert.match(mailSent[0][2], /8[\s\u00a0]?700 USD/);

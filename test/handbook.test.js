@@ -124,3 +124,32 @@ test('Исторические ориентиры и опасные грузы: 
  assert.equal(E.estimate({...q,dangerous:true,dangerClass:7},t).ok,false);
  assert.equal(E.estimate({...q,dangerous:true,dangerClass:1},t).ok,false);
 });
+
+test('Логистика — обязательные поля, комиссия и откат',async t=>{
+ const s=await startServer(3954);t.after(()=>s.proc.kill());
+ async function post(route,body,cookie=''){
+   const res=await fetch(s.base+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify(body)});
+   return {status:res.status,cookie:res.headers.get('set-cookie')?.split(';')[0],...await res.json()};
+ }
+ const admin=(await post('login',{login:'admin',password:ADMIN_PASS})).cookie;
+ const cargo={from:'Шанхай',to:'Москва',weight:500,volume:2};
+ for(const key of Object.keys(cargo)){
+   for(const path of ['estimate','quotes']){
+     const bad=await post(path,{...cargo,[key]:''});
+     assert.equal(bad.status,400);assert.ok(bad.errors[key]);assert.equal(bad.options,undefined);
+   }
+ }
+ const preview=percent=>post('knowledge/preview',{edit:{kind:'commission',action:'edit',fields:{percent}}},admin);
+ const commit=token=>post('knowledge/commit',{token},admin);
+ const first=(await post('estimate',cargo)).options[0];
+ assert.equal((await preview('-3')).status,400);
+ const changed=await commit((await preview('7,5')).token);
+ assert.equal(changed.ok,true);
+ const next=(await post('estimate',cargo)).options.find(o=>o.kind===first.kind);
+ assert.equal(next.price,Math.round(first.price*107.5)/100);
+ const quote=await post('quotes',{...cargo,kind:first.kind});
+ assert.equal(quote.quote.price,next.price);
+ const undo=await post('knowledge/preview',{undo:changed.revision},admin);
+ assert.equal((await commit(undo.token)).ok,true);
+ assert.equal((await post('estimate',cargo)).options[0].price,first.price);
+});

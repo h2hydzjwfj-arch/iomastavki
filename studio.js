@@ -333,7 +333,8 @@
           await pub.request('/api/site/edits/company',data);
           location.reload()
         }
-        form.onsubmit=e=>{e.preventDefault();run(()=>saveCard(Object.fromEntries(new FormData(form))))()};
+        form.oninput=()=>line.querySelector('.book-preview')?.remove();
+      form.onsubmit=e=>{e.preventDefault();run(()=>saveCard(Object.fromEntries(new FormData(form))))()};
         $('#removeLegal').hidden=!card.name;
         $('#removeLegal').onclick=run(()=>saveCard({remove:true}));
       });
@@ -350,11 +351,11 @@
     if(!document.body.classList.contains('role-admin'))return;
     if(document.querySelector('#knowledgeBook[open]'))return;
     const request=window.IOMA_HUB.request, previous=document.activeElement;
-    const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Книга знаний');box.setAttribute('aria-busy','true');
+    const box=document.createElement('dialog');box.id='knowledgeBook';box.dataset.seSkip='1';box.dataset.noI18n='';box.setAttribute('aria-label','Логистика');box.setAttribute('aria-busy','true');
     document.body.append(box);
     let chapter=2,limit=30,kind='',historyId='',data,dirty=false,working=false;
-    const titles=['4. География','3. Ставки','1. Правила и формулы','2. Глоссарий (РУ, СГР, Честный ЗНАК)','История изменений'],order=[2,3,1,0,4];
-    const kinds=['place','rate','rule','glossary'];
+    const titles=['4. География','3. Ставки','1. Правила и формулы','2. Глоссарий (РУ, СГР, Честный ЗНАК)','История изменений','5. Комиссия компании','6. ТН ВЭД'],order=[2,3,1,0,5,6,4];
+    const kinds=['place','rate','rule','glossary',null,'commission','glossary'];
     function node(parent,tag,text='',click){
       const e=document.createElement(tag);e.textContent=text;
       if(click){e.type='button';e.onclick=click}
@@ -366,7 +367,7 @@
     box.addEventListener('cancel',e=>{e.preventDefault();close()});
     box.addEventListener('close',()=>{box.remove();if(onClose)onClose();else previous?.focus({preventScroll:true})},{once:true});
     const head=node(box,'header');head.className='book-head';
-    const heading=node(head,'div');node(heading,'h2','Книга знаний');const info=node(heading,'small','Загружаю…');
+    const heading=node(head,'div');node(heading,'h2','Логистика');const info=node(heading,'small','Загружаю…');
     const x=button(head,'×',close);x.setAttribute('aria-label','Закрыть книгу');x.className='book-close';
     const layout=node(box,'div');layout.className='book-layout';
     const aside=node(layout,'aside');aside.className='book-sidebar';
@@ -385,7 +386,7 @@
     aside.inert=true;input.disabled=true;add.disabled=true;
     const norm=x=>String(x).toLowerCase().replace(/ё/g,'е');
     const date=x=>x?new Date(x).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'';
-    const groups=()=>[data.catalog||window.IOMA_PLACES,data.tariffs,[...data.systemMethods.map((text,i)=>({id:'system-'+i,text,system:true})),...data.rules],data.glossary,data.log];
+    const groups=()=>[data.catalog||window.IOMA_PLACES,data.tariffs,[...data.systemMethods.map((text,i)=>({id:'system-'+i,text,system:true})),...data.rules],data.glossary,data.log,[{id:'company-fee',percent:data.commission}],data.glossary.filter(r=>r.codes?.length)];
     function select(i){chapter=i;input.value='';kind='';historyId='';limit=30;draw();main.scrollTop=0}
     function showMessage(s){notice.textContent=s||''}
     function recordSummary(parent,label,raw){
@@ -398,6 +399,8 @@
       if(!list.childElementCount)node(section,'p','Нет отображаемых полей.');
     }
     function renderRow(line,r,i){
+      if(i===6)i=3;
+      if(i===5){node(line,'strong','Комиссия компании · '+r.percent+' %');node(line,'p','Включается в стоимость перевозки в новых клиентских расчётах и КП. База — фрахт с расходами EXW. На пошлины и НДС не начисляется.')}
       if(i===0){node(line,'strong',r.name);node(line,'small',IOMA_CATALOG.label(r))}
       if(i===1){node(line,'strong',r.description);node(line,'small',[r.from||'Начало не задано',r.until||'Срок не задан',r.source].join(' · '))}
       if(i===2){node(line,'strong',r.title||'Методика расчёта');node(line,'p',r.text);if(r.system)node(line,'small','Утверждённое правило · справочно');else if(r.addedAt)node(line,'small','(добавлено: '+date(r.addedAt)+')')}
@@ -423,7 +426,7 @@
         const rows=items.filter(r=>(!query||norm(i===0?[r.name,r.region,r.country,r.kind,r.en].join(' '):JSON.stringify(r)).includes(query))&&(!kind||kind===r.status||kind===r.kind)&&(!historyId||i!==4||r.id===historyId));
         if(query&&!rows.length)return;
         const title=node(content,'div');title.className='book-section-head';node(title,'h3',titles[i]+' · '+rows.length);
-        if(i<4){const b=button(title,'+ Добавить запись',()=>leave(()=>editor(i)));b.className='book-primary'}
+        if(i<4||i===6){const b=button(title,'+ Добавить запись',()=>leave(()=>editor(i)));b.className='book-primary'}
         if(!rows.length)node(content,'p',i===4?'Изменений через справочник пока нет.':'Записей нет.');
         for(const r of rows.slice(0,limit)){
           const line=node(content,'article');renderRow(line,r,i);
@@ -431,7 +434,8 @@
             const link=button(outline,r.title||r.term||(['Объёмный вес','Таможенная стоимость','Пошлины','НДС и сборы','Выкуп'][Number(r.id.split('-').at(-1))]||'Методика'),()=>line.scrollIntoView({block:'start',behavior:'instant'}));link.className='book-outline-link';
           }
           const actions=node(line,'div');actions.className='book-actions';
-          if(i<4&&!r.system){button(actions,'Редактировать',()=>leave(()=>editor(i,r,line)));button(actions,'Удалить / архивировать',()=>leave(()=>preview({edit:{kind:kinds[i],action:'archive',id:r.id}},line)))}
+          if(i===5)button(actions,'✎ Изменить комиссию',()=>leave(()=>editor(i,r,line)));
+          if((i<4||i===6)&&!r.system){button(actions,'✎ Редактировать',()=>leave(()=>editor(i,r,line)));button(actions,'Удалить / архивировать',()=>leave(()=>preview({edit:{kind:kinds[i],action:'archive',id:r.id}},line)))}
           if(i===1&&!r.system)button(actions,'История ставки',()=>{select(4);historyId=r.id;draw()});
           if(i===4&&r.revision===data.revision)button(actions,'Откатить последнюю версию',()=>leave(()=>preview({undo:r.revision},line)));
         }
@@ -445,39 +449,43 @@
       [['title','Название параграфа'],['text','Правило / пояснение','area']],
       [['term','Термин или сокращение'],['definition','Расшифровка','area'],['procedure','Алгоритм действий','area'],['cost','Ориентир стоимости','area'],['keywords','Ключевые слова, через запятую','area'],['codes','Префиксы кодов ТН ВЭД, через запятую','area'],['visibility','Кому доступен термин',['admin','public']]]
     ];
+    spec[5]=[['percent','Комиссия от фрахта, %']];
+    spec[6]=spec[3];
     function editor(i,r,line){
       showMessage('');
       if(!line){select(i);line=document.createElement('article');content.prepend(line)}
       line.replaceChildren();line.classList.add('book-edit');
       node(line,'h4',r?'Редактирование записи':'Новая запись');
       if(i===2)node(line,'small','Справочное пояснение для администратора. Формулы калькулятора здесь не изменяются.');
+      if(i===6)node(line,'small','Укажите код или префикс. Публичные примечания появятся при проверке кода. Официальные пошлины остаются без изменений.');
       if(i===3)node(line,'small','Публичные определения Роман может цитировать клиентам. Для коммерческих данных выберите admin. Ценовые ориентиры требуют проверки.');
       const form=node(line,'form');form.className='book-form';
       const values=i===1?{basis:'container',...r?.record,status:r?(['draft','archived'].includes(r.record?.status)?r.record.status:r.status==='Архив'?'archived':'active'):'draft'}:r||{};
       for(const [key,label,type] of spec[i]){
         const wrap=node(form,'label');node(wrap,'span',label);
-        const el=node(wrap,type==='area'?'textarea':Array.isArray(type)?'select':'input');el.name=key;
+        const el=node(wrap,type==='area'?'textarea':Array.isArray(type)?'select':'input');el.name=key;if(i===6&&key==='codes'){el.required=true;el.pattern='.*[0-9].*'}
         if(Array.isArray(type))type.forEach(v=>{const opt=node(el,'option',v);opt.value=v});
         const val=values[key];if(val!=null)el.value=Array.isArray(val)?val.join(', '):val;
         if(type==='area')el.rows=3;
       }
       const actions=node(form,'div');actions.className='book-actions';
-      const save=node(actions,'button','Сохранить');save.type='submit';save.className='book-primary';
+      const save=node(actions,'button','Проверить');save.type='submit';save.className='book-primary';
       button(actions,'Отмена',()=>{dirty=false;draw()});
       dirty=true;
+      form.oninput=()=>line.querySelector('.book-preview')?.remove();
       form.onsubmit=e=>{e.preventDefault();preview({edit:{kind:kinds[i],action:r?'edit':'add',id:r?.id,fields:Object.fromEntries(new FormData(form))}},line)};
       line.scrollIntoView({block:'nearest'});form.querySelector('input,textarea,select')?.focus({preventScroll:true});
     }
     async function preview(body,line){
-      if(working)return;working=true;showMessage('');line.querySelector('.book-preview')?.remove();
+      if(working)return;working=true;showMessage('Проверяем изменения…');line.querySelector('.book-preview')?.remove();
       try{
         const p=await request('/api/knowledge/preview','POST',body);
-        const panel=node(line,'div');panel.className='book-preview';
+        showMessage('');const panel=node(line,'div');panel.className='book-preview';
         node(panel,'strong','Новая версия · '+p.action);
         recordSummary(panel,'Было',p.before);recordSummary(panel,'Станет',p.after);
         const b=button(panel,'Подтвердить и сохранить',async()=>{
           if(working)return;working=true;b.disabled=true;
-          try{const res=await request('/api/knowledge/commit','POST',{token:p.token});dirty=false;await refresh();showMessage(res.warning||'Сохранено · версия '+res.revision)}
+          showMessage('Сохраняем…');try{const res=await request('/api/knowledge/commit','POST',{token:p.token});dirty=false;await refresh();showMessage(res.warning||'Сохранено · версия '+res.revision)}
           catch(err){showMessage(err.message);b.disabled=false}
           finally{working=false}
         });b.className='book-primary';

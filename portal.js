@@ -179,7 +179,11 @@ function setup(app, opts) {
     dutyExact: r.dutyCalc.amount, rates: r.rates ? { USD: r.rates.USD, CNY: r.rates.CNY, EUR: r.rates.EUR } : null });
   app.post('/api/tnved/check', tnvedLimiter, tnvedGuestLimiter, async (req, res) => {
     const b = req.body || {}; const isAdmin = roleOf(req).role === 'admin';
-    try { res.json(tnvedOut(await TNV.check({ code: b.code, value: b.value, currency: b.currency, freight: b.freight, freightCurrency: b.freightCurrency, insurance: b.insurance, insuranceCurrency: b.insuranceCurrency, weight: b.weight, qty: b.qty, withRates: !!b.withRates }, { ...tnvedDeps, forClient: !isAdmin }))); }
+    try { const output=tnvedOut(await TNV.check({ code: b.code, value: b.value, currency: b.currency, freight: b.freight, freightCurrency: b.freightCurrency, insurance: b.insurance, insuranceCurrency: b.insuranceCurrency, weight: b.weight, qty: b.qty, withRates: !!b.withRates }, { ...tnvedDeps, forClient: !isAdmin }));
+      const note=require('./handbook').glossaryReply(String(b.code).replace(/\D/g,''),isAdmin);
+      if(note){output.bookNote=note;output.report=[output.report,note].filter(Boolean).join('\n\n')}
+      res.json(output);
+    }
     catch (e) {
       if (e instanceof TNV.TnvedError) return res.status(e.status).json({ ok: false, error: e.message, kind: e.kind });
       console.error('tnved check', e.message); res.status(500).json({ ok: false, error: 'Не удалось проверить код. Попробуйте позже.' });
@@ -737,7 +741,32 @@ function setup(app, opts) {
     }
     return null;
   };
-  function runEstimate(b, usdRub, internal=false) { return EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), internal ? (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})||baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId},true) : null); }
+  function cargoErrors(b){
+    const positive=v=>['number','string'].includes(typeof v)&&Number.isFinite(Number(v))&&Number(v)>0;
+    const errors={};
+    for(const key of ['from','to'])if(typeof b[key]!=='string'||!b[key].trim())errors[key]='Укажите город';
+    if(!errors.from&&!errors.to&&b.from.trim().toLowerCase()===b.to.trim().toLowerCase())errors.to='Укажите другой город доставки';
+    if(!positive(b.weight))errors.weight='Укажите вес в кг больше нуля';
+    if(!positive(b.volume))errors.volume='Укажите объём в м³ больше нуля';
+    return errors;
+  }
+  function validateCargo(req,res,next){
+    const errors=cargoErrors(req.body||{});
+    if(Object.keys(errors).length)return res.status(400).json({ok:false,error:Object.values(errors).join('. '),errors});
+    return next();
+  }
+  function runEstimate(b, usdRub, internal=false) {
+    const errors=cargoErrors(b);
+    if(Object.keys(errors).length)return {ok:false,error:Object.values(errors).join('. '),errors};
+    const result=EST.estimate({ transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), internal ? (from,to,mode,container)=>baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId})||baseRate(from,to,mode,container,{fromId:b.fromId,toId:b.toId},true) : null);
+    const percent=internal?0:require('./handbook').commission();
+    if(result.ok&&percent)for(const o of result.options){
+      o.freight=o.price;
+      o.commission=Math.round(o.price*percent)/100;
+      o.price=Math.round((o.price+o.commission)*100)/100;
+    }
+    return result;
+  }
   const KIND_RU = { air: 'Авиа', ltl_auto: 'Авто, сборный', lcl_rail: 'ЖД, сборный', lcl_sea: 'Море + ЖД, сборный', fcl_rail: "ЖД, контейнер 40'", fcl_sea: "Море + ЖД, контейнер 40'", ftl_auto: 'Авто, машина целиком' };
   // Read-only document analysis for the public calculator. Never creates a lead
   // or sends documents to a manager before the user submits the universal form.
@@ -753,7 +782,7 @@ function setup(app, opts) {
       res.json({ ok: true, data: { from: d.loadingCityRu || d.loading || '', to: d.destinationCityRu || '', incoterms: d.incoterms || '', currency: d.currency || '', dangerous: !!d.isDangerous, totals: d.totals || {}, items: (d.items || []).slice(0, 100).map(i => ({ name: i.name, qty: i.qty, total: i.total, hsHint: i.hsHint || '' })) }, summary: parsed.summary || '' });
     } finally { clearTimeout(timer); }
   });
-  app.post('/api/estimate', quoteLimiter, async (req, res) => {
+  app.post('/api/estimate', quoteLimiter, validateCargo, async (req, res) => {
     let usd = 0, currencySnapshot = null; try { const rt = opts.rates ? await Promise.race([opts.rates(), new Promise(ok => setTimeout(() => ok(null), 2500))]) : null; usd = Number(rt && rt.rates && rt.rates.USD) || 0; if(rt && rt.date && usd>0)currencySnapshot={date:rt.date,rates:rt.rates}; } catch {}
     const b = req.body || {}, points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
@@ -777,7 +806,7 @@ function setup(app, opts) {
     res.json({ ok: true, tariffs: db.settings.tariffs });
   });
 
-  app.post('/api/quotes', quoteLimiter, async (req, res) => {
+  app.post('/api/quotes', quoteLimiter, validateCargo, async (req, res) => {
     const b = req.body || {}; const who = roleOf(req);
     const points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
