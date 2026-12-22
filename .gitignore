@@ -8,6 +8,12 @@ agents.json
 rates.json
 rates-seed/
 *.secret.json
-
-# Local browser captures and isolated test data
+site-history-gallery/
+full-144-gallery/
+compare-top2/
+real-shots/
+visual-history.js
+full-144-gallery.js
+compare-two.js
 artifacts/
+node_modules

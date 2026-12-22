@@ -153,3 +153,27 @@ test('Логистика — обязательные поля, комиссия
  assert.equal((await commit(undo.token)).ok,true);
  assert.equal((await post('estimate',cargo)).options[0].price,first.price);
 });
+
+test('Книга — текст главы, неоднозначная комиссия и устаревшая правка',async t=>{
+ const server=await startServer(3969);t.after(()=>server.proc.kill());
+ let cookie='';
+ async function post(path,body){
+   const r=await fetch(server.base+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify(body)});
+   if(path==='login')cookie=r.headers.get('set-cookie').split(';')[0];
+   return r.json();
+ }
+ await post('login',{login:'admin',password:ADMIN_PASS});
+ const preview=(chapter,revision=0)=>post('knowledge/preview',{revision,chapter});
+ const fee=text=>preview({id:'company-fee',text});
+ for(const text of ['5 % или 8 %','-5 %','Согласовать','101 %'])assert.equal((await fee(text)).ok,false);
+ const p=await fee('Комиссия составляет 2,75 % от фрахта.');
+ assert.equal(p.after,'2.75 %');
+ assert.equal((await post('knowledge/commit',{token:p.token})).revision,1);
+ const chapter={title:'Доставка',text:'Первый абзац.\n\nВторой абзац.\n'};
+ assert.equal((await preview(chapter)).ok,false);
+ const edit=await preview(chapter,1);
+ assert.equal((await post('knowledge/commit',{token:edit.token})).revision,2);
+ const book=await (await fetch(server.base+'/api/knowledge',{headers:{cookie}})).json();
+ assert.equal(book.rules.at(-1).text,chapter.text);
+ assert.equal(book.commission,2.75);
+});

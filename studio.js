@@ -347,7 +347,7 @@
     }
     run({ studio: design, analytics }[mode])();
   }
-  async function handbook(onClose){
+  async function referenceEditor(onClose){
     if(!document.body.classList.contains('role-admin'))return;
     if(document.querySelector('#knowledgeBook[open]'))return;
     const request=window.IOMA_HUB.request, previous=document.activeElement;
@@ -367,7 +367,7 @@
     box.addEventListener('cancel',e=>{e.preventDefault();close()});
     box.addEventListener('close',()=>{box.remove();if(onClose)onClose();else previous?.focus({preventScroll:true})},{once:true});
     const head=node(box,'header');head.className='book-head';
-    const heading=node(head,'div');node(heading,'h2','Логистика');const info=node(heading,'small','Загружаю…');
+    const heading=node(head,'div');node(heading,'h2','Справочники');const info=node(heading,'small','Загружаю…');
     const x=button(head,'×',close);x.setAttribute('aria-label','Закрыть книгу');x.className='book-close';
     const layout=node(box,'div');layout.className='book-layout';
     const aside=node(layout,'aside');aside.className='book-sidebar';
@@ -510,6 +510,180 @@
     try{await refresh();if(!box.isConnected)return;aside.inert=false;input.disabled=false;add.disabled=false;}
     catch(err){skeleton.remove();if(box.isConnected)showMessage(err.message)}
     finally{box.setAttribute('aria-busy','false')}
+  }
+  async function handbook(onClose){
+    if(!document.body.classList.contains('role-admin')||document.querySelector('#logisticsReader[open]'))return;
+    const dialog=document.createElement('dialog');
+    dialog.id='logisticsReader';
+    dialog.dataset.noI18n='';
+    dialog.dataset.seSkip='1';
+    dialog.setAttribute('aria-label','Логистика');
+    dialog.innerHTML=`<header><button data-index>Оглавление</button><button data-add>+ Глава</button>
+      <button data-ref>Справочники</button><button data-save disabled>Сохранить</button>
+      <button data-close aria-label="Закрыть">×</button></header>
+      <div class="folio-status" role="status">Открываем книгу…</div>
+      <div class="folio-scroll"><article></article></div>
+      <footer><button data-prev aria-label="Предыдущая страница">←</button><span></span><button data-next aria-label="Следующая страница">→</button></footer>`;
+    document.body.append(dialog);
+    const get=s=>dialog.querySelector(s), sheet=get('article'), status=get('.folio-status'), save=get('[data-save]');
+    const request=window.IOMA_HUB.request;
+    let chapters=[],pages=[],page=0,revision,dirty=null,busy=true,returnToBook=false;
+    function say(text,error=false){status.textContent=text;status.classList.toggle('bad',error)}
+    function lock(value){
+      busy=value;
+      dialog.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=value);
+      get('[data-close]').disabled=value&&!!dirty;
+      save.disabled=value||!dirty;
+      get('[data-prev]').disabled=value||!page;
+      get('[data-next]').disabled=value||page>=pages.length-1;
+    }
+    function discard(){
+      if(busy)return false;
+      if(!dirty)return true;
+      if(!confirm('Закрыть главу без сохранения изменений?'))return false;
+      if(!dirty.id)chapters.pop();
+      else Object.assign(dirty,dirty.saved);
+      dirty=null;paginate();return true;
+    }
+    function close(){if(!dirty||discard())dialog.close()}
+    dialog.oncancel=e=>{e.preventDefault();close()};
+    dialog.onclose=()=>{
+      dialog.remove();window.removeEventListener('beforeunload',warn);
+      if(returnToBook)referenceEditor(()=>handbook(onClose));else onClose?.();
+    };
+    function warn(e){if(dirty){e.preventDefault();e.returnValue=''}}
+    window.addEventListener('beforeunload',warn);
+    get('[data-close]').onclick=close;
+    get('[data-ref]').onclick=()=>{if(discard()){returnToBook=true;dialog.close()}};
+    // Measure actual wrapped lines at the same width as the printed text.
+    const gauge=document.createElement('div');gauge.className='folio-gauge';dialog.append(gauge);
+    function paginate(){
+      pages=[];
+      for(let i=0;i<chapters.length;i+=9)pages.push({index:chapters.slice(i,i+9)});
+      for(const c of chapters){
+        c.start=pages.length;
+        if(c.layoutText===c.text&&c.width===gauge.clientWidth){
+          pages.push(...c.sheets);continue;
+        }
+        c.layoutText=c.text;c.width=gauge.clientWidth;
+        let start=0;
+        do{
+          let lo=1,hi=Math.min(3000,c.text.length-start);
+          while(lo<hi){
+            const mid=Math.ceil((lo+hi)/2);
+            gauge.textContent=c.text.slice(start,start+mid)+'\u200b';
+            if(gauge.offsetHeight<=(c.source&&!start?270:480))lo=mid;else hi=mid-1;
+          }
+          let end=Math.min(start+lo,c.text.length);
+          if(end<c.text.length){
+            const cut=c.text.slice(start,end).search(/\s\S*$/u);
+            if(cut>lo*.7)end=start+cut+1;
+            if(/[\uD800-\uDBFF]/.test(c.text[end-1]))end--;
+          }
+          pages.push({c,start,end});start=end;
+        }while(start<c.text.length);
+        c.sheets=pages.slice(c.start);
+      }
+    }
+    function number(){
+      get('footer span').textContent='Страница '+(page+1)+' из '+pages.length;
+      get('[data-prev]').disabled=!page;get('[data-next]').disabled=page===pages.length-1;
+    }
+    function draw(n){
+      page=Math.max(0,Math.min(n,pages.length-1));
+      const {index,c,start,end}=pages[page];
+      sheet.replaceChildren();get('.folio-scroll').scrollTop=0;
+      say(dirty?'Есть несохранённые изменения':'');
+      if(index){
+        const title=document.createElement('h1');title.textContent='Логистика';sheet.append(title);
+        const heading=document.createElement('h2');heading.textContent='Оглавление';sheet.append(heading);
+        for(const chapter of index){
+          const row=document.createElement('button');row.className='folio-row';
+          for(const value of [chapter.title||'Новая глава',chapter.start+1]){
+            const span=document.createElement('span');span.textContent=value;row.append(span);
+          }
+          row.onclick=()=>go(chapter.start);sheet.append(row);
+        }
+      }else{
+        const title=document.createElement('input');
+        title.placeholder='Название главы';title.value=c.title;title.maxLength=150;title.readOnly=c.fixed||start>0;
+        title.setAttribute('aria-label','Название главы');
+        const area=document.createElement('textarea');area.value=c.text.slice(start,end);
+        area.placeholder='Начните писать…';area.setAttribute('aria-label','Текст главы');
+        sheet.append(title);
+        if(c.source&&!start){
+          const source=document.createElement('p');source.className='folio-source';source.textContent=c.source;
+          sheet.append(source);area.placeholder='Добавить пояснение…';
+        }
+        sheet.append(area);
+        const change=()=>{dirty=c;save.disabled=false;say('Есть несохранённые изменения')};
+        title.oninput=()=>{c.title=title.value;change()};
+        area.oninput=()=>{
+          const old=pages[page],pos=old.start+area.selectionStart;
+          c.text=c.text.slice(0,old.start)+area.value+c.text.slice(old.end);
+          change();paginate();
+          const target=pages.findIndex(p=>p.c===c&&pos<=p.end);
+          if(target!==page){
+            page=target;
+            const p=pages[target];
+            area.value=c.text.slice(p.start,p.end);
+            title.readOnly=c.fixed||p.start>0;
+            if(p.start)sheet.querySelector('.folio-source')?.remove();
+            area.setSelectionRange(pos-p.start,pos-p.start);
+            get('.folio-scroll').scrollTop=0;
+          }
+          else{
+            const p=pages[page],value=c.text.slice(p.start,p.end);
+            if(value!==area.value){area.value=value;area.setSelectionRange(pos-p.start,pos-p.start)}
+          }
+          number();
+        };
+      }
+      number();lock(false);
+    }
+    function go(n){
+      if(busy||!pages[n])return;
+      const dest=pages[n];
+      const offset=dest.c?n-dest.c.start:0;
+      if(dirty&&dest.c!==dirty&&!discard())return;
+      draw(dest.c?dest.c.start+offset:n);
+    }
+    get('[data-index]').onclick=()=>go(0);
+    get('[data-prev]').onclick=()=>go(page-1);
+    get('[data-next]').onclick=()=>go(page+1);
+    get('[data-add]').onclick=()=>{
+      if(!discard())return;
+      dirty={title:'',text:''};chapters.push(dirty);paginate();draw(dirty.start);get('input').focus();
+    };
+    save.onclick=async()=>{
+      if(!dirty||busy)return;
+      lock(true);say('Сохраняем…');
+      try{
+        const {title,text,id}=dirty;
+        const p=await request('/api/knowledge/preview','POST',{revision,chapter:{id,title,text}});
+        if(id==='company-fee'&&p.before!==p.after&&!confirm('Комиссия от фрахта изменится с '+p.before+' до '+p.after+'. Применить к новым расчётам?')){
+          say('Правка не сохранена');return;
+        }
+        const r=await request('/api/knowledge/commit','POST',{token:p.token});
+        revision=r.revision;dirty.id=p.id;dirty.saved={title,text};dirty=null;
+        say(r.warning||'Сохранено');
+      }catch(e){say(e.message||'Не удалось сохранить главу',true)}
+      finally{lock(false)}
+    };
+    dialog.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();save.click()}};
+    dialog.showModal();lock(true);
+    try{
+      const d=await request('/api/knowledge');if(!dialog.open)return;
+      revision=d.revision;
+      chapters=[
+        {id:'company-fee',fixed:true,title:'Комиссия компании',text:d.feeText||'Комиссия компании составляет '+d.commission+' % от стоимости перевозки с расходами EXW.\n\nКомиссия входит в ставку. На пошлины и НДС она не начисляется.'},
+        {id:'tn-notes',fixed:true,title:'ТН ВЭД',text:d.tnNotes||'Для проверки товара нужны его назначение, материал и состав. Код уточняем по техническому описанию и документам поставщика.'},
+        ...['Объёмный вес','Таможенная стоимость','Пошлины','НДС и сборы','Выкуп товара','Опасные грузы','Срок действия ставок','Контракт клиента','Таможенное оформление','Условия EXW'].map((title,i)=>({title,id:'method-'+i,fixed:true,source:d.systemMethods[i],text:d.methodNotes[i]})),
+        ...d.rules.map(({id,title,text})=>({id,title,text}))
+      ];
+      for(const c of chapters)c.saved={title:c.title,text:c.text};
+      paginate();draw(0);
+    }catch(e){say(e.message||'Не удалось открыть книгу',true)}
   }
   window.Studio = { open, security, handbook };
 })();
