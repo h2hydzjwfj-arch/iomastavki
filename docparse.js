@@ -184,6 +184,32 @@ function summary(d) {
  * files: [{ name, mime, buf }]
  * ai: { enabled(), run(input) → text } — модель с поддержкой PDF и изображений
  */
+// For the editable calculator only. Do not infer cargo totals from line items,
+// combine different shipments, or send this partial result to CRM as a full invoice.
+function packingTotals(files) {
+  const fields = [
+    ['grossKg', /^(?:total gross weight|total g\.?w\.?|итого вес брутто|общий вес брутто|总毛重) *(?:(?:kgs?|кг) +([0-9.,]+)|([0-9.,]+) *(?:kgs?|кг))$/i],
+    ['volumeM3', /^(?:total volume|общий объ[её]м|итого объ[её]м|总体积) *(?:(?:cbm|m3|м3) +([0-9.,]+)|([0-9.,]+) *(?:cbm|m3|м3))$/i],
+  ];
+  const totals = {};
+  for (const file of files) {
+    const text = plainText(file);
+    if (!text.trim()) return null;
+    for (const line of text.split(/[\r\n]+/)) {
+      const value = line.normalize('NFKC').replace(/[\s:;|()]+/g, ' ').trim();
+      for (const [key, re] of fields) {
+        const m = re.exec(value);
+        if (!m) continue;
+        const literal = m[1] || m[2];
+        if (!/^\d+(?:[.,]\d+)?$/.test(literal) || /^[1-9]\d{0,2}[.,]\d{3}$/.test(literal)) return null;
+        const n = Number(literal.replace(',', '.'));
+        if (!Number.isFinite(n) || n <= 0 || totals[key] != null) return null;
+        totals[key] = n;
+      }
+    }
+  }
+  return totals.grossKg && totals.volumeM3 ? totals : null;
+}
 async function analyze(files, ai) {
   const texts = files.map(f => ({ f, text: plainText(f) }));
   if (!ai || !ai.enabled()) {
@@ -207,4 +233,4 @@ async function analyze(files, ai) {
   }
 }
 
-module.exports = { analyze, summary, enrich, dimsM3, xlsxText, xlsxRows, docxText, kindOf, unzip };
+module.exports = { analyze, packingTotals, summary, enrich, dimsM3, xlsxText, xlsxRows, docxText, kindOf, unzip };

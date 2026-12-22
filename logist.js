@@ -549,7 +549,7 @@ function make(ctx) {
       return reply({ answer: ans + '\n\n' + schemeQ(c.facts), buttons: schemeBtns(c.facts) });
     }
     // обычный вопрос клиента
-    if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: 'Пока не могу ответить на этот вопрос. Для расчёта пришлите инвойс или укажите маршрут, вес и объём груза. Для консультации откройте «Связаться с логистом» на главной.' });
+    if (!ctx.ai || !ctx.ai.enabled()) return reply({ answer: require('./trade-guide').lookup(text) });
     const sys = AS.persona(who.role === 'admin' ? 'admin' : who.role, who.role === 'client' ? String(who.name || '').split(/\s+/)[0] : '')
       + 'Ты — ИИ-логист IOMASTAVKA на сайте. Если клиент хочет расчёт — попроси прислать инвойс и упаковочный лист (скрепка слева) или написать: товар, вес, откуда и куда. '
       + 'Учитывай реальную обстановку на маршрутах: прямые судозаходы в порты Чёрного моря ограничены; из приграничного Китая на Урал и в Сибирь — прямое авто; лёгкий груз — авиа. '
@@ -557,7 +557,7 @@ function make(ctx) {
     let a = '';
     try { a = String(await ctx.ai.run([{ role: 'system', content: sys }].concat((history || []).slice(-6).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.text || m.content || '') }))).concat([{ role: 'user', content: text }]), { maxTokens: 900, timeoutMs: 30000, fast: true })).replace(/\*\*/g, '').trim(); } catch {}
     const pend = c && c.facts && missing(c.facts).length ? '\n\nРасчёт по вашему грузу пока на паузе — когда будет удобно, допишите: ' + missing(c.facts).join(', ') + '. Или «отмена».' : '';
-    return reply({ answer: (a || 'Пришлите инвойс (и упаковочный лист, если есть) — посчитаю доставку и пришлю КП.') + pend });
+    return reply({ answer: (a || require('./trade-guide').lookup(text)) + pend });
   }
 
   // Telegram: /start calc_<id> — прислать КП и сообщить администратору

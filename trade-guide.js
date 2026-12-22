@@ -29,4 +29,18 @@ const chapters = [
 const prompt =
   chapters.map(([title, body]) => title + '\n' + body).join('\n') +
   '\nНе сообщай личные контакты, имена подрядчиков, переписку, данные CRM или закупочные ставки. Для связи направляй в отдел логистики iomastavka. Не придумывай реквизиты.';
-module.exports = { chapters, prompt };
+function lookup(question) {
+  const topics = [
+    /маршрут|как (?:везти|перевезти)|транспорт/i,
+    /погран|забайкальск|благовещенск|эрлянь|казахстан/i,
+    /инкотермс|incoterms|\b(?:exw|fca|fob|cif)\b/i,
+    /документ|этрн|упд/i,
+    /опасн|msds|dgm|аккумулятор|доверенност|образц/i,
+    /медиздел|медицинск|матр[её]шк|регистрационн.{1,4} удостоверен/i,
+  ];
+  for (let i = topics.length - 1; i >= 0; i--) {
+    if (topics[i].test(question)) return 'Из справочника «' + chapters[i][0] + '»\n' + chapters[i][1];
+  }
+  return 'Помощник временно недоступен. Для расчёта откройте калькулятор. По другим вопросам свяжитесь с логистом в разделе «Контакты».';
+}
+module.exports = { chapters, prompt, lookup };

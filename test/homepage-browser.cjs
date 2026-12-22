@@ -110,6 +110,16 @@ const { titles } = require('../public-site');
     await p.click('[data-tab=upload]');
     await p.click('#invoice .primary');
     await p.waitForSelector('#invoice .error');
+    await p.setInputFiles('#invoice input', {
+      name: 'packing.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Общий вес брутто;120 кг\nОбщий объём;1,25 м³'),
+    });
+    await p.click('#invoice .primary');
+    await p.waitForSelector('#estimate');
+    assert.equal(await p.inputValue('[name=weight]'), '120');
+    assert.equal(await p.inputValue('[name=volume]'), '1.25');
+    assert.match(await p.innerText('#parsed'), /только общий вес/);
     await go('/tools/volume#fit');
     for (const equipment of ['20DC', 'FR']) {
       await p.selectOption('[name=transport]', 'all');

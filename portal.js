@@ -798,7 +798,11 @@ function setup(app, opts) {
     let timer;
     try {
       const parsed = await Promise.race([docParse.analyze(files, opts.ai), new Promise(resolve => { timer = setTimeout(() => resolve({ ok: false, reason: 'timeout' }), 65000); })]);
-      if (!parsed.ok || !parsed.data) return res.status(422).json({ ok: false, error: parsed.reason === 'ai-off' ? 'Автоматический разбор временно недоступен. Введите параметры вручную или отправьте документы логисту.' : 'Не удалось надёжно разобрать документы. Введите параметры вручную или отправьте документы логисту.' });
+      if (!parsed.ok || !parsed.data) {
+        const totals = docParse.packingTotals(files);
+        if (totals) return res.json({ok:true,data:{totals,items:[],partial:true}});
+        return res.status(422).json({ ok: false, error: parsed.reason === 'ai-off' ? 'Автоматический разбор временно недоступен. Введите параметры вручную или отправьте документы логисту.' : 'Не удалось надёжно разобрать документы. Введите параметры вручную или отправьте документы логисту.' });
+      }
       const d = parsed.data;
       res.json({ ok: true, data: { from: d.loadingCityRu || d.loading || '', to: d.destinationCityRu || '', incoterms: d.incoterms || '', currency: d.currency || '', dangerous: !!d.isDangerous, totals: d.totals || {}, items: (d.items || []).slice(0, 100).map(i => ({ name: i.name, qty: i.qty, total: i.total, hsHint: i.hsHint || '' })) }, summary: parsed.summary || '' });
     } finally { clearTimeout(timer); }

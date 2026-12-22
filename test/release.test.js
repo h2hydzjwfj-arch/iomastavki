@@ -4,6 +4,20 @@ const assert = require('node:assert/strict');
 const { startServer, ADMIN_PASS } = require('./helpers');
 const { titles } = require('../public-site');
 const { price } = require('../customer-pricing');
+test('Резервный разбор берёт только однозначные итоги с единицами', () => {
+  const { packingTotals } = require('../docparse');
+  const file = (s) => ({ name:'packing.csv', buf:Buffer.from(s) });
+  const good = file('Total gross weight (kg);540\nTotal volume;3.2 CBM');
+  assert.deepEqual(packingTotals([good]), { grossKg:540, volumeM3:3.2 });
+  assert.equal(packingTotals([good,good]), null);
+  for (const value of ['1,500 kg','-4 kg','120 lb','500','540 kg\nTotal gross weight 500 kg']) {
+    assert.equal(packingTotals([file('Total gross weight '+value+'\nTotal volume 3 CBM')]), null);
+  }
+  assert.equal(packingTotals([good,{name:'scan.jpg',buf:Buffer.alloc(0)}]),null);
+  const guide = require('../trade-guide');
+  assert.match(guide.lookup('Какие документы нужны?'),/упаковочный лист/);
+  assert.match(guide.lookup('Чем EXW отличается от FOB?'),/на борт/);
+});
 function priced(mode, fields = {}, agent = {}, settings) {
   const kind = mode === 'rail' ? 'fcl_rail' : mode;
   const options = [{ price: 1000, mode, kind, days: [10, 20] }];

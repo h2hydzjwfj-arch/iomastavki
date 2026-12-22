@@ -337,7 +337,9 @@
       val(calc, 'dangerClass').required = !!d.dangerous;
       if (d.dangerous) $('#terms').open = true;
       $('#parsed').innerHTML =
-        `<p>Проверьте данные из инвойса. ${d.dangerous ? 'Укажите класс опасности по MSDS.' : ''}</p><details><summary>Позиции · ${d.items.length}</summary>${d.items.map((x) => `<p>${e(x.name)} · ${e(x.qty)} шт. · ${e(x.total)} ${e(d.currency)} · ${e(x.hsHint || 'Код нужно уточнить')}</p>`).join('')}</details>`;
+        d.partial
+          ? '<p>Нашли только общий вес брутто и объём. Сверьте их с документом. Укажите маршрут, условия поставки и класс опасности, если он есть.</p>'
+          : `<p>Проверьте данные из инвойса. ${d.dangerous ? 'Укажите класс опасности по MSDS.' : ''}</p><details><summary>Позиции · ${d.items.length}</summary>${d.items.map((x) => `<p>${e(x.name)} · ${e(x.qty)} шт. · ${e(x.total)} ${e(d.currency)} · ${e(x.hsHint || 'Код нужно уточнить')}</p>`).join('')}</details>`;
       if (first.hsHint) val(calc, 'code').closest('details').open = true;
       invalidate();
       tab(false);
@@ -626,7 +628,7 @@
         const el = document.createElement(x.href ? 'a' : 'button');
         el.textContent = x.label;
         if (x.href) el.href = x.href;
-        else el.onclick = () => send(x.text || x.value || x.label);
+        else el.onclick = () => send(x.send || x.text || x.value || x.label);
         box.append(el);
       }
       box.scrollTop = box.scrollHeight;
