@@ -93,16 +93,17 @@
       field('site','Сайт');
     }else{
       field('name','Имя и фамилия','text','name',true).maxLength=80;
+      field('birthday','Дата рождения','date','bday');
+      if(data.role!=='admin'){
       field('company','Компания','text','organization').maxLength=120;
       field('phone','Телефон','tel','tel');
-      field('birthday','Дата рождения','date','bday');
       const email=field('email','Почта для входа','email','email',true);
       const pw=field('currentPassword','Подтвердите смену почты паролем','password','current-password',true);
       const sync=()=>{
         pw.disabled=pw.parentElement.hidden=email.value.trim().toLowerCase()===String(data.email||'').toLowerCase();
         if(pw.disabled)pw.value='';
       };
-      email.oninput=sync;sync();
+      email.oninput=sync;sync();}
     }
     const msg=node(form,'p','','ac-msg');msg.setAttribute('role','status');
     const save=node(form,'button',key==='pw'?'Изменить пароль':'Сохранить','ac-save');save.type='submit';
@@ -125,7 +126,7 @@
         else{
           Object.assign(data,result.item||result.company);
           for(const input of inputs)if(input.type!=='password')input.value=data[input.name]||'';
-          if(key==='profile'){form.elements.email.oninput();refresh(data)}
+          if(key==='profile'){form.elements.email?.oninput();refresh(data)}
           if(key==='company'&&window.CX?.current==='company')window.CX.load('company');
         }
         form.dataset.dirty='';

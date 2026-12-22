@@ -59,11 +59,11 @@
     if(key==='root')return [
       ...(admin()?[['work','work','Работа'],['wallet','wallet','Мои средства'],['site','grid',titles.site]]:
         [['ships','box','Мои грузы'],['kp','pen','Мои предложения'],['calc','grid','Новый расчёт'],['lead','work','Оставить заявку']]),
-      null,['settings','gear',titles.settings],['look',dark?'moon':'sun',titles.look,dark?'Тёмное':'Светлое'],
+      null,['profile','user',titles.profile],['settings','gear',titles.settings],['look',dark?'moon':'sun',titles.look,dark?'Тёмное':'Светлое'],
       ['lang','lang','Язык',langName()],null,['robot','robot','Помощник Роман'],['out','out','Выйти']
     ];
     if(key==='settings')return [
-      ...(admin()?[['company','work',titles.company],['book','grid',titles.book]]:[['profile','user',titles.profile]]),
+      ['profile','user',titles.profile],...(admin()?[['company','work',titles.company],['book','grid',titles.book]]:[]),
       ['pw','lock',titles.pw],...(admin()?[['mfa','lock','Двухфакторный вход']]:[]),
       ['notify','bell',admin()?'Уведомления и сервисы':titles.notify],
       null,['look',dark?'moon':'sun',titles.look],['lang','lang',titles.lang]
@@ -82,10 +82,13 @@
   function identity(){
     const name=me.name||T(admin()?'Администратор':'Клиент');
     const init=String(name).trim().slice(0,1).toUpperCase();
-    $('#v3accInit').textContent=init;
+    const label=T(admin()?'Администратор':'Клиент');
+    btn.textContent=name===label?label:label+' · '+name;
+    btn.title=btn.textContent;
+    btn.dataset.noI18n='';
     const who=$('.ac-who',menu);if(!who)return;
     const now=new Date(),today=('0'+(now.getMonth()+1)).slice(-2)+'-'+('0'+now.getDate()).slice(-2);
-    who.innerHTML='<i>'+esc(init)+'</i><div><strong>'+esc(name)+'</strong><small>'+esc(me.birthday?.slice(5)===today?T('С днём рождения!'):admin()?'iomastavka':me.email||T('Клиент'))+'</small></div>';
+    who.innerHTML='<i>'+esc(init)+'</i><div><strong>'+esc(name)+'</strong><small>'+esc(me.birthday?.slice(5)===today?T('С днём рождения!'):admin()?(name===label?'iomastavka':label):label+' · '+(me.email||''))+'</small></div>';
   }
   function place(){
     if(!menu.open)return;
@@ -155,7 +158,7 @@
   }
   function open(key='root'){
     if(role()==='guest'){window.IOMA_GO('/vhod');return}
-    if(key==='profile'&&admin())key='settings';
+
     if(!Object.hasOwn(titles,key)||(!admin()&&['site','company','mfa','book'].includes(key)))key='root';
     if(menu.open&&!canLeave(()=>open(key)))return;
     if(key==='book'&&admin()){const restore=menu.open;close(true);return window.Studio.handbook(restore?()=>open('settings'):null)}
@@ -177,7 +180,12 @@
     if(key==='waves'){window.IOMA_WAVES.set(!window.IOMA_WAVES.enabled());draw(key);return}
     if(key.startsWith('lng-')){languages().find(b=>b.dataset.lang===key.slice(4))?.click();draw(key);return}
     if(!close())return;
-    if(key==='out')return $('#logoutButton').click();
+    if(key==='out'){
+      btn.disabled=true;btn.textContent=T('Выход…');
+      return fetch('/api/logout',{method:'POST',credentials:'same-origin'}).then(r=>{
+        if(!r.ok)throw Error();location.replace('/');
+      }).catch(()=>{btn.disabled=false;identity();open();const msg=document.createElement('p');msg.setAttribute('role','alert');msg.textContent=T('Не удалось выйти. Проверьте связь и повторите.');menu.querySelector('header').after(msg)});
+    }
     if(key==='robot')return window.IOMA_ROBOT.open();
     if(key==='work'||key==='wallet')return window.IOMA_GO('/rabota',()=>{if(key==='wallet')window.CX.show('wallet')});
     if(key==='kp'||key==='ships')return window.IOMA_GO('/kabinet',()=>$('#v3cabTabs [data-ctab='+(key==='kp'?'quotes':'ships')+']')?.click());
@@ -191,15 +199,16 @@
     if(accountRole===role())return;
     accountRole=role();me={};close(true);
     const id=++requestId;
-    if(accountRole==='guest')return;
+    if(accountRole==='guest'){btn.textContent=T('Войти');btn.title='';return}
+    identity();
     window.IOMA_HUB.request('/api/account').then(data=>{
       if(id!==requestId||data.role!==role())return;
       me=data;identity();
       if(me.skin&&window.IOMA_SITE?.skin&&me.skin!==window.IOMA_SITE.skin())window.IOMA_SITE.skin(me.skin);
-    }).catch(()=>{});
+    }).catch(()=>{if(id===requestId)btn.title='Не удалось загрузить профиль. Повторите вход.'});
   }
   function init(){
-    btn=$('.v3-acc');if(!btn)return;
+    btn=$('#mainCabinet');if(!btn)return;
     document.body.classList.add('am-on');
     btn.removeAttribute('data-open-view');
     menu=document.createElement('dialog');menu.id='accountPanel';menu.dataset.seSkip='1';

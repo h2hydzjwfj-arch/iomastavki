@@ -73,7 +73,7 @@
     var files=leadFiles.slice(),req;
     if(files.length){var fd=new FormData();Object.keys(body).forEach(function(k){fd.append(k,body[k])});files.forEach(function(f){fd.append('files',f,f.name)});b.textContent='Разбираем документы…';req=api('/api/leads/docs',{method:'POST',body:fd})}
     else req=api('/api/leads',{method:'POST',body:body});
-    req.then(function(d){lead.reset();leadFiles=[];drawFiles();lsSet(DK,null);lead.hidden=true;$('#v3leadDone').hidden=false;var pz=$('#v3leadParsed');if(pz){pz.hidden=!(d&&d.summary);if(d&&d.summary)$('pre',pz).textContent=d.summary}}).catch(function(x){err.textContent=x.message}).then(function(){b.disabled=false;b.textContent='Отправить заявку'})});
+    req.then(function(d){lead.reset();lead.dataset.dirty='';leadFiles=[];drawFiles();lsSet(DK,null);lead.hidden=true;$('#v3leadDone').hidden=false;var pz=$('#v3leadParsed');if(pz){pz.hidden=!(d&&d.summary);if(d&&d.summary)$('pre',pz).textContent=d.summary}}).catch(function(x){err.textContent=x.message}).then(function(){b.disabled=false;b.textContent='Отправить заявку'})});
   var leadFiles=[];function drawFiles(){var ul=$('#v3leadFlist');if(!ul)return;ul.innerHTML=leadFiles.map(function(f,i){return '<li><span>📎 '+esc(f.name)+'</span><small>'+Math.max(1,Math.round(f.size/1024))+' КБ</small><button type="button" data-rmf="'+i+'" aria-label="Убрать файл">×</button></li>'}).join('')}
   var lfi=$('#v3leadFiles');lfi&&lfi.addEventListener('change',function(){Array.prototype.forEach.call(lfi.files,function(f){if(leadFiles.length<6)leadFiles.push(f)});lfi.value='';drawFiles()});
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-rmf]');if(t){leadFiles.splice(+t.dataset.rmf,1);drawFiles()}});
@@ -204,37 +204,19 @@
     api('/api/password/reset',{method:'POST',body:{token:resetToken,password:rf.password.value}}).then(function(d){rf.reset();$('#v3resetOk').textContent=d&&d.role==='admin'?'Пароль администратора сохранён. Войдите: логин admin и новый пароль.':'Пароль сохранён. Теперь войдите с новым паролем.';setTimeout(function(){openView('loginView')},1500)}).catch(function(x){$('#v3resetErr').textContent=x.message})});
 
   /* =================== аккаунт =================== */
-  function loadAccount(){var box=$('#v3accBody');box.innerHTML='<p class="v3p-muted">Загружаю…</p>';
-    api('/api/account').then(function(a){
-      var h='';
-      if(a.role==='client'){
-        h+='<form class="k v3p-form" id="v3profForm"><b class="v3c-title">Профиль</b><div class="v3p-two"><label class="v3p-f"><span>Имя</span><input name="name" value="'+esc(a.name)+'"></label><label class="v3p-f"><span>Телефон</span><input name="phone" value="'+esc(a.phone||'')+'"></label></div>'
-          +'<label class="v3p-f"><span>Почта (логин для входа)</span><input name="email" type="email" value="'+esc(a.email)+'"></label><label class="v3p-f v3p-cur" hidden><span>Текущий пароль — нужен для смены почты</span><input name="currentPassword" type="password" autocomplete="current-password"></label>'
-          +'<p class="v3p-err" role="alert"></p><button type="submit" class="calculate">Сохранить</button></form>';
-        h+='<div class="k v3p-form"><b class="v3c-title">Уведомления</b><p class="v3p-muted">Сюда придут ваши КП, смена статуса груза и новые документы.</p>'
-          +'<div class="v3p-notif"><span>✈️ Telegram</span>'+(a.telegramLinked?'<b class="v3p-on">подключён</b><button type="button" class="v3c-link" id="v3tgOff">Отключить</button>':(a.botReady?'<button type="button" class="calculate v3p-sm" id="v3tgOn">Подключить Telegram</button>':'<span class="v3p-muted">бот ещё не подключён менеджером</span>'))+'</div>'
-          +'<div class="v3p-notif"><span>✉️ Почта</span>'+(a.mail?'<b class="v3p-on">'+esc(a.email)+'</b>':'<span class="v3p-muted">отправка писем пока не настроена</span>')+'</div></div>';
-      } else {
-        h+='<div class="k v3p-form"><b class="v3c-title">Состояние сайта</b>'
-          +'<div class="v3p-notif"><span>💾 Хранилище</span>'+(a.storage==='supabase'?'<b class="v3p-on">Supabase — данные сохраняются</b>':'<b class="v3p-off">временное — подключите Supabase</b>')+'</div>'
-          +'<div class="v3p-notif"><span>✈️ Заявки в Telegram</span>'+(a.telegram?'<b class="v3p-on">включено</b>':'<b class="v3p-off">нет TELEGRAM_CHAT_ID</b>')+'</div>'
-          +'<div class="v3p-notif"><span>🤖 Мой доступ в боте</span>'+(a.botReady?'<button type="button" class="calculate v3p-sm" id="v3tgOn">Подключить себя</button>':'<span class="v3p-muted">нет TELEGRAM_BOT_TOKEN</span>')+'</div>'
-          +'<div class="v3p-notif"><span>🤖 Бот для клиентов</span>'+(a.botReady?'<b class="v3p-on">готов</b>':'<b class="v3p-off">нет TELEGRAM_BOT_TOKEN</b>')+'</div>'
-          +'<div class="v3p-notif"><span>✉️ Письма</span>'+(a.mail?'<b class="v3p-on">включены</b>':'<b class="v3p-off">нет RESEND_API_KEY / SMTP_URL</b>')+'</div>'+'<div class="v3p-test"><input id="v3testMail" type="email" placeholder="Почта для тестового письма (необязательно)"><button type="button" class="calculate v3p-sm" id="v3testBtn">Проверить уведомления</button></div><div id="v3testOut" class="v3p-testout"></div></div>';
-      }
-      h+='<form class="k v3p-form" id="v3pwForm"><b class="v3c-title">Сменить пароль</b><div class="v3p-two"><label class="v3p-f"><span>Текущий пароль</span><input name="current" type="password" autocomplete="current-password" required></label><label class="v3p-f"><span>Новый пароль (от 8 символов)</span><input name="next" type="password" autocomplete="new-password" minlength="8" required></label></div><p class="v3p-err" role="alert"></p><p class="v3p-ok"></p><button type="submit" class="calculate">Сменить пароль</button></form>';
-      box.innerHTML=h;
-      var pf=$('#v3profForm');
-      if(pf){var orig=a.email;pf.email.addEventListener('input',function(){$('.v3p-cur',pf).hidden=pf.email.value.trim().toLowerCase()===orig});
-        pf.addEventListener('submit',function(e){e.preventDefault();var er=$('.v3p-err',pf);er.textContent='';var body={name:pf.name.value,phone:pf.phone.value};if(pf.email.value.trim().toLowerCase()!==orig){body.email=pf.email.value;body.currentPassword=pf.currentPassword.value}
-          api('/api/account',{method:'PATCH',body:body}).then(function(d){toast('Сохранено');orig=d.item.email;$('.v3p-cur',pf).hidden=true;pf.currentPassword.value='';me.name=d.item.name}).catch(function(x){er.textContent=x.message})})}
-      var pw=$('#v3pwForm');pw.addEventListener('submit',function(e){e.preventDefault();var er=$('.v3p-err',pw),ok=$('.v3p-ok',pw);er.textContent='';ok.textContent='';
-        api('/api/account/password',{method:'POST',body:{current:pw.current.value,next:pw.next.value}}).then(function(){pw.reset();ok.textContent='Пароль изменён'}).catch(function(x){er.textContent=x.message})});
-      var tb=$('#v3testBtn');tb&&tb.addEventListener('click',function(){tb.disabled=true;var o=$('#v3testOut');o.innerHTML='<p class="v3p-muted">Отправляю…</p>';
-        api('/api/account/test-notify',{method:'POST',body:{email:($('#v3testMail')||{}).value||''}}).then(function(r){o.innerHTML=[['Заявки в Telegram',r.telegram],['Бот для клиентов',r.bot],['Письма',r.email]].map(function(x){return '<p class="'+(x[1].ok?'v3p-on':'v3p-off')+'">'+(x[1].ok?'✅ ':'❌ ')+x[0]+': '+esc(x[1].info)+'</p>'}).join('')}).catch(function(x){o.innerHTML='<p class="v3p-err">'+esc(x.message)+'</p>'}).then(function(){tb.disabled=false})});
-      var on=$('#v3tgOn');on&&on.addEventListener('click',function(){api('/api/account/telegram',{method:'POST'}).then(function(d){window.open(d.url,'_blank','noopener');toast('В Telegram нажмите «Запустить», затем вернитесь сюда',6000);setTimeout(loadAccount,15000)}).catch(function(x){toast(x.message)})});
-      var off=$('#v3tgOff');off&&off.addEventListener('click',function(){api('/api/account/telegram',{method:'DELETE'}).then(loadAccount)});
-    }).catch(function(x){box.innerHTML='<p class="v3p-err">'+esc(x.message)+'</p>'})}
+  function loadAccount(){
+    const box=$('#v3accBody');
+    box.replaceChildren();
+    const who=document.createElement('p');
+    who.textContent=role==='admin'?'Администратор':'Клиент';
+    box.append(who);
+    for(const [key,label] of [['profile','Личные данные'],['settings','Настройки'],['pw','Сменить пароль'],['notify','Уведомления']]){
+      const button=document.createElement('button');
+      button.type='button';button.className='b2b-secondary';button.textContent=label;
+      button.onclick=()=>window.IOMA_ACC.open(key);
+      box.append(button);
+    }
+  }
 
   /* =================== КП =================== */
   var MODE2={road:'Авто',auto:'Авто',rail:'ЖД',sea:'Море',air:'Авиа',multimodal:'Море + ЖД'};
@@ -319,22 +301,20 @@
 
   /* ---------- «Сохранить или выйти?» при закрытии окна с несохранёнными данными ---------- */
   var DK='iomaLeadDraft';
-  function leadFilled(){var f=$('#v3leadForm');if(!f||f.hidden)return false;return ['name','contact','cargo','comment'].some(function(k){return String(f[k].value||'').trim()})}
+  function leadFilled(){var f=$('#v3leadForm');if(!f||f.hidden)return false;return f.dataset.dirty==='1'||leadFiles.length>0}
   function calcUnsaved(){return !!$('#result .v3p-savebtn:not([disabled])')}
   function openId(){var v=$('.view-layer.open');return v?v.id:''}
   function dirtyInfo(){var id=openId();
     if(id==='calculatorView'&&calcUnsaved())return {p:'Расчёт ещё не сохранён. Сохраните его — получите КП со ссылкой, к нему можно вернуться в любой момент.',save:function(){return saveQuote({},false).then(function(d){var b=$('#result .v3p-savebtn');b&&b.remove();return d})}};
     if(id==='leadView'&&leadFilled())return {p:'Заявка не отправлена. Сохранить черновик? Он останется в форме, когда вы вернётесь.',saveText:'Сохранить черновик',save:function(){var f=$('#v3leadForm'),d={};['name','contact','from','to','cargo','weight','volume','comment'].forEach(function(k){d[k]=f[k].value});lsSet(DK,d);toast('Черновик заявки сохранён');return Promise.resolve()}};
-    if(id==='accountView'){var pf=$('#v3profForm');if(pf&&pf.dataset.dirty==='1')return {p:'Изменения в профиле не сохранены.',save:function(){return new Promise(function(ok,no){pf.requestSubmit();setTimeout(function(){var er=$('.v3p-err',pf);if(er&&er.textContent)no(new Error(er.textContent));else{pf.dataset.dirty='';ok()}},1400)})}}}
     if(id==='loginView'&&rf2&&!rf2.hidden&&rf2.dataset.dirty==='1')return {p:'Кабинет ещё не создан — данные формы пропадут.',saveText:'Создать кабинет',save:function(){rf2.requestSubmit();return new Promise(function(){})}};
     return null}
-  document.addEventListener('input',function(e){var f=e.target.closest&&e.target.closest('#v3profForm,#v3regForm');if(f)f.dataset.dirty='1'},true);
+  document.addEventListener('input',function(e){var f=e.target.closest&&e.target.closest('#v3leadForm,#v3regForm');if(f)f.dataset.dirty='1'},true);
   // «Не сохранять» — осознанный выбор: всё введённое стирается, при возврате форма чистая
   function discard(id){
     if(id==='calculatorView'){if(window.safeRemoveSession)window.safeRemoveSession(CK);CF.forEach(function(k){var e=document.getElementById(k);if(e&&e.value){e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}});
       var r=$('#result');if(r){r.innerHTML='';r.classList.add('hidden')}$$('#calculatorView .suggestions.open').forEach(function(x){x.classList.remove('open')});setTimeout(function(){CF.forEach(function(k){var e=document.getElementById(k);if(e)e.value=''});if(window.safeRemoveSession)window.safeRemoveSession(CK)},60)}
-    if(id==='leadView'){lsSet(DK,null);var f=$('#v3leadForm');if(f)f.reset()}
-    if(id==='accountView'){var pf=$('#v3profForm');if(pf){pf.reset();pf.dataset.dirty=''}}
+    if(id==='leadView'){lsSet(DK,null);var f=$('#v3leadForm');if(f){f.reset();f.dataset.dirty='';leadFiles=[];drawFiles()}}
     if(id==='loginView'&&rf2){rf2.reset();rf2.dataset.dirty=''}
   }
   var ask=$('#v3ask'),pending=null,bypass=false;
@@ -348,7 +328,7 @@
     const target=window.IOMA_PAGES.list.find(p=>p[0]===path);
     if(!target && path!=='/')return;
     const run=()=>{
-      if((target?.[1]||'')!==openId())window.IOMA_PAGES.open(path);
+      if((target?.[1]||'')!==openId()||(!target&&location.pathname!=='/'))window.IOMA_PAGES.open(path);
       if((target?.[1]||'')===openId())after?.();
     };
     const info=dirtyInfo();

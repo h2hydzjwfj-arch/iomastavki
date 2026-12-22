@@ -343,3 +343,19 @@ test('Telegram-бот по ролям, с меню кнопками: гость 
     void portal;
   } finally { delete process.env.TELEGRAM_WEBHOOK_SECRET; delete process.env.TELEGRAM_CHAT_ID; }
 });
+
+test('Профиль администратора отделён от доступа и профиля клиента', async () => {
+  const {app,admin}=make();
+  const c=await clientWith(app,admin);
+  const update=body=>app.call('PATCH','/api/account',{cookie:admin,body});
+  const read=async cookie=>(await app.call('GET','/api/account',{cookie})).out;
+  const client=await read(c.sess);
+  assert.equal((await update({name:'Анна Петрова',birthday:'1990-05-21',role:'client'})).code,200);
+  assert.equal((await update({name:'Другое имя',birthday:'1990-02-30'})).code,400);
+  const a=await read(admin);
+  assert.equal(a.name,'Анна Петрова');
+  assert.equal(a.birthday,'1990-05-21');
+  assert.equal(a.role,'admin');
+  assert.deepEqual(await read(c.sess),client);
+  assert.equal((await app.call('GET','/api/account')).code,401);
+});

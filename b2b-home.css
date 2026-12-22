@@ -330,3 +330,33 @@ html:root body.b2b-layout{background:radial-gradient(ellipse at 0 0,#c8f4ee,tran
 body:not(.role-admin) #openLogisticsBook{display:none!important}
 #mainCalcForm [required]:user-invalid{border:1px solid #b42318!important}
 #mainCalcForm[aria-busy=true],#mainCalcForm[inert]{opacity:.75}
+#accountPanel{--ui-panel:white;--ui-bg:#f5f8fb;--ui-field:white;--ui-ink:#0f172a;--ui-muted:#526479;--ui-line:#dee6ed;--ui-hover:#e7f8f5;--ui-primary:#007e6b;--ui-on-primary:white;--ui-primary-hover:#006556;--ui-success:#007e6b;--ui-error:#ae251e;--ui-focus:#007e6b;--panel-radius:14px;--ui-scheme:light}
+#mainCabinet{display:block;max-width:195px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.b2b-tools>div{max-height:65dvh;overflow:auto}
+.b2b-tools>div a{display:block;padding:10px 12px;font-size:14px}
+.b2b-tools>div a:hover{background:#edf9f6}
+body:not(.role-admin) [data-staff]{display:none!important}
+body.section-open #siteHeader{position:fixed!important;inset:0 0 auto!important;z-index:1100!important;display:block!important;visibility:visible!important}
+body.section-open .b2b-assistant{display:none!important}
+body.b2b-layout.section-open #modalRoot .view-layer.open[data-section]{
+ inset:64px 0 0!important;background:#f5f8fa!important;backdrop-filter:none!important;padding:32px 4vw!important;outline:0!important;
+}
+body.b2b-layout.section-open #modalRoot .view-layer.open[data-section]>:first-child{
+ max-width:1150px!important;padding:32px!important;overflow:visible!important;box-shadow:0 4px 20px #14344a08!important;
+}
+body.b2b-layout.section-open #modalRoot #workView.open>:first-child{max-width:1550px!important}
+@media(max-width:1190px){.b2b-navigation nav{gap:10px}#mainCabinet{max-width:154px}}
+@media(max-width:1100px){
+ .b2b-navigation.open{max-height:calc(100dvh - 64px);overflow-y:auto}
+ .b2b-navigation .b2b-header-actions{order:-1}
+ #mainCabinet{max-width:235px}
+}
+@media(max-width:700px){
+ body.b2b-layout.section-open #modalRoot .view-layer.open[data-section]{padding:10px!important}
+ body.b2b-layout.section-open #modalRoot .view-layer.open[data-section]>:first-child{padding:22px 14px!important}
+}
+
+#accountPanel .ac-fields label{display:grid;gap:5px;margin:0 0 12px}
+#accountPanel .ac-fields input:not([type=checkbox]){border:1px solid #cbd8e1!important;background:#f8fafb!important;border-radius:7px!important;min-height:43px}
+#v3accBody{display:grid;gap:12px}
+#v3accBody button{justify-content:flex-start}

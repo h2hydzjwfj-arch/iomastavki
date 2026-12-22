@@ -466,27 +466,36 @@ function setup(app, opts) {
   app.get('/api/account', (req, res) => {
     const r = roleOf(req);
     if (r.role === 'guest') return res.status(401).json({ ok: false, error: 'Войдите' });
-    if (r.role === 'admin') { const st = store.load().settings || {}; return res.json({ ok: true, role: 'admin', name: r.name, storage: store.kind, telegram: !!process.env.TELEGRAM_CHAT_ID, botReady: tg.ready(), mail: mail.enabled(), customPassword: !!st.adminHash, skin: st.adminSkin || 'classic' }); }
+    if (r.role === 'admin') { const st = store.load().settings || {}; return res.json({ ok: true, role: 'admin', name: st.adminProfile?.name||r.name, birthday:st.adminProfile?.birthday||'', storage: store.kind, telegram: !!process.env.TELEGRAM_CHAT_ID, botReady: tg.ready(), mail: mail.enabled(), customPassword: !!st.adminHash, skin: st.adminSkin || 'classic' }); }
     const u = store.load().users.find(x => x.id === r.uid);
     res.json({ ok: true, role: 'client', ...publicUser(u), telegramLinked: !!u.tgChatId, botReady: tg.ready(), mail: mail.enabled() });
   });
   app.patch('/api/account', (req, res) => {
     const r = roleOf(req); const b = req.body || {};
     if (b.skin != null && !SKINS.includes(String(b.skin))) return res.status(400).json({ ok: false, error: 'Нет такого оформления' });
-    if (r.role === 'admin') { // администратору здесь можно только выбрать оформление
-      const db = store.load(); db.settings = db.settings || {}; if (b.skin != null) db.settings.adminSkin = String(b.skin); store.save(db); return res.json({ ok: true, item: { skin: db.settings.adminSkin || 'classic' } });
+    if(r.role==='guest')return res.status(401).json({ok:false,error:'Войдите'});
+    if(b.name!=null&&(!str(b.name,80)||typeof b.name!=='string'||b.name.trim().length>80))
+      return res.status(400).json({ok:false,error:'Укажите имя и фамилию до 80 символов'});
+    if(b.birthday!=null&&b.birthday!==''){
+      const bd=String(b.birthday),d=new Date(bd+'T00:00:00Z'),now=new Date().getUTCFullYear();
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(bd)||isNaN(d)||d.getUTCFullYear()<now-110||d.getUTCFullYear()>now-14||d.toISOString().slice(0,10)!==bd)
+        return res.status(400).json({ok:false,error:'Проверьте дату рождения'});
+    }
+    if(r.role==='admin'){
+      const db=store.load(),st=db.settings||={};
+      const profile=st.adminProfile||={};
+      if(b.name!=null)profile.name=str(b.name,80);
+      if(b.birthday!=null)profile.birthday=String(b.birthday);
+      if(b.skin!=null)st.adminSkin=String(b.skin);
+      store.save(db);
+      return res.json({ok:true,item:{name:profile.name||r.name,birthday:profile.birthday||'',skin:st.adminSkin||'classic'}});
     }
     if (r.role !== 'client') return res.status(401).json({ ok: false, error: 'Войдите' });
-    const db = store.load(); const u = db.users.find(x => x.id === r.uid);
+    const db = store.load(); const u = {...db.users.find(x => x.id === r.uid)};
     if (b.name != null) u.name = str(b.name, 80) || u.name;
     if (b.company != null) u.company = str(b.company, 120);
     if (b.skin != null) u.skin = String(b.skin);
-    if (b.birthday != null) {
-      const bd = String(b.birthday).trim();
-      if (bd && !/^\d{4}-\d{2}-\d{2}$/.test(bd)) return res.status(400).json({ ok: false, error: 'Дата рождения — в формате ДД.ММ.ГГГГ' });
-      if (bd) { const d = new Date(bd + 'T00:00:00Z'), y = d.getUTCFullYear(), now = new Date().getUTCFullYear(); if (isNaN(d) || y < now - 110 || y > now - 14 || d.toISOString().slice(0, 10) !== bd) return res.status(400).json({ ok: false, error: 'Проверьте дату рождения' }); }
-      u.birthday = bd;
-    }
+    if (b.birthday != null) u.birthday=String(b.birthday);
     if (b.phone != null) u.phone = str(b.phone, 40);
     if (b.email != null && str(b.email, 120).toLowerCase() !== u.email) {
       const email = str(b.email, 120).toLowerCase();
@@ -495,6 +504,7 @@ function setup(app, opts) {
       if (db.users.some(x => x.email === email)) return res.status(409).json({ ok: false, error: 'Эта почта уже занята' });
       u.email = email;
     }
+    Object.assign(db.users.find(x=>x.id===r.uid),u);
     store.save(db); log(req, 'profile', { name: u.name, email: u.email, phone: u.phone, birthday: u.birthday ? 'указана' : '' });
     res.json({ ok: true, item: publicUser(u) });
   });

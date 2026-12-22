@@ -35,8 +35,20 @@
   var last = current(), fromPop = false;
 
   function openPage(p) {
-    if(p&&p[1]==='calcTermsView'){window.__iomaOpenView?.('calculator');document.getElementById('incotermSelect')?.focus();return;}
-    if (!p) { if (window.__iomaCloseViews) window.__iomaCloseViews(); return; }
+    if(!p||p[1]==='calculatorView'||p[1]==='calcTermsView'){
+      const path=p?p[0]:'/';
+      if(current()){window.__iomaCloseViews();last=''}
+      if(location.pathname!==path&&!fromPop)history.pushState({view:p?.[1]||''},'',path);
+      titleFor(p?.[1]||'');
+      if(!p){window.scrollTo(0,0);return}
+    }
+    if(p&&p[1]==='calcTermsView'){window.__iomaOpenView?.('calculator');const d=document.querySelector('#mainCalcForm details');if(d)d.open=true;document.querySelector('#mainCalcForm [name=incoterms]')?.focus();return;}
+
+    if(['etrnView','forwardersView','kbView','workView','terminalView','russiaView','phoneView','propisView'].includes(p[1])&&!document.body.classList.contains('role-admin')){
+      if(document.body.classList.contains('role-client'))window.__v3open('cabinetView');
+      else window.__v3open('loginView');
+      return;
+    }
     if (p[3] && window.__iomaOpenView) window.__iomaOpenView(p[3]);
     else if (window.__v3open) window.__v3open(p[1]);
   }
@@ -70,7 +82,7 @@
       if(location.pathname.replace(/\/+$/, '') !== p[0])return;
       var known = /\brole-(admin|client|guest)\b/.test(document.body.className);
       if (((p[1]!=='calcTermsView'&&!document.getElementById(p[1])) || (needsRole && !known)) && Date.now() - t0 < 4000) return setTimeout(go, 120);
-      fromPop = true; openPage(p); if (current() === last) fromPop = false; titleFor(current());requestAnimationFrame(done);
+      fromPop = true; openPage(p); if (current() === last) fromPop = false; titleFor(current()||p[1]);requestAnimationFrame(done);
     })();
   }
   // A deferred script can already see 'interactive' before the remaining view scripts run.
