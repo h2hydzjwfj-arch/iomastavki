@@ -7,7 +7,7 @@ test('этап A на живом сервере', async () => {
   try {
     const B = s.base;
     for (const f of ['crm-ui.js', 'crm-calc-ui.js', 'fact.js', 'contract.js', 'journal-ui.js']) assert.strictEqual((await fetch(B + '/' + f)).status, 404, 'гостю открыт ' + f);
-    assert.strictEqual((await fetch(B + '/crm-kit.js')).status, 200);
+    assert.strictEqual((await fetch(B + '/crm-kit.js')).status, 404);
     const h = await (await fetch(B + '/')).text(); assert.ok(!/crm-calc-ui\.js|fact\.js/.test(h), 'в разметке гостя служебные скрипты');
     const r = await fetch(B + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'admin', password: 'ci-admin-pass-123' }) });
     assert.strictEqual(r.status, 200); const ck = r.headers.get('set-cookie').split(';')[0];

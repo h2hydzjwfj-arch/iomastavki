@@ -16,7 +16,7 @@ const titles = {
   '/services': 'Услуги',
   '/cases': 'Кейсы',
   '/news': 'Новости ВЭД',
-  '/tracking': 'Трекинг',
+  '/tracking': 'Отследить груз',
   '/knowledge': 'Гид по доставке',
   '/contacts': 'Контакты',
   '/lk': 'Личный кабинет',
@@ -35,6 +35,7 @@ const aliases = {
   '/kejsy': '/cases',
   '/novosti': '/news',
   '/otsledit': '/tracking',
+  '/akkaunt': '/lk#profile',
   '/kabinet': '/lk',
   '/cabinet': '/lk',
   '/vhod': '/lk',
@@ -64,6 +65,43 @@ const tiles = [
   ['/cases', 'Маршруты и примеры грузов'],
   ['/news', 'События и разборы'],
 ];
+const utilities = {
+  '/etrn': ['Электронные накладные', 'etrnRoot'],
+  '/terminal': ['Терминальные расходы', 'terminalView'],
+  '/po-rossii': ['Доставка по России', 'russiaView'],
+  '/telefon': ['Телефон и часовой пояс', 'phoneView'],
+  '/propis': ['Сумма прописью', 'propisView'],
+};
+const crmScripts = [
+  'studio',
+  'cities-db',
+  'track',
+  'ved',
+  'contract',
+  'crm-kit',
+  'crm-ui',
+  'crm-calc-ui',
+  'ops-ui',
+  'reminders-ui',
+  'crm-tasks-ui',
+  'crm-clients-ui',
+  'crm-sys-ui',
+  'tnved-ui',
+  'crm-rates-ui',
+  'fact',
+  'crm-fact-ui',
+  'journal-ui',
+  'portal-ui',
+  'crm-format',
+];
+const adminFiles = [
+  ...new Set(
+    [...crmScripts, 'tools', 'etrn-assist-ui']
+      .map((name) => name + '.js')
+      .concat(['crm.css', 'book.css', 'tools.css', 'etrn.css', 'workspace.css']),
+  ),
+];
+const crm = require('node:fs').readFileSync(require('node:path').join(__dirname, 'crm.html'), 'utf8');
 const workspace = {
   '/admin': 'Расчёт логиста',
   '/admin/rates': 'Тарифы и маржа',
@@ -78,30 +116,43 @@ function tabs(p) {
     Object.entries(workspace)
       .map(([href, label]) => `<a href="${href}" ${href === p ? 'aria-current="page"' : ''}>${label}</a>`)
       .join('') +
-    '</div>'
+    (p === '/rabota' ? '<button id="openLogisticsBook">Книга знаний</button>' : '') +
+    '</div>' +
+    (p === '/rabota' || utilities[p]
+      ? '<div class="workspace staff-tools">' +
+        Object.entries(utilities)
+          .map(([url, [label]]) => `<a href="${url}" ${p === url ? 'aria-current="page"' : ''}>${label}</a>`)
+          .join('') +
+        '</div>'
+      : '')
   );
 }
 function header(path, user) {
-  const current = (url) =>
-    path === url || (url === '/admin' && workspace[path]) ? ' aria-current="page"' : '';
-  const link = (url, label = titles[url]) => `<a href="${url}"${current(url)}>${esc(label)}</a>`;
-  const group = (title, urls) => `<div><small>${title}</small>${urls.map((u) => link(u)).join('')}</div>`;
   const admin = user.role === 'admin';
-  return `<header><div class="wrap bar"><a class="brand" href="/"${current('/')}>iomastavka<span>.</span></a>
-    ${path !== '/' ? '<span class="crumb">' + esc(workspace[path] || titles[path] || '') + '</span>' : ''}
-    <button id="theme" aria-label="Тёмная тема" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></svg></button>
-    ${user.role === 'guest' ? '<a class="button sign" href="/lk"' + current('/lk') + '>Войти</a>' : ''}
-    <button id="menu" aria-label="Разделы сайта" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-    <nav id="nav" aria-label="Разделы сайта">
-      ${group('Разделы', ['/services', '/calculator', '/cases', '/news', '/tracking', '/contacts'])}
-      ${group('Инструменты', ['/tnved', '/tools/volume', '/ai-assistant', '/knowledge'])}
-      ${
-        user.role === 'guest'
-          ? ''
-          : `<div class="account"><small>${admin ? 'Управление' : 'Клиент'}</small><strong id="identity">${esc(user.name || 'Кабинет')}</strong>
-        ${admin ? link('/admin', 'Панель администратора') : link('/lk#quotes', 'Мои КП')}
-        ${link('/lk')}${link('/lk#profile', 'Профиль')}<button data-logout>Выйти</button></div>`
-      }
+  const link = (url, label = titles[url]) =>
+    `<a href="${url}"${path === url || (url === '/admin' && workspace[path]) ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+  const tools = ['/tnved', '/tools/volume', '/ai-assistant', '/knowledge'];
+  const main = ['/services', '/calculator', '/tracking', '/cases', '/news', '/contacts'];
+  const account =
+    user.role === 'guest'
+      ? link('/lk', 'Войти') + link('/lk#register', 'Регистрация')
+      : `<div class="who"><small>${admin ? 'Администратор' : 'Клиент'}</small><strong id="identity">${esc(user.name && !['Администратор', 'Клиент'].includes(user.name) ? user.name : '')}</strong></div>
+       ${admin ? link('/admin', 'Панель администратора') : ''}
+       ${link('/lk#profile', 'Профиль')}
+       ${link(admin ? '/rabota#ships' : '/lk#shipments', 'Мои грузы')}
+       ${link(admin ? '/rabota#leads' : '/lk#requests', 'Мои заявки')}
+       ${link(admin ? '/rabota#quotes' : '/lk#quotes', 'Мои КП')}`;
+  return `<header id="siteHeader"><div class="wrap bar">
+    <a class="brand" href="/"${path === '/' ? ' aria-current="page"' : ''}>iomastavka<span>.</span></a>
+    <nav id="publicLinks" aria-label="Разделы сайта">${main.map((u) => link(u, u === '/calculator' ? 'Калькулятор' : titles[u])).join('')}</nav>
+    <button id="toolsToggle" aria-controls="utilities" aria-expanded="false" class="${tools.includes(path) ? 'selected' : ''}">Инструменты<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <nav id="utilities" class="flyout" aria-label="Инструменты">${tools.map((u) => link(u)).join('')}</nav>
+    <button id="menu"${path === '/lk' ? ' aria-current="page"' : ''} aria-label="Меню аккаунта" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+    <nav id="nav" class="flyout" aria-label="Аккаунт и настройки">
+      ${account}
+      <button id="theme" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path/></svg><span>Тёмная тема</span></button>
+      <small lang="ru">Язык · Русский</small>
+      ${user.role === 'guest' ? '' : '<button data-logout>Выйти</button>'}
     </nav></div></header>`;
 }
 function home() {
@@ -159,10 +210,10 @@ function calculator(settings, professional = false) {
           .join('')}</fieldset>`
   }
   <div class="grid">
-  ${field('Откуда', 'from', 'placeholder="Шанхай" list="departures" maxlength="120"')}${field('Куда', 'to', 'placeholder="Москва" list="arrivals" maxlength="120"')}
+  ${field('Откуда', 'from', 'placeholder="Шанхай" maxlength="120"')}${field('Куда', 'to', 'placeholder="Москва" maxlength="120"')}
   ${number('Вес брутто, кг *', 'weight', positive)}${number('Объём, м³ *', 'volume', positive)}
   ${professional ? transport + choice('Условия поставки', 'incoterms', { EXW: 'EXW', FOB: 'FOB', FCA: 'FCA', CIF: 'CIF', DAP: 'DAP', DDP: 'DDP' }) : ''}
-  </div><datalist id="departures"></datalist><datalist id="arrivals"></datalist>
+  </div>
   <small>* Обязательные поля. Если пропустить города, используем Шанхай и Москву.</small>
   ${
     professional
@@ -197,15 +248,26 @@ function account(role) {
     <form id="login">${field('Почта или логин', 'login', 'autocomplete="username" required')}${field('Пароль', 'password', 'type="password" required autocomplete="current-password"')}${check('remember', 'Запомнить меня')}${submit('Войти')}<a href="#forgot">Забыли пароль?</a></form>
     <form id="register" hidden>${field('Имя и фамилия', 'name', 'required')}${field('Почта', 'email', 'type="email" required')}${field('Компания', 'company')}${field('Телефон', 'phone', 'type="tel"')}${field('Пароль', 'password', 'type="password" minlength="8" autocomplete="new-password" required')}${submit('Создать аккаунт')}</form>
     <form id="forgot" hidden>${field('Почта', 'email', 'type="email" required')}${submit('Восстановить пароль')}</form></section>`;
-  return `<div class="panel"><div class="tabs">${role === 'admin' ? '<a href="/admin">Панель администратора ↗</a>' : '<a href="#shipments">Мои грузы</a><a href="#quotes">Мои КП</a>'}<a href="#profile">Профиль</a></div>
-  <div id="accountContent"></div><div class="actions"><a href="/akkaunt">Пароль и уведомления ↗</a><button data-logout>Выйти</button></div></div>`;
+  return `<div class="panel"><div class="tabs">${role === 'admin' ? '<a href="/admin">Панель администратора ↗</a>' : '<a href="#shipments">Мои грузы</a><a href="#requests">Мои заявки</a><a href="#quotes">Мои КП</a>'}<a href="#profile">Профиль</a></div>
+  <div id="accountContent"></div><div class="actions"><button data-logout>Выйти</button></div></div>`;
 }
 function contents(p, role, settings) {
+  if (utilities[p]) return `<section id="${utilities[p][1]}" class="tl"></section>`;
   switch (p) {
+    case '/rabota':
+      return crm;
+    case '/ekspeditory':
+      return `<form class="panel" id="importRates">
+      <h2>Ставки экспедиторов</h2>
+      <label>Коммерческое предложение<input type="file" name="file" accept=".pdf,.csv,.xlsx,.xls,.doc,.docx,.txt,.png,.jpg,.jpeg"></label>
+      <label>Или текст письма<textarea name="text" rows="3"></textarea></label>
+      ${submit('Импортировать ставки')}</form>
+      <div class="panel"><h2>Справочник</h2><label>Поиск<input type="search" id="findAgent" placeholder="Компания, контакт или направление"></label><div id="directory" class="directory"></div></div>`;
+
     case '/':
       return home();
     case '/calculator':
-      return calculator(settings, role === 'admin');
+      return calculator(settings, false);
     case '/admin':
       return calculator(settings, true);
     case '/admin/rates':
@@ -250,24 +312,16 @@ function contents(p, role, settings) {
     case '/privacy':
       return `<article class="panel"><p>Для расчёта используются маршрут, параметры груза и загруженные документы. При автоматическом разборе документы передаются настроенному провайдеру AI. Не загружайте лишние данные.</p><p>Расчёт по документам сам по себе не создаёт заявку. При отправке заявки с вашего согласия контакты и параметры поставки передаются компании для подготовки предложения и связи с вами.</p><p>Кабинет использует cookie для авторизации. По вопросам обработки или удаления данных обратитесь к логисту.</p><div class="actions">${channels}</div></article>`;
     case '/ai-assistant':
-      return `<section class="panel chat"><div id="messages" role="log"><p>Что вы хотите перевезти? Расскажите про груз или прикрепите инвойс.</p></div><div class="actions"><button data-ask>Какие документы нужны?</button><button data-ask>Чем EXW отличается от FOB?</button></div><form id="chat"><label>Сообщение<textarea name="text" rows="2" maxlength="4000"></textarea></label><div class="actions"><input type="file" name="file" multiple aria-label="Документы">${submit('Отправить')}</div></form></section>`;
+      return `<section class="panel chat"><div id="messages" role="log"><p>Что вы хотите перевезти? Расскажите про груз или прикрепите инвойс.</p></div><div class="actions"><button data-ask>Какие документы нужны?</button><button data-ask>Чем EXW отличается от FOB?</button></div><form id="chat"><label>Сообщение<textarea name="text" rows="2" maxlength="4000"></textarea></label><div class="actions"><label class="attachment">Прикрепить документы<input type="file" name="file" multiple aria-label="Документы"></label>${submit('Отправить')}</div></form></section>`;
     case '/tracking':
       return role === 'admin'
-        ? '<section id="trackView" class="open"><div class="tl"></div></section>'
-        : `<div class="panel"><p>Статус доступен владельцу груза в личном кабинете.</p>${role === 'client' ? '<label>Номер груза или накладной<input id="trackFilter" type="search"></label><div id="shipments"></div>' : '<a class="button primary" href="/lk?next=tracking">Войти и отследить</a>'}</div>`;
+        ? '<section id="trackView" class="tl"><div class="skeleton"></div></section>'
+        : `<div class="panel"><p>В кабинете доступны маршрут, статус и документы по вашим отправлениям.</p>${role === 'client' ? '<label>Номер груза или накладной<input id="trackFilter" type="search"></label><div id="shipments"></div>' : '<a class="button primary" href="/lk?next=tracking">Войти и отследить</a>'}</div>`;
     case '/lk':
       return account(role);
     case '/zayavka':
       return '<div id="directLead" class="panel narrow"></div>';
   }
-}
-function identity(settings) {
-  const legal = settings.entities?.find((x) => x.id && x.id === settings.publicEntityId);
-  const inn = legal?.inn,
-    reg = legal?.ogrn;
-  return /^\d{10}(\d{2})?$/.test(inn) && /^\d{13}(\d{2})?$/.test(reg)
-    ? `<span class="registration">ИНН ${inn} · ${String(reg).length === 15 ? 'ОГРНИП' : 'ОГРН'} ${reg}</span>`
-    : '<a class="registration" href="/contacts#legal">Реквизиты</a>';
 }
 function layout({
   req,
@@ -282,7 +336,26 @@ function layout({
   hideTitle = false,
 }) {
   const track = p === '/tracking' && user.role === 'admin';
+  const styles =
+    p === '/rabota'
+      ? ['crm', 'workspace', 'book']
+      : p === '/etrn'
+        ? ['crm', 'workspace', 'etrn']
+        : track || utilities[p]
+          ? ['tools']
+          : [];
+  const scripts =
+    p === '/rabota'
+      ? ['geo-data', ...crmScripts]
+      : p === '/etrn'
+        ? ['crm-kit', 'etrn-assist-ui']
+        : track || utilities[p]
+          ? ['tools']
+          : [];
+
   const site = esc((process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, ''));
+  if (user.role === 'admin' && settings?.adminProfile?.name)
+    user = { ...user, name: settings.adminProfile.name };
   const active = article ? (p.startsWith('/news/') ? '/news' : '/knowledge') : p;
   return `<!doctype html><html lang="ru"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -290,11 +363,12 @@ function layout({
     <meta name="description" content="${esc(desc || title + '. Международная логистика, таможенное оформление и доставка до склада.')}">
     <script nonce="${req?.cspNonce || ''}">try{document.documentElement.dataset.iomaTheme=localStorage.getItem('iomastavka_theme3')==='dark'?'dark':'light'}catch{}</script>
     <script src="/shell.js" defer></script>${metadata}
-    ${track ? '<link rel="stylesheet" href="/tools.css"><script defer src="/tools.js"></script>' : ''}
-    <link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script></head>
+    <link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script>
+    ${styles.map((f) => `<link rel="stylesheet" href="/${f}.css">`).join('')}
+    ${scripts.map((f) => `<script defer src="/${f}.js"></script>`).join('')}</head>
     <body class="role-${user.role} ${p === '/' ? 'home' : ''}">${header(active, user)}
-    <main class="wrap${article ? ' reading' : ''}">${workspace[p] ? tabs(p) : ''}${p === '/' || track || hideTitle ? '' : '<h1>' + esc(title) + '</h1>'}${body}</main>
-    <footer class="wrap">${channels}${identity(settings)}<a href="/privacy"${p === '/privacy' ? ' aria-current="page"' : ''}>Политика конфиденциальности</a></footer></body></html>`;
+    <main class="wrap${article ? ' reading' : ''}">${workspace[p] || utilities[p] ? tabs(p) : ''}${p === '/' || hideTitle ? '' : '<h1>' + esc(title) + '</h1>'}${body}</main>
+    <footer class="wrap">${channels}<a href="/privacy"${p === '/privacy' ? ' aria-current="page"' : ''}>Политика конфиденциальности</a></footer></body></html>`;
 }
 function mount(app, portal) {
   app.put('/api/company/public', portal.admin, (req, res) => {
@@ -317,21 +391,17 @@ function mount(app, portal) {
       res.sendFile(require('path').join(__dirname, file), { cacheControl: false }),
     );
   for (const [old, path] of Object.entries(aliases)) app.get(old, (req, res) => res.redirect(302, path));
-  app.get(
-    [...Object.keys(titles), ...Object.keys(workspace).filter((k) => k.startsWith('/admin'))],
-    (req, res) => {
-      const p = req.path.replace(/\/$/, '').toLowerCase() || '/';
-      const user = portal.roleOf(req);
-      const settings = portal.store.load().settings || {};
-      if (user.role === 'admin' && settings.adminProfile?.name) user.name = settings.adminProfile.name;
-      if (workspace[p] && user.role !== 'admin') return res.redirect(302, '/lk?next=admin');
-      const title = titles[p] || workspace[p];
-      res
-        .set('Cache-Control', 'private, no-store')
-        .vary('Cookie')
-        .type('html')
-        .send(layout({ req, p, title, body: contents(p, user.role, settings.contract), user, settings }));
-    },
-  );
+  app.get([...Object.keys(titles), ...Object.keys(workspace), ...Object.keys(utilities)], (req, res) => {
+    const p = req.path.replace(/\/$/, '').toLowerCase() || '/';
+    const user = portal.roleOf(req);
+    const settings = portal.store.load().settings || {};
+    if ((workspace[p] || utilities[p]) && user.role !== 'admin') return res.redirect(302, '/lk?next=admin');
+    const title = titles[p] || workspace[p] || utilities[p][0];
+    res
+      .set('Cache-Control', 'private, no-store')
+      .vary('Cookie')
+      .type('html')
+      .send(layout({ req, p, title, body: contents(p, user.role, settings.contract), user, settings }));
+  });
 }
-module.exports = { mount, titles, layout, header, tabs };
+module.exports = { adminFiles, mount, titles, layout, header, tabs };

@@ -35,6 +35,6 @@ function contains(value) {
   const raw = JSON.stringify(value ?? '');
   const text = normalize(raw),
     digits = raw.replace(/\D/g, '');
-  return terms.some((term) => text.includes(term)) || numbers.some((num) => digits.includes(num));
+  return /(?:fastrans|fesco|фастранс|феско)/iu.test(text) || terms.some((term) => text.includes(term)) || numbers.some((num) => digits.includes(num));
 }
 module.exports = { contacts, contains };

@@ -166,9 +166,9 @@ function make({ portal, signSession, verifySession, site }) {
     // страница из письма: подтверждение блокировки (GET ничего не меняет — от предпросмотра ссылок)
     app.get('/blokirovka', (req, res) => {
       const t = String(req.query.t || ''), ok = (verifySession(t) || {}).role === 'lockreq';
-      res.set('Cache-Control', 'no-store').type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Блокировка сайта</title><link rel="stylesheet" href="/theme-tokens.css?v=20261219-stage3"><body style="font-family:system-ui,-apple-system,sans-serif;background:var(--ui-bg);color:var(--ui-ink);display:grid;place-items:center;min-height:100vh;margin:0;text-align:center"><div style="max-width:420px;padding:24px">'
-        + (ok ? '<h1 style="font-weight:400">Заблокировать сайт?</h1><p>Все сеансы завершатся, закрытые данные и бот станут недоступны. Снять блокировку: вход с паролем и кодовым словом или команда «разблокировать» в Telegram.</p><form method="post" action="/api/lockdown"><input type="hidden" name="t" value="' + t.replace(/[^\w.\-~%]/g, '') + '"><button style="background:var(--ui-primary);color:var(--ui-on-primary);border:0;border-radius:999px;padding:14px 28px;font-size:16px;cursor:pointer">Заблокировать сайт</button></form>'
-          : '<h1 style="font-weight:400">Ссылка недействительна</h1><p>Заблокируйте сайт из Telegram: напишите боту «заблокировать».</p>') + '</div>');
+      const title=ok?'Заблокировать сайт?':'Ссылка недействительна';
+      const body=ok?`<form class="panel" method="post" action="/api/lockdown"><p>Все сеансы завершатся. Для разблокировки понадобится пароль и кодовое слово или Telegram.</p><input type="hidden" name="t" value="${t.replace(/[^\w.~-]/g,'')}"><button class="primary">Заблокировать сайт</button></form>`:'<p>Для блокировки напишите боту в Telegram «Заблокировать».</p>';
+      res.set('Cache-Control','no-store').type('html').send(require('./public-site').layout({req,p:'/blokirovka',title,body,metadata:'<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">'}));
     });
     let form = (q, s, n) => n(); try { form = require('express').urlencoded({ extended: false, limit: '4kb' }); } catch {}
     app.post('/api/lockdown', form, (req, res) => {

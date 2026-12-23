@@ -87,7 +87,7 @@ test('робот: список агентов из CSV, файл без текс
   let asked = null;
   ({ call } = setup({ enabled: () => true, run: async input => { asked = input; return '```json\n{"items":[{"kind":"cargo","data":{"cargo":"Ткань","weight":15000,"from":"Иу","to":"Москва"}},{"kind":"bad","data":{}}]}\n```'; } }));
   r = await call('POST', '/api/robot/parse', { text: 'нужно привезти ткань' }); assert.equal(r.body.ai, 'ok'); assert.equal(r.body.items.length, 1); assert.equal(r.body.items[0].data.weight, 15000);
-  assert.match(asked[0].content[0].text, /робот-помощник администратора/);
+  assert.match(asked[0].content[0].text, /модуль извлечения данных для CRM/);
   ({ call } = setup({ enabled: () => true, run: async () => { throw new Error('timeout'); } }));
   r = await call('POST', '/api/robot/parse', { text: 'Замени «А» на «Б»' }); assert.equal(r.body.ai, 'failed'); assert.equal(r.body.items[0].kind, 'text');
 });

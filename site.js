@@ -204,11 +204,13 @@
   }
   if ($('#customs')) {
     $('#customs [name=code]').required = true;
+    if (/^\d{10}$/.test(params.get('code'))) val($('#customs'), 'code').value = params.get('code');
     handle($('#customs'), 'Проверяем код и платежи…', async (b) => {
       result.hidden = true;
       show(result, await customs(b));
     });
   }
+  const professional = admin && location.pathname.replace(/\/$/, '') === '/admin';
   const calc = $('#estimate');
   if (calc) {
     const invoice = $('#invoice');
@@ -242,22 +244,88 @@
     for (const k of ['weight', 'volume']) if (+params.get(k) > 0) val(calc, k).value = params.get(k);
     for (const k of ['from', 'to']) {
       const input = val(calc, k);
-      let timer;
+      if (professional && params.get(k)) input.value = params.get(k).slice(0, 120);
+      const field = input.closest('label');
+      field.classList.add('location-field');
+      const list = document.createElement('div');
+      list.setAttribute('role', 'listbox');
+      list.id = 'places-' + k;
+      list.className = 'place-options';
+      list.hidden = true;
+      input.setAttribute('role', 'combobox');
+      input.setAttribute('aria-autocomplete', 'list');
+      input.setAttribute('aria-controls', list.id);
+      input.autocomplete = 'off';
+      field.append(list);
+      let timer,
+        active = -1;
+      function close() {
+        clearTimeout(timer);
+        active = -1;
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+      }
+      close();
+      input.onblur = close;
+      input.onkeydown = (ev) => {
+        if (list.hidden) return;
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          close();
+          return;
+        }
+        if (ev.key === 'Enter' && active >= 0) {
+          ev.preventDefault();
+          list.children[active].click();
+          return;
+        }
+        if (!['ArrowDown', 'ArrowUp'].includes(ev.key)) return;
+        ev.preventDefault();
+        active =
+          ev.key === 'ArrowDown'
+            ? (active + 1) % list.childElementCount
+            : active <= 0
+              ? list.childElementCount - 1
+              : active - 1;
+        Array.from(list.children).forEach((x, i) => x.setAttribute('aria-selected', String(i === active)));
+        const item = list.children[active];
+        input.setAttribute('aria-activedescendant', item.id);
+        item.scrollIntoView({ block: 'nearest' });
+      };
       input.oninput = () => {
         const q = input.value.trim();
-        clearTimeout(timer);
+        close();
         if (q.length < 2) return;
         timer = setTimeout(async () => {
           try {
             const d = await api(
               '/api/geocode?q=' + encodeURIComponent(q) + '&scope=' + (k === 'from' ? 'asia' : 'russia'),
             );
-            if (input.value.trim() === q)
-              input.list.replaceChildren(
-                ...d.results.slice(0, 10).map((x) => new Option(x.region || x.name, x.name)),
-              );
+            if (input.value.trim() !== q || document.activeElement !== input || !d.results?.length) return;
+            list.replaceChildren(
+              ...d.results.slice(0, 10).map((x, i) => {
+                const option = document.createElement('div');
+                option.setAttribute('role', 'option');
+                option.id = list.id + '-' + i;
+                option.textContent = [x.name, x.region !== x.name ? x.region : '']
+                  .filter(Boolean)
+                  .join(' · ');
+                option.onmousedown = (ev) => ev.preventDefault();
+                option.onclick = (ev) => {
+                  ev.preventDefault();
+                  input.value = x.name;
+                  close();
+                  invalidate();
+                  input.focus();
+                };
+                return option;
+              }),
+            );
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
           } catch {
-            input.list.replaceChildren();
+            /* A city can always be entered manually. */
           }
         }, 350);
       };
@@ -271,13 +339,13 @@
     }
     let parsedDanger = false,
       terms = 'EXW';
-    if (admin) val(calc, 'dangerClass').value = '';
+    if (professional) val(calc, 'dangerClass').value = '';
     for (const check of all('#estimate input[type=checkbox]')) {
       const group = check.parentElement.nextElementSibling;
       if (group?.tagName === 'FIELDSET')
         check.onchange = () => (group.hidden = group.disabled = !check.checked);
     }
-    if (admin)
+    if (professional)
       val(calc, 'empty').onchange = () =>
         (val(calc, 'outsideKm').disabled = val(calc, 'empty').value !== 'outside');
     calc.addEventListener(
@@ -298,6 +366,7 @@
       ev.preventDefault();
       drop.classList.remove('hover');
       val(invoice, 'files').files = ev.dataTransfer.files;
+      val(invoice, 'files').dispatchEvent(new Event('change', { bubbles: true }));
       invoice.requestSubmit();
     };
     handle(invoice, 'Читаем позиции и параметры груза…', async () => {
@@ -325,7 +394,7 @@
       for (const [k, v] of Object.entries(fields)) if (val(calc, k)) val(calc, k).value = v ?? '';
       parsedDanger = !!d.dangerous;
       terms = ['EXW', 'FOB', 'FCA', 'CIF', 'DAP', 'DDP'].includes(d.incoterms) ? d.incoterms : 'EXW';
-      if (admin) {
+      if (professional) {
         if (!val(calc, 'incoterms').value) val(calc, 'incoterms').value = 'EXW';
         val(calc, 'dangerClass').value = '';
         val(calc, 'dangerClass').required = !!d.dangerous;
@@ -333,8 +402,8 @@
       }
       $('#parsed').innerHTML = d.partial
         ? '<p>Нашли только общий вес брутто и объём. Сверьте их с документом. Добавьте маршрут. Об особых условиях сообщите логисту.</p>'
-        : `<p>Проверьте данные из инвойса. ${d.dangerous ? (admin ? 'Укажите класс опасности по MSDS.' : 'Потребуется проверка MSDS логистом.') : ''}</p><details><summary>Позиции · ${d.items.length}</summary>${d.items.map((x) => `<p>${e(x.name)} · ${e(x.qty)} шт. · ${e(x.total)} ${e(d.currency)} · ${e(x.hsHint || 'Код нужно уточнить')}</p>`).join('')}</details>`;
-      if (admin && first.hsHint) val(calc, 'code').closest('details').open = true;
+        : `<p>Проверьте данные из инвойса. ${d.dangerous ? (professional ? 'Укажите класс опасности по MSDS.' : 'Потребуется проверка MSDS логистом.') : ''}</p><details><summary>Позиции · ${d.items.length}</summary>${d.items.map((x) => `<p>${e(x.name)} · ${e(x.qty)} шт. · ${e(x.total)} ${e(d.currency)} · ${e(x.hsHint || 'Код нужно уточнить')}</p>`).join('')}</details>`;
+      if (professional && first.hsHint) val(calc, 'code').closest('details').open = true;
       invalidate();
       tab(false);
     });
@@ -344,9 +413,12 @@
       const scenario = calc.querySelector('input[name=scenario]:checked + span strong')?.textContent || '';
       const contact = b.contact;
       delete b.contact;
-      if (!admin) b.incoterms = terms;
-      else b.professional = true;
-      if (params.get('direction') === 'eu' || (!admin && parsedDanger)) {
+      if (!professional) b.incoterms = terms;
+      else {
+        b.professional = true;
+        if (params.has('deal')) b.dealId = params.get('deal');
+      }
+      if (params.get('direction') === 'eu' || (!professional && parsedDanger)) {
         lead(
           null,
           scenario +
@@ -394,7 +466,7 @@
       ${r.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные. Точную ставку подтвердит логист.</p>' : ''}
       ${b.scenario === 'supply' ? '<p><strong>Пока показана только перевозка.</strong> Для полной цены поставки логист проверит инвойс, выкуп, оформление и налоги.</p>' : ''}
       <div class="grid options">${r.options.map((o, i) => `<button data-option="${i}" aria-pressed="${o === item}">${modes[o.kind]}<b>${display(o)}</b><small>${o.days.join('–')} дн.</small></button>`).join('')}</div>
-      ${admin && item.costUsd != null ? `<div class="staff-cost"><small>Только для логиста · ${item.source === 'base' ? 'ставка агента' : 'базовый тариф'}</small><dl>${row('До наценки', num(item.costUsd) + ' USD')}${row('Наценка и комиссия за перевозку', num(item.markupUsd) + ' USD')}</dl></div>` : ''}
+      ${professional && item.costUsd != null ? `<div class="staff-cost"><small>Только для логиста · ${item.source === 'base' ? 'ставка агента' : 'базовый тариф'}</small><dl>${row('До наценки', num(item.costUsd) + ' USD')}${row('Наценка и комиссия за перевозку', num(item.markupUsd) + ' USD')}</dl></div>` : ''}
       <dl>${lines}</dl><strong>${display(item)} ${usd ? ' · ' + range(Math.round(item.price * usd), Math.round(item.maxPrice * usd)) + ' ₽' : ''}</strong>
       <small>${e(cb(r.currencySnapshot))}${r.missingRate ? ' · Часть вариантов недоступна без курса.' : ''}</small>
       <p>${b.scenario === 'supply' ? '' : 'Пошлина, НДС, таможенные сборы и страхование в ставку не входят.'} ${item.kind === 'ltl_auto' ? 'Терминал для сборного авто уточнит логист.' : ''} ${b.delivery ? 'Базовый тариф до двери зависит от адреса.' : ''}</p>
@@ -552,7 +624,7 @@
     calc.addEventListener('formdata', (ev) => {
       ev.formData.set('equipment', params.get('equipment'));
       if (params.get('paired') === '1') ev.formData.set('paired', '1');
-      if (!admin && ['sea', 'rail', 'auto'].includes(mode) && !(small && mode === 'rail'))
+      if (!professional && ['sea', 'rail', 'auto'].includes(mode) && !(small && mode === 'rail'))
         ev.formData.set('transport', mode);
     });
   }
@@ -650,7 +722,7 @@
   if ($('#company'))
     load($('#company'), async (form) => {
       const { entities, publicEntityId } = await api('/api/company');
-      form.innerHTML = `<h2>Реквизиты для сайта</h2><p>ИНН и ОГРН появятся в подвале. Банковские реквизиты и адрес выбранной компании будут опубликованы в разделе «Контакты».</p>
+      form.innerHTML = `<h2>Реквизиты для сайта</h2><p>Банковские реквизиты и адрес выбранной компании будут опубликованы в разделе «Контакты».</p>
       <label>Публичное юрлицо<select name="id"><option value="">Не публиковать</option>${entities.map((x) => '<option value="' + e(x.id) + '">' + e(x.name) + ' · ' + e(x.inn) + '</option>').join('')}</select></label>
       <button class="primary">Сохранить выбор</button><p role="status"></p><a href="/rabota">Редактировать юрлица в CRM →</a>`;
       val(form, 'id').value = publicEntityId || '';
@@ -909,6 +981,47 @@
     });
     handle($('#forgot'), 'Запрашиваем ссылку…', async (b) => (await api('/api/password/forgot', b)).message);
   }
+
+  if ($('#directory')) {
+    load($('#directory'), async (box) => {
+      const { items } = await api('/api/crm/agents');
+      const search = $('#findAgent');
+      function render() {
+        const q = search.value.trim().toLocaleLowerCase('ru');
+        const results = items
+          .map((a) => [a.company, a.contact, a.phone, a.email, a.site, (a.transport || []).join(', ')])
+          .filter((fields) => fields.join(' ').toLocaleLowerCase('ru').includes(q));
+        box.innerHTML = results.length
+          ? '<div class="table-scroll"><table><thead><tr><th>Компания</th><th>Контакт</th><th>Телефон</th><th>Почта</th><th>Сайт</th><th>Направления</th></tr></thead><tbody>' +
+            results
+              .map((fields) => '<tr>' + fields.map((x) => '<td>' + e(x || '—') + '</td>').join('') + '</tr>')
+              .join('') +
+            '</tbody></table></div>'
+          : '<p>Экспедиторы не найдены.</p>';
+      }
+      search.oninput = render;
+      render();
+    });
+    handle($('#importRates'), 'Читаем предложение…', async (b, f) => {
+      if (!b.text.trim() && !b.file?.size) throw Error('Выберите файл или вставьте текст.');
+      const result = await api('/api/rates/import', new FormData(f), 90000);
+      f.reset();
+      return 'Добавлено ставок — ' + result.added;
+    });
+  }
+  async function requests(box) {
+    const { items } = await api('/api/my/leads');
+    const states = { new: 'Принята', work: 'В работе', done: 'Закрыта' };
+    box.innerHTML = items.length
+      ? items
+          .map(
+            (x) =>
+              `<article class="record"><small>${e(new Date(x.createdAt).toLocaleDateString('ru-RU'))} · ${states[x.status] || 'Принята'}</small><h2>${e([x.from, x.to].filter(Boolean).join(' → ') || 'Заявка на перевозку')}</h2><p>${e(x.cargo)}</p></article>`,
+          )
+          .join('')
+      : '<p>Здесь появятся заявки, которые вы отправите из своего аккаунта.</p>';
+    box.insertAdjacentHTML('beforeend', '<a href="/zayavka">Оставить заявку →</a>');
+  }
   async function profile(box) {
     const profile = await api('/api/account');
     box.innerHTML = `<strong>${admin ? 'Администратор' : 'Клиент'} · ${e(profile.email || profile.name)}</strong>
@@ -932,6 +1045,39 @@
       await api('/api/account', b, 16000, 'PATCH');
       $('#identity').textContent = b.name;
       return 'Профиль сохранён';
+    });
+
+    box.insertAdjacentHTML(
+      'beforeend',
+      `<details><summary>Сменить пароль</summary>
+    <form id="changePassword"><label>Текущий пароль<input type="password" name="current" autocomplete="current-password" required></label>
+    <label>Новый пароль<input type="password" name="next" autocomplete="new-password" minlength="8" required></label>
+    <button class="primary">Сохранить пароль</button><p role="status"></p></form></details>
+    <details><summary>Уведомления в Telegram</summary><form id="notify">
+    <p>${profile.telegramLinked || profile.telegram ? 'Telegram подключён.' : 'Подключите Telegram для получения уведомлений.'}</p>
+    <button class="primary">${profile.telegramLinked ? 'Отключить' : 'Подключить Telegram'}</button><p role="status"></p></form></details>`,
+    );
+    handle($('#changePassword'), 'Сохраняем…', async (b, f) => {
+      await api('/api/account/password', b);
+      f.reset();
+      return 'Пароль изменён';
+    });
+    handle($('#notify'), 'Проверяем…', async (b, f) => {
+      if (profile.telegramLinked) {
+        await api('/api/account/telegram', undefined, 16000, 'DELETE');
+        route();
+        return;
+      }
+      const { url } = await api('/api/account/telegram', {});
+      if (!/^https:\/\/t\.me\//.test(url)) throw Error('Не удалось получить ссылку на Telegram.');
+      f.querySelector('a')?.remove();
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Открыть Telegram и нажать «Старт» ↗';
+      f.append(link);
+      return 'Ссылка действует 15 минут.';
     });
     if (admin) {
       const contacts = (await api('/api/manager/contacts')).items;
@@ -1001,7 +1147,7 @@
     const id = admin
       ? 'profile'
       : client
-        ? ['quotes', 'profile'].includes(h)
+        ? ['quotes', 'requests', 'profile'].includes(h)
           ? h
           : 'shipments'
         : ['register', 'forgot'].includes(h)
@@ -1016,7 +1162,7 @@
     if ($('#accountContent')) {
       const holder = document.createElement('div');
       $('#accountContent').replaceChildren(holder);
-      load(holder, { profile, quotes, shipments }[id]);
+      load(holder, { profile, quotes, shipments, requests }[id]);
     } else all('main form').forEach((f) => (f.hidden = f.id !== id));
   }
   if ($('#login')) {

@@ -92,7 +92,13 @@ test('Отдельные документы, актуальный курс, ро
     .split(';')[0];
   const agents = await (await req('/api/crm/agents', null, admin)).json();
   assert.ok(agents.items.some((a) => a.contact === 'SamplePrivate'));
-  for (const sample of ['8-900-345-67-89', 'FOREIGN_STAFF@EXAMPLE.TEST']) {
+  for (const sample of [
+    '8-900-345-67-89',
+    'FOREIGN_STAFF@EXAMPLE.TEST',
+    'Контакт подрядчика',
+    'Ф е с к о',
+    'F-a-s-t-r-a-n-s',
+  ]) {
     const answer = await (await req('/api/logist', { text: sample })).json();
     assert.match(answer.answer, /закрыты/);
   }
@@ -180,4 +186,46 @@ test('Сток получает только тему и возвращает д
   assert.equal(photos.length, 2);
   assert.notEqual(photos[0].url, photos[1].url);
   assert.equal(photos[0].author, 'Автор');
+});
+
+test('Заявки привязаны к клиенту, в ответе нет внутренних данных', async (t) => {
+  const s = await startServer(3939);
+  t.after(() => s.proc.kill());
+  async function request(path, body, cookie = '') {
+    const r = await fetch(s.base + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { cookie, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    assert.equal(r.status, 200, path);
+    return r;
+  }
+  const signup = async (email) =>
+    (await request('/api/register', { name: 'Клиент', email, password: 'test-only-1234' })).headers
+      .get('set-cookie')
+      .split(';')[0];
+  const a = await signup('client1@ioma.test'),
+    b = await signup('client2@ioma.test');
+  for (const [cookie, cargo] of [
+    [a, 'Кресла'],
+    [b, 'Столы'],
+    ['', 'Лампы'],
+  ]) {
+    await request(
+      '/api/leads',
+      { name: 'Клиент', contact: '@samename', consent: true, cargo, ownerUid: 'fake' },
+      cookie,
+    );
+  }
+  for (const [cookie, name] of [
+    [a, 'Кресла'],
+    [b, 'Столы'],
+  ]) {
+    const { items } = await (await request('/api/my/leads', null, cookie)).json();
+    assert.deepEqual(
+      items.map((x) => x.cargo),
+      [name],
+    );
+    assert.ok(items.every((x) => !x.ownerUid && !x.contact && !x.dealId && !x.comment));
+  }
 });

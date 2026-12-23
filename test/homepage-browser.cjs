@@ -6,7 +6,9 @@ const { titles } = require('../public-site');
 (async () => {
   const s = await startServer(3938);
   const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (require('node:fs').existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
     args: ['--no-sandbox'],
   });
   try {
@@ -50,9 +52,29 @@ const { titles } = require('../public-site');
         if (path === '/news') await p.waitForSelector('#feed article');
       }
     }
-    console.log('14 pages × 5 viewports');
+    for (const [width, height] of [
+      [920, 540],
+      [960, 460],
+      [1024, 400],
+      [1366, 650],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await go('/');
+      for (const tab of await p.locator('[data-dir]').all()) {
+        await tab.click();
+        const bottom = await p.locator('footer').evaluate((el) => el.getBoundingClientRect().bottom);
+        assert.ok(bottom <= height + 1, width + '×' + height + ' footer ' + bottom);
+      }
+    }
+    await p.setViewportSize({ width: 320, height: 680 });
+    console.log('14 pages × 5 viewports, 4 compact desktop sizes');
     await go('/');
     await p.click('#menu');
+    assert.equal(await p.locator('#nav a[href="/calculator"]').count(), 0);
+    await p.keyboard.press('Escape');
+    await p.click('#toolsToggle');
+    await p.waitForSelector('#utilities a[href="/ai-assistant"]');
+    await p.keyboard.press('Escape');
     await p.click('nav a[href="/calculator"]');
     await p.waitForURL('**/calculator');
     await p.goBack();
@@ -67,6 +89,16 @@ const { titles } = require('../public-site');
       await p.waitForSelector('dialog', { state: 'detached' });
     }
     await p.click('.copy .primary');
+    await p.route('**/api/geocode?*', (r) =>
+      r.fulfill({ json: { results: [{ name: 'Шанхай', region: 'Китай' }] } }),
+    );
+    await p.fill('#estimate [name=from]', 'Шан');
+    await p.waitForSelector('#places-from [role=option]');
+    await p.keyboard.press('ArrowDown');
+    await p.keyboard.press('Enter');
+    assert.equal(await p.inputValue('#estimate [name=from]'), 'Шанхай');
+    await p.fill('#estimate [name=from]', '');
+    await p.unroute('**/api/geocode?*');
     await p.click('#estimate .primary');
     assert.equal(await p.isVisible('#results'), false);
     assert.equal(await p.locator('#terms,[name=clearance]').count(), 0);
@@ -153,6 +185,9 @@ const { titles } = require('../public-site');
     await p.fill('#profile [name=name]', 'Иван Иванов');
     await p.click('#profile .primary');
     await p.waitForSelector('text=Профиль сохранён');
+    await p.click('#menu');
+    await p.click('#nav a[href="/lk#requests"]');
+    await p.waitForSelector('#accountContent a[href="/zayavka"]');
     await go('/admin');
     assert.equal(new URL(p.url()).pathname, '/lk');
     assert.equal(await p.locator('a[href="/admin"]').count(), 0);
@@ -188,17 +223,56 @@ const { titles } = require('../public-site');
       await p.fill('#editor [name=' + k + ']', v);
     await p.click('#editor .primary');
     await p.waitForSelector('#publications a');
+    await p.click('#menu');
     await p.click('#theme');
+    await p.keyboard.press('Escape');
     await p.click('#publications a');
     await p.waitForSelector('.src');
     assert.match(await p.innerText('.src'), /Иван Тестов/);
     assert.equal(await p.getAttribute('html', 'data-ioma-theme'), 'dark');
+    for (const path of [
+      ...Object.keys(titles),
+      '/terminal',
+      '/po-rossii',
+      '/propis',
+      '/telefon',
+      '/etrn',
+      '/ekspeditory',
+      '/rabota#leads',
+    ]) {
+      await go(path);
+      assert.equal(await p.locator('#siteHeader').count(), 1, path);
+      assert.equal(await p.getAttribute('html', 'data-ioma-theme'), 'dark', path);
+      assert.equal(
+        await p.locator('#assistantView,#romanView,.rb-panel,#calculatorView,#loginView,#leadView').count(),
+        0,
+      );
+      assert.equal(await p.locator('#chat').count(), path === '/ai-assistant' ? 1 : 0);
+      if (path === '/tracking') await p.waitForSelector('#trackView form');
+      if (path === '/calculator') assert.equal(await p.locator('[name=dangerClass]').count(), 0);
+    }
+    await p.waitForSelector('#workView [data-pane=leads]:not([hidden])', { state: 'attached' });
+    await p.setViewportSize({ width: 360, height: 790 });
+    await go('/ekspeditory');
+    await p.waitForSelector('#directory table');
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await p.setViewportSize({ width: 1440, height: 900 });
     await go('/rabota');
     await p.waitForSelector('#workView.open');
     assert.equal(await p.isVisible('#homeView'), false);
-    await p.waitForSelector('#siteHeader #theme');
+    await p.waitForSelector('#siteHeader #theme', { state: 'attached' });
+    const tabs = await p
+      .locator('#workView [data-pane]')
+      .evaluateAll((list) => list.map((x) => x.dataset.pane));
+    for (const tab of tabs) {
+      await p.evaluate((t) => window.CX.show(t), tab);
+      await p.waitForSelector('[data-pane="' + tab + '"]:not([hidden])', { state: 'attached' });
+    }
     await p.click('#openLogisticsBook');
     await p.waitForSelector('#logisticsReader[open]');
+    await p.waitForSelector('#logisticsReader .folio-row');
+    await p.click('#logisticsReader [data-ref]');
+    await p.waitForSelector('#knowledgeBook[open]');
     assert.deepEqual(errors, []);
     console.log(
       'PASS navigation, dialog, estimate, leads, quotes, invoice, volume, assistant, client, admin, book',

@@ -218,6 +218,8 @@ function setup(app, opts) {
       cargo: str(b.cargo, 200), weight: num(b.weight), volume: num(b.volume), mode: MODES.includes(b.mode) ? b.mode : '',
       comment: str(b.comment, 1000), estimate: str(b.estimate, 120),
     };
+    const owner=roleOf(req);
+    if(owner.role==='client') lead.ownerUid=owner.uid;
     const points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
     Object.assign(lead,points);
@@ -240,6 +242,8 @@ function setup(app, opts) {
     const bad = files.find(f => !DOC_EXT.test(f.name)); if (bad) return res.status(400).json({ ok: false, error: `Файл «${bad.name}» не подходит: нужен PDF, Excel, Word или фото` });
     if (files.reduce((a, f) => a + f.buf.length, 0) > 40 * 1024 * 1024) return res.status(400).json({ ok: false, error: 'Слишком большие файлы: до 40 МБ вместе' });
     const lead = { id: newId(), createdAt: new Date().toISOString(), status: 'new', name: str(b.name, 80), contact: str(b.contact, 120), from: str(b.from, 120), to: str(b.to, 120), cargo: str(b.cargo, 200), weight: num(b.weight), volume: num(b.volume), mode: '', comment: str(b.comment, 1000), estimate: '' };
+    const owner=roleOf(req);
+    if(owner.role==='client') lead.ownerUid=owner.uid;
     const points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
     Object.assign(lead,points);
@@ -272,6 +276,12 @@ function setup(app, opts) {
     for (const f of files) { const fd = new FormData(); fd.append('chat_id', chat); fd.append('document', new Blob([f.buf], { type: f.mime || 'application/octet-stream' }), f.name); try { await fetch(`${tgBase()}/bot${token}/sendDocument`, { method: 'POST', body: fd, signal: AbortSignal.timeout(30000) }); } catch {} }
     return r.ok;
   }
+  app.get('/api/my/leads', need('client'), (req, res) => {
+    const items = store.load().leads
+      .filter(l => req.who.uid && l.ownerUid === req.who.uid && l.status !== 'spam')
+      .map(({createdAt, from, to, cargo, status}) => ({createdAt, from, to, cargo, status}));
+    res.set('Cache-Control','private, no-store').json({ok:true,items});
+  });
   app.get('/api/leads', admin, (req, res) => res.json({ ok: true, items: store.load().leads }));
   app.patch('/api/leads/:id', admin, (req, res) => {
     const db = store.load(); const l = db.leads.find(x => x.id === req.params.id);

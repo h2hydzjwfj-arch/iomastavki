@@ -136,12 +136,12 @@ function rules(text, file, theme) {
   return items;
 }
 
-const AI_PROMPT = `Ты — робот-помощник администратора логистической компании iomastavka (Китай/Азия → Россия). Тебе прислали текст и, возможно, файл.
+const AI_PROMPT = `Ты — модуль извлечения данных для CRM логистической компании iomastavka (Китай/Азия → Россия). Тебе прислали текст и, возможно, файл.
 Определи, что это, и верни ТОЛЬКО JSON без markdown: {"items":[...]} — элементы любых видов (обычно один-два):
 {"kind":"agent","data":{"company":"","contact":"","phone":"","email":"","wechat":"","site":"","transport":"Авиа, Авто, ЖД, Море — через запятую","notes":""}} — новый агент/экспедитор и его контакты;
 {"kind":"rates","data":{"company":"агент","from":"город отправления","to":"город назначения","mode":"air|auto|rail|sea|","rates":[{"rate":число,"currency":"USD|CNY|EUR|RUB","basis":"weight|volume|container|shipment","unit":"кг|м³|контейнер|машина|партия","container":"","transitDays":"","validUntil":"ГГГГ-ММ-ДД или пусто","minCharge":число или null,"quote":"кусок текста со ставкой"}]}} — КП агента со ставками;
 {"kind":"cargo","data":{"cargo":"что за груз, коротко по-русски (мешки, сумки, станки…)","from":"","to":"","weight":кг брутто,"net":кг нетто,"volume":м³,"places":число мест,"packing":"упаковка: мешки, коробки, паллеты…","dims":"Д×Ш×В см одного места или по типам мест через «; »","invoice":сумма инвойса,"currency":"USD|CNY|EUR|RUB","incoterms":"EXW|FOB|…","hs":"коды ТН ВЭД через запятую","seller":"поставщик","mode":"air|auto|rail|sea|","note":""}} — груз: из сообщения или из документа (инвойс, упаковочный лист, спецификация, CMR, коносамент). Из документа вытащи всё, что там есть: вес, объём, места, габариты, упаковку, сумму. Объём не указан, но есть габариты и места — посчитай;
-{"kind":"answer","data":{}} — это вопрос или просьба объяснить, посоветовать, проверить расчёт, рассказать, как что-то устроено на сайте (ответ подготовят отдельно);
+
 {"kind":"text","data":{"find":"точный текст на сайте","replace":"новый текст","en":"перевод нового текста на английский","zh":"перевод на китайский"}} — правка текста сайта;
 {"kind":"theme","data":{"accent":"#RRGGBB"}} или {"kind":"theme","data":{"reset":true}} — цвет сайта (акцент);
 {"kind":"style","data":{"target":"видимый текст элемента на сайте, который меняем (например текст кнопки или заголовка); пусто, если указан selector","selector":"только если меняется целая часть сайта: header, footer, h1, h2, button, body — иначе пусто","css":"свойства CSS через точку с запятой: color, background, font-size, font-weight, padding, margin, border-radius, text-align, opacity, display:none (чтобы скрыть)","note":"что меняется — коротко по-русски"}} — внешний вид: размер, цвет, отступы, скрыть элемент;
@@ -159,13 +159,8 @@ async function aiParse(ai, text, file) {
   return Array.isArray(j.items) ? j.items.filter(x => x && ['agent', 'rates', 'cargo', 'text', 'theme', 'agents'].includes(x.kind) && x.data && typeof x.data === 'object') : [];
 }
 
-// «Мозги» бота: вся логика сайта (ai-brain.md — только на сервере, клиентам и гостям не отдаётся)
 const KN = require('./knowledge');
-const ASK_PROMPT = `Ты — ИИ-помощник администратора сайта IOMASTAVKA (логистика Китай/Азия → Россия, ВЭД). Ты знаешь всю логику сайта — она ниже.
-Отвечай по-русски, коротко, по делу, простыми словами: что сделать и где на сайте. Цифры — только из логики ниже, из данных сайта или из сообщения; не выдумывай тарифы, сроки и статусы.
-Если чего-то не знаешь — так и скажи и подскажи, где посмотреть. Если просят что-то изменить — объясни, где это меняется (Работа → Настройки, таблица «Наш контракт», «Редактировать сайт», робот: агент/ставки/груз), и что именно ввести.
-Это служебный помощник: себестоимость, маржу и ставки агентов можно обсуждать — его видят только администратор и сотрудники.
-Администратор учит тебя фразами «Запомни: …» — выученное главнее общей логики.`;
+
 // Готовая сводка по грузу — как пишет логист: «Груз - мешки / Вес груза - 11 000 кг / …»
 function cargoSummary(c) {
   const f = v => Number(v).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
@@ -244,9 +239,9 @@ function setup(app, ctx) {
     } catch (e) { bad(res, e.message || 'Не удалось изменить память'); }
   });
 
+  // Импорт в CRM возвращает только структурированные данные. Переписка ведётся через /api/logist.
   app.post('/api/robot/parse', admin, upload ? upload.single('file') : (q, r, nx) => nx(), async (req, res) => {
-    { const lang = String((req.body || {}).lang || ''), I = require('./hooks').i18n, json = res.json.bind(res);
-      if (I && lang && lang !== 'ru') res.json = o => { if (o && o.answer) I.reply(lang, o).then(json, () => json(o)); else json(o); return res; }; }
+
     const text = String((req.body || {}).text || '').slice(0, 20000).trim();
     // выгрузка ставок из CRM (скрипт «ставки-фрахта-ДАТА.json») → сразу в базу ставок
     if (req.file && /\.json$/i.test(Buffer.from(req.file.originalname || '', 'latin1').toString('utf8'))) {
@@ -270,75 +265,24 @@ function setup(app, ctx) {
     let file = null; try { file = fileText(req.file); } catch (e) { return bad(res, 'Не удалось прочитать файл: ' + e.message); }
     if (!text && !file) return bad(res, 'Напишите, что сделать, или приложите файл');
     if (req.file && ctx.keepFile) try { ctx.keepFile({ name: Buffer.from(req.file.originalname || 'файл', 'latin1').toString('utf8'), size: req.file.size, from: 'site', text: file && file.text || '' }); } catch {}
-    const glossary=require('./handbook').glossaryReply([text,file?.text].filter(Boolean).join('\n'),true);
-    // «привет», «спасибо», «как дела» — мгновенно, без нейросети
-    if (!file && require('./assistant').isSmallTalk(text)) { const t0 = require('./assistant').smallReply(text, (db().settings || {}).adminName || 'Рома', false); if (t0) return res.json({ ok: true, items: [], answer: t0 }); }
-    // «Проанализируй сайт, какие ошибки?» — проверка по настоящим данным и настройкам
-    if (!file && require('./site-audit').isAudit(text)) { const d0 = db(); let rc = null; try { rc = ctx.ratesCount ? ctx.ratesCount() : null; } catch {} const nm = (d0.settings || {}).adminName || 'Рома', SC = require('./hooks').selfcheck; let live = ''; if (SC) try { live = await SC.report(nm); } catch {} return res.json({ ok: true, items: [], answer: (live ? live + '\n\nНастройки и данные:\n' : '') + require('./site-audit').audit(d0, { name: nm, ratesCount: rc }).text }); }
-    // память помощников (общая с Telegram): учит только администратор и сотрудники — этот раздел только для них
-    const it = KN.intent(text);
-    if (it === 'list') return res.json({ ok: true, items: [], answer: K().listText(true) });
-    if (it === 'forget') { const h = K().forget(text); return res.json({ ok: true, items: [], answer: h.length ? 'Забыл: ' + h.map(n => '«' + n.text.slice(0, 60) + '»').join(', ') : 'Не нашёл такой заметки — «Что ты помнишь?» покажет список.' }); }
-    // учит обычными словами: «отвечай так…», «хочу видеть снизу…» — как бот в Telegram
-    if (it !== 'teach' && !file && aiOn() && require('./assistant').isCue(text)) {
-      const AS = require('./assistant'), nm = (db().settings || {}).adminName || 'Рома';
-      let hist = []; try { hist = (typeof req.body.history === 'string' ? JSON.parse(req.body.history) : req.body.history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: String(m.text).slice(0, 2000) })); } catch {}
-      let rule = null; try { rule = AS.parseTeach(await ctx.ai.run([{ role: 'system', content: AS.teachPrompt(nm) }].concat(hist, [{ role: 'user', content: text }]), { maxTokens: 1500, timeoutMs: 20000, fast: true })); } catch {}
-      if (rule) { K().suggest(rule, (req.who && req.who.name) || nm, 'site'); return res.json({ ok: true, items: [], answer: '💡 Предложил новое правило: «' + rule.slice(0, 700) + '». Оно пока черновик и не меняет поведение помощника. Открой «Память» в окне помощника и утверди его, чтобы правило начало действовать.' }); }
-    }
-    if (it === 'teach') {
-      let body = text;
-      if (file) {
-        let sum = '';
-        if (aiOn()) { try { const parts = file.text ? [{ type: 'input_text', text: 'Файл «' + file.name + '»:\n' + file.text.slice(0, 20000) }] : file.kind === 'pdf' ? [{ type: 'input_file', filename: file.name, file_data: 'data:application/pdf;base64,' + file.buf.toString('base64') }] : file.kind === 'image' ? [{ type: 'input_image', image_url: 'data:' + (file.mime || 'image/jpeg') + ';base64,' + file.buf.toString('base64') }] : [];
-          sum = String(await ctx.ai.run([{ role: 'system', content: 'Сделай из присланного памятку для логиста IOMASTAVKA: ставки, формулы, условия, контакты, сроки — всё важное, кратко, по пунктам, обычным текстом. Ничего не выдумывай.' }, { role: 'user', content: [{ type: 'input_text', text }].concat(parts) }], { maxTokens: 1500, timeoutMs: 60000 })).trim(); } catch {} }
-        if (!sum && !file.text) return res.json({ ok: true, items: [], answer: 'Файл получил, но прочитать его сейчас не смог — пришлите текстом, Excel или Word.' });
-        body = text.replace(KN.TEACH, '').trim() + '\n' + (sum || file.text.slice(0, 6000));
-      }
-      const n = K().remember(body, (req.who && req.who.name) || 'Администратор', 'site', { title: file ? file.name : '' });
-      return res.json({ ok: true, items: [], answer: n ? 'Запомнил' + (n.pub ? ' (можно говорить клиентам)' : '') + '. Бот в Telegram тоже это знает.' : 'Что запомнить? Напишите после «Запомни:».' });
-    }
-    if(glossary)return res.json({ok:true,items:[],answer:glossary});
+
     const all = [text, file && file.text].filter(Boolean).join('\n\n');
     const d = db(); let items = [], ai = 'none', aiError = '';
-    // обычный вопрос (не команда сайту) — сразу отвечаем, без лишнего шага разбора: так быстрее
-    const QUESTION = !file && text.length < 400 && /\?\s*$|^(как|что|почему|зачем|сколько|какой|какая|какие|каков|где|когда|кто|можно ли|есть ли|объясни|расскажи|подскажи|чем|в чём|в чем)/i.test(text) && !/(добав|замени|поменяй|сделай акцент|цвет сайта|удали|скрой|кп агента|ставки агента)/i.test(text);
-    if (QUESTION && aiOn()) { let a = ''; try { a = await ask(text, null, req.body && req.body.history, true, pageOf(req)); } catch (e) { aiError = String(e.message || e).slice(0, 160); } if (a) return res.json({ ok: true, items: [], answer: a, ai: 'ok' }); }
+
     if (aiOn()) { try { items = await aiParse(ctx.ai, text, file); ai = 'ok'; } catch (e) { ai = 'failed'; aiError = String(e.message || e).slice(0, 160); } }
     // правила — если ИИ нет, ошибся или ничего не нашёл; список агентов из Excel правила читают точнее
     const ruleItems = rules(all, file, d.settings.siteTheme);
     if (!items.length || ruleItems.some(x => x.kind === 'agents' || x.kind === 'disloc')) items = ruleItems.length ? ruleItems : items;
     if (file && !file.text && !items.length) return res.json({ ok: true, items: [], ai, aiError, note: file.kind === 'pdf' || file.kind === 'image' ? 'PDF и фото робот читает только с подключённым ИИ-провайдером на бесплатном тарифе с поддержкой файлов. Для PDF нужен активный Gemini Free; платные API не используются.' : 'Этот файл робот не читает: пришлите Excel, Word или текст.' });
-    // вопрос — отвечаем со всей логикой сайта
-    let answer = '';
-    if (aiOn() && (items.some(x => x.kind === 'answer') || (!items.length && text))) { try { answer = await ask(text, file, req.body && req.body.history, false, pageOf(req)); } catch (e) { aiError = aiError || String(e.message || e).slice(0, 160); } }
+
     items = items.filter(x => x.kind !== 'answer');
     items.forEach(x => { if (x.kind === 'cargo') x.data.summary = cargoSummary(x.data); });
-    if (answer && !items.length) return res.json({ ok: true, items: [], answer, ai });
+
     items = items.slice(0, 6).map(x => ({ id: newId(4), kind: x.kind, data: x.data }));
     // для агента — есть ли уже такой
     for (const it of items) if (it.kind === 'agent' || it.kind === 'rates') { const ex = find(d, it.data); if (ex) it.exists = { id: ex.id, company: ex.company }; }
-    res.json({ ok: true, items, ai, aiError, answer, note: items.length ? '' : 'Не понял, что сделать. Примеры: «Добавь агента …», КП агента со ставками, «Груз 1200 кг из Иу в Москву», «Замени «…» на «…»», «Сделай акцент #204983».' });
+    res.json({ ok: true, items, ai, aiError, note: items.length ? '' : 'Данные для импорта не найдены. Проверьте документ.' });
   });
-
-  // живые данные сайта для ответа: настройки контракта, сколько агентов и ставок
-  function live() {
-    const d = db(), o = { агентов: d.crmAgents.length };
-    try { if (d.settings.contract) o.настройки_контракта = d.settings.contract; } catch {}
-    try { if (ctx.ratesCount) o.ставок = ctx.ratesCount(); } catch {}
-    return JSON.stringify(o).slice(0, 4000);
-  }
-  // где админ сейчас: страница, вкладка, заголовок — присылает окно робота (только текст, без данных со страницы)
-  function pageOf(req) { return String((req.body || {}).page || '').replace(/[\u0000-\u001f]+/g, ' ').slice(0, 400); }
-  async function ask(text, file, history, quick, page) {
-    const content = [{ type: 'input_text', text: (text || 'Разбери файл и коротко расскажи, что в нём важно для логиста.') }];
-    if (file && file.text) content.push({ type: 'input_text', text: 'Файл «' + file.name + '»:\n' + file.text.slice(0, 30000) });
-    else if (file && file.kind === 'pdf') content.push({ type: 'input_file', filename: file.name, file_data: 'data:application/pdf;base64,' + file.buf.toString('base64') });
-    else if (file && file.kind === 'image') content.push({ type: 'input_image', image_url: 'data:' + (file.mime || 'image/jpeg') + ';base64,' + file.buf.toString('base64') });
-    let hist = []; try { hist = (typeof history === 'string' ? JSON.parse(history) : history || []).slice(-6).filter(m => m && /^(user|assistant)$/.test(m.role) && m.text).map(m => ({ role: m.role, content: [{ type: m.role === 'user' ? 'input_text' : 'output_text', text: String(m.text).slice(0, 3000) }] })); } catch {}
-    const input = [{ role: 'system', content: [{ type: 'input_text', text: require('./assistant').persona('admin', (db().settings || {}).adminName || 'Рома') + ASK_PROMPT + '\n\n' + K().context(text || (file && file.name) || '', { admin: true, brainChars: 9000 }) + '\n\n=== ДАННЫЕ САЙТА СЕЙЧАС ===\n' + live() + (page ? '\n\n=== ГДЕ РОМА СЕЙЧАС НА САЙТЕ ===\n' + page + '\nЭто ты видишь: если спрашивает, где он или что на экране, — отвечай по этим данным.' : '') + '\n\nЕсли Рома просит изменить сам сайт (таблицы, страницы, кнопки, поведение) — НЕ давай инструкций по программированию, SQL, LIMIT, библиотекам. Ответь коротко: это доработка сайта, её делает Claude; предложи записать пожеланием — пусть напишет «Для Claude: …» — или нажать кнопку экспорта чата рядом с крестиком и переслать Claude.' }] }, ...hist, { role: 'user', content }];
-    return String(await ctx.ai.run(input, { maxTokens: quick ? 1200 : 2500, timeoutMs: quick ? 30000 : 90000, fast: !!quick })).replace(/\*\*/g, '').trim();
-  }
 
   function find(d, a) { const e = low(a.email), c = low(a.company); return d.crmAgents.find(x => (e && low(x.email) === e) || (c && c !== 'агент' && low(x.company) === c)); }
   function addAgent(d, a) {

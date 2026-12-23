@@ -57,7 +57,7 @@ function make(store, ai) {
 
 // Строки сайта для заранее готового словаря: только из публичной разметки и клиентских скриптов (без CRM и служебного),
 // чтобы в общий словарь не попадали ответы робота и данные клиентов.
-const PUBLIC_JS = ['app.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'route-advice.js', 'theme-v3.js', 'pages.js', 'track.js', 'ved.js', 'portal-ui.js', 'ui.js', 'home.js', 'calc-ux.js', 'robot-ui.js', 'pages-ui.js', 'account-menu.js', 'tools.js', 'duties.js', 'pw-kit.js'];
+const PUBLIC_JS = ['site.js','shell.js'];
 const CY = /[А-Яа-яЁё]/;
 function clean(x) { return String(x).replace(/\\n/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&laquo;/g, '«').replace(/&raquo;/g, '»').replace(/&mdash;/g, '—').replace(/\s+/g, ' ').trim(); }
 function siteStrings(html, jsTexts) {

@@ -243,3 +243,5 @@
     var btn = e.target.querySelector('button'); K.guard(btn, function () { return api('/api/etrn/cases/' + cur.case.id + '/ask', { method: 'POST', body: { q: q } }).then(function (r) { cur = r; helpText = r.answer; draw(); }); });
   });
 })();
+
+window.IOMA_ETRNA.render();

@@ -82,7 +82,7 @@ test('Книга знаний: ручное редактирование, гло
  assert.equal((await req('knowledge/commit',{token:p.token},admin)).revision,1);
  const answer=(await query('Что такое КВТ-РЕГ?')).answer;
  assert.match(answer,/Контроль версии теста/);assert.match(answer,/Сверить паспорт партии/);assert.match(answer,/123 ₽/);
- assert.match((await req('robot/parse',{text:'Что такое КВТ-РЕГ?'},admin)).answer,/Книга знаний v1/);
+ assert.match((await req('logist',{text:'Что такое КВТ-РЕГ?'},admin)).answer,/Книга знаний v1/);
  assert.match((await query('Код 9876543210')).answer,/Контроль версии теста/);
  assert.match((await query('Код 9876 54 32 10')).answer,/Контроль версии теста/);
  const form=new FormData();form.append('text','Проверьте инвойс');form.append('file',new Blob(['Инвойс: контроль тестовой партии'],{type:'text/plain'}),'invoice.txt');

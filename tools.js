@@ -1,8 +1,3 @@
-/* IOMASTAVKA — инструменты логиста в отдельных окнах:
-   «Отследить груз», «Влезет ли груз», «Объём груза», «Терминальные в Шереметьево», «Доставка по России»,
-   «Чей номер и который час», «Сумма прописью».
-   Расчёты, которые можно сделать в браузере (вместимость, объём, сумма прописью), — здесь;
-   данные с чужих сайтов сервер получает сам (/api/tools/*) и показывает на нашем сайте. */
 (function () {
   'use strict';
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -16,7 +11,7 @@
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Сервер ответил не так, как ожидалось (' + r.status + ')' }; }); })
       .catch(function () { return { ok: false, error: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.' }; });
   }
-  function head(ey, title, sub) { return '<div class="pg-h tl-h"><span class="pg-ey">' + esc(ey) + '</span><h1>' + esc(title) + '</h1>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>'; }
+  function head(ey,title,sub){return sub ? '<p>'+esc(sub)+'</p>':''}
   function field(label, html, cls) { return '<label class="tl-f' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span>' + html + '</label>'; }
   function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.toggle('tl-busy', on); }
   function copyBtn(text) { return '<button type="button" class="tl-copy" data-copy="' + esc(text) + '" title="Скопировать">Скопировать</button>'; }
@@ -93,91 +88,6 @@
     var bestC = pick(function (e) { return !e.side; }), bestT = pick(function (e) { return e.side; });
     return { tot: tot, rows: rows, best: bestC || bestT, bestC: bestC, bestT: bestT };
   }
-  function fitSvg(r, it) {
-    var e = r.e, c = r.cap; if (!c || !c.o) return '';
-    var W = 560, k = W / e.L, H = Math.max(40, e.W * k), boxes = '', a = c.o[0] * k, b = c.o[1] * k, n = 0, maxN = 400;
-    for (var i = 0; i < c.nL && n < maxN; i++) for (var j = 0; j < c.nW && n < maxN; j++, n++) boxes += '<rect x="' + (i * a + 1).toFixed(1) + '" y="' + (j * b + 1).toFixed(1) + '" width="' + Math.max(1, a - 2).toFixed(1) + '" height="' + Math.max(1, b - 2).toFixed(1) + '" rx="2"/>';
-    return '<figure class="tl-plan"><svg viewBox="-2 -2 ' + (W + 4) + ' ' + (H + 4).toFixed(0) + '" aria-hidden="true"><rect class="tl-plan-c" x="0" y="0" width="' + W + '" height="' + H.toFixed(1) + '" rx="4"/>' + boxes + '</svg><figcaption>Вид сверху, ' + esc(e.name) + ': ' + c.nL + ' × ' + c.nW + ' мест в ряду' + (c.nH > 1 ? ', ' + c.nH + ' яруса' : '') + '</figcaption></figure>';
-  }
-  function renderFit(root) {
-    var saved = store('fit2') || { items: [{ l: '', w: '', h: '', kg: '', q: '' }], tilt: false, stack: true };
-    function rowHtml(it, i) {
-      return '<div class="tl-item" data-i="' + i + '"><b class="tl-n">' + (i + 1) + '</b>' +
-        field('Длина, см', '<input inputmode="decimal" data-k="l" placeholder="0" value="' + esc(it.l || '') + '">') + field('Ширина, см', '<input inputmode="decimal" data-k="w" placeholder="0" value="' + esc(it.w || '') + '">') +
-        field('Высота, см', '<input inputmode="decimal" data-k="h" placeholder="0" value="' + esc(it.h || '') + '">') + field('Вес места, кг', '<input inputmode="decimal" data-k="kg" placeholder="0" value="' + esc(it.kg || '') + '">') +
-        field('Мест', '<input inputmode="numeric" data-k="q" placeholder="0" value="' + esc(it.q || '') + '">') + (i ? '<button type="button" class="tl-del" data-del="' + i + '" aria-label="Убрать позицию">×</button>' : '') + '</div>';
-    }
-    root.innerHTML = head('Инструменты', 'Влезет ли груз', 'Габариты и вес мест — и сразу видно, в какой контейнер или машину груз войдёт, сколько единиц нужно и что делать с негабаритом.') +
-      '<div class="tl-grid"><form class="tl-card tl-form" novalidate><div class="tl-items"></div><button type="button" class="tl-add">+ Ещё позиция</button>' +
-      '<div class="tl-checks"><label><input type="checkbox" data-o="tilt"' + (saved.tilt ? ' checked' : '') + '> Можно класть на бок (кантовать)</label><label><input type="checkbox" data-o="stack"' + (saved.stack ? ' checked' : '') + '> Можно ставить друг на друга</label></div>' +
-      '<button class="tl-go" type="submit">Проверить</button></form><div class="tl-card tl-out" aria-live="polite"><p class="tl-empty">Укажите размеры одного места — покажем, во что груз войдёт.</p></div></div>';
-    var list = $('.tl-items', root), form = $('form', root), out = $('.tl-out', root), items = saved.items;
-    function draw() { list.innerHTML = items.map(rowHtml).join(''); }
-    function read() { items = $$('.tl-item', list).map(function (r) { var o = {}; $$('[data-k]', r).forEach(function (x) { o[x.dataset.k] = num(x.value); }); o.q = Math.max(1, Math.round(o.q || 1)); return o; }); }
-    function run() {
-      read(); var tilt = $('[data-o="tilt"]', root).checked, stack = $('[data-o="stack"]', root).checked;
-      store('fit2', { items: items, tilt: tilt, stack: stack });
-      var bad = items.filter(function (it) { return !(it.l > 0 && it.w > 0 && it.h > 0); }); if (bad.length) { out.innerHTML = '<p class="tl-err">Укажите длину, ширину и высоту каждого места.</p>'; return; }
-      var its = items.map(function (it) { return { l: it.l, w: it.w, h: it.h, kg: it.kg || 0, q: it.q, tilt: tilt, stack: stack }; });
-      var r = fitCheck(its), b = r.best;
-      var h = '<div class="tl-sum"><span>Всего</span><b>' + fmt(r.tot.v, 2) + ' м³</b><b>' + fmt(r.tot.kg, 0) + ' кг</b><b>' + fmt(its.reduce(function (s, x) { return s + x.q; }, 0), 0) + ' мест</b></div>';
-      var verdict = function (x, kind) { return '<div class="tl-verdict ' + (x.notes.length ? 'warn' : 'ok') + '">' + (x.notes.length ? ICON.warn : ICON.ok) + '<div><small>' + kind + '</small><b>' + (x.units > 1 ? x.units + ' × ' : '') + esc(x.e.full) + '</b><span>' + esc(x.e.name) + (x.per ? ' · помещается ' + fmt(x.per, 0) + ' мест' : '') + (x.notes.length ? ' · ' + esc(x.notes.join('; ')) : '') + '</span></div></div>'; };
-      if (b) h += (r.bestC ? verdict(r.bestC, 'Контейнер — для моря и ЖД') : '<div class="tl-verdict no">' + ICON.no + '<div><small>Контейнер</small><b>В контейнер не входит</b><span>Даже Open Top и Flat Rack не подходят — только автомобиль или спецперевозка.</span></div></div>') + (r.bestT ? verdict(r.bestT, 'Машина — для авто') : '');
-      else h += '<div class="tl-verdict no">' + ICON.no + '<div><b>Не входит ни в контейнер, ни в фуру</b><span>Нужна негабаритная перевозка: трал или платформа по индивидуальному расчёту.</span></div></div>';
-      h += '<table class="tl-tbl"><thead><tr><th>Техника</th><th>Итог</th><th>Почему</th></tr></thead><tbody>' + r.rows.map(function (x) {
-        var st = x.fail ? 'no' : x.notes.length ? 'warn' : 'ok';
-        return '<tr class="' + st + (x === r.bestC || x === r.bestT ? ' best' : '') + '"><td><b>' + esc(x.e.name) + '</b><small>' + fmt(x.e.L / 100, 2) + '×' + fmt(x.e.W / 100, 2) + '×' + (x.e.open || x.e.flat ? 'без крыши' : fmt(x.e.H / 100, 2)) + ' м · до ' + fmt(x.e.kg / 1000, 1) + ' т</small></td><td><i class="tl-ic">' + ICON[st] + '</i>' + (x.fail ? 'не входит' : (x.units > 1 ? x.units + ' шт.' : '1 шт.') + (x.per ? ' · ' + fmt(x.per, 0) + ' мест' : '')) + '</td><td>' + esc(x.fail || x.notes.join('; ') || 'входит без ограничений') + '</td></tr>';
-      }).join('') + '</tbody></table>';
-      if (b && its.length === 1) h += fitSvg(r.bestC && !r.bestC.notes.length ? r.bestC : b, its[0]);
-      h += '<p class="tl-note">Расчёт по внутренним размерам и грузоподъёмности по стандарту ISO; на деле закладывайте 5–10% на крепление и зазоры. Open Top грузят сверху краном, Flat Rack — для широкой и тяжёлой техники.</p>';
-      out.innerHTML = h;
-    }
-    draw();
-    root.addEventListener('click', function (e) {
-      if (e.target.closest('.tl-add')) { read(); items.push({ l: '', w: '', h: '', kg: '', q: 1 }); draw(); var last = $$('.tl-item', list).pop(); if (last) $('input', last).focus(); }
-      var d = e.target.closest('[data-del]'); if (d) { read(); items.splice(+d.dataset.del, 1); draw(); }
-    });
-    form.addEventListener('submit', function (e) { e.preventDefault(); run(); });
-    root._fill = function (its) { items = its; draw(); run(); };
-    if (saved.items && saved.items[0] && saved.items[0].l) run();
-  }
-
-  /* =================================================================== 2. ОБЪЁМ ГРУЗА */
-  var UNIT = { mm: 0.001, cm: 0.01, m: 1 };
-  function renderVolume(root) {
-    var saved = store('vol2') || { unit: 'cm', rows: [{ l: '', w: '', h: '', q: '', kg: '' }] }; // поля пустые: каждый вводит свои размеры
-    root.innerHTML = head('Инструменты', 'Объём груза', 'Размеры коробок — объём в м³, общий вес, плотность и объёмный вес для авиа, авто и ЖД.') +
-      '<div class="tl-grid"><form class="tl-card tl-form" novalidate><div class="tl-unit" role="radiogroup" aria-label="Единицы">' + ['mm', 'cm', 'm'].map(function (u) { return '<button type="button" data-u="' + u + '" class="chip' + (saved.unit === u ? ' on' : '') + '">' + { mm: 'мм', cm: 'см', m: 'м' }[u] + '</button>'; }).join('') + '</div><div class="tl-items"></div><button type="button" class="tl-add">+ Ещё размер коробки</button></form><div class="tl-card tl-out" aria-live="polite"></div></div>';
-    var unit = saved.unit, rows = saved.rows, list = $('.tl-items', root), out = $('.tl-out', root);
-    function u() { return { mm: 'мм', cm: 'см', m: 'м' }[unit]; }
-    function draw() { list.innerHTML = rows.map(function (r, i) { return '<div class="tl-item" data-i="' + i + '"><b class="tl-n">' + (i + 1) + '</b>' + field('Длина, ' + u(), '<input inputmode="decimal" data-k="l" placeholder="0" value="' + esc(r.l) + '">') + field('Ширина, ' + u(), '<input inputmode="decimal" data-k="w" placeholder="0" value="' + esc(r.w) + '">') + field('Высота, ' + u(), '<input inputmode="decimal" data-k="h" placeholder="0" value="' + esc(r.h) + '">') + field('Мест', '<input inputmode="numeric" data-k="q" placeholder="0" value="' + esc(r.q) + '">') + field('Вес места, кг', '<input inputmode="decimal" data-k="kg" placeholder="0" value="' + esc(r.kg) + '">') + (i ? '<button type="button" class="tl-del" data-del="' + i + '" aria-label="Убрать">×</button>' : '') + '</div>'; }).join(''); calc(); }
-    function read() { rows = $$('.tl-item', list).map(function (r) { var o = {}; $$('[data-k]', r).forEach(function (x) { o[x.dataset.k] = x.value; }); return o; }); }
-    function calc() {
-      read(); store('vol2', { unit: unit, rows: rows });
-      var k = UNIT[unit], V = 0, KG = 0, Q = 0, per = [];
-      rows.forEach(function (r) { var v = num(r.l) * k * num(r.w) * k * num(r.h) * k, q = String(r.q == null ? '' : r.q).trim() === '' ? 1 : Math.max(0, Math.round(num(r.q) || 0)); per.push(v); V += v * q; KG += num(r.kg) * q; Q += q; });
-      if (!V) { out.innerHTML = '<p class="tl-empty">Введите длину, ширину и высоту коробки.</p>'; return; }
-      var dens = KG ? KG / V : 0;
-      var vw = [['Авиа (1:6000)', 167], ['Экспресс (1:5000)', 200], ['Авто сборный из Китая', 250], ['ЖД сборный', 300]];
-      var cont = [['20′ DC', 33.2], ['40′ DC', 67.7], ['40′ HC', 76.3], ['Фура 82 м³', 82]];
-      var h = '<div class="tl-big"><b>' + fmt(V, 3) + ' м³</b><span>' + fmt(Q, 0) + ' мест' + (KG ? ' · ' + fmt(KG, 1) + ' кг' : '') + (dens ? ' · плотность ' + fmt(dens, 0) + ' кг/м³' : '') + '</span>' + copyBtn(fmt(V, 3) + ' м³') + '</div>';
-      if (rows.length > 1) h += '<ul class="tl-mini">' + per.map(function (v, i) { return '<li>' + (i + 1) + ': ' + fmt(v, 4) + ' м³ × ' + fmt(num(rows[i].q), 0) + ' = <b>' + fmt(v * num(rows[i].q), 3) + ' м³</b></li>'; }).join('') + '</ul>';
-      h += '<h3 class="tl-sub">Объёмный вес</h3><div class="tl-chips">' + vw.map(function (x) { var w = V * x[1], pay = Math.max(w, KG); return '<div class="tl-chip"><small>' + x[0] + '</small><b>' + fmt(w, 0) + ' кг</b><em>' + (KG ? 'к оплате ' + fmt(pay, 0) + ' кг · ' + (w > KG ? 'по объёму' : 'по весу') : '1 м³ = ' + x[1] + ' кг') + '</em></div>'; }).join('') + '</div>';
-      h += '<h3 class="tl-sub">Сколько места займёт</h3><div class="tl-bars">' + cont.map(function (c) { var p = V / (c[1] * 0.9) * 100; return '<div class="tl-bar"><span>' + c[0] + '</span><i><em style="width:' + Math.min(100, p).toFixed(1) + '%"></em></i><b>' + (p > 100 ? Math.ceil(p / 100) + ' шт.' : fmt(p, 0) + '%') + '</b></div>'; }).join('') + '</div>';
-      h += '<div class="tl-acts"><button type="button" class="tl-go tl-tofit">Проверить, влезет ли →</button></div><p class="tl-note">Заполнение считаем от 90% объёма контейнера — остальное уходит на зазоры. Грузовой вес в сборных грузах из Китая часто считают как 1 м³ = 250 кг, у перевозчиков он может отличаться.</p>';
-      out.innerHTML = h;
-    }
-    draw();
-    root.addEventListener('input', function (e) { if (e.target.closest('.tl-item')) calc(); });
-    root.addEventListener('click', function (e) {
-      var ub = e.target.closest('[data-u]'); if (ub) { read(); var nu = ub.dataset.u, kf = UNIT[unit] / UNIT[nu]; if (nu !== unit && kf) rows = rows.map(function (r) { var o = Object.assign({}, r); ['l', 'w', 'h'].forEach(function (k) { var n = num(o[k]); if (n) o[k] = String(+(n * kf).toFixed(4)); }); return o; }); /* размеры пересчитываются: 120 см → 1200 мм → 1,2 м */ unit = nu; $$('[data-u]', root).forEach(function (x) { x.classList.toggle('on', x === ub); }); draw(); }
-      if (e.target.closest('.tl-add')) { read(); rows.push({ l: '', w: '', h: '', q: 1, kg: '' }); draw(); }
-      var d = e.target.closest('[data-del]'); if (d) { read(); rows.splice(+d.dataset.del, 1); draw(); }
-      if (e.target.closest('.tl-tofit')) { var k = UNIT[unit] * 100; openTool('fitView', function (r) { r._fill && r._fill(rows.filter(function (x) { return num(x.l) && num(x.w) && num(x.h); }).map(function (x) { return { l: Math.round(num(x.l) * k * 10) / 10, w: Math.round(num(x.w) * k * 10) / 10, h: Math.round(num(x.h) * k * 10) / 10, kg: num(x.kg), q: Math.max(1, Math.round(num(x.q))) }; })); }); }
-    });
-  }
-
-  /* =================================================================== 3. СУММА ПРОПИСЬЮ */
   var CASES = ['nom', 'gen', 'dat', 'acc', 'ins', 'pre'];
   var CASE_NAME = { nom: 'Именительный (кто? что?)', gen: 'Родительный (кого? чего?)', dat: 'Дательный (кому? чему?)', acc: 'Винительный (кого? что?)', ins: 'Творительный (кем? чем?)', pre: 'Предложный (о ком? о чём?)' };
   var U = {
@@ -247,12 +157,12 @@
   function renderPropis(root) {
     var saved = store('propis') || { sum: '1234567,89', cur: 'rub', c: 'nom', vat: '22', vatMode: 'in', kopWords: false, upper: true };
     root.innerHTML = head('Инструменты', 'Сумма прописью', 'Для договора, счёта и акта: сумма цифрами и прописью в нужном падеже, с НДС или без.') +
-      '<div class="tl-grid"><form class="tl-card tl-form" novalidate>' + field('Сумма', '<input inputmode="decimal" data-p="sum" value="' + esc(saved.sum) + '" placeholder="например, 1 250 000,50">', 'tl-wide') +
+      '<div class="tl-grid"><form class="panel tl-form" novalidate>' + field('Сумма', '<input inputmode="decimal" data-p="sum" value="' + esc(saved.sum) + '" placeholder="например, 1 250 000,50">', 'tl-wide') +
       field('Валюта', '<select data-p="cur"><option value="rub">Рубли</option><option value="usd">Доллары США</option><option value="eur">Евро</option><option value="cny">Юани</option><option value="none">Без валюты</option></select>') +
       field('Падеж', '<select data-p="c">' + CASES.map(function (c) { return '<option value="' + c + '">' + CASE_NAME[c] + '</option>'; }).join('') + '</select>') +
       field('НДС', '<select data-p="vatMode"><option value="in">в том числе НДС</option><option value="add">НДС сверху</option><option value="none">без НДС</option></select>') +
       field('Ставка НДС, %', '<select data-p="vat"><option>22</option><option>20</option><option>10</option><option>7</option><option>5</option><option>0</option></select>') +
-      '<div class="tl-checks"><label><input type="checkbox" data-p="kopWords"> Копейки прописью</label><label><input type="checkbox" data-p="upper"> С заглавной буквы</label></div></form><div class="tl-card tl-out" aria-live="polite"></div></div>';
+      '<div class="tl-checks"><label><input type="checkbox" data-p="kopWords"> Копейки прописью</label><label><input type="checkbox" data-p="upper"> С заглавной буквы</label></div></form><div class="panel tl-out" aria-live="polite"></div></div>';
     var f = $('form', root), out = $('.tl-out', root);
     $$('[data-p]', f).forEach(function (el) { var v = saved[el.dataset.p]; if (el.type === 'checkbox') el.checked = !!v; else if (v != null) el.value = v; });
     function calc() {
@@ -285,8 +195,8 @@
   var clockT = 0;
   function renderPhone(root) {
     root.innerHTML = head('Инструменты', 'Чей номер и который час', 'Номер клиента — регион, оператор, местное время и разница с Москвой: сразу понятно, можно ли звонить.') +
-      '<div class="tl-grid"><form class="tl-card tl-form" novalidate>' + field('Номер телефона', '<input type="tel" data-k="num" placeholder="+7 953 550-56-54 или +86 138 0013 8000" autocomplete="off">', 'tl-wide') +
-      '<button class="tl-go" type="submit">Проверить</button><div class="tl-hist"></div></form><div class="tl-card tl-out" aria-live="polite"><p class="tl-empty">Можно вводить с восьмёркой, плюсом, скобками и пробелами.</p></div></div>';
+      '<div class="tl-grid"><form class="panel tl-form" novalidate>' + field('Номер телефона', '<input type="tel" data-k="num" placeholder="+7 953 550-56-54 или +86 138 0013 8000" autocomplete="off">', 'tl-wide') +
+      '<button class="tl-go primary" type="submit">Проверить</button><div class="tl-hist"></div></form><div class="panel tl-out" aria-live="polite"><p class="tl-empty">Можно вводить с восьмёркой, плюсом, скобками и пробелами.</p></div></div>';
     var f = $('form', root), out = $('.tl-out', root), inp = $('[data-k="num"]', f), hist = $('.tl-hist', f), cur = null;
     function drawHist() { var h = store('phones') || []; hist.innerHTML = h.length ? '<small>Недавние</small>' + h.map(function (x) { return '<button type="button" class="chip" data-ph="' + esc(x.n) + '">' + esc(x.n) + (x.p ? ' · ' + esc(x.p) : '') + '</button>'; }).join('') : ''; }
     function local(tz) { try { return new Date().toLocaleTimeString('ru-RU', { timeZone: tz, hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
@@ -311,7 +221,7 @@
     }
     f.addEventListener('submit', function (e) { e.preventDefault(); if (inp.value.trim()) go(inp.value); });
     hist.addEventListener('click', function (e) { var b = e.target.closest('[data-ph]'); if (b) { inp.value = b.dataset.ph; go(b.dataset.ph); } });
-    drawHist(); clearInterval(clockT); clockT = setInterval(function () { if (root.closest('.view-layer.open')) draw(); }, 20000);
+    drawHist(); clearInterval(clockT); clockT = setInterval(function () { if (root.isConnected) draw(); }, 20000);
   }
 
   /* =================================================================== 5. ТЕРМИНАЛЬНЫЕ В ШЕРЕМЕТЬЕВО */
@@ -324,7 +234,7 @@
     var radio = function (k, v, label, on) { return '<label><input type="radio" name="' + k + '" data-k="' + k + '" value="' + v + '"' + (on ? ' checked' : '') + '> ' + label + '</label>'; };
     var box = function (k, label) { return '<label><input type="checkbox" data-k="' + k + '"> ' + label + '</label>'; };
     root.innerHTML = head('Инструменты', 'Терминальные в Шереметьево', '') +
-      '<div class="tl-grid"><form class="tl-card tl-form" novalidate><div class="tl-seg" role="tablist"><button type="button" role="tab" data-t="mc">SVO-1 · Москва Карго</button><button type="button" role="tab" data-t="sher">SVO-2 · Шереметьево-Карго</button></div>' +
+      '<div class="tl-grid"><form class="panel tl-form" novalidate><div class="tl-seg" role="tablist"><button type="button" role="tab" data-t="mc">SVO-1 · Москва Карго</button><button type="button" role="tab" data-t="sher">SVO-2 · Шереметьево-Карго</button></div>' +
       // --- Москва Карго: «Калькулятор стоимости»
       '<div class="tm-mc">' +
       field('Технология', '<select data-k="tech"><option value="IMP">Импорт</option></select>') +
@@ -345,7 +255,7 @@
       field('Тип груза:', '<select data-k="scat"><option value="general">Генеральный груз</option><option value="dangerous">Опасный груз</option><option value="perishable">Скоропортящийся груз</option><option value="valuable">Ценный груз</option><option value="animals">Живые животные</option></select>') +
       field('Вес (кг):', '<input inputmode="decimal" data-k="sweight" value="' + esc(saved.weight || '') + '">') +
       '<div class="tl-checks">' + box('sload', 'Дополнительная погрузка в ТС') + box('inspection', 'Возврат с досмотра') + '</div></div>' +
-      '<button class="tl-go" type="submit">Рассчитать</button></form><div class="tl-card tl-out" aria-live="polite"><p class="tl-empty">Заполните поля — посчитаем по тарифам терминала.</p></div></div>';
+      '<button class="tl-go primary" type="submit">Рассчитать</button></form><div class="panel tl-out" aria-live="polite"><p class="tl-empty">Заполните поля — посчитаем по тарифам терминала.</p></div></div>';
     var f = $('form', root), out = $('.tl-out', root), t = saved.t;
     $('[data-k="airline"]', f).value = saved.airline || 'OTHER';
     if (saved.scat) $('[data-k="scat"]', f).value = saved.scat;
@@ -380,9 +290,9 @@
   function renderRussia(root) {
     var s = store('ru') || { from: 'Москва', to: 'Челябинск', weight: 200, volume: 1, places: 1 };
     root.innerHTML = head('Инструменты', 'Доставка по России', 'Груз пришёл из Китая в Москву и едет дальше? Считаем сборную перевозку между городами России.') +
-      '<div class="tl-grid"><form class="tl-card tl-form" novalidate>' + field('Откуда', '<input data-k="from" value="' + esc(s.from) + '" placeholder="Москва">') + field('Куда', '<input data-k="to" value="' + esc(s.to) + '" placeholder="Челябинск">') +
+      '<div class="tl-grid"><form class="panel tl-form" novalidate>' + field('Откуда', '<input data-k="from" value="' + esc(s.from) + '" placeholder="Москва">') + field('Куда', '<input data-k="to" value="' + esc(s.to) + '" placeholder="Челябинск">') +
       field('Вес, кг', '<input inputmode="decimal" data-k="weight" value="' + esc(s.weight) + '">') + field('Объём, м³', '<input inputmode="decimal" data-k="volume" value="' + esc(s.volume) + '">') + field('Мест', '<input inputmode="numeric" data-k="places" value="' + esc(s.places) + '">') +
-      '<button class="tl-go" type="submit">Рассчитать</button></form><div class="tl-card tl-out" aria-live="polite"><p class="tl-empty">Терминал — терминал, сборный груз.</p></div></div>';
+      '<button class="tl-go primary" type="submit">Рассчитать</button></form><div class="panel tl-out" aria-live="polite"><p class="tl-empty">Терминал — терминал, сборный груз.</p></div></div>';
     var f = $('form', root), out = $('.tl-out', root);
     f.addEventListener('submit', function (e) {
       e.preventDefault(); var q = {}; $$('[data-k]', f).forEach(function (x) { q[x.dataset.k] = x.value; }); store('ru', q);
@@ -417,12 +327,12 @@
     var saved = store('track') || { t: 'cont' };
     var t = saved.t || 'cont';
     root.innerHTML = head('Инструменты', 'Отследить груз', 'Один экран для контейнера, коносамента B/L, номера вагона и авианакладной. Живые данные показываем там, где источник их действительно предоставляет.') +
-      '<div class="tl-grid"><form class="tl-card tl-form" novalidate><div class="tl-seg" role="tablist" aria-label="Тип номера">' +
+      '<div class="tl-grid"><form class="panel tl-form" novalidate><div class="tl-seg" role="tablist" aria-label="Тип номера">' +
       '<button type="button" role="tab" data-t="cont">Контейнер</button><button type="button" role="tab" data-t="bl">Коносамент B/L</button><button type="button" role="tab" data-t="wagon">Вагон</button><button type="button" role="tab" data-t="awb">Авианакладная</button></div>' +
       field('Номер', '<input data-k="no" autocomplete="off" spellcheck="false" placeholder="FESU5011022">', 'tl-wide') +
-      '<button class="tl-go" type="submit">Найти отправление</button><div class="tl-hist"></div>' +
+      '<button class="tl-go primary" type="submit">Найти отправление</button><div class="tl-hist"></div>' +
       '<p class="tl-src">Контейнеры и B/L проверяются через бесплатный морской источник. Для вагона и авианакладной используются доступные профильные системы; наличие данных зависит от перевозчика.</p></form>' +
-      '<div class="tl-card tl-out" aria-live="polite"><p class="tl-empty">Выберите тип номера и введите идентификатор отправления.</p></div></div>';
+      '<div class="panel tl-out" aria-live="polite"><p class="tl-empty">Выберите тип номера и введите идентификатор отправления.</p></div></div>';
     var f = $('form', root), out = $('.tl-out', root), inp = $('[data-k="no"]', f), hist = $('.tl-hist', f);
     function seg() {
       $$('[data-t]', f).forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t ? 'true' : 'false'); });
@@ -535,47 +445,11 @@
     });
   }
 
-  /* =================================================================== открытие окон */
-  var TOOLS = { fitView: renderFit, volumeView: renderVolume, propisView: renderPropis, phoneView: renderPhone, terminalView: renderTerminal, russiaView: renderRussia, trackView: renderTrack };
-  // результат длиннее экрана — прокручивается внутри своей карточки, страница остаётся на месте
-  function fitOut(out) {
-    if (!out || !out.isConnected) return; out.style.maxHeight = '';
-    if (window.innerWidth <= 900 || !out.closest('.view-layer.open')) return;
-    var v = out.closest('.view-layer'), z = parseFloat(v.style.zoom) || 1, top = out.getBoundingClientRect().top;
-    out.style.maxHeight = Math.max(260, (window.innerHeight - top - 18) / z) + 'px';
+
+  const views={propisView:renderPropis,phoneView:renderPhone,terminalView:renderTerminal,russiaView:renderRussia,trackView:renderTrack};
+  for(const [id,render] of Object.entries(views)){
+    const root=document.getElementById(id);
+    if(root)render(root);
   }
-  function mount(id) {
-    var v = document.getElementById(id), body = v && $('.tl', v); if (!body) return body;
-    // инструменты — для сотрудников компании: гостю и клиенту — только приглашение войти
-    // открыты всем: объём груза и «влезет ли»; отслеживание — клиентам в личном кабинете, когда есть груз; остальное — сотрудникам
-    var admin = document.body.classList.contains('role-admin'), client = document.body.classList.contains('role-client');
-    var PUBLIC = { fitView: 1, volumeView: 1 };
-    if (!admin && !PUBLIC[id]) {
-      body.dataset.ok = '';
-      if (id === 'trackView') body.innerHTML = '<div class="tl-lock"><svg class="tl-lock-ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="14" width="24" height="18" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M30 20h7l5 6v6H30z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="34" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="36" cy="34" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' + head('Отслеживание', 'Отследить груз', client
-        ? 'Статус груза появится в личном кабинете, как только по вашей заявке начнётся перевозка: мы присвоим грузу номер контейнера или накладной, и вы будете видеть, где он сейчас.'
-        : 'Функция станет доступна в личном кабинете, когда у вас будет сделка: вашему грузу присвоят номер контейнера или накладной, и статус будет виден в кабинете.')
-        + '<div class="tl-lock-acts">' + (client ? '<button type="button" class="tl-go" data-open-view="cabinetView">Открыть личный кабинет</button>' : '<button type="button" class="tl-go tl-login" data-open-view="loginView">Войти в личный кабинет</button>') + '</div></div>';
-      else body.innerHTML = head('Инструменты', 'Только для сотрудников', 'Этот раздел доступен сотрудникам iomastavka после входа.') + '<button type="button" class="tl-go tl-login" data-open-view="loginView">Войти</button>';
-      return null;
-    }
-    if (body.dataset.ok) return body; body.dataset.ok = '1';
-    try { TOOLS[id](body); } catch (e) { body.innerHTML = '<p class="tl-err">Не удалось открыть инструмент: ' + esc(e.message) + '</p>'; }
-    var out = $('.tl-out', body); if (out) { new MutationObserver(function () { fitOut(out); }).observe(out, { childList: true }); setTimeout(function () { fitOut(out); }, 1300); }
-    return body;
-  }
-  window.addEventListener('resize', function () { clearTimeout(fitOut.t); fitOut.t = setTimeout(function () { $$('.view-layer.open .tl-out').forEach(fitOut); }, 200); });
-  function openTool(id, then) { if (window.__v3open) window.__v3open(id); var b = mount(id); if (then && b) setTimeout(function () { then(b); }, 60); }
-  window.IOMA_TOOLS = { open: openTool, fitCheck: fitCheck, words: words, amountWords: amountWords };
-  function watch() {
-    Object.keys(TOOLS).forEach(function (id) {
-      var v = document.getElementById(id); if (!v) return;
-      if (v.classList.contains('open')) mount(id);
-      new MutationObserver(function () { if (v.classList.contains('open')) mount(id); }).observe(v, { attributes: true, attributeFilter: ['class'] });
-    });
-  }
-  // роль становится известна после загрузки (вход сотрудника) — открытое окно инструмента перерисовываем
-  var lastRole = '';
-  if (typeof MutationObserver === 'function' && document.body) new MutationObserver(function () { var r = document.body.classList.contains('role-admin') ? 'admin' : 'other'; if (r === lastRole) return; lastRole = r; Object.keys(TOOLS).forEach(function (id) { var v = document.getElementById(id); if (v && v.classList.contains('open')) { var b = $('.tl', v); if (b) b.dataset.ok = ''; mount(id); } }); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+  window.IOMA_TOOLS={fitCheck,words,amountWords};
 })();

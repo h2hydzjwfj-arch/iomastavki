@@ -30,18 +30,18 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
     });
     // --- страницы и файлы
     await check('Главная открывается', async () => { const r = await fetch(B + '/'); ok(r.status === 200); ok((await r.text()).includes('iomastavka')); });
-    for (const f of ['/app.js', '/styles.css', '/theme-v3.css', '/night.css', '/night.js', '/theme-v3.js', '/portal-ui.js', '/routes-kb.js', '/i18n-v3.js', '/kb.js', '/v4.css', '/geo-asia.js', '/map-calc.js', '/track.js', '/rates-dyn.js', '/tour.js', '/journal-ui.js', '/ved.js', '/crm.css', '/crm-kit.js', '/crm-ui.js', '/crm-calc-ui.js', '/crm-tasks-ui.js', '/crm-clients-ui.js', '/crm-sys-ui.js', '/tnved-ui.js', '/crm-rates-ui.js', '/fact.js', '/crm-fact-ui.js', '/ui.js', '/ui.css', '/home.js', '/workspace.css', '/controls.css', '/shell.js', '/routes-map.js', '/calc-ux.js', '/calc.css', '/robot-ui.js', '/robot.css', '/site-custom.js', '/account-menu.js', '/crm-format.js'])
-      await check('Файл ' + f, async () => {
-        const admOnly = ['/kb.js', '/journal-ui.js', '/crm-ui.js', '/crm-calc-ui.js', '/crm-tasks-ui.js', '/crm-clients-ui.js', '/crm-sys-ui.js', '/tnved-ui.js', '/crm-rates-ui.js', '/fact.js', '/crm-fact-ui.js', '/crm-format.js', '/contract.js', '/site-edit.js', '/site-dev.js', '/etrn-assist-ui.js', '/ops-ui.js', '/reminders-ui.js'].includes(f);
-        const r = await fetch(B + f); ok(r.status === (admOnly ? 404 : 200), (admOnly ? 'служебный скрипт открыт гостю: ' : 'код ') + r.status);
-      });
+    for (const f of ['site.js','site.css','controls.css','shell.js','route-art.svg'])
+      await check('Публичный ресурс '+f,async()=>ok((await fetch(B+'/'+f)).status===200));
+    for(const f of [...require('../public-site').adminFiles,'app.js','theme-v3.css','robot-ui.js','robot.css','index.html','modal-controller.js','night.js','theme-tokens.css'])
+      await check('Гостю недоступен '+f,async()=>ok((await fetch(B+'/'+f)).status===404));
+    await check('Второй обработчик чата удалён',async()=>ok((await fetch(B+'/api/ai',{method:'POST'})).status===404));
     await check('robots.txt и sitemap.xml', async () => { ok((await fetch(B + '/robots.txt')).status === 200); ok((await (await fetch(B + '/sitemap.xml')).text()).includes('<urlset')); });
     await check('Несуществующая страница → 404', async () => { ok((await fetch(B + '/net-takoy')).status === 404); });
     await check('Проверка здоровья /api/health', async () => { const j = await call('g', 'GET', '/api/health'); ok(j.ok && j.storage, JSON.stringify(j)); });
 
     // --- гость
     await check('Гость: роль guest', async () => ok((await call('g', 'GET', '/api/me')).role === 'guest'));
-    for (const [m, u] of [['GET', '/api/agents'], ['GET', '/api/rates'], ['POST', '/api/ai'], ['POST', '/api/customs/check'], ['GET', '/api/leads'], ['GET', '/api/clients'], ['GET', '/api/quotes']])
+    for (const [m, u] of [['GET', '/api/agents'], ['GET', '/api/rates'], ['GET', '/api/my/leads'], ['POST', '/api/customs/check'], ['GET', '/api/leads'], ['GET', '/api/clients'], ['GET', '/api/quotes']])
       await check(`Гостю закрыто: ${m} ${u}`, async () => { const j = await call('g', m, u, m === 'POST' ? {} : undefined); ok(j._status === 401, 'код ' + j._status); });
     // ставки агентов — себестоимость: гостю и клиенту не отдаются совсем, цену им считает /api/estimate
     await check('Ошибочное поле вложения не создаёт заявку и не вызывает 500',async()=>{
@@ -86,7 +86,7 @@ function ok(c, msg) { if (!c) throw new Error(msg || 'условие не вып
       ok(r.ok&&!('revision' in r),JSON.stringify(r).slice(0,200));
       for(const o of r.options){ok(Array.isArray(o.breakdown)&&o.breakdown.reduce((a,b)=>a+b.amount,0)===o.price,'Смета не сходится');ok(!('historical' in o),'Исторический флаг открыт');}
       const q=await call('g','POST','/api/quotes',{from:'Шанхай',to:'Москва',weight:500,volume:2,kind:'ltl_auto'});ok(q.ok&&!('revision' in q.quote)&&!('commission' in q.quote),'Публичное КП содержит внутренние поля');
-      for(const url of ['/rabota','/ekspeditory']){const r=await call('g','GET',url,null,true);ok(r.status===302&&r.headers.get('location')==='/lk',url);}
+      for(const url of ['/rabota','/ekspeditory']){const r=await call('g','GET',url,null,true);ok(r.status===302&&r.headers.get('location')==='/lk?next=admin',url);}
       for(const url of ['/api/knowledge','/api/journal','/api/agent-rates'])ok((await call('g','GET',url))._status===401,url);
     });
     await check('Статьи для поисковиков и sitemap', async () => { const r = await fetch(B + '/stati/sbornyj-gruz-iz-kitaya'); ok(r.status === 200); ok((await r.text()).includes('<h1>')); const sm = await (await fetch(B + '/sitemap.xml')).text(); ok(sm.includes('/stati/dostavka-cherez-zabaikalsk') && sm.includes('/news</loc>') && sm.includes('/calculator</loc>') && sm.includes('/tnved</loc>'), 'нет статей или разделов в sitemap'); ok(!sm.includes('/rabota') && !sm.includes('/kabinet'), 'закрытые разделы в sitemap'); });

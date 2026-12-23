@@ -6,12 +6,11 @@
   function setup() {
     const $ = (s) => document.querySelector(s),
       theme = $('#theme'),
-      menu = $('#menu'),
-      nav = $('#nav');
+      menu = $('#menu');
     function apply(dark) {
       const mode = dark ? 'dark' : 'light';
       root.dataset.iomaTheme = mode;
-      window.IOMA_THEME?.set(mode);
+      theme.querySelector('span').textContent = dark ? 'Светлая тема' : 'Тёмная тема';
       theme.setAttribute('aria-pressed', String(dark));
       theme.title = dark ? 'Включить светлую тему' : 'Включить тёмную тему';
       theme
@@ -33,35 +32,34 @@
     window.addEventListener('storage', (ev) => {
       if (ev.key === key) apply(ev.newValue === 'dark');
     });
-    function expand(on) {
-      nav.classList.toggle('expanded', on);
-      menu.setAttribute('aria-expanded', String(on));
-    }
-    menu.onclick = () => expand(menu.getAttribute('aria-expanded') !== 'true');
-    document.addEventListener('click', (ev) => {
-      if (!menu.contains(ev.target)) expand(false);
-    });
-    document.addEventListener('focusin', (ev) => {
-      if (!menu.contains(ev.target) && !nav.contains(ev.target)) expand(false);
-    });
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && nav.classList.contains('expanded')) {
-        expand(false);
-        menu.focus();
+    const activeTab = $('.workspace [aria-current=page]');
+    if (activeTab)
+      activeTab.parentElement.scrollLeft = Math.max(
+        0,
+        activeTab.offsetLeft - activeTab.parentElement.offsetLeft - 12,
+      );
+    const triggers = [menu, $('#toolsToggle')];
+    for (const trigger of triggers) {
+      const panel = document.getElementById(trigger.getAttribute('aria-controls'));
+      function expand(on) {
+        panel.classList.toggle('expanded', on);
+        trigger.setAttribute('aria-expanded', String(on));
       }
-    });
-    if (root.dataset.shell) {
-      const logout = nav.querySelector('[data-logout]');
-      if (logout)
-        logout.onclick = async () => {
-          try {
-            if ((await fetch('/api/logout', { method: 'POST' })).ok) {
-              location.replace('/');
-              return;
-            }
-          } catch {}
-          logout.textContent = 'Повторить выход';
-        };
+      trigger.onclick = () => expand(!panel.classList.contains('expanded'));
+      function outside(ev) {
+        if (!trigger.contains(ev.target) && !panel.contains(ev.target)) expand(false);
+      }
+      panel.addEventListener('click', (ev) => {
+        if (ev.target.closest('a')) expand(false);
+      });
+      document.addEventListener('click', outside);
+      document.addEventListener('focusin', outside);
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && panel.classList.contains('expanded')) {
+          expand(false);
+          trigger.focus();
+        }
+      });
     }
     document.addEventListener(
       'error',
@@ -74,6 +72,38 @@
         }
       },
       true,
+    );
+    function attachFiles(root) {
+      for (const input of root.querySelectorAll('input[type=file]:not([hidden])')) {
+        if (input.closest('.file-control') || input.style.display === 'none') continue;
+        const holder = document.createElement('span');
+        holder.className = 'file-control';
+        const action = document.createElement('span'),
+          status = document.createElement('span');
+        action.textContent = input.multiple ? 'Выбрать файлы' : 'Выбрать файл';
+        status.setAttribute('aria-live', 'polite');
+        input.before(holder);
+        holder.append(input, action, status);
+        const sync = () => {
+          status.textContent = Array.from(input.files, (f) => f.name).join(', ') || 'Файлы не выбраны';
+        };
+        input.addEventListener('change', sync);
+        sync();
+      }
+    }
+    attachFiles(document);
+    new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of change.addedNodes) {
+          if (node.nodeType === 1)
+            attachFiles(node.matches('input[type=file]') ? node.parentElement || node : node);
+        }
+    }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('reset', (ev) =>
+      setTimeout(() => {
+        for (const input of ev.target.querySelectorAll('.file-control input'))
+          input.closest('.file-control').lastChild.textContent = 'Файлы не выбраны';
+      }),
     );
     // Keep the underlying select for labels, validation and the HTML form data.
     let popup;
@@ -163,7 +193,7 @@
     });
     document.addEventListener('drop', (ev) => {
       const box = ev.target.closest('label:has(input[type=file])');
-      if (!box || box.classList.contains('drop')) return;
+      if (!box || box.classList.contains('drop') || ev.defaultPrevented) return;
       ev.preventDefault();
       const f = box.querySelector('input[type=file]');
       if (!f.disabled && (f.multiple || ev.dataTransfer.files.length === 1)) {

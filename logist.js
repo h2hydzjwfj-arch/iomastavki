@@ -601,14 +601,13 @@ function setup(app, ctx) {
   app.post('/api/logist', limit, files, async (req, res) => {
     try {
       const who = ctx.roleOf(req), b = req.body || {};
-      if(who.role!=='admin'){
-        const send=res.json.bind(res);
-        const refuse=()=>send({ok:true,answer:'Контакты подрядчиков закрыты. Свяжитесь с нашим логистом по телефону +7 953 550-56-54.'});
-        const privateData = require('./private-contacts').contains;
-        if(privateData([b.text,b.history]) || /(?:контакт|телефон|почт|адрес).{0,45}(?:подрядчик|экспедитор|агент|перевозчик)/iu.test(b.text))return refuse();
-        res.json=data=>privateData(data)?refuse():send(data);
-      }
+      const send=res.json.bind(res);
+      const refuse=()=>send({ok:true,answer:'Контакты подрядчиков закрыты. Свяжитесь с нашим логистом по телефону +7 953 550-56-54.'});
+      const privateData = require('./private-contacts').contains;
+      if(privateData([b.text,b.history]) || /(?:контакт|телефон|почт|адрес).{0,45}(?:подрядчик|экспедитор|агент|перевозчик)/iu.test(b.text))return refuse();
+      res.json=data=>privateData(data)?refuse():send(data);
       const fs = (req.files || []).map(f => { const t = ctx.fileText(f) || {}; return Object.assign({}, t, { raw: f.buffer, size: f.size, name: t.name || Buffer.from(f.originalname || 'файл', 'latin1').toString('utf8') }); });
+      if(fs.some(f=>privateData([f.text,f.name])))return refuse();
       let history = []; try { history = typeof b.history === 'string' ? JSON.parse(b.history) : (b.history || []); } catch {}
       const text = String(b.text || '').slice(0, 4000);
       if (!text && !fs.length) return res.status(400).json({ ok: false, error: 'Напишите сообщение или приложите инвойс' });

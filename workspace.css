@@ -1,396 +1,190 @@
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 88px;
+main.wrap:has(#workView, #etrnRoot) {
+  width: min(94%, 1420px);
 }
-body.b2b-layout {
-  margin: 0 !important;
-  padding: 0 !important;
-  background: var(--b-bg) !important;
-  color: var(--b-ink) !important;
-  font-family: Inter, Manrope, Onest, system-ui, sans-serif !important;
-  line-height: 1.5;
-  min-width: 0;
-  overflow-x: clip;
-  height: auto !important;
-}
-body.b2b-layout * {
-  box-sizing: border-box;
-}
-body.b2b-layout [hidden],
-body.b2b-layout .hidden {
-  display: none !important;
-}
-body.b2b-layout main {
-  display: block !important;
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  height: auto !important;
-  min-height: 0 !important;
-  overflow: visible !important;
-}
-body.b2b-layout::before,
-body.b2b-layout::after,
-body.b2b-layout #weatherScene,
-body.b2b-layout .rb-btn {
-  display: none !important;
-}
-.b2b-layout :is(button, input, textarea, select) {
-  font: inherit;
-}
-.b2b-layout :is(button, a, input, textarea, select, summary):focus-visible {
-  outline: 3px solid #93b4fa !important;
-  outline-offset: 3px;
-}
-.b2b-skip {
-  position: fixed;
-  left: 20px;
-  top: -100px;
-  z-index: 2000;
-  padding: 12px;
-  background: var(--surface);
-  color: var(--b-blue);
-}
-.b2b-skip:focus {
-  top: 10px;
-}
-/* Overlay state is authoritative, independent of legacy styles. */
-body.b2b-layout .view-layer {
-  display: none !important;
-}
-body.b2b-layout .view-layer.open:not([hidden]) {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 1000 !important;
-  display: flex !important;
-  align-items: flex-start !important;
-  justify-content: center !important;
-  width: auto !important;
-  height: auto !important;
-  max-height: none !important;
-  overflow-y: auto !important;
-  padding: 56px 24px !important;
-  margin: 0 !important;
-  background: #0f172a59 !important;
-  backdrop-filter: blur(4px);
-  overscroll-behavior: contain;
-}
-body.b2b-layout .view-layer.open > :first-child {
-  position: relative !important;
-  flex: none;
-  background: var(--surface) !important;
-  color: var(--b-ink) !important;
-  width: 100% !important;
-  max-width: 900px !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  margin: 0 !important;
-  border: 1px solid var(--b-line) !important;
-  border-radius: 14px !important;
-  padding: 32px !important;
-  box-shadow: 0 24px 90px #0f172a20 !important;
-  overflow: visible !important;
-}
-body.b2b-layout :is(#loginView, #resetView, #leadView, #trackView, #accountView).open > :first-child {
-  max-width: 560px !important;
-}
-body.b2b-layout .view-layer :is(h1, h2, h3, b, strong) {
-  color: var(--b-ink) !important;
-  -webkit-text-fill-color: currentColor !important;
-}
-body.b2b-layout .view-layer :is(h1, h2) {
-  font-size: 25px !important;
-  text-shadow: none !important;
-  line-height: 1.3;
-}
-body.b2b-layout .view-layer :is(input, select, textarea) {
-  background: var(--surface) !important;
-  color: var(--b-ink) !important;
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 6px !important;
-  font-variant-numeric: tabular-nums;
-  max-width: 100%;
-}
-body.b2b-layout .view-layer :is(.k, .v3p-form, .chat-compose, .customs-calc) {
-  background: var(--surface) !important;
-  color: var(--b-ink) !important;
-}
-body.b2b-layout .view-layer :is(.calculate, .v3p-btn, .assistant-save) {
-  background: var(--cta) !important;
-  color: var(--on-cta) !important;
-  border-radius: 7px !important;
-  box-shadow: none !important;
-}
-body.b2b-layout .view-layer :is(.close-button, .view-close) {
-  position: absolute !important;
-  display: grid !important;
-  place-items: center;
-  top: 13px !important;
-  right: 13px !important;
-  width: 32px !important;
-  height: 32px !important;
-  border: 0 !important;
-  background: var(--soft) !important;
-  color: var(--muted) !important;
-  font-size: 23px !important;
-  border-radius: 7px !important;
-  z-index: 5;
-  cursor: pointer;
-}
-body.b2b-layout #assistantView.open {
-  justify-content: flex-end !important;
-  padding: 0 !important;
-}
-body.b2b-layout #assistantView.open > .assistant-shell {
-  max-width: 440px !important;
-  height: 100dvh !important;
-  border-radius: 0 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  padding: 28px 22px !important;
-  overflow: auto !important;
-}
-body.b2b-layout #assistantView :is(.voice-orb-stage, .voice-state) {
-  display: none !important;
-}
-body.b2b-layout #chatMessages {
-  flex: 1;
-  min-height: 120px;
-  overflow: auto;
-}
-body.b2b-layout #assistantView textarea {
-  width: 100%;
-  min-height: 80px;
-}
-body.b2b-layout #assistantView #aiFile {
-  width: 100%;
-  font-size: 11px;
-}
-body.b2b-layout #assistantView .v3-quick {
-  flex-wrap: wrap;
-}
-body.b2b-layout #assistantView .v3-quick button {
-  background: var(--soft);
-  color: var(--muted);
-  border: 1px solid var(--b-line);
-  border-radius: 5px;
-  font-size: 11px;
-}
-/* Closed native dialogs and the retired route skeleton never enter page flow. */
-html:root body.b2b-layout #iomaRouteLoading,
-html:root body.b2b-layout dialog:not([open]) {
-  display: none !important;
-}
-/* This bundle is used only by the authenticated workspace. The CRM modules
-   bind legacy fields during boot, then mount active sections in modalRoot. */
-html:root body.b2b-layout #publicPageScroll,
-html:root body.b2b-layout .b2b-assistant-dock,
-html:root body.b2b-layout .b2b-assistant {
-  display: none !important;
-}
-html:root body.b2b-layout.section-open {
-  height: auto !important;
-  overflow-y: auto !important;
-}
-body.b2b-layout.section-open #modalRoot {
-  display: block !important;
-  position: static !important;
-  padding-top: 64px;
-  overflow: visible !important;
-}
-body.b2b-layout.section-open #modalRoot .view-layer.open[data-section] > :first-child > .view-close {
-  display: none !important;
-}
-.b2b-assistant-dock {
-  display: none;
-}
-html:root body.b2b-layout #workView.open > :first-child {
-  max-width: 1320px !important;
-}
-html:root body.b2b-layout #romanView.open {
-  justify-content: flex-end !important;
-  padding: 0 !important;
-}
-html:root body.b2b-layout #romanView.open > .rb-panel {
-  position: relative !important;
-  inset: auto !important;
-  max-width: 440px !important;
-  height: 100dvh !important;
-  max-height: 100dvh !important;
-  border-radius: 0 !important;
-  display: flex;
+#workView .cx-nav {
   flex-direction: column;
-  overflow: auto !important;
-}
-@media screen {
-  html:root
-    body.b2b-layout
-    .view-layer
-    :is(button, input, select, textarea, p, h1, h2, h3, label, span, small, div, section, article, td, th) {
-    font-family: Inter, Manrope, system-ui, sans-serif !important;
-  }
-}
-.b2b-chat-actions {
-  display: flex;
-  flex-wrap: wrap;
+  align-items: stretch;
   gap: 8px;
-  margin-top: 12px;
 }
-.b2b-chat-actions :is(button, a) {
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 13px;
-  color: #007e6b;
-  cursor: pointer;
-  text-decoration: none;
+#workView .cx-main,
+#workView .cx-nav {
+  min-width: 0;
 }
-body.b2b-layout:not(.role-admin) #assistantView #voiceButton {
-  display: none !important;
+#workView :is(.cx-nav, .v3p-ship, .v3p-qrow, .v3p-form, .v3p-lead, .crm-access),
+#etrnRoot {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 16px;
+  border-radius: 16px;
+  color: var(--ink);
 }
-body:not(.role-admin) [data-staff] {
-  display: none !important;
+#workView .cx-nav {
+  padding: 10px;
 }
-body.section-open #siteHeader {
-  position: fixed !important;
-  inset: 0 0 auto !important;
-  z-index: 1100 !important;
-  display: block !important;
-  visibility: visible !important;
+#workView :is(.cx-nav, .cx-subnav) button.on {
+  background: var(--tint);
+  color: var(--green);
 }
-body.section-open .b2b-assistant {
-  display: none !important;
+#workView .cx-grp > b {
+  color: var(--muted);
 }
-body.b2b-layout.section-open #modalRoot .view-layer.open[data-section] {
-  position: static !important;
-  display: block !important;
-  inset: auto !important;
-  width: auto !important;
-  height: auto !important;
-  max-height: none !important;
-  overflow: visible !important;
-  background: var(--paper) !important;
-  backdrop-filter: none !important;
-  padding: 32px 4vw !important;
-  outline: 0 !important;
+#workView :is(.calculate, .primary),
+.cx-modal .primary {
+  color: var(--on-cta);
+  background: var(--cta);
+  border-color: var(--cta);
 }
-body.b2b-layout.section-open #modalRoot .view-layer.open[data-section] > :first-child {
-  max-width: 1150px !important;
-  margin: 0 auto !important;
-  padding: 32px !important;
-  overflow: visible !important;
-  box-shadow: 0 4px 20px #14344a08 !important;
-}
-body.b2b-layout.section-open #modalRoot #workView.open > :first-child {
-  max-width: 1550px !important;
-}
-@media (max-width: 700px) {
-  body.b2b-layout.section-open #modalRoot .view-layer.open[data-section] {
-    padding: 10px !important;
-  }
-  body.b2b-layout.section-open #modalRoot .view-layer.open[data-section] > :first-child {
-    padding: 22px 14px !important;
-  }
-}
-#accountPanel .ac-fields label {
-  display: grid;
-  gap: 5px;
-  margin: 0 0 12px;
-}
-#accountPanel .ac-fields input:not([type='checkbox']) {
-  border: 1px solid #cbd8e1 !important;
-  background: var(--field) !important;
-  border-radius: 7px !important;
-  min-height: 43px;
-}
-#v3accBody {
+#workView .v3p-grid,
+#workView .trk-fgrid {
   display: grid;
   gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
 }
-#v3accBody button {
-  justify-content: flex-start;
+.v3p-list {
+  display: grid;
+  gap: 14px;
 }
-html:root[data-shell] body.b2b-layout.section-open {
-  background: var(--paper) !important;
+.v3p-list > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-html:root[data-shell] #siteHeader .brand {
-  position: static !important;
-  transform: none !important;
-  letter-spacing: -1px !important;
-  left: auto !important;
-  line-height: 1.3 !important;
-  text-decoration: none !important;
+.v3p-list small {
+  display: block;
 }
-html:root[data-shell] body :is(#siteHeader, #modalRoot, .workspace, .cx-ov) {
-  --v-ink: var(--ink) !important;
-  --v-card: var(--surface) !important;
-  --v-bd: var(--line) !important;
-  --v-line: var(--line) !important;
-  --v-field: var(--field) !important;
-  --v-mut: var(--muted) !important;
-  --v-muted: var(--muted) !important;
-  --v-acc: var(--green) !important;
-  --v-mint: var(--tint) !important;
+.v3p-muted,
+.v3p-list small {
+  color: var(--muted);
 }
-html:root[data-shell] body .workspace > * {
-  font: 500 14px Inter !important;
-  text-decoration: none;
-  color: var(--ink);
-  cursor: pointer;
+.v3p-err {
+  color: var(--alert);
 }
-html:root[data-shell] body .workspace > [aria-current='page'] {
+.v3p-ok {
   color: var(--green);
 }
-html:root[data-shell] #siteHeader :is(a, button, svg) {
-  color: var(--ink) !important;
-  background: transparent;
-}
-html:root[data-shell] #siteHeader #menu {
-  border: 1px solid var(--line);
-}
-html:root[data-shell] #siteHeader #theme {
-  border: none;
-}
-html:root[data-shell] #siteHeader a:hover {
-  color: var(--green) !important;
-}
-html:root[data-shell] #siteHeader #nav a {
-  font: 500 14px Inter !important;
-}
-html:root[data-shell] body.b2b-layout .view-layer.open :is(h1, h2, h3, b, strong) {
-  color: var(--ink) !important;
-}
-html:root[data-shell] body.section-open #modalRoot .view-layer.open {
-  padding: 16px 24px !important;
-}
-.b2b-account-tools {
+.v3p-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin: 14px 0;
+  gap: 6px 18px;
 }
-.b2b-account-tools button {
-  background: var(--surface);
-  color: var(--green);
-  border: none;
-  font: 500 14px Inter;
-  cursor: pointer;
+#v3toast {
+  position: fixed;
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  background: var(--cta);
+  color: var(--on-cta);
+  padding: 14px 18px;
+  border-radius: 14px;
+  z-index: 10000;
+}
+body:has(.cx-ov.on) {
+  overflow: hidden;
+}
+.cx-modal :is(input, select, textarea),
+#workView :is(input, select, textarea) {
+  max-width: 100%;
+  font-family: inherit;
+}
+@media (max-width: 900px) {
+  #workView .cx-nav {
+    flex-direction: row;
+    overflow: auto;
+  }
+  .cx-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-html[data-shell] body.section-open {
-  display: flow-root;
+.trk-wrap,
+.trk-form,
+.v3p-ship {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
 }
-html[data-shell] body:not(.role-admin).section-open #modalRoot {
-  padding-top: 68px;
+.trk-stops,
+.v3p-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0;
 }
-html[data-shell] #siteHeader :is(a, button):focus-visible {
-  outline: 3px solid var(--green);
-  outline-offset: 3px;
+.trk-stops button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  font-size: 13px;
+  height: 100%;
+  width: 100%;
+  min-height: 58px;
 }
-html[data-shell] :is(#siteHeader, #modalRoot) [name='website'],
-label:has(> input[name='website']) {
-  display: none !important;
+.trk-stops .done button,
+.trk-stops .cur button {
+  background: var(--tint);
+  color: var(--green);
+}
+.trk-stops .cur button,
+.trk-stops .pick button {
+  border-color: var(--green);
+}
+.trk-stops .pick button {
+  box-shadow: 0 0 0 1px var(--green);
+}
+.v3p-cols {
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: 12px;
+}
+.v3p-cols section,
+.trk-bot {
+  background: var(--field);
+  padding: 14px;
+  border-radius: 14px;
+  overflow: auto;
+  font-size: 14px;
+}
+.v3p-rows {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+}
+.v3p-rows li,
+.trk-msg,
+.trk-fbtns,
+.v3p-ship header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.trk-msg time {
+  color: var(--muted);
+  font-size: 13px;
+}
+.trk-msg p,
+.trk-bot p {
+  margin-block: 6px;
+}
+.trk-fgrid label {
+  min-width: 0;
+}
+.v3p-ship table {
+  width: 100%;
+}
+.v3p-ship table :is(td, th) {
+  padding: 6px 4px;
+  font-size: 13px;
+}
+#workView .cx-main .k:not(.v3p-ship, .v3p-form, .v3p-qrow) {
+  border-radius: 15px;
+  padding: 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+@media (max-width: 550px) {
+  .trk-fbtns button {
+    width: 100%;
+  }
 }

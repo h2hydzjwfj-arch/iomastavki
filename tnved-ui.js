@@ -80,7 +80,7 @@
     $('[data-ok]', md.el).addEventListener('click', function () { var b = {}; $$('[data-k]', md.el).forEach(function (i) { b[i.dataset.k] = i.value; }); b.radio = $('[data-radio]', md.el).checked; var code = String(b.code || '').replace(/\D/g, ''); if (code.length < 4) return toast('Код — от 4 до 10 цифр', 'err');
       K.guard(this, function () { return api('/api/tnved/code/' + code, { method: 'PUT', body: b }).then(function () { md.close(); toast('Сохранено'); Q = code; load(); }); }); });
   }
-  function openCheck(code) { if (window.__iomaOpenView) window.__iomaOpenView('customsView'); setTimeout(function () { var i = document.getElementById('customsCode'); if (i) { i.value = code; var b = document.getElementById('customsCheck'); if (b) b.click(); } }, 200); }
+  function openCheck(code) { location.assign('/tnved?code='+encodeURIComponent(code)) }
   K.on('tnved', load);
 
   /* ---------- «Проверка ТН ВЭД»: поиск кода по названию в собственном справочнике ---------- */

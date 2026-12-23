@@ -27,7 +27,7 @@ body:has(dialog[open]) {
   width: min(87%, 1240px);
   margin-inline: auto;
 }
-header {
+body > header {
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   border-bottom: 1px solid var(--line);
   position: sticky;
@@ -71,7 +71,7 @@ a:hover,
 summary:hover,
 .selected,
 [aria-current='page'],
-main a:not(.button, .tiles a) {
+main a:not(.button, .tiles a, .workspace a) {
   color: var(--green);
 }
 .brand {
@@ -137,10 +137,6 @@ button:hover,
 .primary:hover {
   background: #00594e;
   color: white;
-}
-.sign {
-  padding: 9px 16px;
-  font-size: 14px;
 }
 button:disabled {
   opacity: 0.6;
@@ -496,10 +492,6 @@ main summary {
   gap: 18px;
   cursor: pointer;
 }
-.drop input {
-  max-width: 360px;
-  margin: auto;
-}
 .drop.hover {
   border-color: var(--green);
 }
@@ -592,7 +584,7 @@ dialog {
   font-size: 24px;
 }
 #messages {
-  height: clamp(240px, 43vh, 800px);
+  height: clamp(155px, calc(100dvh - 600px), 680px);
   overflow: auto;
 }
 #messages p {
@@ -607,12 +599,10 @@ dialog {
   justify-self: end;
   background: var(--tint);
 }
-#chat input {
-  width: auto;
-  max-width: 100%;
-  flex: 1;
+#chat .attachment {
+  flex: 1 1 290px;
 }
-@media (min-width: 901px) and (min-height: 580px) {
+@media (min-width: 901px) {
   body.home {
     height: 100vh;
     height: 100dvh;
@@ -810,11 +800,7 @@ dialog {
     max-width: 380px;
   }
 }
-@media (min-width: 901px) and (max-height: 579px) and (min-height: 460px) {
-  body.home {
-    height: 100dvh;
-    overflow: hidden;
-  }
+@media (min-width: 901px) and (max-height: 579px) {
   .copy {
     gap: 9px;
   }
@@ -996,4 +982,98 @@ textarea::placeholder {
   .staff-cost {
     display: none !important;
   }
+}
+.table-scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+.table-scroll table {
+  width: 100%;
+}
+.table-scroll td {
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.table-scroll td:nth-child(4) {
+  min-width: 200px;
+}
+.directory,
+.panel {
+  min-width: 0;
+}
+.directory {
+  max-width: 100%;
+  width: 100%;
+  overflow: auto;
+}
+#directory .table-scroll {
+  contain: inline-size;
+}
+#trackView .tl-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+#trackView .tl-seg button {
+  padding: 9px 4px;
+}
+@media (max-width: 480px) {
+  #trackView .tl-seg button {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 510px) {
+  .home .hero p,
+  .home .tiles svg:last-child {
+    display: none;
+  }
+  .home .art {
+    max-width: min(320px, 48vh);
+  }
+  .home .hero h1 {
+    font-size: min(32px, 7vh);
+  }
+  .home main {
+    padding-bottom: 6px;
+  }
+  .home .tiles a {
+    padding: 6px 10px;
+  }
+  .home .tiles strong {
+    font-size: 14px;
+  }
+  .home .copy {
+    gap: 6px;
+  }
+  .home footer {
+    padding-block: 5px;
+  }
+}
+@media (min-width: 901px) and (max-height: 420px) {
+  .home .tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .home .tiles a {
+    justify-content: center;
+    text-align: center;
+    padding: 4px;
+  }
+  .home .tiles svg {
+    display: none;
+  }
+}
+
+main.wrap:has(.chat){padding-block:clamp(16px,3vh,36px)}
+main.wrap:has(.chat) h1 {margin-bottom:20px}
+.panel.chat {padding:clamp(16px,2vw,28px);gap:14px}
+.chat #chat {gap:12px}
+.chat #chat [role=status]:empty {display:none}
+.chat #messages p {margin:0}
+.chat [data-ask] {font-size:14px;padding:9px 12px}
+.chat .actions {align-items:flex-end}
+@media (max-width:660px){
+  .chat .actions{grid-template-columns:minmax(0,1fr);gap:8px}
+  .chat #messages{height:clamp(145px,23vh,325px)}
+  .chat .actions .file-control{min-width:0}
 }

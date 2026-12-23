@@ -64,7 +64,7 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, skipSuccessf
 // Эндпоинты ИИ: ограничиваем частоту запросов, все модели работают только на бесплатных тарифах.
 const aiLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много запросов. Подождите несколько минут.' } });
 const importLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 15, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много импортов. Попробуйте позже.' } });
-app.use(['/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/news/article', '/api/customs/check'], aiLimiter);
+app.use(['/api/tts', '/api/transcribe', '/api/realtime/call', '/api/news/article', '/api/customs/check'], aiLimiter);
 app.use(['/api/rates/import', '/api/rates/import-text', '/api/agents/import'], importLimiter);
 // подсказки городов и геокодер ходят во внешние сервисы — свой лимит, чтобы их не выкачивали
 app.use(['/api/geocode', '/api/cities'], rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много запросов. Подождите минуту.' } }));
@@ -126,7 +126,7 @@ let OPS = null; // дислокация, простой, сравнение ст
 OPS = require('./ops').setup(app, { store: portal.store, admin: portal.admin, tg: portal.tg, mail: portal.mail, tellUser: portal.tellUser, rateDb: () => activeDb(), rateMatch: (r, f, to, m) => rateRouteMatches(r, f, to, m), SITE: (process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, '') });
 if (process.env.NODE_ENV !== 'test') OPS.start();
 app.use(['/api/agents', '/api/agents/import', '/api/rates/import', '/api/rates/import-text', '/api/rates/import-local',
-  '/api/ai', '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/customs/check', '/api/news/article/audio'], portal.admin);
+  '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/customs/check', '/api/news/article/audio'], portal.admin);
 require('./tools-api').setup(app, { rateLimit, admin: portal.admin }); // инструменты логиста — только для сотрудников (администратор)
 book.mount(app,portal,ensureRateDb);
 app.get('/api/rates', portal.admin);
@@ -273,120 +273,28 @@ function auth(req, res, next) {
   return res.status(401).json({ ok: false, error: 'Unauthorized' });
 }
 
-// Страница всегда свежая, скрипты и стили кэшируются на час (в index.html они подключаются с ?v=...).
-// SEO: у каждого раздела свой заголовок, описание и canonical; коды подтверждения Яндекса и Google — из Render
-const PAGE_SEO = {
-  '/': ['Доставка грузов из Китая в Россию под ключ — iomastavka', 'Доставка грузов из Китая и Азии в Россию: авто, ЖД, море, авиа. Выкуп и оплата поставщику, растаможка и сертификация, груз на вашем складе. Расчёт ставки онлайн.'],
-  '/privacy': ['Конфиденциальность | iomastavka', 'Обработка данных при расчёте доставки и отправке заявки.'],
-  '/raschet': ['Расчёт доставки из Китая — калькулятор ставок | iomastavka', 'Посчитайте стоимость и срок доставки груза из Китая в Россию: авто, ЖД, море, авиа, сборные и целые партии.'],
-  '/uslugi': ['Услуги: доставка, выкуп, растаможка грузов из Китая | iomastavka', 'Доставка из Китая под ключ, оплата поставщику, таможенное оформление, сертификация, сборные грузы.'],
-  '/kejsy': ['Кейсы доставки из Китая | iomastavka', 'Примеры перевозок из Китая в Россию: маршруты, сроки, решения.'],
-  '/tnved': ['Проверка кода ТН ВЭД: пошлина, НДС, сертификаты | iomastavka', 'Проверьте код ТН ВЭД: ставка пошлины, НДС, маркировка и разрешительные документы.'],
-  '/novosti': ['Новости ВЭД и логистики Китай — Россия | iomastavka', 'Свежие новости ВЭД, таможни и логистики из Китая в Россию.'],
-  '/zayavka': ['Оставить заявку на доставку из Китая | iomastavka', 'Опишите груз — менеджер посчитает ставку и срок доставки из Китая.'],
-  '/otsledit': ['Отследить груз | iomastavka', 'Статус вашего груза из Китая.']
-};
-let INDEX_HTML = null;
-// Разметка служебных разделов (CRM «Работа», экспедиторы и их ставки, пункты меню администратора)
-// отдаётся только с сессией администратора — гости и клиенты не получают её даже в исходном коде страницы.
-const ADMIN_JS = new Set(['kb.js', 'studio.js','crm-ui.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'crm-rates-ui.js', 'crm-fact-ui.js', 'crm-format.js', 'fact.js', 'contract.js', 'tnved-ui.js', 'etrn-assist-ui.js', 'ops-ui.js', 'reminders-ui.js', 'journal-ui.js', 'site-edit.js', 'site-dev.js']);
-const ADMIN_SECTIONS = ['workView', 'forwardersView', 'adminRateBreakdown', 'calcForwarderAdmin', 'kbView'];
-function cutSection(html, id) {
-  const start = html.indexOf(`<section id="${id}"`); if (start < 0) return html;
-  const re = /<\/?section\b/g; re.lastIndex = start; let depth = 0, m;
-  while ((m = re.exec(html))) { depth += m[0][1] === '/' ? -1 : 1; if (!depth) { const end = html.indexOf('>', m.index) + 1; return html.slice(0, start) + html.slice(end); } }
-  return html;
-}
-let PUBLIC_HTML = null;
-function publicIndex(html) {
-  let out = html; for (const id of ADMIN_SECTIONS) out = cutSection(out, id);
-  out = out.replace(/<script src="\/([a-z0-9.-]+\.js)(\?[^"]*)?"[^>]*><\/script>/g, (m, f) => ADMIN_JS.has(f) ? '' : m);
-  return out.replace(/<button\b[^>]*\bdata-roles="admin"[^>]*>[\s\S]*?<\/button>/g, '').replace(/<button id="agentImportButton"[^>]*>[\s\S]*?<\/button>/, '');
-}
+const pages = require('./public-site');
 function isAdminReq(req) { return !!req && portal.roleOf(req).role === 'admin'; }
-// Скрипты рабочего места (CRM, расчёт маржи, факт, ЭТрН, журнал, правка сайта) — только администратору.
-// Гостям и клиентам их нет ни в разметке, ни по прямой ссылке: формулы наценок и маржи — коммерческая тайна.
-app.use((req, res, next) => {
-  const f = req.path.slice(1); if (!ADMIN_JS.has(f)) return next();
-  res.set('Vary', 'Cookie');
-  if (!isAdminReq(req)) return res.status(404).type('text').send('Not found');
-  const set = res.set.bind(res); res.set = (k, v) => set(k, String(k).toLowerCase() === 'cache-control' ? 'private, no-store' : v);
-  next();
+for (const file of pages.adminFiles) app.get('/'+file,(req,res)=>{
+  res.vary('Cookie').set('Cache-Control','private, no-store');
+  if(!isAdminReq(req))return res.sendStatus(404);
+  res.sendFile(path.join(ROOT,file),{cacheControl:false});
 });
-function renderIndex(p, req) {
-  if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  if (!PUBLIC_HTML) PUBLIC_HTML = publicIndex(INDEX_HTML);
-  const BASE = isAdminReq(req) ? INDEX_HTML : PUBLIC_HTML;
-  const site = String(process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/+$/, '');
-  const [title, desc] = PAGE_SEO[p] || PAGE_SEO['/'];
-  const e = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const ver = [process.env.YANDEX_VERIFICATION && `<meta name="yandex-verification" content="${e(process.env.YANDEX_VERIFICATION)}">`, process.env.GOOGLE_SITE_VERIFICATION && `<meta name="google-site-verification" content="${e(process.env.GOOGLE_SITE_VERIFICATION)}">`].filter(Boolean).join('');
-  const noindex = /^\/(vhod|kabinet|rabota|akkaunt)$/.test(p);
-  // акцентный цвет сайта — сразу в разметке, чтобы при загрузке не мелькал прежний оранжевый
-  let acc = ''; try { const th = ((portal.store.load().settings || {}).siteTheme) || null; if (th && /^#[0-9a-f]{6}$/i.test(th.accent || '')) acc = th.accent; } catch {}
-  const nonce = (req && req.cspNonce) || '';
-  const pre = `<script nonce="${nonce}">window.__IOMA_ACCENT=${JSON.stringify(acc)};(function(w,d){
-    var memory=Object.create(null);
-    function getStorage(key,fallback){key=String(key);if(Object.prototype.hasOwnProperty.call(memory,key))return memory[key];try{var v=w.localStorage.getItem(key);return v===null?fallback:v}catch(e){return fallback}}
-    function setStorage(key,value){key=String(key);value=String(value);memory[key]=value;try{w.localStorage.setItem(key,value);return true}catch(e){return false}}
-    function removeStorage(key){key=String(key);delete memory[key];try{w.localStorage.removeItem(key);return true}catch(e){return false}}
-    function getSession(key,fallback){try{var v=w.sessionStorage.getItem(String(key));return v===null?fallback:v}catch(e){return fallback}}
-    function setSession(key,value){try{w.sessionStorage.setItem(String(key),String(value));return true}catch(e){return false}}
-    function removeSession(key){try{w.sessionStorage.removeItem(String(key));return true}catch(e){return false}}
-    w.safeGetStorage=getStorage;w.safeSetStorage=setStorage;w.safeRemoveStorage=removeStorage;
-    w.safeGetSession=getSession;w.safeSetSession=setSession;w.safeRemoveSession=removeSession;
-    if(location.pathname!=='/' && !location.pathname.startsWith('/stati/'))d.documentElement.classList.add('ioma-route-loading');
-    var mode=getStorage('iomastavka_theme3','light');if(mode!=='dark')mode='light';
-    d.documentElement.setAttribute('data-ioma-theme',mode);d.documentElement.classList.toggle('ioma-theme-dark',mode==='dark');
-    var skin=getStorage('ioma_skin','');
-  })(window,document)</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
-  const bodyBoot = `<script nonce="${nonce}">(function(){var h=document.documentElement,b=document.body,t=h.getAttribute('data-ioma-theme')||'light';b.classList.add('night');b.classList.toggle('manual-dark',t==='dark');b.classList.toggle('manual-light',t!=='dark')})()</script>`;
-  const shell=require('./public-site');
-  const user=portal.roleOf(req);
-  const top=shell.header(p,user).replace('<header>', '<header id="siteHeader">');
-  const bar=user.role==='admin'?shell.tabs(p).replace('</div>','<button type="button" id="openLogisticsBook">Логистика · книга знаний</button></div>'):'';
-  return BASE.replace('<!-- shared-navigation -->',()=>top+bar)
-    .replace('</head>','<link rel="stylesheet" href="/controls.css"><script src="/shell.js"></script></head>').replace('<meta charset="utf-8">', '<meta charset="utf-8">' + pre).replace('<body class="night">', '<body class="night">' + bodyBoot).replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
-    .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
-    .replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="noindex,nofollow">`)
-    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${e(title)}">`)
-    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(site + p)}">`);
-}
-
 app.get('/oformlenie', (req, res) => res.redirect(301, '/tnved')); // старый адрес раздела оформления → ТН ВЭД
-require('./public-site').mount(app,portal);
-const PAGE_PATHS = ['/ekspeditory','/rabota','/akkaunt','/etrn','/terminal','/po-rossii','/telefon','/propis'];
+pages.mount(app,portal);
 app.get('/work',(req,res)=>res.redirect(302,isAdminReq(req)?'/rabota':'/lk'));
 app.get('/gid',(req,res)=>res.redirect(302,'/knowledge'));
-app.get(PAGE_PATHS, (req,res) => {
-  const role=portal.roleOf(req).role;
-  if(role==='guest'||(role!=='admin'&&req.path!=='/akkaunt'))return res.redirect(302,'/lk');
-  res.set('Cache-Control','private, no-store').vary('Cookie').type('html').send(renderIndex(req.path,req));
-});
-app.get('/app.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'app.js'), { cacheControl: false }); });
-app.get('/styles.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'styles.css'), { cacheControl: false }); });
-app.get('/theme-v3.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'theme-v3.js'), { cacheControl: false }); });
-app.get('/portal-ui.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'portal-ui.js'), { cacheControl: false }); });
-app.get('/routes-kb.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'routes-kb.js'), { cacheControl: false }); });
-app.get('/i18n-v3.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'i18n-v3.js'), { cacheControl: false }); });
-app.get('/crm-ui.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'crm-ui.js'), { cacheControl: false }); });
-app.get('/kb.js', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'kb.js'), { cacheControl: false }); });
-app.get('/palettes.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'palettes.css'), { cacheControl: false }); });
-app.get('/theme-v3.css', (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, 'theme-v3.css'), { cacheControl: false }); });
-// Новые модули главной и кабинета: карта-калькулятор, трекинг груза, динамика курса, экскурсия, журнал
 app.get('/type/:family/:file',(req,res)=>{
  const {family,file}=req.params;
  if(!['lora','manrope'].includes(family)||!new RegExp('^'+family+'-(latin|cyrillic)-(400|500|600|700)-(normal|italic)\\.woff2$').test(file))return res.sendStatus(404);
  res.sendFile(path.join(ROOT,'node_modules','@fontsource',family,'files',file),{maxAge:'30d'});
 });
-for (const f of ['studio.js','book.css','freight.css','theme-tokens.css','route-planner.css','concierge.css','roman.js','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js',   'i18n-auto.js','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css', 'modal-controller.js', 'workspace.js', 'workspace.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
 app.get('/fonts/:f', (req, res) => { const f = String(req.params.f); if (!/^(tt2020-base|tt2020-e)\.woff2$|^(Onest|Inter)\.ttf$/.test(f)) return res.status(404).end(); res.set('Cache-Control', 'public, max-age=31536000, immutable'); res.type(/\.ttf$/.test(f) ? 'font/ttf' : 'font/woff2'); res.sendFile(path.join(ROOT, 'fonts', f), { cacheControl: false }); });
 app.get('/robots.txt', (req,res) => { res.type('text/plain').send('User-agent: *\nDisallow: /\n'); });
-app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(Object.keys(require('./public-site').titles).filter(p=>p!=='/lk').concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
+app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(Object.keys(pages.titles).filter(p=>p!=='/lk').concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
 let seoPages = null;
 // Почему хранилище не подключилось — без значений ключей, только что не так (видно в проверке сайта и в «Работе»).
 let cloudError = '';
@@ -711,8 +619,7 @@ const newsItemsCached = async () => (Date.now()-newsCache.at < 6*60*60*1000 && n
 // Новости на своих страницах: свой текст + первоисточник (издание, ссылка, дата). Публикует сам раз в 6 часов.
 // перевод всего, что не покрыто словарями (интерфейс и ответы робота) — нейросеть + кэш в базе
 const I18N = require('./i18n-ai').setup(app, { store: portal.store, ai: AI_CHAIN, signedIn: req => portal.roleOf(req).role !== 'guest', siteText: () => {
-  if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  return { html: publicIndex(INDEX_HTML), js: require('./i18n-ai').PUBLIC_JS.map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { return ''; } }) };
+  return {html:pages.header('/',{role:'guest'}),js:[fs.readFileSync(path.join(ROOT,'site.js'),'utf8')]};
 } }); require('./hooks').i18n = I18N;
 const NEWS = require('./news-pub').setup(app, { roleOf:portal.roleOf,store: portal.store, ai: AI_CHAIN, admin: portal.admin, site: () => SITE_URL, page: require('./seo').page, newsItems: newsItemsCached, fetchSource: u => fetchArticleSource(u) });
 seoPages = require('./seo').setup(app, { portal, site: () => SITE_URL, posts: () => NEWS.posts().filter(p=>!require('./private-contacts').contains(p)) });
@@ -1010,85 +917,13 @@ ${baseFacts}
   }
 });
 
-let SITE_K=null;
-// Ассистент: текст + до 6 файлов (инвойс, упаковочный лист). Файлы → docparse.js, затем estimate.js по всем видам транспорта;
-// готовый JSON-расчёт идёт в системный промпт — цифры ассистент берёт только оттуда.
-const aiFiles=(req,res,next)=>/multipart\/form-data/i.test(req.headers['content-type']||'')?upload.array('files',6)(req,res,next):next();
-const jsonish=v=>{ if(v&&typeof v==='object') return v; try{ return JSON.parse(String(v||'')); }catch{ return null; } };
-// краткая сводка администратору в Telegram (TELEGRAM_CHAT_ID через TELEGRAM_BOT_TOKEN); тихо, если не настроено
-const notifyTg=t=>{ try{ const c=process.env.TELEGRAM_CHAT_ID; if(c&&portal.tg&&portal.tg.ready&&portal.tg.ready()) portal.tg.send(c,String(t).slice(0,3900)).catch(()=>{}); }catch{} };
-const SENIOR_LOGIST=`Ты — старший логист-практик компании iomastavka (ВЭД, Китай/Азия → Россия). Говоришь живо и уверенно, как опытный коллега: без канцелярита, без фраз «как AI-ассистент», без воды.
-Пиши короткими абзацами по 2–3 предложения и чёткими списками. Никогда не считай в уме: все цифры (вес, объём, оплачиваемый вес, сроки, ставки) бери строго из JSON-отчёта ниже; если цифры нет — так и скажи.
-Если пришли документы, отвечай по структуре:
-1) коротко, что увидел: товар, вес, объём, город в Китае, Инкотермс;
-2) сравнение вариантов доставки (авиа / авто / ЖД / море, при большом грузе — контейнер 40' и фура): оплачиваемый вес, срок, итоговая ставка;
-3) экспертный комментарий: если в отчёте exwApplied — объясни, что в ставку уже включены локальные расходы по Китаю (сумма — exwFee в отчёте, обычно около 600 $) (вывоз с фабрики, экспортная декларация); если isDangerous — нужны MSDS, для авиа DGR, для авто ADR, берут не все перевозчики;
-4) в конце 1–2 конкретных вопроса по делу (что важнее — срок или бюджет; город доставки в РФ, если не указан).
-Ставки — ориентиры по тарифам и ставкам агентов, их подтверждает менеджер. Не раскрывай себестоимость, маржу и имена агентов.`;
-app.post('/api/ai', aiFiles, async (req,res) => {
-  if(!AI_CHAIN.enabled()) return res.status(503).json({ok:false,error:'Не подключена бесплатная нейросеть. Платные API не используются.'});
-  const files=(req.files||[]).slice(0,6).map(f=>({name:Buffer.from(f.originalname||'file','latin1').toString('utf8'),mime:f.mimetype,buf:f.buffer}));
-  let message=String(req.body?.message||'').trim();
-  let glossary=book.glossaryReply([message,...(req.files||[]).map(f=>{try{return require('./robot').fileText(f)?.text}catch{return ''}})].filter(Boolean).join('\n'),true);
-  if(glossary&&!files.length)return res.json({ok:true,text:glossary});
-  if(!AI_CHAIN.enabled())return glossary?res.json({ok:true,text:glossary}):res.status(503).json({ok:false,error:'Не подключена бесплатная нейросеть. Платные API не используются.'});
-  const history=(Array.isArray(req.body?.history)?req.body.history:(jsonish(req.body?.history)||[])).slice(-10);
-  const context=jsonish(req.body?.context)||{};
-  if(!message&&!files.length) return res.status(400).json({ok:false,error:'Empty message'});
-  let docReport='';
-  if(files.length){
-    try{
-      const DP=require('./docparse'); const r=await DP.analyze(files,{enabled:()=>AI_CHAIN.enabled(),run:(input,o)=>AI_CHAIN.run(input,{...(o||{}),maxTokens:4000,timeoutMs:90000})});
-      const d=r.ok?r.data:null, t=(d&&d.totals)||{};
-      let est=null; if(d){ let usd=0; try{ usd=Number((await cbrRatesToday()).rates.USD)||0; }catch{}
-        est=portal.runEstimate({from:d.loadingCityRu||d.loading||'',to:d.destinationCityRu||context.to||'',weight:t.grossKg,volume:t.volumeM3,places:t.places,dangerous:!!d.isDangerous,incoterms:d.incoterms==='UNKNOWN'?'':d.incoterms},usd); }
-      const pub=d?{supplierCity:d.loadingCityRu||d.loading||'',destination:d.destinationCityRu||'',incoterms:d.incoterms,currency:d.currency,items:(d.items||[]).slice(0,25).map(it=>({name:it.name,qty:it.qty,unit:it.unit,total:it.total,grossKg:it.grossKg,cartons:it.cartons,dims:it.dims})),totals:t,volumeCalculated:!!d.volumeCalculated,isDangerous:!!d.isDangerous,dangerHits:d.dangerHits||[]}:{error:r.reason||'не удалось прочитать документы'};
-      const estPub=est&&est.ok?{incoterms:est.incoterms,exwApplied:est.exwApplied,exwFee:est.exwFee,assumedVolume:est.assumedVolume,options:est.options.map(o=>({kind:o.kind,mode:o.mode,priceUsd:o.price,days:o.days,chargeableKg:o.chargeableKg||null,chargedM3:o.chargedM3||null,note:o.note||''}))}:(est?{error:est.error}:null);
-      if(!glossary&&d)glossary=book.glossaryReply([message,...(d.items||[]).map(x=>[x.name,x.code,x.hsCode].filter(Boolean).join(' '))].join('\n'),true);
-      docReport='\n\n=== JSON-ОТЧЁТ ПО ДОКУМЕНТАМ (docparse.js) ===\n'+JSON.stringify(pub)+'\n\n=== JSON-РАСЧЁТ (estimate.js, USD) ===\n'+JSON.stringify(estPub);
-      if(!message) message='Посмотри документы и посчитай доставку.';
-    }catch(e){ docReport='\n\nДокументы прочитать не удалось: '+String(e.message||e).slice(0,160); if(!message) message='Посмотри документы.'; }
-  }
-  const db=activeDb();
-  const relevantRates=relevantRateRecords(db,context);
-  const t=require('./estimate').mergeTariffs(portal.store.load().settings?.tariffs);
-  const modeFactor={};
-  for(const [kind,keys] of [['air',['Авиа','Air','авиа','air']],['ltl_auto',['Авто','Road','авто','auto','road']],['lcl_rail',['ЖД','Rail','жд','rail']],['lcl_sea',['Море','Sea','море','Море + ЖД','Sea + Rail','multimodal','sea']]])
-    for(const key of keys)modeFactor[key]=t[kind].factor;
-  const factor=modeFactor[String(context.transport||'')]||t.air.factor;
-  const volume=Number(context.lengthMm||0)*Number(context.widthMm||0)*Number(context.heightMm||0)/1e9*Number(context.pieces||1);
-  const chargeableKg=Math.max(Number(context.weightKg||0),volume*factor);
-  const system=SENIOR_LOGIST+docReport+'\n\n'+`Справка: ты работаешь на сайте iomastavka — специализированный помощник по международной логистике, ВЭД, Китай/Азия → Россия, ставкам, маршрутам, Incoterms, таможне, документам и анализу КП. Отвечай на языке интерфейса пользователя, если он не попросил другой язык. Для tr используй естественный турецкий язык. Не превращай короткие запросы вроде «курс» в случайный ответ: уточни, какой курс нужен. Для свежих фактов используй web search. Не выдумывай ставки и таможенные данные. Исторические ставки из базы ниже помечай как исторические/ориентировочные, если срок не подтверждён. Текущий расчётный вес: ${chargeableKg.toFixed(1)} кг. Фактор: ${factor} кг/м³. База ставок: ${JSON.stringify(relevantRates)}. Контекст калькулятора: ${JSON.stringify(context)}.`;
-  let kbExtra=''; try{ if(portal.crm2.siteBotEnabled()) kbExtra=portal.crm2.botContext(message); }catch{}
-  // те же «мозги», что у бота в Telegram: логика сайта и всё, чему научил администратор
-  const who=portal.roleOf(req), isAdm=who.role==='admin', AS=require('./assistant');
-  if(!SITE_K) SITE_K=require('./knowledge').make(portal.store);
-  const admName=(portal.store.load().settings||{}).adminName||'Рома';
-  if(AS.isSmallTalk(message)&&AS.smallReply(message,isAdm?admName:'',!isAdm)) return res.json({ok:true,text:AS.smallReply(message,isAdm?admName:'',!isAdm)});
-  if(AS.isSmallTalk(message)){ let a=''; try{ a=String(await AI_CHAIN.run([{role:'system',content:AS.SMALL_SYS(isAdm?admName:'')},{role:'user',content:message}],{maxTokens:120,timeoutMs:8000,fast:true})).trim(); }catch{} return res.json({ok:true,text:a&&a.length<400?a:AS.smallFallback(message,isAdm?admName:'')}); }
-  try{ kbExtra='\n\n'+AS.persona(isAdm?'admin':who.role,isAdm?admName:'')+SITE_K.context(history.slice(-4).map(x=>String(x.content||'')).join('\n')+'\n'+message,{admin:isAdm,brainChars:isAdm?16000:0,notesChars:8000})+kbExtra; }catch{}
-  const t0=Date.now();
-  const input=[{role:'system',content:system+kbExtra},...history.map(x=>({role:x.role==='assistant'?'assistant':'user',content:String(x.content||'')})),{role:'user',content:message}];
-  // свежие правила, пошлины, запреты — сначала поиск Tavily по ФТС/ЕЭК/Альте, найденное идёт в промпт
-  if(/пошлин|ндс|акциз|маркировк|честн\S* знак|запрет|санкц|правил|закон|постановлен|ФТС|ЕЭК|сертификат|декларац\S* соответств|ТН ВЭД|\b\d{10}\b/i.test(message)){
-    try{ const TV=require('./tavily'); const found=await TV.search(message.slice(0,300),{max:5}); if(found.length) input[0].content+='\n\n=== НАЙДЕНО НА customs.gov.ru / eec.eaeunion.org / alta.ru (ссылайся на источник) ===\n'+TV.asContext(found); }catch{}
-  }
-  // каскад: только бесплатные модели; платного резерва нет.
-  try{ const text=String(await AI_CHAIN.run(input,{maxTokens:1800,timeoutMs:75000,fast:false})).replace(/\*\*/g,'').trim(); if(!text) throw new Error('Нейросеть не ответила');
-    try{ portal.crm2.botLog({channel:'site',username:who.name||'Гость',visitor:String(req.get('x-ioma-visitor')||'').slice(0,40),q:message,a:text,ms:Date.now()-t0}); }catch{}
-    if(files.length) notifyTg('Расчёт по инвойсу в чате ('+(who.name||'гость')+'):\n'+files.map(f=>'📎 '+f.name).join('\n')+'\n\n'+text.slice(0,1500));
-    return res.json({ok:true,text:[/ставк|расч[её]т|стоимост|тариф/i.test(message)?text+'\nИсточник — Справочник v'+book.version():text,glossary].filter(Boolean).join('\n\n')}); }
-  catch(e){ return res.status(502).json({ok:false,error:e.message||'AI unavailable'}); }
-});
-
-// Malformed uploads are validation failures. Do not expose parser errors or raise a 500 alert.
 app.use((err,req,res,next)=>{
   if(res.headersSent||!(err instanceof multer.MulterError))return next(err);
   const large=err.code==='LIMIT_FILE_SIZE';
   res.status(large?413:400).json({ok:false,error:large?'Файл слишком большой. Выберите файл меньшего размера.':'Проверьте число файлов и поле загрузки.'});
 });
 app.use('/api', (req,res) => res.status(404).json({ error: 'not found' }));
-app.use((req,res)=>res.status(404).type('html').send(require('./public-site').layout({req,p:'/404',title:'Страница не найдена',body:'<a href="/">На главную →</a>',user:portal.roleOf(req),settings:portal.store.load().settings})));
+app.use((req,res)=>res.status(404).type('html').send(pages.layout({req,p:'/404',title:'Страница не найдена',body:'<a href="/">На главную →</a>',user:portal.roleOf(req),settings:portal.store.load().settings})));
 (async () => {
   // Сначала поднимаем данные из Supabase (если подключён), потом принимаем запросы.
   try {

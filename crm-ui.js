@@ -404,8 +404,11 @@
     var q = cur.quotes || [], x = cur.item;
     p.innerHTML = (q.length ? '<div class="cx-kps">' + q.map(function (k) { return '<a class="cx-kp" href="/#kp=' + esc(k.id) + '" target="_blank" rel="noopener"><span>📄</span><b>' + esc(k.number) + ' · ' + K.money(k.price, k.currency) + '</b><small>' + esc(k.basis || '') + ' · ' + K.d(k.createdAt) + '</small></a>'; }).join('') + '</div>' : '<p class="cx-empty">КП по этой сделке пока нет. Откройте калькулятор ставок, посчитайте и нажмите «Создать КП» — оно привяжется к сделке.</p>')
       + '<p class="cx-mut">Маршрут: ' + esc(x.from || '—') + ' → ' + esc(x.to || '—') + (x.weight ? ', ' + K.num(x.weight) + ' кг' : '') + (x.volume ? ', ' + K.num(x.volume) + ' м³' : '') + '</p><button type="button" class="cx-btn primary" data-kq>Посчитать доставку и создать КП →</button>';
-    $('[data-kq]', p).addEventListener('click', function () { var v = function (id, val) { var el = document.getElementById(id); if (el && val != null && val !== '') { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); } };
-      v('fromCity', x.from); v('toCity', x.to); v('weight', x.weight); window.__crmDeal = x.id; window.__iomaOpenView && window.__iomaOpenView('calculator'); setTimeout(function () { window.__v3calc && window.__v3calc(); }, 200); });
+    $('[data-kq]',p).onclick=()=>{
+      const q=new URLSearchParams({deal:x.id});
+      for (const k of ['from','to','weight','volume']) if(x[k]) q.set(k,x[k]);
+      location.assign('/admin?'+q);
+    };
   }
 
   /* ---------- вкладка «Финансы»: статьи расходов и приходов, валюта по курсу ЦБ, сохранение при уходе с поля ---------- */
