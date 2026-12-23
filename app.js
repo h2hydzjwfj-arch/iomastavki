@@ -63,6 +63,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 (() => {
   const viewMap = {calculator:'calculatorView',assistant:'assistantView',forwarders:'forwardersView',news:'newsView',article:'articleView',customsView:'customsView'};
   const open = (name) => {
+    if(name==='news'||name==='newsView'){location.assign('/news');return true;}
     if(name==='calculator'||name==='calculatorView') return window.IOMA_MODAL.open('calculator');
     const id=viewMap[name] || (name==='privacyView'?'privacyView':null); if(!id) return false;
     const target=document.getElementById(id); if(!target) return false;
@@ -70,7 +71,7 @@ const $$ = s => [...document.querySelectorAll(s)];
         // Отрисовка содержимого при открытии вида
     try {
       if (name === 'forwarders' && typeof renderDirectory === 'function') renderDirectory();
-      if (name === 'news' && typeof loadNews === 'function') loadNews();
+
       if (name === 'assistant') setTimeout(function(){ document.getElementById('assistantInput')?.focus(); }, 120);
       if (name === 'customsView') setTimeout(function(){ document.getElementById('customsCode')?.focus(); }, 120);
     } catch (err) { console.warn('view render:', err); }
@@ -142,8 +143,6 @@ $$('[data-i18n-placeholder]').forEach(el=>el.placeholder=tr(el.dataset.i18nPlace
  renderSuggestions($('#toSuggestions'),$('#toCity').value.trim()?cityMatches($('#toCity').value,'russia'):[],$('#toCity'),'russia');
 
  if($('#forwardersView')?.classList.contains('open'))renderDirectory();
- if($('#newsView')?.classList.contains('open'))loadNews();
- if($('#articleView')?.classList.contains('open')&&currentArticleNews)openArticle(currentArticleNews);
  updateCityPlaceholders();
 }
 $$('.lang').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;applyLang();autoDistance()});
@@ -237,22 +236,11 @@ function setTheme(mode){
  if(v3){v3.title=label;v3.setAttribute('aria-label',label);v3.setAttribute('aria-pressed',String(dark));}
  document.dispatchEvent(new CustomEvent('ioma:themechange',{detail:{mode:mode}}));
 }
-let newsCache=[];
-let newsPrefetchPromise=null;
-function prefetchNews(){
- if(newsCache.length)return Promise.resolve(newsCache);
- if(newsPrefetchPromise)return newsPrefetchPromise;
- newsPrefetchPromise=fetch('/api/news',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('news');return r.json()}).then(d=>{newsCache=Array.isArray(d.items)?d.items:[];return newsCache}).catch(()=>[]).finally(()=>{newsPrefetchPromise=null});
- return newsPrefetchPromise;
-}
-prefetchNews().then(items=>{if(items.length&&document.getElementById('newsView')?.classList.contains('open'))renderNewsItems(items)});
-
 const views={home:'#homeView',calculator:'#calculatorView',assistant:'#assistantView',forwarders:'#forwardersView',news:'#newsView',article:'#articleView',customsView:'#customsView'};
 function showView(name){
   if(name==='home'){window.__iomaCloseViews?.();return;}
   if(window.__iomaOpenView?.(name)){
     if(name==='forwarders')renderDirectory();
-    if(name==='news')loadNews();
     if(name==='assistant')setTimeout(()=>$('#assistantInput')?.focus(),120);
   }
 }
@@ -566,39 +554,7 @@ if(!d.date||!d.items?.USD||!d.items.EUR||!d.items.CNY)throw Error();
   }
 }
 
-function isUrgentNews(n){if(n&&n.urgent===true)return true;const x=normalize(String(n?.title||'')+' '+String(n?.description||'')).toLowerCase();return /(обязательн|вступ(ил|ает).*сил|запрет|ограничен|повышен.*пошлин|снижен.*пошлин|изменен.*правил|нов.*пошлин|маркировк.*обяз|электронн.*транспортн|санкц|лицензир|mandatory|effective.*date|ban|restriction|duty.*increase|tariff.*change|regulation|sanction|licen[cs])/i.test(x)}
-function cleanNewsText(s=''){const t=document.createElement('div');t.innerHTML=String(s);return (t.textContent||t.innerText||'').replace(/\s+/g,' ').trim()}
-function newsCat(n){if(isUrgentNews(n))return 'urgent';const x=(String(n.title||'')+' '+String(n.description||'')+' '+String(n.source||'')).toLowerCase();if(/таможен|тамож|фтс|декларац|пошлин|тн вэд|маркировк|customs|duty|tariff/.test(x))return 'customs';if(/закон|постановлен|приказ|налог|суд|регулир|правил|law|regulat/.test(x))return 'law';return 'logistics'}
-function splitNewsTitle(n){let t=cleanNewsText(n.title||''),src='';const m=t.match(/^(.*\S)\s+[-–—]\s+([^-–—]{2,60})$/);if(m){t=m[1];src=m[2].trim()}return{t,src}}
-function newsAgo(d){const L={ru:['сегодня','вчера','дн. назад'],en:['today','yesterday','days ago'],zh:['今天','昨天','天前'],tr:['bugün','dün','gün önce']}[lang]||['сегодня','вчера','дн. назад'];if(!d)return '';const days=Math.floor((Date.now()-new Date(d).getTime())/864e5);return days<=0?L[0]:days===1?L[1]:days+' '+L[2]}
-function renderNewsItems(items){const box=$('#newsList');if(!box)return;
- const CAT={urgent:{ru:'Важно',en:'Important',zh:'重要',tr:'Önemli'},customs:{ru:'Таможня',en:'Customs',zh:'海关',tr:'Gümrük'},logistics:{ru:'Логистика',en:'Logistics',zh:'物流',tr:'Lojistik'},law:{ru:'Право',en:'Law',zh:'法规',tr:'Hukuk'}};
- const TX={ru:['Открыть источник','Свернуть','В этой рубрике пока нет новостей'],en:['Open source','Collapse','No news in this section yet'],zh:['打开来源','收起','该栏目暂无新闻'],tr:['Kaynağı aç','Kapat','Bu bölümde henüz haber yok']}[lang]||['Открыть источник','Свернуть','В этой рубрике пока нет новостей'];
- box.innerHTML='';box.dataset.empty=TX[2];
- items.forEach((n,i)=>{const cat=newsCat(n),{t,src}=splitNewsTitle(n);let desc=cleanNewsText(n.description||'');if(desc&&(desc.startsWith(t.slice(0,40))||desc.length<25))desc='';
-  const el=document.createElement('article');el.className='nw nw-'+cat+(i===0?' nw-lead':'')+(cat==='urgent'?' news-urgent':'');el.dataset.cat=cat;
-  el.innerHTML=`<button type="button" class="nw-h" aria-expanded="false"><span class="nw-meta"><em class="nw-cat">${escapeHtml(CAT[cat][lang]||CAT[cat].ru)}</em><span>${escapeHtml(src||n.source||'')}</span><span>${escapeHtml(newsAgo(n.date))}</span></span><strong>${escapeHtml(t)}</strong>${desc?`<span class="nw-d">${escapeHtml(desc)}</span>`:''}</button>${n.post?`<a class="nw-go nw-read" href="${escapeHtml(n.post)}">${{ru:'Читать на сайте',en:'Read on site',zh:'在本站阅读',tr:'Sitede oku',de:'Auf der Website lesen',fr:'Lire sur le site'}[lang]||'Читать на сайте'}</a>`:''}${n.link?`<a class="nw-go" href="${escapeHtml(n.link)}" target="_blank" rel="noopener">${TX[0]} ↗</a>`:''}`;
-  el.querySelector('.nw-h').onclick=()=>{const o=el.classList.toggle('open');el.querySelector('.nw-h').setAttribute('aria-expanded',o)};box.appendChild(el)});
- const bar=$('#v3nf');if(bar){const cnt={all:items.length};box.querySelectorAll('.nw').forEach(x=>{cnt[x.dataset.cat]=(cnt[x.dataset.cat]||0)+1});bar.querySelectorAll('.chip').forEach(c=>{let s=c.querySelector('sup');if(!s){s=document.createElement('sup');c.appendChild(s)}s.textContent=cnt[c.dataset.c]||0;c.disabled=!cnt[c.dataset.c]})}}
-async function loadNews(){
-  const box=$('#newsList'); if(!box)return;
-  if(newsCache.length){renderNewsItems(newsCache);return;}
-  box.innerHTML=`<div class="news-loading">${tr('newsLoading')}</div>`;
-  try{const r=await fetch('/api/news',{cache:'no-store'});const d=r.ok?await r.json():null;const items=Array.isArray(d?.items)?d.items:[];if(items.length){newsCache=items;renderNewsItems(items);return;}}catch{}
-  box.textContent=tr('noNews');
-}
 function escapeHtml(s=''){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
-function renderArticleMarkdown(text=''){
-  const safe=escapeHtml(text); return safe.replace(/^### (.*)$/gm,'<h3>$1</h3>').replace(/^## (.*)$/gm,'<h2>$1</h2>').replace(/^# (.*)$/gm,'<h2>$1</h2>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').split(/\n\s*\n/).map(p=>p.trim()?`<p>${p.replace(/\n/g,'<br>')}</p>`:'').join('');
-}
-async function openArticle(n){
- currentArticleNews=n;showView('article');const box=$('#articleContent');const urgent=isUrgentNews(n);const title=cleanNewsText(n.title||'');const desc=cleanNewsText(n.description||'');const source=cleanNewsText(n.source||'');const img=n.image||'';
- const L=lang==='ru'?{what:'Что произошло',impact:'Что это меняет для логистики',scheme:'Схема влияния',law:'Правовой статус',watch:'Что проверить перед отправкой',source:'Источник',note:'Материал структурирован автоматически. Для юридически значимых решений проверяйте первоисточник.'}:lang==='en'?{what:'What happened',impact:'What it means for logistics',scheme:'Impact map',law:'Legal status',watch:'What to check before shipment',source:'Source',note:'This article is structured automatically. Check the primary source for legally significant decisions.'}:lang==='tr'?{what:'Ne oldu',impact:'Lojistik için ne anlama geliyor',scheme:'Etki şeması',law:'Hukuki durum',watch:'Gönderiden önce kontrol edin',source:'Kaynak',note:'Bu makale otomatik olarak yapılandırılmıştır. Hukuki açıdan önemli kararlar için birincil kaynağı kontrol edin.'}:{what:'发生了什么',impact:'对物流意味着什么',scheme:'影响图',law:'法律状态',watch:'发货前检查',source:'来源',note:'本文自动整理。涉及法律的重要决定请核对原始来源。'};
- const flow=lang==='ru'?['Изменение','Документы / тариф','Таможня','Срок / стоимость']:lang==='en'?['Change','Documents / tariff','Customs','Time / cost']:lang==='tr'?['Değişiklik','Belgeler / vergi','Gümrük','Süre / maliyet']:['变化','文件 / 关税','海关','时间 / 成本'];
- const status=urgent?(lang==='ru'?'СРОЧНО · ЗАКОН / ТАМОЖНЯ':lang==='en'?'URGENT · LAW / CUSTOMS':lang==='tr'?'ACİL · HUKUK / GÜMRÜK':'紧急 · 法律 / 海关'):(lang==='ru'?'ЛОГИСТИКА / РЫНОК':lang==='en'?'LOGISTICS / MARKET':lang==='tr'?'LOJİSTİK / PİYASA':'物流 / 市场');
- box.innerHTML=`<div class="article-hero">${img?`<img src="${escapeHtml(img)}" alt="" loading="eager">`:`<div class="article-art"><div class="article-art-grid"></div><div class="article-art-route">CHINA <span>→</span> CUSTOMS <span>→</span> RUSSIA</div></div>`}<div class="article-hero-shade"></div><div class="article-title"><span class="eyebrow">${escapeHtml(status)}</span><h1>${escapeHtml(title)}</h1><p>${escapeHtml(source)}${n.date?' · '+escapeHtml(new Date(n.date).toLocaleDateString(lang==='ru'?'ru-RU':lang==='zh'?'zh-CN':'en-US')):''}</p></div></div><div class="article-body"><div class="article-tags"><span class="article-tag ${urgent?'urgent':''}">${escapeHtml(status)}</span></div><h2>${L.what}</h2><p>${escapeHtml(desc||title)}</p><h2>${L.impact}</h2><p>${escapeHtml(lang==='ru'?'Проверьте базис поставки, код ТН ВЭД, документы, ограничения, дату вступления изменений в силу и возможное влияние на срок и стоимость.':lang==='en'?'Check Incoterms, HS code, documents, restrictions, effective date and the possible impact on transit time and cost.':'检查贸易术语、HS编码、文件、限制措施、生效日期以及对运输时间和成本的影响。')}</p><h2>${L.scheme}</h2><div class="article-flow">${flow.map((x,i)=>`<div class="flow-step"><span>${i+1}</span><b>${escapeHtml(x)}</b></div>${i<flow.length-1?'<div class="flow-arrow">→</div>':''}`).join('')}</div>${n.video?`<div class="article-video-card"><div class="eyebrow">${lang==='ru'?'ВИДЕО ИЗ ИСТОЧНИКА':lang==='en'?'SOURCE VIDEO':'来源视频'}</div>${/youtube\.com|youtu\.be/i.test(n.video)?`<iframe class="article-video-frame" src="${escapeHtml(n.video)}" title="video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`:`<video controls playsinline preload="metadata" src="${escapeHtml(n.video)}"></video>`}</div>`:''}${Array.isArray(n.images)&&n.images.length>1?`<div class="article-gallery">${n.images.slice(0,4).map(x=>`<img src="${escapeHtml(x)}" loading="lazy" alt="">`).join('')}</div>`:''}<div class="law-panel ${urgent?'urgent':''}"><b>${L.law}</b><span>${escapeHtml(urgent?(lang==='ru'?'Проверить дату вступления в силу и официальный источник.':lang==='en'?'Verify the effective date and official source.':'核对生效日期和官方来源。'):(lang==='ru'?'Обычная новость; юридический статус автоматически не присваивается.':lang==='en'?'Regular news; no legal status is assigned automatically.':'普通新闻；不会自动赋予法律效力。'))}</span></div><h2>${L.watch}</h2><ul class="article-checklist"><li>Incoterms / HS code</li><li>${lang==='ru'?'Ограничения и документы':lang==='en'?'Restrictions and documents':'限制措施和文件'}</li><li>${lang==='ru'?'Срок действия и дата вступления':lang==='en'?'Validity and effective date':'有效期和生效日期'}</li></ul><div class="article-source"><b>${L.source}:</b> ${escapeHtml(source||'RSS')}<br>${escapeHtml(L.note)}</div></div>`;
- $('#articleAudioBtn').onclick=()=>{const u=new SpeechSynthesisUtterance(`${title}. ${desc}`);u.lang=voiceLang();u.rate=.95;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);};
-}
 function applyWeatherVisual(d){document.body.classList.remove('weather-night','weather-sun','weather-cloud','weather-rain','weather-snow','weather-storm');const now=Math.floor(Date.now()/1000);const night=d.sunrise&&d.sunset?(now<d.sunrise||now>d.sunset):false;const main=d.main||'';const icon=d.icon||'';document.body.classList.add(night?'weather-night':main==='Thunderstorm'?'weather-storm':main==='Rain'||main==='Drizzle'?'weather-rain':main==='Snow'?'weather-snow':main==='Clouds'?'weather-cloud':'weather-sun');document.documentElement.style.setProperty('--weather-clouds',Math.min(1,(Number(d.clouds)||0)/100));document.documentElement.style.setProperty('--weather-wind',Math.min(1,(Number(d.wind)||0)/18));document.documentElement.style.setProperty('--weather-temp',Number(d.temp)||0);document.documentElement.dataset.weatherIcon=icon;const weatherNames={Clear:{ru:'Ясно',en:'Clear',tr:'Açık',zh:'晴'},Clouds:{ru:'Облачно',en:'Cloudy',tr:'Bulutlu',zh:'多云'},Rain:{ru:'Дождь',en:'Rain',tr:'Yağmur',zh:'下雨'},Drizzle:{ru:'Морось',en:'Drizzle',tr:'Çiseleme',zh:'毛毛雨'},Snow:{ru:'Снег',en:'Snow',tr:'Kar',zh:'下雪'},Thunderstorm:{ru:'Гроза',en:'Thunderstorm',tr:'Gök gürültülü fırtına',zh:'雷雨'},Mist:{ru:'Туман',en:'Mist',tr:'Sis',zh:'雾'},Fog:{ru:'Туман',en:'Fog',tr:'Sis',zh:'雾'}};const hw=$('#homeWeatherText');if(hw)hw.textContent=`${weatherNames[main]?.[lang]||main}${d.temp!=null?' · '+Math.round(d.temp)+'°':''}`;const hs=$('#homeRouteStatus');if(hs&&$('#distance')?.value)hs.textContent=lang==='ru'?`Маршрут · ${Number($('#distance').value).toLocaleString('ru-RU')} км`:lang==='en'?`Route · ${Number($('#distance').value).toLocaleString('en-US')} km`:`路线 · ${Number($('#distance').value).toLocaleString('zh-CN')} 公里`;}
 function setTimeWeather(){const h=new Date().getHours();document.body.classList.remove('weather-night','weather-sun','weather-cloud','weather-rain','weather-snow','weather-storm');document.body.classList.add(h<6||h>=21?'weather-night':'weather-sun')}
 async function checkWeather(){try{const cfg=await fetch('/api/config',{cache:'no-store'}).then(r=>r.json());if(!cfg.weatherConfigured){setTimeWeather();return}const wr=await fetch('/api/weather',{cache:'no-store'});if(!wr.ok)throw new Error('weather');const d=await wr.json();applyWeatherVisual(d)}catch{setTimeWeather()}}
@@ -609,7 +565,6 @@ setTimeWeather();setInterval(setTimeWeather,10*60*1000);
 window.addEventListener('ioma:admin-ready',()=>{loadRates();loadAgents()},{once:true});
 renderForwarderMenu();renderTransportMenu();renderFactors();updateAutoVolume();applyLang();loadCurrency();setInterval(loadCurrency,30*60*1000);
 setInterval(()=>fetch('/api/health',{cache:'no-store'}).catch(()=>{}),2*60*1000);
-setInterval(()=>{fetch('/api/news',{cache:'no-store'}).catch(()=>{})},30*60*1000);
 window.addEventListener('error',e=>{console.warn('iomastavka:',e.error||e.message)});window.addEventListener('unhandledrejection',e=>{console.warn('iomastavka promise:',e.reason)});
 
 

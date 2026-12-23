@@ -453,7 +453,7 @@ function setup(app, ctx) {
     const legal = entity ? Object.fromEntries(['name','inn','kpp','ogrn','address','bik','bank_name','account','korr_account'].filter(k => entity[k]).map(k => [k, entity[k]])) : null;
     res.json({ ok: true, legal });
   });
-  app.get('/api/company', admin, (req, res) => { const d = db(); const s = company(d); seedEntities(d, s); res.json({ ok: true, company: s.company, staff: s.staff.map(m => ({ ...m, offNow: offOn(d, m.name) })), entities: s.entities, templates: s.templates }); });
+  app.get('/api/company', admin, (req, res) => { const d = db(); const s = company(d); seedEntities(d, s); res.json({ ok: true, publicEntityId:s.publicEntityId||"", company: s.company, staff: s.staff.map(m => ({ ...m, offNow: offOn(d, m.name) })), entities: s.entities, templates: s.templates }); });
   app.put('/api/company', admin, (req, res) => { const d = db(); const s = company(d); const b = req.body || {}; for (const f of COMPANY_F) if (b[f] != null) s.company[f] = str(b[f], 200); store.save(d); res.json({ ok: true, company: s.company }); });
   app.post('/api/company/staff', admin, (req, res) => {
     const d = db(); const s = company(d); const b = req.body || {}; const name = str(b.name, 80); if (!name) return bad(res, 'Введите имя сотрудника');

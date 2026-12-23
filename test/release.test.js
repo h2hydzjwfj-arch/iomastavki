@@ -6,17 +6,17 @@ const { titles } = require('../public-site');
 const { price } = require('../customer-pricing');
 test('Резервный разбор берёт только однозначные итоги с единицами', () => {
   const { packingTotals } = require('../docparse');
-  const file = (s) => ({ name:'packing.csv', buf:Buffer.from(s) });
+  const file = (s) => ({ name: 'packing.csv', buf: Buffer.from(s) });
   const good = file('Total gross weight (kg);540\nTotal volume;3.2 CBM');
-  assert.deepEqual(packingTotals([good]), { grossKg:540, volumeM3:3.2 });
-  assert.equal(packingTotals([good,good]), null);
-  for (const value of ['1,500 kg','-4 kg','120 lb','500','540 kg\nTotal gross weight 500 kg']) {
-    assert.equal(packingTotals([file('Total gross weight '+value+'\nTotal volume 3 CBM')]), null);
+  assert.deepEqual(packingTotals([good]), { grossKg: 540, volumeM3: 3.2 });
+  assert.equal(packingTotals([good, good]), null);
+  for (const value of ['1,500 kg', '-4 kg', '120 lb', '500', '540 kg\nTotal gross weight 500 kg']) {
+    assert.equal(packingTotals([file('Total gross weight ' + value + '\nTotal volume 3 CBM')]), null);
   }
-  assert.equal(packingTotals([good,{name:'scan.jpg',buf:Buffer.alloc(0)}]),null);
+  assert.equal(packingTotals([good, { name: 'scan.jpg', buf: Buffer.alloc(0) }]), null);
   const guide = require('../trade-guide');
-  assert.match(guide.lookup('Какие документы нужны?'),/упаковочный лист/);
-  assert.match(guide.lookup('Чем EXW отличается от FOB?'),/на борт/);
+  assert.match(guide.lookup('Какие документы нужны?'), /упаковочный лист/);
+  assert.match(guide.lookup('Чем EXW отличается от FOB?'), /на борт/);
 });
 function priced(mode, fields = {}, agent = {}, settings) {
   const kind = mode === 'rail' ? 'fcl_rail' : mode;
@@ -36,8 +36,13 @@ test('Розничный тариф, терминал и опции', () => {
   assert.equal(priced('auto', { delivery: true }).options[0].price, 1312.5);
   assert.equal(priced('rail').options[0].price, 1000 + (15000 + 48200) / 80);
   assert.equal(priced('rail', {}, { terminalIncluded: true }).options[0].price, 1187.5);
-  const q = priced('sea', { marking: 'first', units: 1000, empty: 'outside', outsideKm: 10, clearance: 'broker' })
-    .options[0];
+  const q = priced('sea', {
+    marking: 'first',
+    units: 1000,
+    empty: 'outside',
+    outsideKm: 10,
+    clearance: 'broker',
+  }).options[0];
   assert.equal(q.price, Math.round((1325 + (15520 + 31200 + 25625) / 80) * 100) / 100);
   assert.equal(q.maxPrice - q.price, 125);
   assert.equal(
@@ -55,7 +60,9 @@ test('Розничный тариф, терминал и опции', () => {
 });
 test('Отдельные документы, актуальный курс, роли и изоляция контактов', async (t) => {
   const s = await startServer(3949, {
-    IOMA_MANAGER_CONTACTS: JSON.stringify([['SamplePartner', 'SamplePrivate']]),
+    IOMA_MANAGER_CONTACTS: JSON.stringify([
+      ['SamplePartner', 'SamplePrivate', '+7 900 345 67 89', 'foreign_staff@example.test'],
+    ]),
   });
   t.after(() => s.proc.kill());
   const req = (path, body, cookie = '') =>
@@ -85,13 +92,92 @@ test('Отдельные документы, актуальный курс, ро
     .split(';')[0];
   const agents = await (await req('/api/crm/agents', null, admin)).json();
   assert.ok(agents.items.some((a) => a.contact === 'SamplePrivate'));
+  for (const sample of ['8-900-345-67-89', 'FOREIGN_STAFF@EXAMPLE.TEST']) {
+    const answer = await (await req('/api/logist', { text: sample })).json();
+    assert.match(answer.answer, /закрыты/);
+  }
+  assert.equal((await req('/api/admin/news')).status, 401);
+  assert.equal((await req('/api/admin/news', {}, admin)).status, 400);
+  const article = {
+    title: 'Морской фрахт',
+    body: 'Текст\n\nФинальный абзац',
+    author: 'Тестовый автор',
+    outlet: 'Журнал',
+    link: 'https://example.test/news',
+  };
+  for (const key of Object.keys(article)) {
+    assert.equal((await req('/api/admin/news', { ...article, [key]: ' ' }, admin)).status, 400);
+  }
+  assert.equal((await req('/api/admin/news', { ...article, body: 'SamplePrivate' }, admin)).status, 400);
+  assert.equal((await req('/api/admin/news', { ...article, link: 'example.test' }, admin)).status, 400);
+  const written = await (await req('/api/admin/news', article, admin)).json();
+  assert.ok(written.slug);
+  const page = await (await req('/news/' + written.slug)).text();
+  assert.ok(
+    page.includes('Финальный абзац') &&
+      page.includes('Тестовый автор') &&
+      page.includes('Ссылка на оригинал'),
+  );
+  const g = await req('/admin');
+  assert.match(g.url, /\/lk\?next=admin$/);
+  const estimate = { weight: 500, volume: 2, professional: true, transport: 'auto', incoterms: 'EXW' };
+  const getQuote = async (scenario, cookie) =>
+    (await (await req('/api/estimate', { ...estimate, scenario }, cookie)).json()).options[0];
+  const freight = await getQuote('freight'),
+    customs = await getQuote('customs');
+  assert.equal(freight.costUsd, undefined);
+  assert.equal(customs.price - freight.price, 250);
+  assert.equal(customs.breakdown[1].maxRub, 25625);
+  assert.ok((await getQuote('freight', admin)).markupUsd > 0);
   const rates = await (await req('/api/fx')).json();
   assert.ok(rates.rates.CNY && rates.rates.EUR && rates.rates.USD);
-  const cargo = { weight: 500, volume: 2, incoterms: 'EXW', transport: 'auto', clearance: 'ecp', delivery: true };
-  const r = await (await req('/api/estimate', cargo)).json();
+  const cargo = {
+    weight: 500,
+    volume: 2,
+    incoterms: 'EXW',
+    transport: 'auto',
+    clearance: 'ecp',
+    delivery: true,
+  };
+  assert.equal((await req('/api/estimate', cargo)).status, 403);
+  const r = await (await req('/api/estimate', cargo, admin)).json();
   assert.equal(r.options[0].price, 690 + 900 + 150 + (20000 + 20000 + 5000) / 80);
   assert.equal(r.assumedRoute, true);
-  const saved = await (await req('/api/quotes', { ...cargo, kind: r.options[0].kind, price: 1 })).json();
+  const saved = await (
+    await req('/api/quotes', { ...cargo, kind: r.options[0].kind, price: 1 }, admin)
+  ).json();
   assert.equal(saved.quote.price, r.options[0].price);
   assert.deepEqual(saved.quote.breakdown, r.options[0].breakdown);
+});
+
+test('Сток получает только тему и возвращает две разные иллюстрации с авторами', async (t) => {
+  const prev = process.env.PEXELS_API_KEY;
+  process.env.PEXELS_API_KEY = 'test';
+  t.after(() => {
+    if (prev == null) delete process.env.PEXELS_API_KEY;
+    else process.env.PEXELS_API_KEY = prev;
+  });
+  const mock = t.mock.method(global, 'fetch', async (url) => {
+    assert.equal(url.searchParams.get('query'), 'cargo airplane');
+    return {
+      ok: true,
+      json: async () => ({
+        photos: [1, 2].map((i) => ({
+          src: { large: 'https://images.pexels.com/photos/' + i },
+          url: 'https://www.pexels.com/photo/' + i,
+          photographer: 'Автор',
+        })),
+      }),
+    };
+  });
+  const art = require('../news-art');
+  const photos = await art.illustrate({
+    slug: 'air-abc123',
+    title: 'Авиация',
+    paras: ['Закрытое сообщение'],
+  });
+  assert.equal(mock.mock.callCount(), 1);
+  assert.equal(photos.length, 2);
+  assert.notEqual(photos[0].url, photos[1].url);
+  assert.equal(photos[0].author, 'Автор');
 });

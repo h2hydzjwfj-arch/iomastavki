@@ -1,5 +1,13 @@
 'use strict';
 const { DEFAULTS } = require('./contract');
+const scenarios = {
+  freight: ['Только логистика', 'Доставим груз в Россию. Оформление на вашей стороне.'],
+  customs: ['Логистика и растаможивание', 'Перевезём и оформим товар по вашему контракту.'],
+  supply: [
+    'Под ключ',
+    'Сами выкупим, доставим и растаможим товар. Вы получите его по договору поставки в России с УПД. Валютный контроль и импортные платежи берём на себя.',
+  ],
+};
 const round = (v) => Math.round(v * 100) / 100;
 const single20 = 'Одиночный 20DC отправляется морем либо в паре на Ж/Д';
 function rules(settings = {}) {
@@ -31,7 +39,10 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
   if (blocked && b.transport === 'rail') return fail(blocked);
   if (
     b.marking &&
-    (!['first', 'work'].includes(b.marking) || !Number.isSafeInteger(+b.units) || +b.units < 1 || +b.units > 1e9)
+    (!['first', 'work'].includes(b.marking) ||
+      !Number.isSafeInteger(+b.units) ||
+      +b.units < 1 ||
+      +b.units > 1e9)
   )
     return fail('Укажите количество единиц для маркировки');
   if (b.clearance && !['ecp', 'broker'].includes(b.clearance)) return fail('Выберите способ оформления');
@@ -56,7 +67,9 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
     if (!rate.terminalIncluded && (whole || rate.terminalRub > 0))
       add('Терминал прибытия', ((+rate.terminalRub || 45700) + m.terminal.amount) * n);
     if (b.delivery) add('Автовывоз по РФ · доплата к тарифу', m.delivery.amount * n);
-    if (b.clearance) add('Таможенное оформление', feesConfig.declarant[b.clearance]);
+    if (b.scenario === 'customs')
+      add('Таможенное оформление', feesConfig.declarant.ecp, feesConfig.declarant.broker);
+    else if (b.clearance) add('Таможенное оформление', feesConfig.declarant[b.clearance]);
     if (b.marking) add('Честный знак', feesConfig.chz[b.marking] + feesConfig.chz.perUnit * Number(b.units));
     if (b.empty) {
       if (!['rail', 'sea'].includes(o.mode)) continue;
@@ -67,7 +80,9 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
       result.missingRate = true;
       continue;
     }
-    const shipping = round(((o.price + marginUsd + (marginRub ? marginRub / usd : 0)) * (100 + percent)) / 100);
+    const shipping = round(
+      ((o.price + marginUsd + (marginRub ? marginRub / usd : 0)) * (100 + percent)) / 100,
+    );
     const sum = (key) => round(shipping + (fees.length ? fees.reduce((s, x) => s + x[key], 0) / usd : 0));
     // Allocate rounding to each successive line so totals reconcile to cents.
     let accumulated = 0;
@@ -78,7 +93,10 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
     o.price = sum('rub');
     o.maxPrice = sum('maxRub');
     o.breakdown = [
-      { label: 'Перевозка' + (result.incoterms === 'EXW' ? ' с забором у поставщика' : ''), amount: shipping },
+      {
+        label: 'Перевозка' + (result.incoterms === 'EXW' ? ' с забором у поставщика' : ''),
+        amount: shipping,
+      },
       ...fees,
     ];
     if (!Number.isFinite(o.maxPrice)) return fail('Проверьте параметры груза');
@@ -99,4 +117,4 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
   options.sort((x, y) => Number(y === best) - Number(x === best) || x.price - y.price);
   return { ...result, options, recommended: best.kind };
 }
-module.exports = { price, rules };
+module.exports = { price, rules, scenarios };

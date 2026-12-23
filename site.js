@@ -76,24 +76,6 @@
       }
     });
   }
-  const nav = $('#nav'),
-    menu = $('#menu');
-  function collapse() {
-    nav.classList.remove('expanded');
-    menu.setAttribute('aria-expanded', 'false');
-    all('header details').forEach((x) => (x.open = false));
-  }
-  menu.onclick = () => menu.setAttribute('aria-expanded', nav.classList.toggle('expanded'));
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') collapse();
-  });
-  document.addEventListener('click', (ev) => {
-    if (!ev.target.closest('header')) collapse();
-    all('header details').forEach((x) => {
-      if (!x.contains(ev.target)) x.open = false;
-    });
-    if (ev.target.closest('.account')) nav.classList.remove('expanded');
-  });
   function logout(b) {
     b.onclick = async () => {
       try {
@@ -136,6 +118,7 @@
   <label class="check"><input type="checkbox" required name="consent" value="true"><span>Согласен на <a href="/privacy" target="_blank">обработку данных</a></span></label>
   <button class="primary">Отправить заявку</button><p role="status"></p></form>`;
     const f = container.querySelector('form');
+    if (q.contact) f.elements.contact.value = q.contact;
     handle(f, 'Отправляем заявку…', async (b) => {
       const fd = new FormData(f);
       for (const k of ['from', 'to', 'weight', 'volume', 'mode', 'estimate']) if (q[k]) fd.set(k, q[k]);
@@ -233,10 +216,12 @@
       calc.hidden = upload;
       invoice.hidden = !upload;
       result.hidden = true;
-      all('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', (x.dataset.tab === 'upload') === upload));
+      all('[data-tab]').forEach((x) =>
+        x.setAttribute('aria-pressed', (x.dataset.tab === 'upload') === upload),
+      );
     }
     all('[data-tab]').forEach((x) => (x.onclick = () => tab(x.dataset.tab === 'upload')));
-    if (location.hash === '#terms') $('#terms').open = true;
+    if ($('#terms') && location.hash === '#terms') $('#terms').open = true;
     tab(location.hash === '#upload');
     let revision = 0;
     function invalidate() {
@@ -278,17 +263,23 @@
       };
     }
     if (params.get('direction') === 'eu') {
-      $('#parsed').textContent = 'Европа → Россия. Для расчёта логист проверит товар и ограничения на перевозку.';
+      $('#parsed').textContent =
+        'Европа → Россия. Для расчёта логист проверит товар и ограничения на перевозку.';
       calc.querySelector('.primary').textContent = 'Запросить ставку';
       val(calc, 'from').placeholder = 'Город отправления';
       val(calc, 'from').required = true;
     }
-    val(calc, 'dangerClass').value = '';
+    let parsedDanger = false,
+      terms = 'EXW';
+    if (admin) val(calc, 'dangerClass').value = '';
     for (const check of all('#estimate input[type=checkbox]')) {
       const group = check.parentElement.nextElementSibling;
-      if (group?.tagName === 'FIELDSET') check.onchange = () => (group.hidden = group.disabled = !check.checked);
+      if (group?.tagName === 'FIELDSET')
+        check.onchange = () => (group.hidden = group.disabled = !check.checked);
     }
-    val(calc, 'empty').onchange = () => (val(calc, 'outsideKm').disabled = val(calc, 'empty').value !== 'outside');
+    if (admin)
+      val(calc, 'empty').onchange = () =>
+        (val(calc, 'outsideKm').disabled = val(calc, 'empty').value !== 'outside');
     calc.addEventListener(
       'invalid',
       (ev) => {
@@ -331,26 +322,36 @@
         net: d.totals.netKg,
         qty: first.qty,
       };
-      for (const [k, v] of Object.entries(fields)) val(calc, k).value = v ?? '';
-      if (!val(calc, 'incoterms').value) val(calc, 'incoterms').value = 'EXW';
-      val(calc, 'dangerClass').value = '';
-      val(calc, 'dangerClass').required = !!d.dangerous;
-      if (d.dangerous) $('#terms').open = true;
-      $('#parsed').innerHTML =
-        d.partial
-          ? '<p>Нашли только общий вес брутто и объём. Сверьте их с документом. Укажите маршрут, условия поставки и класс опасности, если он есть.</p>'
-          : `<p>Проверьте данные из инвойса. ${d.dangerous ? 'Укажите класс опасности по MSDS.' : ''}</p><details><summary>Позиции · ${d.items.length}</summary>${d.items.map((x) => `<p>${e(x.name)} · ${e(x.qty)} шт. · ${e(x.total)} ${e(d.currency)} · ${e(x.hsHint || 'Код нужно уточнить')}</p>`).join('')}</details>`;
-      if (first.hsHint) val(calc, 'code').closest('details').open = true;
+      for (const [k, v] of Object.entries(fields)) if (val(calc, k)) val(calc, k).value = v ?? '';
+      parsedDanger = !!d.dangerous;
+      terms = ['EXW', 'FOB', 'FCA', 'CIF', 'DAP', 'DDP'].includes(d.incoterms) ? d.incoterms : 'EXW';
+      if (admin) {
+        if (!val(calc, 'incoterms').value) val(calc, 'incoterms').value = 'EXW';
+        val(calc, 'dangerClass').value = '';
+        val(calc, 'dangerClass').required = !!d.dangerous;
+        if (d.dangerous) $('#terms').open = true;
+      }
+      $('#parsed').innerHTML = d.partial
+        ? '<p>Нашли только общий вес брутто и объём. Сверьте их с документом. Добавьте маршрут. Об особых условиях сообщите логисту.</p>'
+        : `<p>Проверьте данные из инвойса. ${d.dangerous ? (admin ? 'Укажите класс опасности по MSDS.' : 'Потребуется проверка MSDS логистом.') : ''}</p><details><summary>Позиции · ${d.items.length}</summary>${d.items.map((x) => `<p>${e(x.name)} · ${e(x.qty)} шт. · ${e(x.total)} ${e(d.currency)} · ${e(x.hsHint || 'Код нужно уточнить')}</p>`).join('')}</details>`;
+      if (admin && first.hsHint) val(calc, 'code').closest('details').open = true;
       invalidate();
       tab(false);
     });
     handle(calc, 'Сравниваем тарифы…', async (b) => {
       const mine = ++revision;
       result.hidden = true;
-      if (params.get('direction') === 'eu') {
+      const scenario = calc.querySelector('input[name=scenario]:checked + span strong')?.textContent || '';
+      const contact = b.contact;
+      delete b.contact;
+      if (!admin) b.incoterms = terms;
+      else b.professional = true;
+      if (params.get('direction') === 'eu' || (!admin && parsedDanger)) {
         lead(
           null,
-          'Европа → Россия · ' +
+          scenario +
+            ' · ' +
+            (parsedDanger ? 'Проверить MSDS · ' : 'Европа → Россия · ') +
             b.from +
             ' → ' +
             (b.to || 'Москва') +
@@ -359,7 +360,7 @@
             ' кг · ' +
             b.volume +
             ' м³',
-          b,
+          { ...b, contact },
         );
         return;
       }
@@ -371,6 +372,7 @@
       const display = (o) => range(o.price, o.maxPrice) + ' USD';
       function draw(item) {
         const summary =
+          (scenario ? scenario + (b.scenario === 'supply' ? ' (только перевозка)' : '') + ' · ' : '') +
           place +
           ' · ' +
           b.weight +
@@ -388,17 +390,19 @@
           .join('');
         const usd = r.currencySnapshot?.rates.USD;
         result.innerHTML = `<small>Предварительное предложение · iomastavka</small><h2>${e(place)}</h2>
-      <p>${e(b.weight)} кг · ${e(b.volume)} м³ · ${e(b.incoterms)}</p>
-      ${r.assumedRoute ? '<p>Расчёт ориентировочный, так как не указаны точные пункты/параметры груза. Точную ставку подтвердит логист.</p>' : ''}
+      <p>${e(b.weight)} кг · ${e(b.volume)} м³ · ${e(scenario || b.incoterms)}</p>
+      ${r.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные. Точную ставку подтвердит логист.</p>' : ''}
+      ${b.scenario === 'supply' ? '<p><strong>Пока показана только перевозка.</strong> Для полной цены поставки логист проверит инвойс, выкуп, оформление и налоги.</p>' : ''}
       <div class="grid options">${r.options.map((o, i) => `<button data-option="${i}" aria-pressed="${o === item}">${modes[o.kind]}<b>${display(o)}</b><small>${o.days.join('–')} дн.</small></button>`).join('')}</div>
+      ${admin && item.costUsd != null ? `<div class="staff-cost"><small>Только для логиста · ${item.source === 'base' ? 'ставка агента' : 'базовый тариф'}</small><dl>${row('До наценки', num(item.costUsd) + ' USD')}${row('Наценка и комиссия за перевозку', num(item.markupUsd) + ' USD')}</dl></div>` : ''}
       <dl>${lines}</dl><strong>${display(item)} ${usd ? ' · ' + range(Math.round(item.price * usd), Math.round(item.maxPrice * usd)) + ' ₽' : ''}</strong>
       <small>${e(cb(r.currencySnapshot))}${r.missingRate ? ' · Часть вариантов недоступна без курса.' : ''}</small>
-      <p>Пошлина, НДС, таможенные сборы и страхование в ставку не входят. ${b.delivery ? 'Базовый тариф до двери зависит от адреса.' : ''}</p>
+      <p>${b.scenario === 'supply' ? '' : 'Пошлина, НДС, таможенные сборы и страхование в ставку не входят.'} ${item.kind === 'ltl_auto' ? 'Терминал для сборного авто уточнит логист.' : ''} ${b.delivery ? 'Базовый тариф до двери зависит от адреса.' : ''}</p>
       <div id="duties">${extra}</div>
       <div class="actions"><button class="primary" id="order">Оформить заявку</button><button id="print">Печать / PDF</button><button id="save">Сохранить КП${client ? ' и отправить себе' : ''}</button><a target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(location.origin + '/calculator')}&amp;text=${encodeURIComponent(summary)}">Telegram ↗</a><a href="mailto:?body=${encodeURIComponent(summary)}">Почта ↗</a></div><p role="status"></p>`;
         all('[data-option]').forEach((x) => (x.onclick = () => draw(r.options[+x.dataset.option])));
         $('#order').onclick = () =>
-          lead(null, summary, { ...b, ...r.route, mode: item.mode, estimate: display(item) });
+          lead(null, summary, { ...b, contact, ...r.route, mode: item.mode, estimate: display(item) });
         $('#print').onclick = () => window.print();
         $('#save').onclick = async (ev) => {
           const btn = ev.currentTarget,
@@ -460,10 +464,13 @@
       mode.querySelector('[value=rail]').disabled = !!text;
       if (text && mode.value === 'rail') mode.value = 'sea';
       if (equip.value === 'truck') mode.value = 'auto';
+      const container = ['20DC', '40HC', 'FR'].includes(equip.value);
+      mode.querySelector('[value=auto]').disabled = container;
+      if (container && mode.value === 'auto') mode.value = 'all';
     }
     volume.oninput = guard;
     guard();
-    if (location.hash === '#fit') $('h1').textContent = 'Влезет ли груз';
+
     handle(volume, 'Проверяем габариты…', async (b) => {
       const mm = dims(b),
         count = +b.count;
@@ -485,7 +492,7 @@
         row('Общий объём', num(total, 8) + ' м³') +
         row('Общий вес', num(weight, 4) + ' кг') +
         row('Плотность', num(weight / total) + ' кг/м³');
-      for (const [name, l, w, h, cap, door] of containers) {
+      for (const [name, l, w, h, cap, door] of containers.reverse()) {
         if (!['auto', name].includes(b.equipment) || b.transport === 'auto') continue;
         const [x, y, z] = mm;
         const limit = Math.max(
@@ -537,22 +544,206 @@
     const t = val(calc, 'transport');
     const small = params.get('equipment') === '20DC' && params.get('paired') !== '1';
     if (small) {
-      t.querySelector('[value=rail]').disabled = true;
+      if (t) t.querySelector('[value=rail]').disabled = true;
       $('#parsed').textContent = 'Одиночный 20DC отправляется морем либо в паре на Ж/Д';
     }
     const mode = params.get('transport');
-    if (['sea', 'rail', 'auto', 'air'].includes(mode) && !(small && mode === 'rail')) t.value = mode;
+    if (t && ['sea', 'rail', 'auto', 'air'].includes(mode) && !(small && mode === 'rail')) t.value = mode;
     calc.addEventListener('formdata', (ev) => {
       ev.formData.set('equipment', params.get('equipment'));
-      if (!small) ev.formData.set('paired', '1');
+      if (params.get('paired') === '1') ev.formData.set('paired', '1');
+      if (!admin && ['sea', 'rail', 'auto'].includes(mode) && !(small && mode === 'rail'))
+        ev.formData.set('transport', mode);
     });
+  }
+  if ($('#baseRates'))
+    load($('#baseRates'), async (form) => {
+      let { tariffs } = await api('/api/tariffs');
+      const labels = {
+        perKg: 'USD за кг',
+        perM3: 'USD за м³',
+        minUsd: 'Минимум, USD',
+        minM3: 'Минимум, м³',
+        factor: 'Плотность, кг/м³',
+        price: 'Ставка за единицу, USD',
+      };
+      const input = (key, label, value) =>
+        `<label>${label}<input name="${key}" type="number" min="0" step="any" required value="${+value}"></label>`;
+      form.innerHTML =
+        '<h2>Базовые ставки</h2><p>Используются при отсутствии действующего тарифа агента.</p>' +
+        Object.entries(modes)
+          .filter(([k]) => tariffs[k])
+          .map(
+            ([k, name]) =>
+              '<strong>' +
+              name +
+              '</strong><div class="grid">' +
+              Object.entries(labels)
+                .filter(([key]) => key in tariffs[k])
+                .map(([key, label]) => input(k + '.' + key, label, tariffs[k][key]))
+                .join('') +
+              '</div>',
+          )
+          .join('') +
+        '<div class="grid">' +
+        input('exwChinaUsd', 'Забор в Китае, USD', tariffs.exwChinaUsd) +
+        input('dangerousPct', 'Опасный груз, %', tariffs.dangerousPct) +
+        '</div><button class="primary">Сохранить базовые ставки</button><p role="status"></p>';
+      handle(form, 'Сохраняем…', async (values) => {
+        const next = structuredClone(tariffs);
+        for (const [key, v] of Object.entries(values)) {
+          const [k, field] = key.split('.');
+          if (field) next[k][field] = +v;
+          else next[k] = +v;
+        }
+        const saved = await api('/api/tariffs', { tariffs: next }, 16000, 'PUT');
+        tariffs = saved.tariffs;
+        for (const input of form.querySelectorAll('input')) {
+          const [k, field] = input.name.split('.');
+          input.value = field ? tariffs[k][field] : tariffs[k];
+        }
+        return 'Базовые ставки сохранены';
+      });
+    });
+  if ($('#tariffs'))
+    load($('#tariffs'), async (form) => {
+      const { fields, history } = await api('/api/contract/settings');
+      const groups = [
+        ['Перевозка и терминал', 'markups.'],
+        ['Таможенное оформление', 'declarant.'],
+        ['Честный знак', 'chz.'],
+        ['Другие ставки', ''],
+      ];
+      const grouped = new Set();
+      form.innerHTML =
+        groups
+          .map(([label, key]) => {
+            const list = fields.filter((f) => !grouped.has(f.key) && f.key.startsWith(key));
+            if (!list.length) return '';
+            return (
+              '<h2>' +
+              label +
+              '</h2><div class="grid">' +
+              list
+                .map((f) => {
+                  grouped.add(f.key);
+                  return `<label>${e(f.label)}<input type="number" required step="any" min="${f.min}" max="${f.max}" name="${e(f.key)}" value="${f.value}"></label>`;
+                })
+                .join('') +
+              '</div>'
+            );
+          })
+          .join('') +
+        `<label>Причина изменения<input required minlength="3" maxlength="300" name="reason"></label>
+      <button class="primary">Сохранить ставки</button><p role="status"></p>
+      <details><summary>История изменений</summary>${history.map((h) => '<p>' + e(new Date(h.at).toLocaleDateString('ru-RU')) + ' · ' + e(h.reason) + '</p>').join('') || '<p>Пока нет изменений</p>'}</details>`;
+      handle(form, 'Сохраняем…', async (b) => {
+        const values = {};
+        for (const f of fields) if (+b[f.key] !== +f.value) values[f.key] = +b[f.key];
+        if (!Object.keys(values).length) return 'Ставки не изменились';
+        await api('/api/contract/settings', { values, reason: b.reason }, 16000, 'PUT');
+        fields.forEach((f) => (f.value = +b[f.key]));
+        val(form, 'reason').value = '';
+        return 'Ставки сохранены. Новые расчёты используют эти значения.';
+      });
+    });
+  if ($('#company'))
+    load($('#company'), async (form) => {
+      const { entities, publicEntityId } = await api('/api/company');
+      form.innerHTML = `<h2>Реквизиты для сайта</h2><p>ИНН и ОГРН появятся в подвале. Банковские реквизиты и адрес выбранной компании будут опубликованы в разделе «Контакты».</p>
+      <label>Публичное юрлицо<select name="id"><option value="">Не публиковать</option>${entities.map((x) => '<option value="' + e(x.id) + '">' + e(x.name) + ' · ' + e(x.inn) + '</option>').join('')}</select></label>
+      <button class="primary">Сохранить выбор</button><p role="status"></p><a href="/rabota">Редактировать юрлица в CRM →</a>`;
+      val(form, 'id').value = publicEntityId || '';
+      handle(form, 'Обновляем…', async (b) => {
+        await api('/api/company/public', b, 16000, 'PUT');
+        location.reload();
+      });
+    });
+  if ($('#editor')) {
+    const form = $('#editor');
+    let editing = '';
+    const refresh = () =>
+      load($('#publications'), async (box) => {
+        const { items } = await api('/api/admin/news');
+        box.innerHTML =
+          '<h2>Публикации</h2>' +
+          items
+            .map(
+              (item, i) =>
+                `<article class="panel"><a href="/news/${encodeURIComponent(item.slug)}">${e(item.title)}</a><button data-edit="${i}">Редактировать</button></article>`,
+            )
+            .join('');
+        for (const btn of box.querySelectorAll('button'))
+          btn.onclick = () => {
+            const p = items[btn.dataset.edit];
+            editing = p.slug;
+            for (const key of ['title', 'author', 'outlet', 'link']) val(form, key).value = p[key] || '';
+            val(form, 'body').value = [
+              p.lead,
+              ...p.paras,
+              ...(p.impact?.length ? ['Что это значит для импортёра', ...p.impact] : []),
+            ]
+              .filter(Boolean)
+              .join('\n\n');
+            form.querySelector('.primary').textContent = 'Сохранить статью';
+            form.querySelector('[role=status]').textContent = '';
+            val(form, 'title').focus();
+          };
+      });
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.textContent = 'Новая статья';
+    reset.onclick = () => {
+      editing = '';
+      form.reset();
+      form.querySelector('.primary').textContent = 'Опубликовать';
+    };
+    form.append(reset);
+    handle(form, 'Публикуем…', async (b) => {
+      const { slug } = await api('/api/admin/news', { ...b, slug: editing });
+      reset.click();
+      await refresh();
+      return 'Опубликовано · /news/' + slug;
+    });
+    refresh();
+  }
+  const listen = $('#listen');
+  if (listen && 'speechSynthesis' in window) {
+    listen.hidden = false;
+    const reset = () => {
+      listen.textContent = 'Слушать статью';
+      listen.setAttribute('aria-pressed', 'false');
+    };
+    listen.onclick = () => {
+      if (listen.getAttribute('aria-pressed') === 'true') {
+        speechSynthesis.cancel();
+        reset();
+        return;
+      }
+      listen.textContent = 'Остановить';
+      listen.setAttribute('aria-pressed', 'true');
+      const text = all('.reading h1,.reading h2,.reading>p:not(.meta),.reading li')
+        .map((x) => x.textContent)
+        .join('. ');
+      const voice = new SpeechSynthesisUtterance(text);
+      voice.lang = 'ru-RU';
+      voice.onend = voice.onerror = reset;
+      speechSynthesis.speak(voice);
+    };
+    window.addEventListener('pagehide', () => speechSynthesis.cancel());
   }
   const feed = $('#feed');
   if (feed)
     (async () => {
       const cases = location.pathname.startsWith('/cases');
       try {
-        const list = (await api(cases ? '/api/cases' : '/api/news', undefined, 5000)).items;
+        const deadline = Date.now() + 5000;
+        const list = (await api(cases ? '/api/cases' : '/api/news/posts', undefined, 5000)).items;
+        if (!cases && !list.length) {
+          const external =
+            (await api('/api/news', undefined, Math.max(1, deadline - Date.now()))).items || [];
+          list.push(...external.filter((x) => !x.post));
+        }
         if (!list?.length) throw Error();
         feed.innerHTML = list
           .slice(0, 60)
@@ -560,8 +751,9 @@
             if (cases)
               return `<article class="panel">${x.photo?.startsWith('/api/cases/') ? `<img loading="lazy" alt="" src="${e(x.photo)}">` : ''}
         <h2>${e(x.goods)}</h2><b>${e(x.from)} → ${e(x.to)}</b><small>${[x.weight && num(x.weight) + ' кг', x.volume && num(x.volume) + ' м³', x.places && x.places + ' мест'].filter(Boolean).map(e).join(' · ')}</small><p>${e(x.note)}</p><a href="/calculator?weight=${+x.weight || ''}&amp;volume=${+x.volume || ''}">Рассчитать похожий груз →</a></article>`;
-            const link = x.post || x.link;
-            return `<article class="panel"><small>${e(x.source)} · ${isNaN(Date.parse(x.date)) ? '' : new Date(x.date).toLocaleDateString('ru-RU')}</small><h2>${e(x.title)}</h2><p>${e(x.description)}</p>${/^(https?:\/\/|\/novosti\/)/i.test(link) ? `<a href="${e(link)}">Читать ↗</a>` : ''}</article>`;
+            const link = x.slug ? '/news/' + encodeURIComponent(x.slug) : x.link;
+            const date = x.pubDate || x.createdAt || x.date;
+            return `<article class="panel"><img alt="" data-cover loading="lazy" referrerpolicy="no-referrer" src="${e(x.cover || '/route-art.svg')}"><small>${e(x.outlet || x.source)} · ${isNaN(Date.parse(date)) ? '' : new Date(date).toLocaleDateString('ru-RU')}</small><h2>${e(x.title)}</h2><p>${e(x.lead || x.description)}</p>${/^(https?:\/\/|\/news\/)/i.test(link) ? '<a href="' + e(link) + '">' + (x.slug ? 'Читать статью →' : 'На сайте издания ↗') + '</a>' : ''}</article>`;
           })
           .join('');
       } catch {
@@ -617,7 +809,10 @@
       fd.set('history', JSON.stringify(history.slice(-8)));
       fd.set('calcId', id);
       const box = $('#messages');
-      box.insertAdjacentHTML('beforeend', `<p class="mine">${e(text || files.map((f) => f.name).join(', '))}</p>`);
+      box.insertAdjacentHTML(
+        'beforeend',
+        `<p class="mine">${e(text || files.map((f) => f.name).join(', '))}</p>`,
+      );
       box.scrollTop = box.scrollHeight;
       const r = await api('/api/logist', fd, 100000);
       id = r.reset ? '' : r.calcId || id;
@@ -665,7 +860,9 @@
           })
           .join('') ||
         '<p>' +
-          (search ? 'Груз с этим номером не найден.' : 'Здесь появятся ваши грузы после оформления перевозки.') +
+          (search
+            ? 'Груз с этим номером не найден.'
+            : 'Здесь появятся ваши грузы после оформления перевозки.') +
           '</p>';
     };
     if (filter) filter.oninput = update;
@@ -681,13 +878,15 @@
   }
   if ($('#shipments')) load($('#shipments'), (box) => shipments(box, $('#trackFilter')));
   function access() {
-    const success = () =>
+    const success = (role) =>
       location.replace(
         params.get('next') === 'tracking'
           ? '/tracking'
           : params.has('tg')
             ? '/lk?tg=' + encodeURIComponent(params.get('tg'))
-            : '/lk',
+            : role === 'admin'
+              ? '/admin'
+              : '/lk',
       );
     handle($('#login'), 'Входим…', async (b, f) => {
       const r = b.code
@@ -702,7 +901,7 @@
         val(f, 'code').focus();
         return;
       }
-      success();
+      success(r.role || (await api('/api/me')).role);
     });
     handle($('#register'), 'Создаём аккаунт…', async (b) => {
       await api('/api/register', b);
@@ -731,7 +930,7 @@
     <button class="primary">Сохранить изменения</button><p role="status"></p></form>`;
     handle($('#profile'), 'Сохраняем…', async (b) => {
       await api('/api/account', b, 16000, 'PATCH');
-      $('.account summary').textContent = b.name;
+      $('#identity').textContent = b.name;
       return 'Профиль сохранён';
     });
     if (admin) {
@@ -739,14 +938,14 @@
       box.insertAdjacentHTML(
         'beforeend',
         '<details><summary>Контакты подрядчиков · только для сотрудников</summary><dl>' +
-          contacts.map((x) => row(...x)).join('') +
+          contacts.map(([company, ...x]) => row(company, x.filter(Boolean).join(' · '))).join('') +
           '</dl></details>',
       );
     }
   }
   function quote(q, detail = false) {
     return `<article class="record"><b>${e(q.number)} · ${e(q.from)} → ${e(q.to)}</b><p>${e(q.basis)} · ${e(q.transitDays)} дн. · ${range(q.price, q.maxPrice)} ${e(q.currency)}</p>
-    <dl>${(q.breakdown || []).map((x) => row(x.label, x.rub != null ? range(x.rub, x.maxRub) + ' ₽' : num(x.amount) + ' USD')).join('')}</dl>${detail ? '<p>Предварительный расчёт. Условия и срок действия ставки подтвердит логист.</p>' : '<a href="/lk#kp=' + e(q.id) + '">Открыть КП →</a>'}</article>`;
+    ${q.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные.</p>' : ''}${q.scenario === 'supply' ? '<p>Под ключ. Указана только перевозка. Итог согласует логист.</p>' : ''}<dl>${(q.breakdown || []).map((x) => row(x.label, x.rub != null ? range(x.rub, x.maxRub) + ' ₽' : num(x.amount) + ' USD')).join('')}</dl>${detail ? '<p>Предварительный расчёт. Условия и срок действия ставки подтвердит логист.</p>' : '<a href="/lk#kp=' + e(q.id) + '">Открыть КП →</a>'}</article>`;
   }
   async function quotes(box) {
     const [saved, shared] = await Promise.all([api('/api/my/quotes'), api('/api/my/kps')]);
@@ -761,7 +960,9 @@
             const { item } = await api('/api/my/kps/' + encodeURIComponent(b.dataset.kp));
             const doc = new DOMParser().parseFromString(item.html || '', 'text/html');
             el.innerHTML =
-              '<p>' + e(item.text || doc.body.textContent) + '</p><a href="/lk#quotes">Вернуться к списку</a>';
+              '<p>' +
+              e(item.text || doc.body.textContent) +
+              '</p><a href="/lk#quotes">Вернуться к списку</a>';
             el.querySelector('a').onclick = () => load(box, quotes);
           })),
     );
@@ -774,7 +975,7 @@
       return;
     }
     if (h === 'work' && admin) {
-      location.replace('/rabota');
+      location.replace('/admin');
       return;
     }
     if (/^kp=[\da-f]{16}$/.test(h)) {

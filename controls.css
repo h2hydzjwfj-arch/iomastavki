@@ -1,0 +1,368 @@
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/Inter.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --ink: #101e29;
+  --muted: #536473;
+  --line: #dbe5e6;
+  --green: #007963;
+  --mint: #50edb6;
+  --paper: #f6faf9;
+  --surface: #fff;
+  --field: #f8fafb;
+  --soft: #eef3f3;
+  --tint: #eefdf7;
+  --glow: #def9f1;
+  --alert: #ac3315;
+  --cta: #101e29;
+  --on-cta: #fff;
+}
+:root[data-ioma-theme='dark'] {
+  color-scheme: dark;
+  --ink: #ecf5f7;
+  --muted: #aec3c9;
+  --green: #59e6bb;
+  --line: #33454d;
+  --paper: #0a141c;
+  --surface: #11202a;
+  --field: #0e1922;
+  --soft: #1c3039;
+  --tint: #143530;
+  --glow: #103a3a;
+  --alert: #ff9984;
+  --cta: #59e6bb;
+  --on-cta: #092621;
+  --mint: #063f36;
+}
+body .bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.bar .brand {
+  margin-right: 8px;
+}
+.bar .crumb {
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+  font-weight: 500;
+}
+.bar #theme {
+  margin-left: auto;
+}
+.bar :is(#menu, #theme) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 39px;
+  height: 39px;
+  padding: 0;
+  border-radius: 11px;
+}
+.bar #theme {
+  border-color: transparent;
+  background: transparent;
+}
+.bar #menu[aria-expanded='true'] {
+  color: var(--green);
+  background: var(--tint);
+}
+.bar #nav {
+  display: none;
+}
+.bar #nav.expanded {
+  position: absolute;
+  top: calc(100% - 2px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 24px 34px;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  overflow: auto;
+  max-height: 78dvh;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 42px #071e2922;
+  border-radius: 18px;
+  padding: 22px;
+}
+#nav > div {
+  display: grid;
+  gap: 4px;
+  min-width: 158px;
+  overflow-wrap: anywhere;
+  max-width: 225px;
+}
+#nav small {
+  color: var(--muted);
+  padding: 0 8px 6px;
+}
+#nav a,
+#nav strong {
+  padding: 7px 8px;
+  border-radius: 7px;
+}
+#nav a:hover,
+#nav [aria-current='page'],
+.workspace [aria-current='page'] {
+  background: var(--tint);
+  color: var(--green);
+}
+.workspace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0 0 25px;
+  font-size: 14px;
+}
+.workspace a,
+.workspace button {
+  border: 1px solid var(--line);
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+}
+body :is(input, textarea, select, button) {
+  font-family: Inter, system-ui, sans-serif;
+}
+body :is(input, select, textarea) {
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 10px;
+}
+body :is(select:not([multiple]), input[list]) {
+  background-image:
+    linear-gradient(45deg, transparent 49%, currentColor 50%, currentColor 63%, transparent 64%),
+    linear-gradient(-45deg, transparent 49%, currentColor 50%, currentColor 63%, transparent 64%);
+  background-size: 7px 7px;
+  background-position:
+    calc(100% - 20px) center,
+    calc(100% - 14px) center;
+  background-repeat: no-repeat;
+  padding-right: 36px;
+  cursor: pointer;
+}
+input::-webkit-inner-spin-button,
+input::-webkit-outer-spin-button,
+input[list]::-webkit-calendar-picker-indicator {
+  display: none;
+}
+body :is(input[type='checkbox'], input[type='radio']) {
+  flex: none;
+  display: grid;
+  place-content: center;
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  min-height: 0;
+  margin: 1px 4px 1px 0;
+  border: 1.5px solid var(--muted);
+  border-radius: 5px;
+  cursor: pointer;
+}
+body input[type='radio'] {
+  border-radius: 50%;
+}
+body input:is([type='checkbox'], [type='radio']):checked {
+  background: var(--green);
+  border-color: var(--green);
+}
+body input:checked:after {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  background: var(--surface);
+  border-radius: 50%;
+}
+body input[type='checkbox']:checked:after {
+  height: 5px;
+  background: none;
+  border: solid var(--surface);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+  border-radius: 0;
+}
+body input[type='file'] {
+  padding: 7px;
+  border: 1px dashed var(--line);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+body input::file-selector-button {
+  appearance: none;
+  background: var(--tint);
+  color: var(--green);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 600 13px Inter;
+  padding: 9px 11px;
+  margin-right: 12px;
+  cursor: pointer;
+}
+body table {
+  border-collapse: collapse;
+  font: 14px/1.5 Inter;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+body :is(td, th) {
+  border-bottom: 1px solid var(--line);
+  padding: 12px;
+  text-align: left;
+}
+body th {
+  background: var(--soft);
+}
+.choice-list {
+  position: fixed;
+  z-index: 2147483600;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 12px;
+  box-shadow: 0 12px 34px #071e2926;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.choice-list button {
+  font: 500 14px Inter;
+  justify-content: start;
+  text-align: left;
+  white-space: normal;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  padding: 10px;
+  border-radius: 8px;
+}
+.choice-list button:is(:focus, :hover, [aria-selected='true']) {
+  background: var(--tint);
+  color: var(--green);
+  outline: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  .bar .crumb {
+    display: none;
+  }
+  .bar #nav.expanded {
+    display: grid;
+    width: min(330px, 100%);
+    gap: 17px;
+  }
+  .bar #nav > div {
+    max-width: none;
+  }
+}
+@media (max-width: 380px) {
+  body .bar {
+    gap: 4px;
+  }
+  .bar .brand {
+    font-size: 19px;
+    margin: 0;
+  }
+  .bar :is(#menu, #theme) {
+    width: 33px;
+    height: 35px;
+  }
+}
+
+html[data-shell] #siteHeader {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font: 14px Inter;
+}
+html[data-shell] .bar {
+  width: min(92%, 1240px);
+  height: 64px;
+  margin: auto;
+}
+html[data-shell] .bar a {
+  color: inherit;
+  text-decoration: none;
+}
+html[data-shell] .brand {
+  font: 780 23px Inter;
+  letter-spacing: -1.4px;
+}
+html[data-shell] .brand span {
+  color: var(--green);
+}
+html[data-shell] .bar button {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+html[data-shell] .bar svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+}
+html[data-shell] body.section-open > .workspace {
+  margin: 76px auto 0;
+  width: min(94%, 1240px);
+}
+html[data-shell] body.b2b-layout.section-open #modalRoot {
+  padding-top: 4px;
+}
+html[data-shell] body.b2b-layout {
+  --b-bg: var(--paper);
+  --b-ink: var(--ink);
+  --b-card: var(--surface);
+  --b-line: var(--line);
+  --b-muted: var(--muted);
+  --b-blue: var(--green);
+  --ui-ink: var(--ink);
+  --ui-bg: var(--paper);
+  --ui-panel: var(--surface);
+  --ui-field: var(--field);
+  --ui-muted: var(--muted);
+  --ui-line: var(--line);
+  --ui-accent: var(--green);
+}
+html[data-shell] body.b2b-layout.section-open #modalRoot .view-layer.open[data-section] {
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+}
+html[data-shell] body.b2b-layout.section-open #modalRoot .view-layer.open[data-section] > :first-child {
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink) !important;
+}
+html[data-shell] body.b2b-layout.section-open :is(input, textarea, select) {
+  background-color: var(--field) !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+html[data-shell] body.b2b-layout.section-open input:checked {
+  background-color: var(--green) !important;
+}
+
+label:has(> input[name='website']),
+input[name='website'] {
+  display: none !important;
+}

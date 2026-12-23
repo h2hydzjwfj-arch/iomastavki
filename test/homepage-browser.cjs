@@ -30,7 +30,10 @@ const { titles } = require('../public-site');
       for (const path of Object.keys(titles)) {
         await go(path);
         assert.equal(await p.locator('h1').count(), 1, path);
-        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + ' ' + width);
+        assert.ok(
+          await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          path + ' ' + width,
+        );
         if (path === '/') {
           assert.equal(await p.locator('dialog,form,.view-layer').count(), 0);
           for (const tab of await p.locator('[data-dir]').all()) {
@@ -66,9 +69,9 @@ const { titles } = require('../public-site');
     await p.click('.copy .primary');
     await p.click('#estimate .primary');
     assert.equal(await p.isVisible('#results'), false);
-    await p.click('#terms summary');
-    for (const k of ['length', 'width', 'height']) await p.fill('[name=' + k + ']', '100');
-    assert.equal(await p.inputValue('[name=volume]'), '1');
+    assert.equal(await p.locator('#terms,[name=clearance]').count(), 0);
+    await p.check('[value=customs]');
+    await p.fill('[name=volume]', '1');
     await p.fill('[name=weight]', '500');
     await p.click('#estimate .primary');
     await p.waitForSelector('#order');
@@ -121,6 +124,9 @@ const { titles } = require('../public-site');
     assert.equal(await p.inputValue('[name=volume]'), '1.25');
     assert.match(await p.innerText('#parsed'), /только общий вес/);
     await go('/tools/volume#fit');
+    await p.click('[name=equipment]');
+    await p.locator('.choice-list button').filter({ hasText: '20DC' }).first().click();
+    assert.equal(await p.inputValue('[name=equipment]'), '20DC');
     for (const equipment of ['20DC', 'FR']) {
       await p.selectOption('[name=transport]', 'all');
       await p.selectOption('[name=equipment]', equipment);
@@ -147,6 +153,9 @@ const { titles } = require('../public-site');
     await p.fill('#profile [name=name]', 'Иван Иванов');
     await p.click('#profile .primary');
     await p.waitForSelector('text=Профиль сохранён');
+    await go('/admin');
+    assert.equal(new URL(p.url()).pathname, '/lk');
+    assert.equal(await p.locator('a[href="/admin"]').count(), 0);
     await go('/tracking');
     await p.waitForSelector('#trackFilter');
     await go('/lk');
@@ -156,11 +165,38 @@ const { titles } = require('../public-site');
     await p.fill('[name=login]', 'admin');
     await p.fill('#login [name=password]', ADMIN_PASS);
     await p.click('#login .primary');
-    await p.waitForSelector('#profile');
+    await p.waitForURL(s.base + '/admin');
+    await p.click('#terms summary');
+    for (const k of ['length', 'width', 'height']) await p.fill('[name=' + k + ']', '100');
+    assert.equal(await p.inputValue('[name=volume]'), '1');
+    await go('/admin/rates');
+    await p.waitForSelector('[name="markups.exw.amount"]');
+    await p.waitForSelector('[name="air.perKg"]');
+    await p.fill('[name="air.perKg"]', '8.5');
+    await p.click('#baseRates button.primary');
+    await p.waitForSelector('text=Базовые ставки сохранены');
+    await go('/admin/company');
+    await p.waitForSelector('#company select');
+    await go('/admin/news');
+    for (const [k, v] of Object.entries({
+      title: 'Перевозки по железной дороге',
+      body: 'Начало статьи.\n\nКонец статьи.',
+      author: 'Иван Тестов',
+      outlet: 'Тест',
+      link: 'https://example.org/article',
+    }))
+      await p.fill('#editor [name=' + k + ']', v);
+    await p.click('#editor .primary');
+    await p.waitForSelector('#publications a');
+    await p.click('#theme');
+    await p.click('#publications a');
+    await p.waitForSelector('.src');
+    assert.match(await p.innerText('.src'), /Иван Тестов/);
+    assert.equal(await p.getAttribute('html', 'data-ioma-theme'), 'dark');
     await go('/rabota');
     await p.waitForSelector('#workView.open');
     assert.equal(await p.isVisible('#homeView'), false);
-    await p.click('.b2b-tools summary');
+    await p.waitForSelector('#siteHeader #theme');
     await p.click('#openLogisticsBook');
     await p.waitForSelector('#logisticsReader[open]');
     assert.deepEqual(errors, []);

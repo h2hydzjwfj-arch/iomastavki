@@ -9,8 +9,8 @@ test('В интерфейсе отсутствуют исторические т
 });
 test('Самостоятельные статьи используют те же токены и контроллер темы',()=>{
   const html=require('../seo').page({site:'https://example.test',path:'/stati',title:'Тест',desc:'Тест',body:'<h1>Тест</h1>'});
-  assert.match(html,/href="\/theme-tokens\.css\?v=/);
-  assert.match(html,/src="\/article-theme\.js\?v=/);
-  assert.match(html,/background:var\(--ui-bg\)/);
+  assert.ok(html.includes('href="/site.css"'));
+  assert.ok(html.includes('src="/shell.js"'));
+  assert.ok(html.includes('id="theme"')&&!html.includes('id="articleTheme"'));
   assert.equal((html.match(/<h1>/g)||[]).length,1);
 });

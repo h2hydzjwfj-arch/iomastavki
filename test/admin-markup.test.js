@@ -37,19 +37,10 @@ test('калькулятор имеет единственный inline select, 
   assert.ok(!script.includes('#workView tbody')&&!script.includes('#cabinetView tbody'));
 });
 
-test('главная использует единый B2B-виджет и одну универсальную заявку',()=>{
+test('нет дублирующего калькулятора главной в рабочем месте',()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
- for(const id of ['invoicePanel','parametersPanel','mainCalculator','mainQuote','mainCabinet','mainLanguage','v3leadForm','fromCity','toCity','incotermSelect'])assert.strictEqual(html.split('id="'+id+'"').length-1,1,id);
- assert.doesNotMatch(html, /id="invoicePanel"[^>]*hidden/);
- assert.doesNotMatch(html, /id="parametersPanel"[^>]*hidden/);
- assert.ok(!html.includes('id="hubLeadForm"'));
- for(const id of ['mainFrom','mainTo']){
-  const input=html.match(new RegExp('<input[^>]*id="'+id+'"[^>]*>'))[0];
-  assert.ok(!/\bvalue=/.test(input),input);
- }
- const shell=fs.readFileSync(path.join(__dirname,'..','b2b-home.js'),'utf8');
- assert.match(shell,/api\/documents\/analyze/);assert.match(shell,/api\/estimate/);
- assert.match(shell,/IOMA_MAIN_CALC/);assert.doesNotMatch(shell,/window\.IOMA_HUB=/);
+ assert.doesNotMatch(html,/id="(?:mainCalcForm|mainQuote|mainFrom|invoicePanel|hubLeadForm)"/);
+ for(const id of ['v3leadForm','fromCity','toCity','incotermSelect'])assert.strictEqual(html.split('id="'+id+'"').length-1,1,id);
 });
 
 test('калькулятор не перезаписывает API аккаунта и трекинг открывается по прямой ссылке',()=>{
@@ -71,12 +62,9 @@ test('публичный калькулятор без совета CRM даже
  assert.match(read('book.css'),/#knowledgeBook\[open\]/);
 });
 
-test('главная содержит понятный ввод маршрута, этапы и отдельный трекинг',()=>{
- const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
- const main=html.slice(html.indexOf('id="homeView"'),html.indexOf('id="calculatorView"'));
- assert.match(main,/id="mainFrom"[^>]+placeholder="Город или порт в Китае"/);
- assert.match(main,/id="mainTo"[^>]+placeholder="Город в России"/);
- assert.match(main,/class="neon-path"/);
- assert.match(html,/data-open-view="trackView"/);
- assert.ok(!html.includes('id="routeStart"'));
+test('общая навигация и административный вход разделены по ролям',()=>{
+ const {header}=require('../public-site');
+ assert.doesNotMatch(header('/',{role:'client'}),/href="\/admin"/);
+ assert.match(header('/',{role:'admin'}),/href="\/admin"/);
+ assert.match(header('/',{role:'guest'}),/href="\/tracking"/);
 });

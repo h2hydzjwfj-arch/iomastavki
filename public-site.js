@@ -9,16 +9,16 @@ const esc = (s) =>
     .replaceAll('"', '&quot;');
 const titles = {
   '/': 'Доставка грузов из Китая в Россию под ключ',
-  '/calculator': 'Расчёт доставки',
-  '/tnved': 'Таможенные платежи',
+  '/calculator': 'Калькулятор доставки',
+  '/tnved': 'Проверка ТН ВЭД',
   '/tools/volume': 'Объём и вместимость',
-  '/ai-assistant': 'AI-ассистент ВЭД',
-  '/services': 'Услуги ВЭД',
-  '/cases': 'Примеры перевозок',
+  '/ai-assistant': 'AI-ассистент',
+  '/services': 'Услуги',
+  '/cases': 'Кейсы',
   '/news': 'Новости ВЭД',
-  '/tracking': 'Отследить груз',
+  '/tracking': 'Трекинг',
   '/knowledge': 'Гид по доставке',
-  '/contacts': 'Контакты и реквизиты',
+  '/contacts': 'Контакты',
   '/lk': 'Личный кабинет',
   '/privacy': 'Конфиденциальность и обработка данных',
   '/zayavka': 'Заявка на перевозку',
@@ -57,28 +57,52 @@ const channels =
 const lead = '<button type="button" data-lead>Оставить заявку</button>';
 const calc = '<a class="button primary" href="/calculator">Рассчитать доставку ' + icon(6) + '</a>';
 const tiles = [
-  ['/tnved', 'Таможенные платежи', 'Код ТН ВЭД, пошлина и НДС'],
-  ['/tools/volume#fit', 'Влезет ли груз', 'Подбор контейнера или фуры'],
-  ['/tools/volume', 'Объём груза', 'Габариты, вес и плотность'],
-  ['/ai-assistant', 'AI-ассистент', 'Задать вопрос по ВЭД'],
-  ['/cases', 'Кейсы', 'Маршруты и примеры грузов'],
-  ['/news', 'Новости ВЭД', 'Что меняется в логистике'],
+  ['/tnved', 'Код, пошлина и НДС'],
+  ['/tools/volume', 'Габариты, вес и транспорт'],
+  ['/knowledge', 'Документы и маршруты'],
+  ['/ai-assistant', 'Задать вопрос по ВЭД'],
+  ['/cases', 'Маршруты и примеры грузов'],
+  ['/news', 'События и разборы'],
 ];
+const workspace = {
+  '/admin': 'Расчёт логиста',
+  '/admin/rates': 'Тарифы и маржа',
+  '/admin/news': 'Редактор новостей',
+  '/admin/company': 'Компания',
+  '/rabota': 'CRM и книга',
+  '/ekspeditory': 'Экспедиторы',
+};
+function tabs(p) {
+  return (
+    '<div class="workspace">' +
+    Object.entries(workspace)
+      .map(([href, label]) => `<a href="${href}" ${href === p ? 'aria-current="page"' : ''}>${label}</a>`)
+      .join('') +
+    '</div>'
+  );
+}
 function header(path, user) {
-  const current = (url) => (path === url ? ' aria-current="page"' : '');
-  const link = (url, text) => `<a href="${url}"${current(url)}>${esc(text)}</a>`;
-  const tools = ['/tnved', '/tools/volume', '/ai-assistant', '/knowledge'];
+  const current = (url) =>
+    path === url || (url === '/admin' && workspace[path]) ? ' aria-current="page"' : '';
+  const link = (url, label = titles[url]) => `<a href="${url}"${current(url)}>${esc(label)}</a>`;
+  const group = (title, urls) => `<div><small>${title}</small>${urls.map((u) => link(u)).join('')}</div>`;
+  const admin = user.role === 'admin';
   return `<header><div class="wrap bar"><a class="brand" href="/"${current('/')}>iomastavka<span>.</span></a>
-    <button id="menu" aria-controls="nav" aria-expanded="false">Меню</button>
-    <nav id="nav">${link('/services', 'Услуги')}${link('/calculator', 'Калькулятор')}
-    <details class="dropdown"><summary class="${tools.includes(path) ? 'selected' : ''}">Инструменты ВЭД</summary><div>${tools.map((u) => link(u, titles[u])).join('')}</div></details>
-    ${link('/cases', 'Кейсы')}${link('/news', 'Новости')}${link('/tracking', 'Трекинг')}${link('/contacts', 'Контакты')}</nav>
-    ${
-      user.role === 'guest'
-        ? `<a class="button sign" href="/lk"${current('/lk')}>Войти ${icon(7)}</a>`
-        : `<details class="dropdown account"><summary${current('/lk')}>${esc(user.name || 'Кабинет')}</summary><div><small>${user.role === 'admin' ? 'Администратор' : 'Клиент'}</small>${link('/lk', 'Личный кабинет')}${user.role === 'admin' ? link('/rabota', 'Работа и CRM') : link('/lk#quotes', 'Мои КП')}${link('/lk#profile', 'Профиль')}<button data-logout>Выйти</button></div></details>`
-    }
-    </div></header>`;
+    ${path !== '/' ? '<span class="crumb">' + esc(workspace[path] || titles[path] || '') + '</span>' : ''}
+    <button id="theme" aria-label="Тёмная тема" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></svg></button>
+    ${user.role === 'guest' ? '<a class="button sign" href="/lk"' + current('/lk') + '>Войти</a>' : ''}
+    <button id="menu" aria-label="Разделы сайта" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+    <nav id="nav" aria-label="Разделы сайта">
+      ${group('Разделы', ['/services', '/calculator', '/cases', '/news', '/tracking', '/contacts'])}
+      ${group('Инструменты', ['/tnved', '/tools/volume', '/ai-assistant', '/knowledge'])}
+      ${
+        user.role === 'guest'
+          ? ''
+          : `<div class="account"><small>${admin ? 'Управление' : 'Клиент'}</small><strong id="identity">${esc(user.name || 'Кабинет')}</strong>
+        ${admin ? link('/admin', 'Панель администратора') : link('/lk#quotes', 'Мои КП')}
+        ${link('/lk')}${link('/lk#profile', 'Профиль')}<button data-logout>Выйти</button></div>`
+      }
+    </nav></div></header>`;
 }
 function home() {
   return `<section class="hero"><div class="copy">
@@ -87,7 +111,7 @@ function home() {
     <p id="intro">Заберём груз у поставщика, оформим документы и доставим до вашего склада. Сравните сроки и стоимость перевозки.</p>
     <div class="actions">${calc}${lead}</div></div>
     <div class="art" aria-hidden="true"><img src="/route-art.svg" alt=""><span id="origin">Шанхай</span><span id="destination">Москва</span></div>
-    </section><section class="tiles" aria-label="Сервисы">${tiles.map(([url, name, hint], i) => `<a href="${url}">${icon(i)}<div><strong>${name}</strong><small>${hint}</small></div>${icon(7)}</a>`).join('')}</section>`;
+    </section><section class="tiles" aria-label="Сервисы">${tiles.map(([url, hint], i) => `<a href="${url}">${icon(i)}<div><strong>${titles[url]}</strong> <small>${hint}</small></div>${icon(7)}</a>`).join('')}</section>`;
 }
 const field = (label, name, attrs = '') => `<label>${label}<input name="${name}" ${attrs}></label>`;
 const number = (label, name, attrs = '') =>
@@ -115,26 +139,47 @@ const customs = `<div class="grid">${field('Код ТН ВЭД', 'code', 'inputm
 function service(name, text, options) {
   return `<div>${check(name + 'On', text)}<fieldset class="grid" disabled hidden>${options}</fieldset></div>`;
 }
-function calculator(settings) {
+function calculator(settings, professional = false) {
   const { declarant, chz, markups } = rules(settings);
   const rub = (n) => Number(n).toLocaleString('ru-RU') + ' ₽';
   return `<div class="panel"><div class="tabs"><button data-tab="manual" aria-pressed="true">Ввести параметры вручную</button><button data-tab="upload" aria-pressed="false">Загрузить инвойс / упаковочный лист (AI-разбор)</button></div>
   <form id="invoice" hidden><label class="drop">Перетащите файлы или выберите на устройстве<input type="file" multiple name="files" required accept=".pdf,.xls,.xlsx,.doc,.docx,.png,.jpg,.jpeg,.webp,.csv"><small>PDF, Excel, Word или фото · до 6 файлов по 15 МБ, всего до 40 МБ</small></label>
   <small>Для разбора документы передаются AI-провайдеру. Уберите лишние персональные данные.</small>${submit('Разобрать документы')}</form>
-  <form id="estimate"><div id="parsed"></div><div class="grid">
+  <form id="estimate"><div id="parsed"></div>
+  ${
+    professional
+      ? ''
+      : `<fieldset class="scenarios"><legend>Что вам нужно?</legend>${Object.entries(
+          require('./customer-pricing').scenarios,
+        )
+          .map(
+            ([id, [name, hint]]) =>
+              `<label><input type="radio" name="scenario" value="${id}" ${id === 'freight' ? 'checked' : ''}><span><strong>${name}</strong><small>${hint}</small></span></label>`,
+          )
+          .join('')}</fieldset>`
+  }
+  <div class="grid">
   ${field('Откуда', 'from', 'placeholder="Шанхай" list="departures" maxlength="120"')}${field('Куда', 'to', 'placeholder="Москва" list="arrivals" maxlength="120"')}
   ${number('Вес брутто, кг *', 'weight', positive)}${number('Объём, м³ *', 'volume', positive)}
-  ${transport}${choice('Условия поставки', 'incoterms', { EXW: 'EXW', FOB: 'FOB', FCA: 'FCA', CIF: 'CIF', DAP: 'DAP', DDP: 'DDP' })}
+  ${professional ? transport + choice('Условия поставки', 'incoterms', { EXW: 'EXW', FOB: 'FOB', FCA: 'FCA', CIF: 'CIF', DAP: 'DAP', DDP: 'DDP' }) : ''}
   </div><datalist id="departures"></datalist><datalist id="arrivals"></datalist>
   <small>* Обязательные поля. Если пропустить города, используем Шанхай и Москву.</small>
-  <details id="terms"><summary>Габариты и особые условия</summary><p>Габариты одного места. Объём посчитается автоматически.</p>${dimensions}
+  ${
+    professional
+      ? `<details id="terms"><summary>Габариты и особые условия</summary><p>Габариты одного места. Объём посчитается автоматически.</p>${dimensions}
   ${choice('Класс опасности по MSDS', 'dangerClass', { '': 'Неопасный', ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 'Класс ' + (i + 1)])) })}</details>
   <details><summary>Оформление, маркировка и автовывоз</summary>
   ${service('clearance', 'Таможенное оформление', choice('Вариант', 'clearance', { ecp: 'ЭЦП клиента · ' + rub(declarant.ecp), broker: 'Печать брокера · ' + rub(declarant.broker) }))}
   ${service('marking', 'Маркировка «Честный знак»', choice('Вариант', 'marking', { first: 'Первый раз · ' + rub(chz.first) + ' + ' + rub(chz.perUnit) + '/шт.', work: 'Повторно · ' + rub(chz.work) + ' + ' + rub(chz.perUnit) + '/шт.' }) + field('Штук', 'units', 'type="number" min="1" required'))}
   ${check('delivery', 'Автовывоз по РФ · +' + rub(markups.delivery.amount) + ' к базовой ставке')}
   ${service('empty', 'Сдача порожнего контейнера в Москве и МО', choice('Место сдачи', 'empty', { inside: 'Внутри МКАД · 30 000–40 000 ₽', outside: 'За МКАД · +120 ₽/км' }) + number('За МКАД, км', 'outsideKm', positive + ' disabled'))}</details>
-  <details><summary>Пошлина и НДС по коду ТН ВЭД</summary>${customs}</details>
+  <details><summary>Пошлина и НДС по коду ТН ВЭД</summary>${customs}</details>`
+      : field(
+          'Телефон, почта или Telegram для связи',
+          'contact',
+          'maxlength="120" minlength="4" placeholder="Необязательно для расчёта"',
+        )
+  }
   <div class="actions">${submit('Рассчитать стоимость')}<a href="/tools/volume">Проверить вместимость ↗</a></div></form></div>
   <section id="results" tabindex="-1" hidden class="panel"></section>`;
 }
@@ -152,15 +197,29 @@ function account(role) {
     <form id="login">${field('Почта или логин', 'login', 'autocomplete="username" required')}${field('Пароль', 'password', 'type="password" required autocomplete="current-password"')}${check('remember', 'Запомнить меня')}${submit('Войти')}<a href="#forgot">Забыли пароль?</a></form>
     <form id="register" hidden>${field('Имя и фамилия', 'name', 'required')}${field('Почта', 'email', 'type="email" required')}${field('Компания', 'company')}${field('Телефон', 'phone', 'type="tel"')}${field('Пароль', 'password', 'type="password" minlength="8" autocomplete="new-password" required')}${submit('Создать аккаунт')}</form>
     <form id="forgot" hidden>${field('Почта', 'email', 'type="email" required')}${submit('Восстановить пароль')}</form></section>`;
-  return `<div class="panel"><div class="tabs">${role === 'admin' ? '<a href="/rabota">Работа и CRM ↗</a><a href="/ekspeditory">Экспедиторы ↗</a>' : '<a href="#shipments">Мои грузы</a><a href="#quotes">Мои КП</a>'}<a href="#profile">Профиль</a></div>
-  <div id="accountContent"></div><div class="actions"><a href="/akkaunt">Расширенные настройки ↗</a><button data-logout>Выйти</button></div></div>`;
+  return `<div class="panel"><div class="tabs">${role === 'admin' ? '<a href="/admin">Панель администратора ↗</a>' : '<a href="#shipments">Мои грузы</a><a href="#quotes">Мои КП</a>'}<a href="#profile">Профиль</a></div>
+  <div id="accountContent"></div><div class="actions"><a href="/akkaunt">Пароль и уведомления ↗</a><button data-logout>Выйти</button></div></div>`;
 }
 function contents(p, role, settings) {
   switch (p) {
     case '/':
       return home();
     case '/calculator':
-      return calculator(settings);
+      return calculator(settings, role === 'admin');
+    case '/admin':
+      return calculator(settings, true);
+    case '/admin/rates':
+      return '<form id="tariffs" class="panel"><div class="skeleton"></div></form><form id="baseRates" class="panel"><div class="skeleton"></div></form>';
+    case '/admin/company':
+      return '<form id="company" class="panel"><div class="skeleton"></div></form>';
+    case '/admin/news':
+      return `<form id="editor" class="panel">
+      ${field('Заголовок', 'title', 'required maxlength="180"')}
+      <label>Текст статьи<textarea name="body" rows="12" required maxlength="90000"></textarea></label>
+      <div class="grid">${field('Автор статьи', 'author', 'required maxlength="120"')}${field('Источник — издание', 'outlet', 'required maxlength="150"')}</div>
+      ${field('Ссылка на оригинал', 'link', 'required type="url" maxlength="2000"')}
+      <small>Публикуйте собственные тексты или материалы с разрешением правообладателя. Указание источника само по себе не даёт права на перепечатку.</small>
+      ${submit('Опубликовать')}</form><section id="publications"></section>`;
     case '/tools/volume':
       return volume();
     case '/tnved':
@@ -202,36 +261,77 @@ function contents(p, role, settings) {
       return '<div id="directLead" class="panel narrow"></div>';
   }
 }
+function identity(settings) {
+  const legal = settings.entities?.find((x) => x.id && x.id === settings.publicEntityId);
+  const inn = legal?.inn,
+    reg = legal?.ogrn;
+  return /^\d{10}(\d{2})?$/.test(inn) && /^\d{13}(\d{2})?$/.test(reg)
+    ? `<span class="registration">ИНН ${inn} · ${String(reg).length === 15 ? 'ОГРНИП' : 'ОГРН'} ${reg}</span>`
+    : '<a class="registration" href="/contacts#legal">Реквизиты</a>';
+}
+function layout({
+  req,
+  p,
+  title,
+  body,
+  user = { role: 'guest' },
+  settings = {},
+  desc,
+  metadata = '',
+  article = false,
+  hideTitle = false,
+}) {
+  const track = p === '/tracking' && user.role === 'admin';
+  const site = esc((process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, ''));
+  const active = article ? (p.startsWith('/news/') ? '/news' : '/knowledge') : p;
+  return `<!doctype html><html lang="ru"><head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>${esc(title)} — iomastavka</title><link rel="canonical" href="${site}${esc(p)}">
+    <meta name="description" content="${esc(desc || title + '. Международная логистика, таможенное оформление и доставка до склада.')}">
+    <script nonce="${req?.cspNonce || ''}">try{document.documentElement.dataset.iomaTheme=localStorage.getItem('iomastavka_theme3')==='dark'?'dark':'light'}catch{}</script>
+    <script src="/shell.js" defer></script>${metadata}
+    ${track ? '<link rel="stylesheet" href="/tools.css"><script defer src="/tools.js"></script>' : ''}
+    <link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script></head>
+    <body class="role-${user.role} ${p === '/' ? 'home' : ''}">${header(active, user)}
+    <main class="wrap${article ? ' reading' : ''}">${workspace[p] ? tabs(p) : ''}${p === '/' || track || hideTitle ? '' : '<h1>' + esc(title) + '</h1>'}${body}</main>
+    <footer class="wrap">${channels}${identity(settings)}<a href="/privacy"${p === '/privacy' ? ' aria-current="page"' : ''}>Политика конфиденциальности</a></footer></body></html>`;
+}
 function mount(app, portal) {
+  app.put('/api/company/public', portal.admin, (req, res) => {
+    const d = portal.store.load(),
+      id = req.body?.id;
+    const item = d.settings.entities?.find((x) => x.id === id);
+    if (id !== '' && (!item || !/^\d{10}(\d{2})?$/.test(item.inn) || !/^\d{13}(\d{2})?$/.test(item.ogrn)))
+      return res.status(400).json({ ok: false, error: 'Сначала заполните ИНН и ОГРН в CRM.' });
+    d.settings.publicEntityId = id;
+    portal.store.save(d);
+    res.json({ ok: true });
+  });
   app.get('/api/manager/contacts', portal.admin, (req, res) =>
     res
       .set('Cache-Control', 'private, no-store')
       .json({ ok: true, items: require('./private-contacts').contacts }),
   );
-  for (const file of ['site.css', 'site.js', 'route-art.svg'])
+  for (const file of ['site.css', 'site.js', 'route-art.svg', 'shell.js', 'controls.css'])
     app.get('/' + file, (req, res) =>
       res.sendFile(require('path').join(__dirname, file), { cacheControl: false }),
     );
   for (const [old, path] of Object.entries(aliases)) app.get(old, (req, res) => res.redirect(302, path));
-  app.get(Object.keys(titles), (req, res) => {
-    const p = req.path.replace(/\/$/, '').toLowerCase() || '/';
-    const user = portal.roleOf(req);
-    const settings = portal.store.load().settings || {};
-    if (user.role === 'admin' && settings.adminProfile?.name) user.name = settings.adminProfile.name;
-    const title = titles[p],
-      track = p === '/tracking' && user.role === 'admin';
-    const site = esc((process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, ''));
-    res.set('Cache-Control', 'private, no-store').vary('Cookie').type('html')
-      .send(`<!doctype html><html lang="ru"><head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>${title} — iomastavka</title><link rel="canonical" href="${site}${p}">
-    <meta name="description" content="${title}. Международная логистика, таможенное оформление и доставка до склада.">
-    <script nonce="${req.cspNonce}">document.documentElement.classList.add("js")</script>
-    ${track ? '<link rel="stylesheet" href="/tools.css"><script defer src="/tools.js"></script>' : ''}
-    <link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script></head>
-    <body class="role-${user.role} ${p === '/' ? 'home' : ''}">${header(p, user)}
-    <main class="wrap">${p === '/' || track ? '' : `<h1>${title}</h1>`}${contents(p, user.role, settings.contract)}</main>
-    <footer class="wrap">${channels}<a href="/privacy"${p === '/privacy' ? ' aria-current="page"' : ''}>Политика конфиденциальности</a></footer></body></html>`);
-  });
+  app.get(
+    [...Object.keys(titles), ...Object.keys(workspace).filter((k) => k.startsWith('/admin'))],
+    (req, res) => {
+      const p = req.path.replace(/\/$/, '').toLowerCase() || '/';
+      const user = portal.roleOf(req);
+      const settings = portal.store.load().settings || {};
+      if (user.role === 'admin' && settings.adminProfile?.name) user.name = settings.adminProfile.name;
+      if (workspace[p] && user.role !== 'admin') return res.redirect(302, '/lk?next=admin');
+      const title = titles[p] || workspace[p];
+      res
+        .set('Cache-Control', 'private, no-store')
+        .vary('Cookie')
+        .type('html')
+        .send(layout({ req, p, title, body: contents(p, user.role, settings.contract), user, settings }));
+    },
+  );
 }
-module.exports = { mount, titles };
+module.exports = { mount, titles, layout, header, tabs };

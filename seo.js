@@ -106,32 +106,10 @@ const ARTICLES = [
 ];
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const CSS = `@font-face{font-family:Onest;src:url(/fonts/Onest.ttf) format("truetype");font-weight:100 900;font-display:swap}
-:root{--ink:var(--ui-ink);--mut:var(--ui-muted);--acc:var(--ui-accent);--line:var(--ui-line);color-scheme:var(--ui-scheme)}
-*{box-sizing:border-box}body{margin:0;background:var(--ui-bg);color:var(--ink);font:17px/1.65 Onest,system-ui,-apple-system,Segoe UI,sans-serif}
-a{color:var(--acc)}header,main,footer{max-width:820px;margin:0 auto;padding:0 20px}
-header{display:flex;justify-content:space-between;align-items:center;padding-top:18px;padding-bottom:18px;border-bottom:1px solid var(--line);max-width:none}
-.logo{font-weight:600;font-size:20px;color:var(--ink);text-decoration:none}
-.cta{display:inline-block;background:var(--ui-primary);color:var(--ui-on-primary);font-weight:600;text-decoration:none;padding:10px 18px;border-radius:var(--control-radius);font-size:15px}
-main{padding-top:28px}
-h1{font-size:clamp(28px,4.5vw,40px);line-height:1.15;font-weight:600;letter-spacing:-.01em;margin:8px 0 14px}h2{font-size:22px;font-weight:600;margin:30px 0 8px}
-.lead{color:var(--ui-muted);font-size:19px}.card{background:var(--ui-panel);border-radius:var(--panel-radius);border:1px solid var(--line);padding:18px 20px;margin:12px 0 0;display:block;text-decoration:none;color:inherit}
-a.card:hover{border-color:var(--ink);position:relative}
-.card b{display:block;font-size:18px;font-weight:600;line-height:1.35;color:var(--ink);margin-bottom:4px}.card span{color:var(--mut);font-size:15px}
-ul{padding-left:20px}li{margin:6px 0}.src{font-size:14px;color:var(--mut);margin-top:32px;padding:16px 18px;border:1px solid var(--line);background:var(--ui-panel);overflow-wrap:anywhere}.src b{color:var(--ink)}
-.box{background:var(--ui-panel);border-radius:var(--panel-radius);border:1px solid var(--line);padding:22px;margin:36px 0}.box p{margin:0 0 14px}.box a{color:var(--acc)}
-footer{color:var(--mut);font-size:14px;padding-top:30px;padding-bottom:40px;border-top:1px solid var(--line);margin-top:40px}.meta{color:var(--mut);font-size:14px}
-.article-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}#articleTheme{background:var(--ui-field);color:var(--ui-ink);border:1px solid var(--ui-line);border-radius:var(--control-radius);min-height:44px;padding:8px 12px;cursor:pointer;font:inherit}a:focus-visible,button:focus-visible{outline:2px solid var(--ui-focus);outline-offset:3px}
-h3.sec{font-size:15px;font-weight:600;margin:28px 0 10px;color:var(--mut)}`;
-
-function page({ site, path, title, desc, body, jsonld }) {
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} — iomastavka</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(site + path)}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="article"><meta property="og:url" content="${esc(site + path)}">
-<link rel="stylesheet" href="/theme-tokens.css?v=20261219-stage3"><script src="/article-theme.js?v=20261219-stage3"></script><style>${CSS}</style>${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}</head>
-<body><header><a class="logo" href="/">iomastavka</a><div class="article-actions"><button type="button" id="articleTheme" aria-label="Переключить тему">Тема</button> <a class="cta" href="/#calc">Рассчитать доставку</a></div></header><main>${body}
-<div class="box"><p><b>Посчитаем доставку вашего груза</b><br>Цена и срок сразу для всех подходящих видов транспорта — авиа, авто, ЖД и море.</p><a class="cta" href="/#calc">Рассчитать онлайн</a></div></main>
-<footer>iomastavka — логистика и ВЭД Китай → Россия · <a href="/stati">Статьи</a> · <a href="/novosti">Новости ВЭД</a></footer></body></html>`;
+function page({req,site,path,title,desc,body,jsonld,settings,user}) {
+  const metadata = `<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="article"><meta property="og:url" content="${esc(site+path)}">`+
+    (jsonld ? '<script nonce="'+(req?.cspNonce||'')+'" type="application/ld+json">'+JSON.stringify(jsonld).replace(/</g,'\\u003c')+'</script>' : '');
+  return require('./public-site').layout({req,p:path,title,desc,body:body+'<div class="box"><a href="/calculator">Рассчитать доставку →</a></div>',metadata,article:true,hideTitle:true,user,settings});
 }
 function renderBlock([t, v]) {
   if (t === 'h2') return `<h2>${esc(v)}</h2>`;
@@ -139,29 +117,18 @@ function renderBlock([t, v]) {
   return `<p>${esc(v)}</p>`;
 }
 
-function setup(app, { site, newsItems, posts }) {
+function setup(app, { site, portal, posts }) {
   const SITE = () => site().replace(/\/+$/, '');
   app.get('/stati', (req, res) => {
     const body = `<h1>Статьи о доставке из Китая</h1><p class="lead">Маршруты, сроки, погранпереходы и документы для импорта из Китая в Россию.</p>${ARTICLES.map(a => `<a class="card" href="/stati/${a.slug}"><b>${esc(a.title)}</b><span>${esc(a.desc)}</span></a>`).join('')}`;
-    res.set('Cache-Control', 'public, max-age=3600').type('html').send(page({ site: SITE(), path: '/stati', title: 'Статьи о доставке из Китая', desc: 'Маршруты, сроки, погранпереходы и документы для импорта из Китая в Россию в 2026 году.', body }));
+    res.set('Cache-Control','private, no-store').vary('Cookie').type('html').send(page({ req, user:portal?.roleOf(req),settings:portal?.store.load().settings,site:SITE(), path: '/stati', title: 'Статьи о доставке из Китая', desc: 'Маршруты, сроки, погранпереходы и документы для импорта из Китая в Россию в 2026 году.', body }));
   });
   app.get('/stati/:slug', (req, res, next) => {
     const a = ARTICLES.find(x => x.slug === req.params.slug); if (!a) return next();
     const body = `<p class="meta"><a href="/stati">Статьи</a> · обновлено в ноябре 2026</p><h1>${esc(a.title)}</h1><p class="lead">${esc(a.desc)}</p>${a.body.map(renderBlock).join('')}${a.src.length ? `<p class="src">Источники: ${a.src.map(s => `<a href="${esc(s[1])}" rel="noopener nofollow" target="_blank">${esc(s[0])}</a>`).join(' · ')}</p>` : ''}`;
     const jsonld = { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.desc, dateModified: '2026-11-06', inLanguage: 'ru', publisher: { '@type': 'Organization', name: 'iomastavka' }, mainEntityOfPage: SITE() + '/stati/' + a.slug };
-    res.set('Cache-Control', 'public, max-age=3600').type('html').send(page({ site: SITE(), path: '/stati/' + a.slug, title: a.title, desc: a.desc, body, jsonld }));
+    res.set('Cache-Control','private, no-store').vary('Cookie').type('html').send(page({ req, user:portal?.roleOf(req),settings:portal?.store.load().settings,site:SITE(), path: '/stati/' + a.slug, title: a.title, desc: a.desc, body, jsonld }));
   });
-  app.get('/novosti', async (req, res) => {
-    let items = []; try { items = await newsItems(); } catch {}
-    const clean = t => String(t || '').replace(/\s+[-–—]\s+[^-–—]{2,60}$/, '');
-    const own = posts ? posts() : [], ownLinks = new Set(own.map(p => p.link));
-    const feed = items.filter(n => !ownLinks.has(n.link)).slice(0, 20);
-    const body = `<h1>Новости ВЭД: Китай, логистика, таможня</h1><p class="lead">Главное для импортёров: таможня, правила, ставки и погранпереходы. У каждой новости — ссылка на первоисточник и дата публикации.</p>`
-      + own.slice(0, 40).map(p => `<a class="card" href="/novosti/${esc(p.slug)}"><b>${esc(p.title)}</b>${p.lead ? `<span>${esc(p.lead)}</span><br>` : ''}<span class="meta">${esc(p.outlet || '')}${p.pubDate ? ' · ' + new Date(p.pubDate).toLocaleDateString('ru-RU') : ''}</span></a>`).join('')
-      + (feed.length ? `<h3 class="sec">Ещё в лентах изданий</h3>` + feed.map(n => `<article class="card"><b>${esc(clean(n.title))}</b><span class="meta">${esc(n.source || '')} · ${n.date ? new Date(n.date).toLocaleDateString('ru-RU') : ''} · <a href="${esc(n.link || '#')}" rel="noopener nofollow" target="_blank">читать в источнике</a></span></article>`).join('') : '')
-      + (own.length || feed.length ? '' : '<p>Новости обновляются.</p>');
-    res.set('Cache-Control', 'public, max-age=1800').type('html').send(page({ site: SITE(), path: '/novosti', title: 'Новости ВЭД: Китай, логистика, таможня', desc: 'Свежие новости для импортёров из Китая: таможня ЕАЭС, правила, ставки и погранпереходы.', body }));
-  });
-  return { urls: () => ['/stati', '/novosti', ...ARTICLES.map(a => '/stati/' + a.slug), ...(posts ? posts().slice(0, 300).map(p => '/novosti/' + p.slug) : [])] };
+  return { urls:()=>['/stati',...ARTICLES.map(a=>'/stati/'+a.slug),...(posts?posts().map(p=>'/news/'+p.slug):[])] };
 }
 module.exports = { setup, ARTICLES, page };

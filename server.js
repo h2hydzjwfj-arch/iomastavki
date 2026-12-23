@@ -336,13 +336,17 @@ function renderIndex(p, req) {
     w.safeGetStorage=getStorage;w.safeSetStorage=setStorage;w.safeRemoveStorage=removeStorage;
     w.safeGetSession=getSession;w.safeSetSession=setSession;w.safeRemoveSession=removeSession;
     if(location.pathname!=='/' && !location.pathname.startsWith('/stati/'))d.documentElement.classList.add('ioma-route-loading');
-    if(!getStorage('ioma_b2b_theme_v1','')){setStorage('iomastavka_theme3','light');setStorage('ioma_b2b_theme_v1','1')}
     var mode=getStorage('iomastavka_theme3','light');if(mode!=='dark')mode='light';
     d.documentElement.setAttribute('data-ioma-theme',mode);d.documentElement.classList.toggle('ioma-theme-dark',mode==='dark');
     var skin=getStorage('ioma_skin','');
   })(window,document)</script><style>html.io-pre body{opacity:0!important}html body{transition:opacity .3s ease}</style>`;
   const bodyBoot = `<script nonce="${nonce}">(function(){var h=document.documentElement,b=document.body,t=h.getAttribute('data-ioma-theme')||'light';b.classList.add('night');b.classList.toggle('manual-dark',t==='dark');b.classList.toggle('manual-light',t!=='dark')})()</script>`;
-  return BASE.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + pre).replace('<body class="night">', '<body class="night">' + bodyBoot).replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
+  const shell=require('./public-site');
+  const user=portal.roleOf(req);
+  const top=shell.header(p,user).replace('<header>', '<header id="siteHeader">');
+  const bar=user.role==='admin'?shell.tabs(p).replace('</div>','<button type="button" id="openLogisticsBook">Логистика · книга знаний</button></div>'):'';
+  return BASE.replace('<!-- shared-navigation -->',()=>top+bar)
+    .replace('</head>','<link rel="stylesheet" href="/controls.css"><script src="/shell.js"></script></head>').replace('<meta charset="utf-8">', '<meta charset="utf-8">' + pre).replace('<body class="night">', '<body class="night">' + bodyBoot).replace(/<title>[^<]*<\/title>/, `<title>${e(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${e(desc)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${e(site + (p === '/' ? '/' : p))}">` + ver)
     .replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="noindex,nofollow">`)
@@ -376,7 +380,7 @@ app.get('/type/:family/:file',(req,res)=>{
  if(!['lora','manrope'].includes(family)||!new RegExp('^'+family+'-(latin|cyrillic)-(400|500|600|700)-(normal|italic)\\.woff2$').test(file))return res.sendStatus(404);
  res.sendFile(path.join(ROOT,'node_modules','@fontsource',family,'files',file),{maxAge:'30d'});
 });
-for (const f of ['studio.js','book.css','freight.css','theme-tokens.css','article-theme.js','route-planner.css','concierge.css','roman.js','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'home.css', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js',   'i18n-auto.js','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css', 'modal-controller.js', 'b2b-home.js', 'b2b-home.css', 'b2b-i18n.js']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
+for (const f of ['studio.js','book.css','freight.css','theme-tokens.css','route-planner.css','concierge.css','roman.js','published.js','font-catalog.json','i18n-more.js', 'd3-geo.min.js', 'globe-geo.js', 'night.css', 'night.js', 'journal-ui.js', 'geo-asia.js', 'map-calc.js', 'track.js', 'rates-dyn.js', 'tour.js', 'v4.css', 'ved.js', 'contract.js', 'pages.js', 'pages.css', 'crm.css', 'crm-kit.js', 'crm-calc-ui.js', 'crm-tasks-ui.js', 'crm-clients-ui.js', 'crm-sys-ui.js', 'tnved-ui.js', 'crm-rates-ui.js', 'fact.js', 'crm-fact-ui.js', 'ui.js', 'ui.css', 'home.js', 'routes-map.js', 'calc-ux.js', 'calc.css', 'robot-ui.js', 'robot.css', 'site-custom.js', 'account-menu.js', 'crm-format.js', 'page-fit.js', 'route-advice.js', 'tools.js', 'tools.css', 'journey-map.js', 'site-edit.js', 'site-dev.js', 'etrn-assist-ui.js', 'ops-ui.js','reminders-ui.js','pages-ui.js', 'hub.js', 'map-zoom.js', 'pw-kit.js',   'i18n-auto.js','site-edit.css','duties.js', 'cities-db.js', 'calc-assist.js', 'mobile-nav.js', 'home-quick.js', 'etrn.css', 'modal-controller.js', 'workspace.js', 'workspace.css']) app.get('/' + f, (req,res) => { res.set('Cache-Control', 'public, no-cache'); res.sendFile(path.join(ROOT, f), { cacheControl: false }); });
 const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
@@ -710,8 +714,8 @@ const I18N = require('./i18n-ai').setup(app, { store: portal.store, ai: AI_CHAIN
   if (!INDEX_HTML) INDEX_HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   return { html: publicIndex(INDEX_HTML), js: require('./i18n-ai').PUBLIC_JS.map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { return ''; } }) };
 } }); require('./hooks').i18n = I18N;
-const NEWS = require('./news-pub').setup(app, { store: portal.store, ai: AI_CHAIN, admin: portal.admin, site: () => SITE_URL, page: require('./seo').page, newsItems: newsItemsCached, fetchSource: u => fetchArticleSource(u) });
-seoPages = require('./seo').setup(app, { site: () => SITE_URL, newsItems: newsItemsCached, posts: () => NEWS.posts() });
+const NEWS = require('./news-pub').setup(app, { roleOf:portal.roleOf,store: portal.store, ai: AI_CHAIN, admin: portal.admin, site: () => SITE_URL, page: require('./seo').page, newsItems: newsItemsCached, fetchSource: u => fetchArticleSource(u) });
+seoPages = require('./seo').setup(app, { portal, site: () => SITE_URL, posts: () => NEWS.posts().filter(p=>!require('./private-contacts').contains(p)) });
 // Самопроверка: ИИ, курсы, новости, загрузка документов, Telegram, почта, страницы — каждый день в Telegram и по команде «проверь сайт»
 const SELF = require('./selfcheck').make({ ai: AI_CHAIN, rates: () => cbrRatesToday(), newsItems: newsItemsCached, posts: () => NEWS.posts(), store: portal.store, tg: portal.tg, port: PORT });
 require('./hooks').selfcheck = SELF;
@@ -722,9 +726,9 @@ app.get('/api/news', async (req,res) => {
     let items = [];
     try { items = (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews(); } catch {}
     // свои статьи (текст своими словами + источник) — первыми и со ссылкой на страницу сайта; лента изданий — следом
-    const posts = (typeof NEWS !== 'undefined' && NEWS) ? NEWS.posts() : [];
+    const posts = NEWS.posts().filter(p=>!require('./private-contacts').contains(p));
     const byLink = new Map(posts.map(p => [p.link, p]));
-    const own = posts.slice(0, 40).map(p => ({ title: p.title, description: p.lead, link: p.link, source: p.outlet, date: p.pubDate || p.createdAt, post: '/novosti/' + p.slug, urgent: false }));
+    const own = posts.slice(0, 40).map(p => ({ title: p.title, description: p.lead, link: p.link, source: p.outlet, date: p.pubDate || p.createdAt, post: '/news/' + p.slug, urgent: false }));
     const rest = items.filter(x => !byLink.has(x.link));
     const all = own.concat(rest);
     if (!all.length) return res.json({ok:true,updatedAt:newsCache.at,items:[],note:'Источники новостей сейчас не ответили — лента обновится автоматически.'});
@@ -1084,7 +1088,7 @@ app.use((err,req,res,next)=>{
   res.status(large?413:400).json({ok:false,error:large?'Файл слишком большой. Выберите файл меньшего размера.':'Проверьте число файлов и поле загрузки.'});
 });
 app.use('/api', (req,res) => res.status(404).json({ error: 'not found' }));
-app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 — iomastavka</title><body style="font-family:system-ui;background:#F7F5EF;color:#1B2B26;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><div><h1 style="font-size:64px;margin:0;color:#2E7D5B">404</h1><p>Такой страницы нет.</p><a href="/" style="background:#E8A33D;color:#1B2B26;padding:12px 22px;border-radius:14px;text-decoration:none;font-weight:700">На главную</a></div>'));
+app.use((req,res)=>res.status(404).type('html').send(require('./public-site').layout({req,p:'/404',title:'Страница не найдена',body:'<a href="/">На главную →</a>',user:portal.roleOf(req),settings:portal.store.load().settings})));
 (async () => {
   // Сначала поднимаем данные из Supabase (если подключён), потом принимаем запросы.
   try {
@@ -1118,8 +1122,14 @@ app.use((req,res) => res.status(404).type('html').send('<!doctype html><meta cha
     }
   } catch (e) { console.error('Ошибка подключения хранилища:', e.message); if (cloud) cloudError = String(e.message || e).replace(/eyJ[\w.-]+/g, '***'); }
   app.use(RES.errorHandler()); // последним: любая ошибка маршрута — вменяемый ответ, процесс живёт
-  void cbrRatesToday().catch(()=>{});
+  void cbrRatesToday().then(data=>{
+    console.log('Currency cache:',validRates(data)?'USD, CNY, EUR available':'unavailable');
+  }).catch(()=>console.warn('Currency cache: unavailable'));
   app.listen(PORT, () => {
+    const settings=portal.store.load().settings||{};
+    const legal=(settings.entities||[]).find(x=>x.id && x.id===settings.publicEntityId);
+    console.log('Public requisites:',legal?.inn&&legal?.ogrn?'configured':'not configured');
+    console.log('Private directory:',require('./private-contacts').contacts.length);
     require('./selfcheck').checkPages(PORT).then(({total,failures})=>{
       console.log('Public routes:',total-failures.length+'/'+total,failures.join(', '));
     }).catch(()=>console.warn('Не удалось проверить публичные страницы'));
