@@ -35,7 +35,7 @@ const aliases = {
   '/kejsy': '/cases',
   '/novosti': '/news',
   '/otsledit': '/tracking',
-  '/akkaunt': '/lk#profile',
+  '/akkaunt': '/lk/settings',
   '/kabinet': '/lk',
   '/cabinet': '/lk',
   '/vhod': '/lk',
@@ -65,7 +65,7 @@ const defaults = {
 };
 function contacts(settings) {
   const c = { ...defaults, ...settings.site };
-  return `<span${c.person === defaults.person ? '' : ' translate="no"'}>${esc(c.person)}</span><a href="tel:+${c.phone.replace(/\D/g, '')}">${esc(c.phone)}</a><div><a href="https://t.me/${esc(c.telegram)}">Telegram ↗</a> <a href="https://wa.me/${c.phone.replace(/\D/g, '')}">WhatsApp ↗</a></div>`;
+  return `<div class="phone-line"><span${c.person === defaults.person ? '' : ' translate="no"'}>${esc(c.person)}</span> · <a href="tel:+${c.phone.replace(/\D/g, '')}">${esc(c.phone)}</a></div><div class="messengers"><a href="https://t.me/${esc(c.telegram)}">Telegram ↗</a> <a href="https://wa.me/${c.phone.replace(/\D/g, '')}">WhatsApp ↗</a></div>`;
 }
 function footer(settings, p) {
   const groups = [
@@ -142,11 +142,11 @@ const adminFiles = [
 ];
 const crm = require('node:fs').readFileSync(require('node:path').join(__dirname, 'crm.html'), 'utf8');
 const workspace = {
-  '/admin': 'Заявки и грузы',
+  '/admin': 'Заявки и грузы клиентов',
   '/admin/calculator': 'Расчёт логиста',
-  '/admin/rates': 'Тарифы и маржа',
-  '/admin/news': 'Редактор новостей',
-  '/admin/company': 'Кейсы и настройки',
+  '/admin/rates': 'Тарифы и подрядчики',
+  '/admin/news': 'Новости ВЭД и кейсы',
+  '/admin/company': 'Настройки сайта',
   '/rabota': 'CRM и книга',
   '/ekspeditory': 'Экспедиторы',
 };
@@ -168,9 +168,14 @@ function tabs(p) {
       : '')
   );
 }
+function portrait(user, initial) {
+  return `<span data-initial translate="no"${user.hasAvatar ? ' hidden' : ''}>${initial}</span><img class="avatar-photo" alt="" ${user.hasAvatar ? 'src="/api/account/avatar"' : 'hidden'}>`;
+}
 function displayUser(user, settings) {
   const name = settings?.adminProfile?.name;
-  return user.role === 'admin' && name ? { ...user, name } : user;
+  return user.role === 'admin'
+    ? { ...user, name: name || user.name, hasAvatar: !!settings?.adminProfile?.avatar }
+    : user;
 }
 function header(path, user) {
   const admin = user.role === 'admin';
@@ -198,27 +203,38 @@ function header(path, user) {
       <div class="preferences">
         <button id="theme" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path/></svg><span>Тёмная тема</span></button>
         <button id="language" aria-controls="languages" aria-label="Язык" aria-expanded="false"><b>RU</b>${chevron}</button>
-        <div id="languages" class="flyout" translate="no"><button data-language="ru">RU · Русский</button><button data-language="en">EN · English</button><button data-language="zh">CN · 简体中文</button></div>
-        ${admin && path !== '/lk' ? '<a id="adminLink" href="/admin">Управление</a>' : ''}
+        <div id="languages" class="flyout" translate="no"><button data-language="ru">RU · Русский</button><button data-language="en">EN · English</button><button data-language="zh">中文 · 简体中文</button><button data-language="tr">TR · Türkçe</button></div>
+
       </div>
     </div>
     ${
       guest
         ? `<a class="button" id="signIn" href="/lk"${path === '/lk' ? ' aria-current="page"' : ''}>Войти</a>`
-        : `<a id="accountLink" aria-label="Личный кабинет" href="/lk#account"${path === '/lk' ? ' aria-current="page"' : ''}><span data-initial translate="no">${avatar}</span></a>`
+        : `<div class="user-menu">
+        <button type="button" id="accountLink" aria-expanded="false" aria-controls="accountMenu" aria-label="Личный кабинет">${portrait(user, avatar)}</button>
+        <div id="accountMenu" class="flyout">
+          <div class="menu-person"><strong translate="no">${esc(name)}</strong>${name === (admin ? 'Администратор' : 'Клиент') ? '' : `<small>${admin ? 'Администратор' : 'Клиент'}</small>`}</div>
+          ${link('/lk', 'Мои грузы и заявки')}
+          ${link('/lk/settings', 'Настройки профиля')}
+          ${admin ? link('/admin', 'Панель администратора') : ''}
+          <button type="button" data-logout>Выйти</button>
+        </div></div>`
     }
   </div></header>`;
 }
 
+const transportGrid = require('node:fs').readFileSync(
+  require('node:path').join(__dirname, 'transport.html'),
+  'utf8',
+);
 function home() {
   return `<section class="hero"><div class="copy">
     <div class="route-picker">
-    <button id="routeChoice" aria-controls="directions" aria-expanded="false"><span>Китай → Россия</span>${icon(11)}</button>
     <div id="directions" class="directions">${['Китай → Россия', 'Европа → Россия', 'Выкуп и оплата'].map((x, i) => `<button data-dir="${i}" aria-pressed="${i === 0}">${x}</button>`).join('')}</div></div>
     <h1>Из Китая — в Россию.<br><span>Под ключ.</span></h1>
     <p id="intro">Заберём груз у поставщика, оформим документы и доставим до вашего склада. Сравните сроки и стоимость перевозки.</p>
     <div class="actions">${calc}${lead}</div></div>
-    <div class="art" aria-hidden="true"><img src="/route-art.svg" alt=""><span id="origin">Шанхай</span><span id="destination">Москва</span></div>
+    ${transportGrid}
     </section><section class="tiles" aria-label="Сервисы">${tiles.map(([url, hint], i) => `<a href="${url}">${icon(i)}<div><strong>${titles[url]}</strong> <small>${hint}</small></div>${icon(7)}</a>`).join('')}</section>`;
 }
 const field = (label, name, attrs = '') => `<label>${label}<input name="${name}" ${attrs}></label>`;
@@ -272,7 +288,8 @@ const shipmentFields = `
   <div class="route-fields">
     ${field('Откуда', 'from', 'placeholder="Шанхай" maxlength="120"')}
     ${field('Куда', 'to', 'placeholder="Москва" maxlength="120"')}
-    <label>Инкотермс<select name="incoterms">${Object.entries(terms)
+    <label class="incoterm">Инкотермс<select name="incoterms">${Object.entries(terms)
+      .filter(([code]) => ['EXW', 'FOB', 'FCA', 'CIF'].includes(code))
       .map(([code, hint]) => `<option title="${hint}" data-hint="${hint}" value="${code}">${code}</option>`)
       .join('')}</select></label>
   </div>
@@ -316,7 +333,7 @@ function calculator(settings, professional = false) {
   <details><summary>Пошлина и НДС по коду ТН ВЭД</summary>${customs}</details>`
       : ''
   }
-  <div class="actions">${submit('Рассчитать стоимость')}<a href="/tools/volume">Проверить вместимость ↗</a></div></form></div>
+  <div class="actions">${submit('Рассчитать стоимость')}${professional ? '<a href="/tools/volume">Проверить вместимость ↗</a>' : ''}</div></form></div>
   <section id="results" tabindex="-1" hidden class="panel"></section>`;
 }
 function volume() {
@@ -327,7 +344,7 @@ function volume() {
   <div id="pair" hidden>${check('paired', 'Есть второй 20DC для отправки в паре')}</div><p id="rule"></p>
   ${submit('Проверить вместимость')}</form><div id="results" class="panel" hidden></div>`;
 }
-function account(role, user = {}) {
+function account(role, user = {}, preferences = false) {
   if (role === 'guest')
     return `<section class="panel narrow"><div class="tabs"><a href="/lk">Войти</a><a href="#register">Регистрация</a></div>
     <form id="login">${field('Почта или логин', 'login', 'autocomplete="username" required')}${field('Пароль', 'password', 'type="password" required autocomplete="current-password"')}${check('remember', 'Запомнить меня')}${submit('Войти')}<a href="#forgot">Забыли пароль?</a></form>
@@ -336,23 +353,26 @@ function account(role, user = {}) {
   const admin = role === 'admin';
   const label = admin ? 'Администратор' : 'Клиент';
   const name = user.name && user.name !== label ? user.name : '';
-  const sections = [
-    ...(!admin
-      ? [
-          ['shipments', 'Мои грузы', 2],
-          ['requests', 'Мои заявки', 4],
-          ['quotes', 'Мои КП', 5],
-        ]
-      : []),
-    ['profile', 'Личные данные', 8],
-    ['settings', 'Сменить пароль', 9],
-    ['notifications', 'Уведомления в Telegram', 10],
-  ];
+  const sections = preferences
+    ? [
+        ['profile', 'Личные данные', 8],
+        ['settings', 'Сменить пароль', 9],
+        ['notifications', 'Уведомления в Telegram', 10],
+      ]
+    : [
+        ['shipments', 'Мои грузы', 2],
+        ...(!admin
+          ? [
+              ['requests', 'Мои заявки', 4],
+              ['quotes', 'Мои КП', 5],
+            ]
+          : []),
+      ];
   return `<section class="panel account-shell">
-    <div class="account-person"><span class="initial" data-initial translate="no">${esc(Array.from(name || label)[0].toUpperCase())}</span>
+    <div class="account-person"><span class="initial">${portrait(user, esc(Array.from(name || label)[0].toUpperCase()))}</span>
       <div><strong id="identity" translate="no">${esc(name)}</strong><small>${label}</small></div>
     </div>
-    ${admin ? `<a class="account-row" href="/admin">${icon(4)}<span>Панель администратора</span>${icon(7)}</a>` : ''}
+    ${admin && !preferences ? `<a class="account-row" href="/admin">${icon(4)}<span>Заявки и грузы клиентов</span>${icon(7)}</a>` : ''}
     ${sections
       .map(
         ([key, title, i]) => `<div class="account-section">
@@ -361,6 +381,7 @@ function account(role, user = {}) {
     </div>`,
       )
       .join('')}
+    <a class="account-row" href="${preferences ? '/lk' : '/lk/settings'}">${icon(preferences ? 2 : 8)}<span>${preferences ? 'Мои грузы и заявки' : 'Настройки профиля'}</span>${icon(7)}</a>
     <button class="account-row" data-logout>${icon(12)}<span>Выйти</span></button>
   </section>`;
 }
@@ -389,7 +410,7 @@ function contents(p, role, settings, config = {}, user = {}) {
     case '/admin/rates':
       return '<section class="panel" id="contractors"></section><form id="tariffs" class="panel"><div class="skeleton"></div></form><form id="baseRates" class="panel"><div class="skeleton"></div></form>';
     case '/admin/company':
-      return '<form id="siteSettings" class="panel"></form><section class="panel" id="caseEditor"></section><form id="company" class="panel"><div class="skeleton"></div></form>';
+      return '<form id="siteSettings" class="panel"></form><form id="company" class="panel"><div class="skeleton"></div></form>';
     case '/admin/news':
       return `<form id="editor" class="panel">
       ${field('Заголовок', 'title', 'required maxlength="180"')}
@@ -397,7 +418,7 @@ function contents(p, role, settings, config = {}, user = {}) {
       <div class="grid">${field('Автор статьи', 'author', 'required maxlength="120"')}${field('Источник — издание', 'outlet', 'required maxlength="150"')}</div>
       ${field('Ссылка на оригинал', 'link', 'required type="url" maxlength="2000"')}
       <small>Публикуйте собственные тексты или материалы с разрешением правообладателя. Указание источника само по себе не даёт права на перепечатку.</small>
-      ${submit('Опубликовать')}</form><section id="publications"></section>`;
+      ${submit('Опубликовать')}</form><section id="publications"></section><section class="panel" id="caseEditor"></section>`;
     case '/tools/volume':
       return volume();
     case '/tnved':
@@ -442,7 +463,8 @@ function contents(p, role, settings, config = {}, user = {}) {
         ? '<section id="trackView" class="tl"><div class="skeleton"></div></section>'
         : `<div class="panel track-card"><div class="track-line">${icon(1)}<span></span>${icon(4)}</div><h2>Маршрут, статус и документы</h2><p>${role === 'client' ? 'В кабинете доступны маршрут, статус и документы по вашим отправлениям.' : 'Войдите в кабинет, чтобы проверить отправление по номеру груза или накладной.'}</p>${role === 'client' ? '<label>Номер груза или накладной<input id="trackFilter" type="search"></label><div id="shipments"></div>' : '<a class="button primary" href="/lk?next=tracking">Войти и отследить</a>'}</div>`;
     case '/lk':
-      return account(role, displayUser(user, config));
+    case '/lk/settings':
+      return account(role, displayUser(user, config), p === '/lk/settings');
     case '/zayavka':
       return '<div id="directLead" class="panel narrow"></div>';
   }
@@ -486,7 +508,7 @@ function layout({
     !['/lk', '/zayavka', '/ai-assistant'].includes(p);
   const active = article ? (p.startsWith('/news/') ? '/news' : '/knowledge') : p;
   return `<!doctype html><html lang="ru"><head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta charset="utf-8"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>${esc(title)} — iomastavka</title><link rel="canonical" href="${site}${esc(p)}">
     <meta name="description" content="${esc(desc || title + '. Международная логистика, таможенное оформление и доставка до склада.')}">
     <script nonce="${req?.cspNonce || ''}">try{document.documentElement.dataset.iomaTheme=localStorage.getItem('iomastavka_theme3')==='dark'?'dark':'light'}catch{}</script>
@@ -538,32 +560,44 @@ function mount(app, portal) {
       .set('Cache-Control', 'private, no-store')
       .json({ ok: true, items: require('./private-contacts').contacts }),
   );
-  for (const file of ['site.css', 'site.js', 'localize.js', 'route-art.svg', 'shell.js', 'controls.css'])
+  for (const file of [
+    'favicon.svg',
+    'site.css',
+    'site.js',
+    'localize.js',
+    'route-art.svg',
+    'shell.js',
+    'controls.css',
+  ])
     app.get('/' + file, (req, res) =>
       res.sendFile(require('path').join(__dirname, file), { cacheControl: false }),
     );
   for (const [old, path] of Object.entries(aliases)) app.get(old, (req, res) => res.redirect(302, path));
-  app.get([...Object.keys(titles), ...Object.keys(workspace), ...Object.keys(utilities)], (req, res) => {
-    const p = req.path.replace(/\/$/, '').toLowerCase() || '/';
-    const user = portal.roleOf(req);
-    const settings = portal.store.load().settings || {};
-    if ((workspace[p] || utilities[p]) && user.role !== 'admin') return res.redirect(302, '/lk?next=admin');
-    const title = titles[p] || workspace[p] || utilities[p][0];
-    res
-      .set('Cache-Control', 'private, no-store')
-      .vary('Cookie')
-      .type('html')
-      .send(
-        layout({
-          req,
-          p,
-          title,
-          body: contents(p, user.role, settings.contract, settings, user),
-          user,
-          settings,
-        }),
-      );
-  });
+  app.get(
+    ['/lk/settings', ...Object.keys(titles), ...Object.keys(workspace), ...Object.keys(utilities)],
+    (req, res) => {
+      const p = req.path.replace(/\/$/, '').toLowerCase() || '/';
+      const user = portal.roleOf(req);
+      const settings = portal.store.load().settings || {};
+      if ((workspace[p] || utilities[p]) && user.role !== 'admin') return res.redirect(302, '/lk?next=admin');
+      if (p === '/lk/settings' && user.role === 'guest') return res.redirect(302, '/lk?next=settings');
+      const title = p === '/lk/settings' ? 'Настройки профиля' : titles[p] || workspace[p] || utilities[p][0];
+      res
+        .set('Cache-Control', 'private, no-store')
+        .vary('Cookie')
+        .type('html')
+        .send(
+          layout({
+            req,
+            p,
+            title,
+            body: contents(p, user.role, settings.contract, settings, user),
+            user,
+            settings,
+          }),
+        );
+    },
+  );
 }
 function staticInterface(staff) {
   const role = staff ? 'admin' : 'guest';
@@ -571,7 +605,7 @@ function staticInterface(staff) {
   return (
     header('/', { role }) +
     paths.map((p) => contents(p, role, {})).join('') +
-    (staff ? tabs('/rabota') : account('client'))
+    (staff ? tabs('/rabota') : account('client') + account('client', {}, true))
   );
 }
 module.exports = { staticInterface, adminFiles, mount, titles, layout, header, tabs };

@@ -81,7 +81,6 @@ const { titles } = require('../public-site');
         if (path === '/') {
           assert.equal(await p.locator('dialog,form,.view-layer').count(), 0);
           for (const tab of await p.locator('[data-dir]').all()) {
-            if (width <= 660) await p.click('#routeChoice');
             await tab.click();
             if (width > 900)
               assert.ok(
@@ -114,6 +113,16 @@ const { titles } = require('../public-site');
     console.log('14 pages × 5 viewports, 5 compact desktop sizes');
     await go('/');
     assert.equal(await p.locator('#menu,#siteHeader [href="/ai-assistant"]').count(), 0);
+    assert.equal(await p.locator('#routeChoice').count(), 0);
+    assert.equal(await p.locator('.ioma-transport article svg').count(), 4);
+    assert.equal(await p.locator('.ioma-transport [data-i18n]').count(), 8);
+    assert.ok(await p.isVisible('#assistant'));
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(
+      await p.locator('.ioma-transport').evaluate((el) => el.getAnimations({ subtree: true }).length),
+      0,
+    );
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
     await p.waitForSelector('#signIn');
     await p.click('#mapLinks a[href="/privacy"]');
     await p.waitForURL('**/privacy');
@@ -147,6 +156,18 @@ const { titles } = require('../public-site');
       await p.click('[data-language=' + code + ']');
       await p.waitForSelector('html[lang=' + code + ']');
     };
+    const transport = require('../transport-text.json');
+    for (const [lang, index] of [
+      ['en', 1],
+      ['zh', 2],
+      ['tr', 3],
+      ['ru', 0],
+    ]) {
+      await changeLanguage(lang);
+      for (const [key, translations] of Object.entries(transport)) {
+        assert.equal(await p.innerText('[data-i18n="' + key + '"]'), translations[index]);
+      }
+    }
     const rect = await p.locator('#assistant').boundingBox();
     await p.mouse.move(rect.x + 10, rect.y + 10);
     await p.mouse.down();
@@ -293,8 +314,20 @@ const { titles } = require('../public-site');
     await p.fill('#register [name=password]', 'local-pass-check');
     await p.click('#register .primary');
     await p.waitForSelector('.account-shell');
-    await p.click('[data-section=profile]');
-    await p.fill('#profile [name=name]', 'Иван Иванов');
+    await p.click('#accountLink');
+    await p.click('#accountMenu [href="/lk/settings"]');
+    const photo = await p.locator('.initial').screenshot();
+    await p.setInputFiles('#photoFile', { name: 'photo.png', mimeType: 'image/png', buffer: photo });
+    await p.waitForSelector('text=Фото сохранено');
+    await p.reload();
+    await p.waitForSelector('#accountLink img:visible');
+    await p.click('#removePhoto');
+    await p.waitForSelector('text=Фото удалено');
+    assert.equal((await p.request.get(s.base + '/api/account/avatar')).status(), 404);
+    await p.fill('#profile [name=lastName]', 'Иванов');
+    await p.fill('#profile [name=inn]', '1234567890');
+    await p.selectOption('#profile [name=taxSystem]', 'ОСНО');
+    await p.check('#profile [name=hasSignature]');
     await p.click('#profile .primary');
     await p.waitForSelector('text=Профиль сохранён');
     await p.click('[data-section=settings]');
@@ -304,6 +337,12 @@ const { titles } = require('../public-site');
     await p.click('[data-section=notifications]');
     await p.waitForSelector('#notify');
     assert.equal(await p.locator('[data-section][aria-expanded=true]').count(), 1);
+    await go('/lk/settings');
+    await p.waitForSelector('#profile');
+    assert.equal(await p.inputValue('#profile [name=inn]'), '1234567890');
+    assert.equal(await p.inputValue('#profile [name=taxSystem]'), 'ОСНО');
+    assert.ok(await p.isChecked('#profile [name=hasSignature]'));
+    await p.click('.account-shell [href="/lk"]');
     await p.click('[data-section=requests]');
     await p.waitForSelector('#section-requests a[href="/zayavka"]');
     await go('/admin');
@@ -323,21 +362,31 @@ const { titles } = require('../public-site');
     assert.equal(await p.locator('.workspace a').count(), 5);
     await p.setViewportSize({ width: 390, height: 844 });
     await p.click('#accountLink');
-    await p.waitForSelector('.account-shell');
-    assert.equal(await p.locator('.account-shell a[href="/admin"]').count(), 1);
-    assert.equal(await p.locator('[data-section][aria-expanded=true]').count(), 0);
-    await p.click('[data-section=profile]');
+    await p.waitForSelector('#accountMenu');
+    assert.equal(new URL(p.url()).pathname, '/admin');
+    assert.equal(await p.locator('#accountMenu a[href="/admin"]').count(), 1);
+    await p.click('#accountMenu a[href="/lk/settings"]');
     await p.waitForSelector('#profile');
     await p.click('[data-section=settings]');
     await p.waitForSelector('#changePassword');
     assert.equal(await p.isVisible('#profile'), false);
-    await p.click('.account-shell a[href="/admin"]');
+    await p.click('#accountLink');
+    await p.click('#accountMenu a[href="/admin"]');
     await p.waitForSelector('#dispatch');
     await p.setViewportSize({ width: 1440, height: 900 });
     const clients = await (await p.request.get(s.base + '/api/clients')).json();
     const clientId = clients.items.find((c) => c.email === 'release@example.test').id;
     const newCargo = await p.request.post(s.base + '/api/shipments', {
-      data: { clientId, from: 'Шанхай', to: 'Москва', cargo: 'Магниты', weight: 10000, volume: 12 },
+      data: {
+        clientId,
+        from: 'Шанхай',
+        to: 'Москва',
+        cargo: 'Магниты',
+        weight: 10000,
+        volume: 12,
+        equipment: '40HC',
+        places: 12,
+      },
     });
     assert.equal(newCargo.status(), 200);
     await go('/admin');
@@ -355,6 +404,7 @@ const { titles } = require('../public-site');
       await customer.click('.shipment-link', { timeout: 8000 });
       await customer.waitForSelector('#sendDoc', { timeout: 8000 });
       assert.equal(await customer.locator('#editShipment').count(), 0);
+      assert.match(await customer.innerText('.shipment'), /40HC/);
       assert.match(await customer.innerText('.money'), /450\s*000/);
       for (let i = 1; i <= 2; i++) {
         await customer.setInputFiles('#sendDoc input', {

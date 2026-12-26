@@ -17,7 +17,7 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'нет'); };
       ok(html.includes('src="/shell.js"')&&html.includes('href="/site.css"'),path);
       ok(!/view-layer|newsView/.test(html),path);
       const title=html.match(/<title>(.+?)<\/title>/)?.[1];ok(title&&!titles.has(title),path);titles.add(title);
-      if(path==='/')ok(!/<form|<dialog/.test(html)&&html.includes('/route-art.svg'));
+      if(path==='/')ok(!/<form|<dialog/.test(html)&&html.includes('class="ioma-transport"'));
     }
   });
   await check('Панель закрыта',async()=>{const r=await fetch(B+'/admin',{redirect:'manual'});ok(r.status===302 && r.headers.get('location').startsWith('/lk'))});

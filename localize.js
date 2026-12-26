@@ -2,7 +2,7 @@
 (() => {
   const key = 'iomastavka_lang';
   const root = document.documentElement;
-  const labels = { ru: 'RU', en: 'EN', zh: 'CN' };
+  const labels = { ru: 'RU', en: 'EN', zh: '中文', tr: 'TR' };
   const originals = new WeakMap();
   const attrs = ['title', 'aria-label', 'placeholder', 'alt'];
   const cy = /[а-яё]/i;
@@ -21,6 +21,15 @@
     'шт.': 'pcs',
     мест: 'packages',
     'ТН ВЭД': 'HS',
+  };
+  const unitsTr = {
+    'м³': 'm³',
+    кг: 'kg',
+    мм: 'mm',
+    'дн.': 'gün',
+    'шт.': 'adet',
+    мест: 'koli',
+    'ТН ВЭД': 'GTİP',
   };
   const unitsZh = {
     'м³': '立方米',
@@ -50,7 +59,7 @@
         .join('')
         .replace(/\.\n/g, '. ');
       text = text.replace(/сохранено →$/, () => map['сохранено →'] || 'сохранено →');
-      const dictionary = lang === 'zh' ? unitsZh : units;
+      const dictionary = lang === 'zh' ? unitsZh : lang === 'tr' ? unitsTr : units;
       text = text.replace(
         /(^|[^а-яё])(кг|м³|мм|дн\.|шт\.|мест|ТН ВЭД)(?![а-яё])/gi,
         (_, prefix, s) => prefix + (dictionary[s] || s),
@@ -90,7 +99,8 @@
     const cache = originals.get(node) || {};
     const original = cache[attr]?.shown === current ? cache[attr].source : current;
     if (!cy.test(original)) return;
-    const shown = lookup(original);
+    const key = !attr && node.parentElement?.dataset.i18n;
+    const shown = (key && map[key]) || lookup(original);
     cache[attr] = { source: original, shown };
     originals.set(node, cache);
     if (shown !== current) {

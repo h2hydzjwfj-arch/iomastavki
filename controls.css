@@ -52,8 +52,7 @@
 #theme,
 #language,
 #signIn,
-#accountLink,
-#adminLink {
+#accountLink {
   display: flex;
   align-items: center;
 }
@@ -83,8 +82,7 @@
 #language svg {
   width: 15px;
 }
-#toolsToggle[aria-expanded='true'] svg,
-#routeChoice[aria-expanded='true'] svg {
+#toolsToggle[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
 #siteHeader button[aria-expanded='true'],
@@ -137,7 +135,7 @@
 .preferences {
   gap: 6px;
 }
-#siteHeader :is(.preferences > button, #adminLink, #signIn, #accountLink, #burger) {
+#siteHeader :is(.preferences > button, #signIn, #accountLink, #burger) {
   border: 1px solid var(--line);
   height: 40px;
   padding: 0 10px;
@@ -162,9 +160,6 @@
   color: var(--on-cta);
   padding-inline: 16px;
 }
-#siteHeader #adminLink {
-  color: var(--green);
-}
 #theme span {
   position: absolute;
   clip-path: inset(100%);
@@ -172,8 +167,7 @@
   height: 1px;
   overflow: hidden;
 }
-#burger,
-#routeChoice {
+#burger {
   display: none;
 }
 @media (max-width: 1220px) {
@@ -296,24 +290,14 @@
   }
   .preferences {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 44px 1fr;
     gap: 8px;
     align-items: center;
-  }
-  #siteHeader #adminLink {
-    display: none;
   }
   #siteHeader .preferences > button {
     font-size: 14px;
     min-height: 44px;
     gap: 8px;
-  }
-  #theme span {
-    position: static;
-    clip-path: none;
-    width: auto;
-    height: auto;
-    overflow: visible;
   }
   #languages {
     grid-column: 1/-1;

@@ -44,6 +44,8 @@ function rows(s) {
     ['Маршрут', [s.from, f.waypoint, s.to].filter(Boolean).join(' → ')],
     ['Вес, кг', s.weight],
     ['Объём, м³', s.volume],
+    ['Количество мест', s.places],
+    ['Контейнер или фура', s.equipment],
     ['Этап', s.stageName],
     ['Местоположение', s.nowCity || s.dislocStation],
     ['Прибытие', s.eta || [s.etaFrom, s.etaTo].filter(Boolean).join(' – ')],

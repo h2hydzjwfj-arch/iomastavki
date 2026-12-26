@@ -262,35 +262,6 @@ small {
 .copy .actions > * {
   padding: 15px 23px;
 }
-.art {
-  aspect-ratio: 600/380;
-  position: relative;
-  width: 108%;
-  margin-left: -5%;
-}
-.art img {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  width: 100%;
-  display: block;
-}
-.art span {
-  white-space: nowrap;
-  position: absolute;
-  font-weight: 600;
-  font-size: 14px;
-  letter-spacing: -0.02em;
-  transform: translateX(-50%);
-}
-#origin {
-  left: 12%;
-  top: 79%;
-}
-#destination {
-  left: 88%;
-  bottom: 85%;
-}
 .tiles,
 .grid,
 .cards,
@@ -627,10 +598,6 @@ dialog {
   footer {
     padding: 15px 0;
   }
-  .art {
-    max-width: calc(120vh - 310px);
-    justify-self: center;
-  }
   .copy .actions > * {
     padding: 12px 18px;
   }
@@ -667,9 +634,6 @@ dialog {
   }
   .copy {
     gap: 22px;
-  }
-  .art {
-    display: none;
   }
   .tiles,
   .steps {
@@ -771,9 +735,6 @@ dialog {
   .tiles small {
     display: none;
   }
-  .art {
-    max-width: 380px;
-  }
 }
 @media (min-width: 901px) and (max-height: 645px) {
   .home .copy {
@@ -790,9 +751,6 @@ dialog {
   }
   .home .hero {
     padding: 6px 0;
-  }
-  .art {
-    max-width: 320px;
   }
   .bar {
     height: 48px;
@@ -963,12 +921,9 @@ textarea::placeholder {
 }
 
 @media (min-width: 901px) and (max-height: 555px) {
-  .home .hero p,
+  .home .hero #intro,
   .home .tiles svg:last-child {
     display: none;
-  }
-  .home .art {
-    max-width: min(320px, 48vh);
   }
   .home .hero h1 {
     font-size: min(32px, 6.6vh);
@@ -990,9 +945,6 @@ textarea::placeholder {
   }
 }
 @media (min-width: 901px) and (max-height: 475px) {
-  .home .art {
-    max-width: min(300px, 42vh);
-  }
   .home .hero {
     padding-block: 4px;
   }
@@ -1039,6 +991,10 @@ textarea::placeholder {
   }
 }
 #assistant {
+  display: grid;
+  place-items: center;
+  visibility: visible;
+  padding: 0;
   position: fixed;
   z-index: 44;
   right: max(12px, env(safe-area-inset-right));
@@ -1489,9 +1445,6 @@ body [aria-invalid='true'] {
   .home .hero {
     padding: 12px 0;
   }
-  .home .art {
-    max-width: min(108%, 66vh);
-  }
   .home .copy {
     gap: 14px;
   }
@@ -1547,7 +1500,7 @@ footer.sitemap {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.sitemap .reach div {
+.sitemap .messengers {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
@@ -1603,10 +1556,10 @@ footer.sitemap {
   #mapLinks > div a:not(.brand) {
     padding-block: 6px;
   }
-  #mapLinks .reach div {
+  #mapLinks .messengers {
     gap: 5px 12px;
   }
-  .sitemap .reach > span {
+  .sitemap .messengers {
     margin-top: 6px;
   }
   #mapLinks .reach {
@@ -1992,45 +1945,17 @@ main .account-shell a.account-row:hover {
   }
 }
 @media (max-width: 660px) {
-  .route-picker {
-    position: relative;
-    justify-self: start;
-  }
-  .copy #routeChoice {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 13px;
-    font-size: 14px;
-    background: var(--surface);
-  }
-  #directions {
-    display: none;
-    position: absolute;
-    top: calc(100% + 5px);
-    left: 0;
-    min-width: 224px;
-    padding: 6px;
-    background: var(--surface);
-    box-shadow: 0 12px 40px #0f172a21;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-  }
-  #directions.expanded {
+  .directions {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
-  #directions button {
-    font-size: 15px;
-    padding: 13px 12px;
-    border: 0;
-    border-radius: 9px;
-    justify-content: flex-start;
-  }
-  #directions button[aria-pressed='true'] {
-    background: var(--tint);
-    color: var(--green);
+  .directions button {
+    padding: 6px 0;
+    align-self: stretch;
+    font-size: clamp(12px, 3.25vw, 14px);
+    white-space: normal;
+    text-wrap: balance;
   }
   .home .hero {
     padding: 22px 0 28px;
@@ -2101,5 +2026,526 @@ main .account-shell a.account-row:hover {
 @media print {
   #assistantHint {
     display: none;
+  }
+}
+
+.ioma-transport {
+  --ioma-ink: #111936;
+  --ioma-bg: #fff;
+  --ioma-line: #e1e7f5;
+  --ioma-muted: #566079;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+[data-ioma-theme='dark'] .ioma-transport {
+  --ioma-ink: #aebcf0;
+  --ioma-bg: #121933;
+  --ioma-line: #26315a;
+  --ioma-muted: #a9b3cf;
+}
+.ioma-card {
+  background: var(--ioma-bg);
+  border: 1px solid var(--ioma-line);
+  border-radius: 18px;
+  padding: 12px 18px 18px;
+  color: var(--ioma-ink);
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+.ioma-card:hover {
+  border-color: #2b4ed0;
+  box-shadow: 0 14px 34px -18px #2b4ed066;
+}
+.ioma-card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ioma-card h3 {
+  margin: 6px 0 2px;
+  font-size: 18px;
+}
+.ioma-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ioma-muted);
+}
+.ioma-pulse {
+  fill: none;
+  stroke: #6f8ff0;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ioma-pulse path {
+  stroke-dasharray: 14 186;
+  animation: ioma-flow 5s linear infinite;
+}
+.ioma-art {
+  animation: ioma-ride 4s ease-in-out infinite alternate;
+}
+.ioma-avia .ioma-art {
+  animation-name: ioma-fly;
+  animation-duration: 5s;
+}
+.ioma-transport.is-paused * {
+  animation-play-state: paused !important;
+}
+@keyframes ioma-flow {
+  from {
+    stroke-dashoffset: 200;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ioma-ride {
+  from {
+    transform: translateX(-5px);
+  }
+  to {
+    transform: translateX(5px);
+  }
+}
+@keyframes ioma-fly {
+  from {
+    transform: translate(-6px, 7px);
+  }
+  to {
+    transform: translate(8px, -9px);
+  }
+}
+@media (max-width: 560px) {
+  .ioma-transport {
+    gap: 8px;
+  }
+  .ioma-card {
+    padding: 8px 10px 12px;
+  }
+  .ioma-card h3 {
+    font-size: 15px;
+  }
+  .ioma-card p {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ioma-transport * {
+    animation: none !important;
+  }
+  .ioma-pulse {
+    display: none;
+  }
+}
+
+.ioma-card svg {
+  fill: none;
+  stroke: none;
+  stroke-width: 1;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+.ioma-lines {
+  fill: none;
+  stroke: #2b4ed0;
+  stroke-width: 1.5;
+}
+.ioma-card h3 {
+  line-height: 1.2;
+}
+@media (min-width: 901px) {
+  .home .hero {
+    column-gap: 3%;
+    grid-template-columns: 53% 44%;
+  }
+  .ioma-transport {
+    contain: size;
+    align-self: center;
+    height: 100%;
+    max-height: 470px;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: clamp(8px, 1.4vh, 16px);
+  }
+  .ioma-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 6px clamp(10px, 1vw, 18px) clamp(9px, 1.3vh, 16px);
+  }
+  .ioma-card svg {
+    height: 0;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .ioma-card h3 {
+    font-size: clamp(15px, 1.9vh, 18px);
+    margin-top: 2px;
+  }
+  .home .ioma-card p {
+    font-size: clamp(12px, 1.6vh, 14px);
+    line-height: 1.3;
+  }
+}
+@media (min-width: 901px) and (max-height: 680px) {
+  .ioma-card {
+    padding: 5px 9px 8px;
+    border-radius: 13px;
+  }
+  .ioma-card h3 {
+    font-size: 14px;
+  }
+}
+@media (min-width: 901px) and (max-height: 555px) {
+  .ioma-transport {
+    max-height: 224px;
+    gap: 6px;
+  }
+  .ioma-card {
+    display: grid;
+    grid-template-columns: 32% 1fr;
+    column-gap: 5px;
+    grid-template-rows: auto auto;
+    align-content: center;
+    padding: 4px 6px;
+  }
+  .ioma-card svg {
+    height: auto;
+    grid-row: span 2;
+    align-self: center;
+  }
+  .ioma-card h3 {
+    font-size: 13px;
+    margin: 0;
+  }
+  .home .ioma-card p {
+    font-size: 11px;
+    line-height: 1.17;
+  }
+}
+@media (max-width: 900px) {
+  .ioma-transport {
+    margin-top: 24px;
+    grid-auto-rows: 1fr;
+  }
+  .ioma-card svg {
+    max-height: 148px;
+  }
+}
+@media (max-width: 560px) {
+  .home .ioma-card p {
+    font-size: 12px;
+  }
+  .ioma-card h3 {
+    margin-top: 2px;
+  }
+}
+.phone-line a[href^='tel'] {
+  white-space: nowrap;
+}
+.sitemap .messengers {
+  margin-top: 6px;
+}
+.user-menu {
+  position: relative;
+}
+#siteHeader #accountLink {
+  padding: 0;
+  overflow: hidden;
+}
+#accountMenu {
+  width: min(268px, 86vw);
+  max-height: calc(100dvh - 85px);
+  overflow: auto;
+  white-space: normal;
+}
+#accountMenu :is(a, button),
+.menu-person {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  gap: 2px;
+  font-size: 15px;
+  line-height: 1.4;
+  padding: 12px 13px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+#accountMenu :is(a, button):hover {
+  color: var(--green);
+  background: var(--tint);
+}
+.menu-person {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.avatar-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+@media (max-width: 1080px) {
+  #accountMenu {
+    right: -49px;
+  }
+}
+@media (max-width: 370px) {
+  #accountMenu {
+    right: -44px;
+  }
+}
+#profile fieldset {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+#profile fieldset .grid {
+  width: 100%;
+}
+#profile input {
+  min-width: 0;
+}
+.photo-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.photo-actions button {
+  font-size: 14px;
+  padding: 10px 14px;
+}
+.photo-settings small:not(:empty) {
+  display: block;
+  margin-top: 8px;
+}
+#profile .check {
+  align-self: center;
+}
+@media (min-width: 901px) and (min-height: 556px) {
+  .home .ioma-card p {
+    min-height: 2.6em;
+  }
+}
+#steps ~ #results .compare-modes .options {
+  margin-top: 10px;
+}
+#steps ~ #inputs .actions [role='status']:empty,
+#steps ~ #results [role='status']:empty {
+  display: none;
+}
+#steps ~ #inputs #estimate .primary {
+  width: 100%;
+}
+@media (max-width: 740px), (max-height: 700px) {
+  main.wrap:has(#steps) {
+    padding-block: 12px;
+  }
+  main.wrap:has(#steps) h1 {
+    font-size: 24px;
+    margin-bottom: 12px;
+  }
+  #steps {
+    margin-bottom: 12px;
+  }
+  #steps ~ :is(#inputs, #results) {
+    padding: 12px;
+    gap: 9px;
+  }
+  #steps ~ #inputs form {
+    gap: 9px;
+  }
+  #steps ~ #inputs :is(input:not([type='checkbox']), select) {
+    padding: 8px 9px;
+    font-size: 16px;
+    min-height: 40px;
+  }
+  #steps ~ #inputs select {
+    padding-right: 28px;
+  }
+  #steps ~ #inputs :is(.route-fields, #sizeFields) {
+    gap: 9px;
+  }
+  #steps ~ #inputs label {
+    gap: 4px;
+  }
+  #steps ~ #inputs :is(.volume-total, .notice) {
+    padding: 6px 10px;
+  }
+  #steps ~ #inputs .route-note {
+    gap: 4px;
+  }
+  #steps ~ #results .offer {
+    padding: 10px;
+    gap: 8px;
+  }
+  #steps ~ #results .actions {
+    gap: 6px;
+  }
+  #steps ~ #results :is(.actions, .offer) button {
+    padding: 9px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 740px) {
+  #steps li,
+  #steps li:last-child {
+    flex: none;
+    flex-direction: row;
+    gap: 4px;
+  }
+  #steps span {
+    height: 20px;
+    width: 20px;
+  }
+  #steps ~ #inputs .tabs {
+    padding: 3px;
+  }
+  #steps ~ #inputs .tabs button {
+    padding: 6px 4px;
+    font-size: 13px;
+  }
+  #steps ~ #inputs .route-fields:not(.cargo-fields) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #steps ~ #inputs .route-fields .incoterm {
+    grid-column: auto;
+  }
+  #steps ~ #inputs .route-fields input[list],
+  #steps ~ #inputs [role='combobox'] {
+    background-image: none;
+  }
+  #steps ~ #inputs .route-note small {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  #steps ~ #inputs #sizeFields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-width: 0;
+  }
+  #steps ~ #inputs #sizeFields label {
+    font-size: 12px;
+  }
+  #steps ~ #inputs #sizeFields select {
+    padding: 7px 3px;
+    background-position:
+      right 12px center,
+      right 6px center;
+  }
+  #steps ~ #inputs #estimate .actions {
+    padding-right: 0;
+  }
+  #steps ~ #results .offer > div {
+    width: 100%;
+  }
+  #steps ~ #results :is(.actions, .offer) button {
+    font-size: 13px;
+    flex: auto;
+  }
+  #steps ~ #results .actions {
+    padding-right: 0;
+  }
+  #steps ~ #results p {
+    line-height: 1.4;
+  }
+  #steps ~ #results #edit {
+    background: none;
+    color: var(--green);
+    border: 0;
+  }
+}
+@media (max-width: 359px) {
+  #steps li,
+  #steps li:last-child {
+    font-size: 11px;
+    gap: 2px;
+  }
+  #steps span {
+    height: 16px;
+    width: 16px;
+  }
+  #steps ~ #inputs .route-fields:not(.cargo-fields) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #steps ~ #inputs .route-fields .incoterm {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #steps ~ #inputs .route-fields .incoterm select {
+    width: 55%;
+  }
+  #steps ~ #inputs #sizeFields label {
+    font-size: 11px;
+  }
+  #steps ~ #inputs #sizeFields {
+    gap: 5px;
+  }
+}
+@media (max-width: 560px) {
+  .home .ioma-avia p {
+    padding-right: 32px;
+  }
+}
+@media (min-width: 375px) and (max-width: 460px) {
+  #mapLinks {
+    grid-template-columns: 1.2fr 1fr;
+  }
+  .sitemap .phone-line {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+}
+@media (min-width: 901px) and (max-height: 660px) {
+  main.wrap:has(#steps) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 24px;
+    align-content: start;
+  }
+  main.wrap:has(#steps) > :not(h1, #steps) {
+    grid-column: 1/-1;
+  }
+  #steps {
+    font-size: 13px;
+    gap: 6px;
+  }
+  #steps ~ #inputs form {
+    gap: 6px;
+  }
+}
+/* Keep the step title and primary action visible on compact phones. */
+@media (max-width: 740px) and (max-height: 750px) {
+  main.wrap:has(#steps) {
+    padding-block: 8px;
+  }
+  main:has(#steps):has(#inputs:not([hidden])) h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #steps {
+    margin-bottom: 8px;
+  }
+  #steps ~ #inputs,
+  #steps ~ #inputs form {
+    gap: 6px;
+  }
+  #steps ~ #inputs {
+    padding-block: 9px;
+  }
+  #steps ~ #inputs #estimate .actions {
+    padding-right: 39px;
+  }
+  #steps ~ #inputs .route-fields.cargo-fields {
+    row-gap: 4px;
   }
 }

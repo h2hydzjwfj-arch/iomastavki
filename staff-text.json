@@ -1,4 +1,7 @@
 {
+  "Настройки сайта": ["Site settings", "网站设置"],
+  "Новости ВЭД и кейсы": ["Trade news and cases", "外贸资讯与案例"],
+  "Заявки и грузы клиентов": ["Requests and shipments", "申请与货物"],
   "Заявки и грузы": ["Requests and shipments", "申请与货物"],
   "Кейсы и настройки": ["Cases and settings", "案例与设置"],
   "Создать груз ↗": ["Create shipment ↗", "创建货运单 ↗"],

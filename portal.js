@@ -85,12 +85,13 @@ function createStore(dataDir, cloud) {
 
 // Что видит клиент о своём грузе (без внутренних заметок).
 const reports = require('./shipment-report');
+const profiles = require('./account-profile');
 function publicShipment(s) {
   return {
     id: s.id, number: s.number, status: s.status, from: s.from, to: s.to, mode: s.mode,
     stageName: STAGE_RU[s.stage || STATUS_STAGE[s.status]] || 'Груз оформлен', stage: s.stage || (s.status && STATUS_STAGE[s.status]) || '', customsAt: s.customsAt || 'inland', crossing: s.crossing || '', whCity: s.whCity || '',
     nowCity: s.nowCity || '', customsPlace: s.customsPlace || '', address: s.address || '', stageAt: s.stageAt || {}, trackNo: s.trackNo || '',
-    cargo: s.cargo, weight: s.weight, volume: s.volume, places: s.places, dims: s.dims,
+    cargo: s.cargo, weight: s.weight, volume: s.volume, places: s.places, dims: s.dims, equipment: s.equipment || '',
     eta: s.eta, costs: s.costs || [], events: s.events || [],
     kmLeft: s.kmLeft == null ? null : s.kmLeft, dislocAt: s.dislocAt || '', dislocStation: s.dislocStation || '', etaFrom: s.etaFrom || '', etaTo: s.etaTo || '',
     arrivedAt: s.arrivedAt || '', pickedAt: s.pickedAt || '', freeDays: s.freeDays == null ? null : s.freeDays, storageRate: s.storageRate == null ? null : s.storageRate, storage: require('./ops').storage(s),
@@ -120,7 +121,7 @@ function setup(app, opts) {
     if (s.role === 'admin') { const sv = (store.load().settings || {}).adminSv || 0; return (s.sv || 0) === sv ? { role: 'admin', name: s.name || 'Администратор' } : { role: 'guest' }; }
     if (s.role === 'client') {
       const u = store.load().users.find(x => x.id === s.uid && x.active !== false);
-      return u && (s.sv || 0) === (u.sv || 0) ? { role: 'client', uid: u.id, name: u.name } : { role: 'guest' };
+      return u && (s.sv || 0) === (u.sv || 0) ? { role: 'client', uid: u.id, name: u.name, hasAvatar: !!u.avatar } : { role: 'guest' };
     }
     return { role: 'guest' };
   }
@@ -329,7 +330,7 @@ function setup(app, opts) {
     const out = s || {};
     for (const k of ['arrivedAt', 'pickedAt']) if (b[k] != null) { const v = String(b[k]).slice(0, 10); if (!v) delete out[k]; else if (/^\d{4}-\d\d-\d\d$/.test(v)) out[k] = v; }
     for (const k of ['freeDays', 'storageRate']) if (b[k] != null) { if (b[k] === '') delete out[k]; else out[k] = num(b[k]); }
-    for (const [k, m] of [['number', 40], ['from', 120], ['to', 120], ['cargo', 200], ['dims', 120], ['eta', 40], ['note', 1000], ['crossing', 80], ['whCity', 80], ['nowCity', 80], ['customsPlace', 120], ['address', 300], ['trackNo', 40]]) if (b[k] != null) out[k] = str(b[k], m);
+    for (const [k, m] of [['number', 40], ['from', 120], ['to', 120], ['cargo', 200], ['equipment', 80], ['dims', 120], ['eta', 40], ['note', 1000], ['crossing', 80], ['whCity', 80], ['nowCity', 80], ['customsPlace', 120], ['address', 300], ['trackNo', 40]]) if (b[k] != null) out[k] = str(b[k], m);
     if (b.customsAt === 'border' || b.customsAt === 'inland') out.customsAt = b.customsAt;
     for (const k of ['weight', 'volume', 'places']) if (b[k] != null) out[k] = num(b[k]);
     if (b.mode != null && MODES.includes(b.mode)) out.mode = b.mode;
@@ -526,12 +527,14 @@ function setup(app, opts) {
     return out;
   }
 
+  profiles.avatars(app,need,store,newId);
   app.get('/api/account', (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
     const r = roleOf(req);
     if (r.role === 'guest') return res.status(401).json({ ok: false, error: 'Войдите' });
-    if (r.role === 'admin') { const st = store.load().settings || {}; return res.json({ ok: true, role: 'admin', name: st.adminProfile?.name||r.name, birthday:st.adminProfile?.birthday||'', storage: store.kind, telegram: !!process.env.TELEGRAM_CHAT_ID, botReady: tg.ready(), mail: mail.enabled(), customPassword: !!st.adminHash, skin: st.adminSkin || 'classic' }); }
+    if (r.role === 'admin') { const st = store.load().settings || {}; return res.json({ ok: true, role: 'admin', ...profiles.details(st.adminProfile), name: st.adminProfile?.name||r.name, birthday:st.adminProfile?.birthday||'', storage: store.kind, telegram: !!process.env.TELEGRAM_CHAT_ID, botReady: tg.ready(), mail: mail.enabled(), customPassword: !!st.adminHash, skin: st.adminSkin || 'classic' }); }
     const u = store.load().users.find(x => x.id === r.uid);
-    res.json({ ok: true, role: 'client', ...publicUser(u), telegramLinked: !!u.tgChatId, botReady: tg.ready(), mail: mail.enabled() });
+    res.json({ ok: true, role: 'client', ...publicUser(u), ...profiles.details(u), telegramLinked: !!u.tgChatId, botReady: tg.ready(), mail: mail.enabled() });
   });
   app.patch('/api/account', (req, res) => {
     const r = roleOf(req); const b = req.body || {};
@@ -547,7 +550,7 @@ function setup(app, opts) {
     if(r.role==='admin'){
       const db=store.load(),st=db.settings||={};
       const profile=st.adminProfile||={};
-      if(b.name!=null)profile.name=str(b.name,80);
+      try {Object.assign(profile,profiles.changes(b,profile,true))}catch(e){return res.status(400).json({ok:false,error:e.message})}
       if(b.birthday!=null)profile.birthday=String(b.birthday);
       if(b.skin!=null)st.adminSkin=String(b.skin);
       store.save(db);
@@ -555,11 +558,9 @@ function setup(app, opts) {
     }
     if (r.role !== 'client') return res.status(401).json({ ok: false, error: 'Войдите' });
     const db = store.load(); const u = {...db.users.find(x => x.id === r.uid)};
-    if (b.name != null) u.name = str(b.name, 80) || u.name;
-    if (b.company != null) u.company = str(b.company, 120);
+    try {Object.assign(u,profiles.changes(b,u,false))}catch(e){return res.status(400).json({ok:false,error:e.message})}
     if (b.skin != null) u.skin = String(b.skin);
     if (b.birthday != null) u.birthday=String(b.birthday);
-    if (b.phone != null) u.phone = str(b.phone, 40);
     if (b.email != null && str(b.email, 120).toLowerCase() !== u.email) {
       const email = str(b.email, 120).toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ ok: false, error: 'Некорректная почта' });
@@ -987,6 +988,7 @@ function setup(app, opts) {
   const ST_RU = { new: 'Оформлен', pickup: 'Забран у поставщика', transit: 'В пути', border: 'На границе', customs: 'Таможня', delivery: 'Доставка по РФ', done: 'Доставлен' };
   function shipmentNotice(s, what) {
     const u = store.load().users.find(x => x.id === s.clientId); if (!u) return;
+    if(u?.shipmentAlerts===false)return;
     tellUser(u, `Груз ${s.number}: ${what}`, `Груз ${s.number} (${s.from || '—'} → ${s.to || '—'})\n${what}\n${SITE}/#cabinet`).catch(() => {});
   }
 

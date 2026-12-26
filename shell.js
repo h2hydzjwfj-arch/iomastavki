@@ -40,7 +40,7 @@
     const compact = matchMedia('(max-width:1080px)');
     const burger = $('#burger'),
       drawer = $('#siteMenu');
-    const controls = [$('#toolsToggle'), $('#language'), $('#routeChoice'), burger].filter(Boolean);
+    const controls = [$('#toolsToggle'), $('#language'), $('#accountLink'), burger].filter(Boolean);
     function show(trigger, on) {
       const panel = document.getElementById(trigger.getAttribute('aria-controls'));
       panel.classList.toggle('expanded', on);
@@ -71,7 +71,7 @@
         if (on && trigger === burger) panel.querySelector('a').focus({ preventScroll: true });
       };
       panel.addEventListener('click', (ev) => {
-        if (ev.target.closest('a,[data-dir]')) show(trigger, false);
+        if (ev.target.closest('a')) show(trigger, false);
       });
     }
     document.addEventListener('click', (ev) => closeOutside(ev.target));
@@ -85,10 +85,6 @@
       }
     });
     compact.addEventListener('change', () => show(burger, false));
-    matchMedia('(max-width:660px)').addEventListener('change', () => {
-      if ($('#routeChoice')) show($('#routeChoice'), false);
-    });
-
     document.addEventListener(
       'error',
       (ev) => {

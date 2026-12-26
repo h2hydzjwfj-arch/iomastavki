@@ -1,0 +1,10 @@
+{
+  "transport.auto.title":["Авто","Road","公路","Kara yolu"],
+  "transport.auto.text":["От склада до склада","Warehouse to warehouse","仓库到仓库","Depodan depoya"],
+  "transport.zhd.title":["ЖД","Rail","铁路","Demir yolu"],
+  "transport.zhd.text":["Контейнерным поездом из Китая","By container train from China","中国始发集装箱班列","Çin’den konteyner treniyle"],
+  "transport.multimodal.title":["Море + ЖД","Sea + rail","海铁联运","Deniz + demir yolu"],
+  "transport.multimodal.text":["Морем до порта, дальше по железной дороге","By sea to the port, then by rail","海运至港口，再转铁路","Limana kadar deniz, ardından demir yoluyla"],
+  "transport.avia.title":["Авиа","Air","空运","Hava yolu"],
+  "transport.avia.text":["Аэропорт → аэропорт","Airport → airport","机场 → 机场","Havalimanı → havalimanı"]
+}

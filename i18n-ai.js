@@ -2,6 +2,8 @@
 // Перевод всего, что не покрыто словарями: надписи интерфейса и ответы робота. Переводит подключённая нейросеть,
 // переводы кэшируются в базе (settings.i18nCache) — каждая строка переводится один раз и дальше отдаётся мгновенно.
 const NAMES = { en: 'English', zh: 'Simplified Chinese', de: 'German', fr: 'French', tr: 'Turkish' };
+const transport = require('./transport-text.json');
+const turkish = require('./ui-tr.json');
 const MAX_CACHE = 30000;
 
 const PROMPT = (
@@ -155,6 +157,16 @@ function setup(app, { store, ai, siteText, seed = {}, staffSeed = {}, isStaff, p
         changed = true;
       }
     }
+    for (const [i, lang] of ['ru', 'en', 'zh', 'tr'].entries()) {
+      const map = (cache[lang] ||= {});
+      const entries = Object.fromEntries(Object.entries(transport).map(([k, v]) => [k, v[i]]));
+      if (lang === 'tr') Object.assign(entries, turkish);
+      for (const [k, v] of Object.entries(entries)) {
+        if (map[k] === v) continue;
+        map[k] = v;
+        changed = true;
+      }
+    }
     if (changed) store.save(db);
   };
   const staticCopy = new Map();
@@ -164,7 +176,11 @@ function setup(app, { store, ai, siteText, seed = {}, staffSeed = {}, isStaff, p
       const copy = siteStrings(t.html, t.js).filter((k) => safe(k) && !/https?:|@|[<>]/i.test(k));
       const labels = staff ? staffSeed : seed;
       staticCopy.set(staff, [
-        ...new Set([...Object.keys(labels), ...copy.filter((k) => staff || !Object.hasOwn(staffSeed, k))]),
+        ...new Set([
+          ...Object.keys(transport),
+          ...Object.keys(labels),
+          ...copy.filter((k) => staff || !Object.hasOwn(staffSeed, k)),
+        ]),
       ]);
     }
     return staticCopy.get(staff);
@@ -200,7 +216,7 @@ function setup(app, { store, ai, siteText, seed = {}, staffSeed = {}, isStaff, p
     if (warming || !ai || !ai.enabled()) return;
     warming = true;
     try {
-      for (const lang of ['en', 'zh']) {
+      for (const lang of ['en', 'zh', 'tr']) {
         const d = store.load(),
           c = ((d.settings || {}).i18nCache || {})[lang] || {},
           need = site().filter((k) => !c[k]);
