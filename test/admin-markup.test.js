@@ -19,7 +19,11 @@ test('Оболочка без старых скрытых форм и видже
 test('Главное меню и настройки аккаунта разделены для каждой роли', () => {
   for (const role of ['guest', 'client', 'admin']) {
     const html = header('/', { role });
-    const nav = html.split('<nav id="nav"')[1] || '';
+    const nav = html.split('<nav id="publicLinks"')[1].split('</nav>')[0];
+    assert.match(html, /id="burger"[^>]*aria-controls="siteMenu"/);
+    assert.ok(html.includes('id="siteMenu"'));
+    assert.ok(!html.includes('id="nav"'));
+    assert.equal(html.includes('id="accountLink"'), role !== 'guest');
     for (const path of [
       '/services',
       '/calculator',
@@ -32,7 +36,7 @@ test('Главное меню и настройки аккаунта разде�
       '/tools/volume',
     ]) {
       assert.ok(html.includes('href="' + path + '"'));
-      assert.ok(!nav.includes('href="' + path + '"'));
+      assert.ok(nav.includes('href="' + path + '"'));
     }
     assert.ok(!nav.includes('href="/admin"'));
     assert.ok(!html.includes('/ai-assistant'));

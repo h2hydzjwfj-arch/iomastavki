@@ -365,7 +365,6 @@ main > h2 {
 form,
 .contact,
 #messages,
-#accountContent,
 #shipments,
 .record {
   display: grid;
@@ -711,31 +710,6 @@ dialog {
   .copy .actions > * {
     width: 100%;
   }
-  .tiles {
-    gap: 10px;
-  }
-  .tiles a {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-content: space-between;
-    gap: 10px;
-    padding: 15px;
-    line-height: 1.24;
-  }
-  .tiles a div {
-    grid-row: 2;
-    grid-column: 1/-1;
-  }
-  .tiles strong {
-    font-size: 15px;
-  }
-  .directions {
-    gap: 0;
-    justify-content: space-between;
-  }
-  .directions button {
-    font-size: clamp(10px, 2.95vw, 14px);
-  }
   input,
   textarea,
   select {
@@ -771,9 +745,7 @@ dialog {
   .chat button {
     font-size: 13px;
   }
-  .account summary {
-    max-width: 80px;
-  }
+
   .hero {
     padding: 32px 0;
   }
@@ -906,9 +878,7 @@ footer {
 #publications article button {
   justify-self: start;
 }
-#nav button {
-  font-size: 14px;
-}
+
 @media (min-width: 901px) and (max-width: 1120px) {
   footer {
     font-size: 12px;
@@ -1662,7 +1632,7 @@ body [aria-invalid='true'] {
 #dispatchList,
 .shipment,
 .shipment-head,
-#accountContent > div {
+.account-body > div {
   display: grid;
   gap: 18px;
   grid-template-columns: minmax(0, 1fr);
@@ -1830,15 +1800,6 @@ main:has(.account-shell, .workspace) > h1 {
   font-size: clamp(28px, 3vw, 40px);
   margin-bottom: 20px;
 }
-.account-shell:has(.shipment) {
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-  border: 0;
-}
-.account-shell:has(.shipment) .tabs {
-  background: var(--line);
-}
 .shipment .panel {
   gap: 14px;
   padding: clamp(16px, 2vw, 26px);
@@ -1874,5 +1835,283 @@ main:has(.account-shell, .workspace) > h1 {
   }
   .shipment-head p {
     grid-column: 1/-1;
+  }
+}
+#assistantHint {
+  position: fixed;
+  z-index: 45;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: min(268px, calc(100vw - 80px));
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 6px 4px 6px 15px;
+  box-shadow: 0 8px 30px #0f172a20;
+  border-radius: 18px;
+  animation: stepIn 0.24s ease-out;
+}
+#assistantHint span {
+  padding-block: 7px;
+}
+#assistantHint button {
+  background: transparent;
+  border: none;
+  font-size: 22px;
+  font-weight: 400;
+  width: 40px;
+  min-height: 40px;
+  flex: none;
+  color: var(--muted);
+  padding: 0;
+}
+#assistantHint[hidden],
+body:has(dialog[open]) #assistantHint {
+  display: none;
+}
+main.wrap:has(.account-shell) {
+  max-width: 780px;
+  padding-block: clamp(20px, 4vh, 46px);
+}
+main.wrap:has(.shipment) {
+  max-width: 1140px;
+}
+.account-shell.panel {
+  overflow-anchor: none;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.account-person {
+  padding: 24px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  background: linear-gradient(110deg, var(--tint), var(--surface));
+}
+.account-person .initial {
+  font-size: 21px;
+  width: 54px;
+  height: 54px;
+  background: var(--cta);
+  color: var(--on-cta);
+}
+.account-person strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.account-person small {
+  display: block;
+  font-size: 14px;
+}
+#identity:empty {
+  display: none;
+}
+.account-shell .account-row,
+main .account-shell a.account-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  justify-content: start;
+  color: var(--ink);
+  padding: 17px 24px;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 540;
+  line-height: 1.4;
+  scroll-margin-top: 84px;
+}
+.account-row svg {
+  color: var(--muted);
+  width: 20px;
+  height: 20px;
+  transition: transform 0.22s;
+}
+.account-row span {
+  flex: 1;
+}
+.account-shell .account-row[aria-expanded='true'],
+.account-shell .account-row:hover,
+main .account-shell a.account-row:hover {
+  background: var(--tint);
+  color: var(--green);
+}
+.account-row[aria-expanded='true'] svg {
+  color: var(--green);
+}
+.account-row[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+#profile {
+  scroll-margin-top: 160px;
+}
+.account-shell .account-body {
+  padding: 20px 24px 24px;
+  animation: stepIn 0.2s ease-out;
+}
+
+.account-shell .account-row[data-logout] {
+  color: var(--muted);
+}
+.account-body:has(.shipment) {
+  background: var(--paper);
+}
+@media (max-width: 900px) {
+  .home .tiles a:nth-child(n + 5) {
+    display: none;
+  }
+  .home .tiles a[href='/tracking'] {
+    order: -1;
+  }
+  .sitemap #mapToggle {
+    display: flex;
+    justify-content: space-between;
+    width: calc(100% - 56px);
+    align-items: center;
+    padding: 12px 14px;
+  }
+  .sitemap #mapToggle:after {
+    content: '+';
+    font-size: 18px;
+  }
+  .sitemap #mapToggle[aria-expanded='true']:after {
+    content: '−';
+  }
+  .sitemap #mapToggle[aria-expanded='false'] + #mapLinks {
+    display: none;
+  }
+  .sitemap .reach {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .sitemap .reach > .brand {
+    display: none;
+  }
+  .sitemap .reach div {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 660px) {
+  .route-picker {
+    position: relative;
+    justify-self: start;
+  }
+  .copy #routeChoice {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 13px;
+    font-size: 14px;
+    background: var(--surface);
+  }
+  #directions {
+    display: none;
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    min-width: 224px;
+    padding: 6px;
+    background: var(--surface);
+    box-shadow: 0 12px 40px #0f172a21;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  #directions.expanded {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  #directions button {
+    font-size: 15px;
+    padding: 13px 12px;
+    border: 0;
+    border-radius: 9px;
+    justify-content: flex-start;
+  }
+  #directions button[aria-pressed='true'] {
+    background: var(--tint);
+    color: var(--green);
+  }
+  .home .hero {
+    padding: 22px 0 28px;
+  }
+  .home .copy {
+    gap: 18px;
+  }
+  .home .copy .actions {
+    gap: 10px;
+  }
+  .home .tiles {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-radius: 17px;
+    border: 1px solid var(--line);
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .home .tiles a {
+    display: flex;
+    align-items: center;
+    padding: 16px;
+    gap: 13px;
+    min-height: 58px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+  }
+  .home .tiles a:not([href='/tracking']) {
+    border-top: 1px solid var(--line);
+  }
+  .home .tiles svg:first-child {
+    width: 22px;
+    height: 22px;
+  }
+  .home .tiles strong {
+    font-weight: 560;
+    font-size: 16px;
+  }
+  .home .tiles svg:last-child {
+    width: 17px;
+    height: 17px;
+  }
+  .home main {
+    padding-bottom: 24px;
+  }
+  .account-shell .account-person {
+    padding: 20px 16px;
+    gap: 12px;
+  }
+  .account-shell .account-row,
+  main .account-shell a.account-row {
+    padding: 17px 16px;
+    gap: 12px;
+  }
+  .account-shell .account-body {
+    padding: 16px;
+  }
+  .account-body:has(.shipment) {
+    padding-inline: 7px;
+  }
+  main.wrap:has(.account-shell) {
+    width: 92%;
+  }
+}
+@media print {
+  #assistantHint {
+    display: none;
   }
 }

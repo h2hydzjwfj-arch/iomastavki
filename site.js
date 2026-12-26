@@ -309,6 +309,8 @@
       (b.onclick = () => {
         all('[data-dir]').forEach((x) => x.setAttribute('aria-pressed', x === b));
         const [h, s, intro, start, end] = dirData[i];
+        $('#routeChoice span').textContent = ['Китай → Россия', 'Европа → Россия', 'Выкуп и оплата'][i];
+        if ($('#routeChoice').offsetWidth) $('#routeChoice').focus({ preventScroll: true });
         $('h1').innerHTML = e(h) + '<br><span>' + e(s) + '</span>';
         $('#intro').textContent = intro;
         $('#origin').textContent = start;
@@ -1302,7 +1304,69 @@
     restore();
   };
   let chatWindow;
+  const hint = $('#assistantHint');
+  const disabledKey = 'ioma.assistant.hint.dismissed';
+  const hideHint = () => {
+    hint.hidden = true;
+  };
+  function locateHint() {
+    if (hint.hidden) return;
+    const r = fab.getBoundingClientRect(),
+      w = hint.offsetWidth,
+      h = hint.offsetHeight;
+    const align = (n, max) => Math.max(8, Math.min(n, max - 8));
+    const side = r.left >= w + 18 ? -1 : innerWidth - r.right >= w + 18 ? 1 : 0;
+    const x = side < 0 ? r.left - w - 10 : side > 0 ? r.right + 10 : r.left + (r.width - w) / 2;
+    const y = side ? r.top + (r.height - h) / 2 : r.top >= h + 18 ? r.top - h - 10 : r.bottom + 10;
+    hint.style.left = align(x, innerWidth - w) + 'px';
+    hint.style.top = align(y, innerHeight - h) + 'px';
+  }
+  function suggestHelp() {
+    if (
+      read(disabledKey) ||
+      document.hidden ||
+      drag ||
+      document.querySelector(
+        'dialog[open],.menu-open,[aria-expanded="true"]:focus,.flyout.expanded,#metrics:not([hidden]),form[aria-busy=true]',
+      ) ||
+      document.activeElement?.matches('input,select,textarea,[contenteditable]')
+    )
+      return;
+    hint.hidden = false;
+    locateHint();
+    setTimeout(hideHint, 8500);
+  }
+  hint.querySelector('button').onclick = () => {
+    save(disabledKey, '1');
+    hideHint();
+    fab.focus({ preventScroll: true });
+  };
+  document.addEventListener('pointerdown', (ev) => {
+    if (!hint.contains(ev.target)) hideHint();
+  });
+  document.addEventListener('visibilitychange', hideHint);
+  document.addEventListener('focusin', (ev) => {
+    if (ev.target.matches('input,select,textarea,[contenteditable],#burger')) hideHint();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') hideHint();
+  });
+  window.addEventListener('resize', locateHint);
+  window.addEventListener('scroll', hideHint, { passive: true });
+  document.addEventListener('ioma-language', locateHint);
+  if (!read(disabledKey)) {
+    const delay = 60000;
+    const timer = setInterval(() => {
+      if (read(disabledKey)) {
+        clearInterval(timer);
+        return;
+      }
+      suggestHelp();
+    }, delay);
+  }
+
   function openChat() {
+    hideHint();
     goal('assistant_open');
     if (!chatWindow) {
       chatWindow = document.createElement('dialog');
@@ -1326,7 +1390,7 @@
   fab.onclick = (ev) => {
     if (!moved || !ev.detail) openChat();
   };
-  all('[data-chat],.tiles a[href="/ai-assistant"]').forEach(
+  all('[data-chat]').forEach(
     (el) =>
       (el.onclick = (ev) => {
         ev.preventDefault();
@@ -1670,10 +1734,16 @@
       : '<p>Здесь появятся заявки, которые вы отправите из своего аккаунта.</p>';
     box.insertAdjacentHTML('beforeend', '<a href="/zayavka">Оставить заявку →</a>');
   }
-  async function profile(box, settings = false) {
+  function updateIdentity(name) {
+    const value = name.trim();
+    $('#identity').textContent = ['Администратор', 'Клиент'].includes(value) ? '' : value;
+    all('[data-initial]').forEach((el) => (el.textContent = Array.from(value)[0]?.toUpperCase() || '•'));
+  }
+  async function profile(box) {
     const profile = await api('/api/account');
-    box.innerHTML = `<strong>${admin ? 'Администратор' : 'Клиент'} · ${e(profile.email || profile.name)}</strong>
-    <form id="profile"><div class="grid">${[
+    if (!box.isConnected) return;
+    if (profile.name) updateIdentity(profile.name);
+    box.innerHTML = `<form id="profile">${profile.email ? `<small translate="no">${e(profile.email)}</small>` : ''}<div class="grid">${[
       ['name', 'Имя и фамилия'],
       ['birthday', 'Дата рождения'],
       ...(client
@@ -1689,30 +1759,29 @@
       )
       .join('')}</div>
     <button class="primary">Сохранить изменения</button><p role="status"></p></form>`;
-    $('#profile').hidden = settings;
-    handle($('#profile'), 'Сохраняем…', async (b) => {
+    handle(box.querySelector('form'), 'Сохраняем…', async (b) => {
       await api('/api/account', b, 16000, 'PATCH');
-      $('#identity').textContent = b.name;
-      $('#menu span').textContent = Array.from(b.name.trim())[0].toUpperCase();
+      updateIdentity(b.name);
       return 'Профиль сохранён';
     });
-
-    if (!settings) return;
-    box.insertAdjacentHTML(
-      'beforeend',
-      `<details open><summary>Сменить пароль</summary>
-    <form id="changePassword"><label>Текущий пароль<input type="password" name="current" autocomplete="current-password" required></label>
+  }
+  function settings(box) {
+    box.innerHTML = `<form id="changePassword"><label>Текущий пароль<input type="password" name="current" autocomplete="current-password" required></label>
     <label>Новый пароль<input type="password" name="next" autocomplete="new-password" minlength="8" required></label>
-    <button class="primary">Сохранить пароль</button><p role="status"></p></form></details>
-    <details><summary>Уведомления в Telegram</summary><form id="notify">
-    <p>${profile.telegramLinked || profile.telegram ? 'Telegram подключён.' : 'Подключите Telegram для получения уведомлений.'}</p>
-    <button class="primary">${profile.telegramLinked ? 'Отключить' : 'Подключить Telegram'}</button><p role="status"></p></form></details>`,
-    );
-    handle($('#changePassword'), 'Сохраняем…', async (b, f) => {
+    <button class="primary">Сохранить пароль</button><p role="status"></p></form>`;
+    handle(box.querySelector('form'), 'Сохраняем…', async (b, f) => {
       await api('/api/account/password', b);
       f.reset();
       return 'Пароль изменён';
     });
+  }
+  async function notifications(box) {
+    const profile = await api('/api/account');
+    if (!box.isConnected) return;
+    box.innerHTML = `<form id="notify">
+    <p>${profile.telegramLinked || profile.telegram ? 'Telegram подключён.' : 'Подключите Telegram для получения уведомлений.'}</p>
+    <button class="primary">${profile.telegramLinked ? 'Отключить' : 'Подключить Telegram'}</button><p role="status"></p></form>`;
+
     handle($('#notify'), 'Проверяем…', async (b, f) => {
       if (profile.telegramLinked) {
         await api('/api/account/telegram', undefined, 16000, 'DELETE');
@@ -1797,29 +1866,41 @@
       });
       return;
     }
-    const id =
-      (admin || client) && h === 'settings'
-        ? 'settings'
-        : admin
-          ? 'profile'
-          : client
-            ? ['quotes', 'requests', 'profile'].includes(h)
-              ? h
-              : 'shipments'
-            : ['register', 'forgot'].includes(h)
-              ? h
-              : 'login';
-    all('.tabs a').forEach((x) =>
-      x.setAttribute(
-        'aria-current',
-        x.hash === '#' + id || (!x.hash && id === 'login' && x.pathname === '/lk') ? 'page' : 'false',
-      ),
+    if ($('.account-shell')) {
+      const id = h.startsWith('shipment=') ? 'shipments' : h || (client ? 'shipments' : 'account');
+      const render = { profile, settings, notifications, quotes, shipments, requests };
+      for (const button of all('[data-section]')) {
+        const key = button.dataset.section,
+          open = key === id;
+        const panel = document.getElementById(button.getAttribute('aria-controls'));
+        button.setAttribute('aria-expanded', String(open));
+        panel.hidden = !open;
+        button.onclick = () => {
+          location.hash = open ? 'account' : key;
+        };
+        if (!open) {
+          if (key !== 'profile') panel.replaceChildren();
+          continue;
+        }
+        if (key !== 'profile' || !panel.querySelector('#profile')) {
+          const holder = document.createElement('div');
+          panel.replaceChildren(holder);
+          load(holder, render[key]);
+        }
+        if (
+          button.getBoundingClientRect().top < $('#siteHeader').offsetHeight ||
+          button.getBoundingClientRect().bottom > innerHeight * 0.7
+        )
+          button.scrollIntoView({ block: 'start' });
+      }
+      if (id === 'account') scrollTo(0, 0);
+      return;
+    }
+    const id = ['register', 'forgot'].includes(h) ? h : 'login';
+    all('.tabs a').forEach((a) =>
+      a.setAttribute('aria-current', a.hash === '#' + id || (!a.hash && id === 'login') ? 'page' : 'false'),
     );
-    if ($('#accountContent')) {
-      const holder = document.createElement('div');
-      $('#accountContent').replaceChildren(holder);
-      load(holder, { settings: (box) => profile(box, true), profile, quotes, shipments, requests }[id]);
-    } else all('main form').forEach((f) => (f.hidden = f.id !== id));
+    all('main form').forEach((f) => (f.hidden = f.id !== id));
   }
   if ($('#login')) {
     access();
@@ -1841,7 +1922,7 @@
       });
   route();
   window.addEventListener('hashchange', () => {
-    if (!$('.tabs') && location.pathname === '/lk') location.reload();
+    if (!$('.tabs,.account-shell') && location.pathname === '/lk') location.reload();
     else route();
   });
 })();

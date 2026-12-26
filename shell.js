@@ -5,8 +5,7 @@
   root.classList.add('js');
   function setup() {
     const $ = (s) => document.querySelector(s),
-      theme = $('#theme'),
-      menu = $('#menu');
+      theme = $('#theme');
     function apply(dark) {
       const mode = dark ? 'dark' : 'light';
       root.dataset.iomaTheme = mode;
@@ -38,29 +37,61 @@
         0,
         activeTab.offsetLeft - activeTab.parentElement.offsetLeft - 12,
       );
-    const triggers = [menu, $('#toolsToggle'), $('#language')].filter(Boolean);
-    for (const trigger of triggers) {
+    const compact = matchMedia('(max-width:1080px)');
+    const burger = $('#burger'),
+      drawer = $('#siteMenu');
+    const controls = [$('#toolsToggle'), $('#language'), $('#routeChoice'), burger].filter(Boolean);
+    function show(trigger, on) {
       const panel = document.getElementById(trigger.getAttribute('aria-controls'));
-      function expand(on) {
-        panel.classList.toggle('expanded', on);
-        trigger.setAttribute('aria-expanded', String(on));
-      }
-      trigger.onclick = () => expand(!panel.classList.contains('expanded'));
-      function outside(ev) {
-        if (!trigger.contains(ev.target) && !panel.contains(ev.target)) expand(false);
-      }
-      panel.addEventListener('click', (ev) => {
-        if (ev.target.closest('a')) expand(false);
-      });
-      document.addEventListener('click', outside);
-      document.addEventListener('focusin', outside);
-      document.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape' && panel.classList.contains('expanded')) {
-          expand(false);
-          trigger.focus();
+      panel.classList.toggle('expanded', on);
+      trigger.setAttribute('aria-expanded', String(on));
+      if (trigger === burger) {
+        document.body.classList.toggle('menu-open', on);
+        if (on) {
+          drawer.scrollTop = 0;
+          $('#mapToggle')?.setAttribute('aria-expanded', 'false');
         }
+        if (!on) for (const child of controls) if (drawer.contains(child)) show(child, false);
+      }
+    }
+    function closeOutside(target) {
+      for (const trigger of controls) {
+        const panel = document.getElementById(trigger.getAttribute('aria-controls'));
+        if (
+          trigger.getAttribute('aria-expanded') === 'true' &&
+          !panel.contains(target) &&
+          !trigger.contains(target)
+        )
+          show(trigger, false);
+      }
+    }
+    for (const trigger of controls) {
+      const panel = document.getElementById(trigger.getAttribute('aria-controls'));
+      trigger.onclick = () => {
+        closeOutside(trigger);
+        const on = !panel.classList.contains('expanded');
+        show(trigger, on);
+        if (on && trigger === burger) panel.querySelector('a').focus({ preventScroll: true });
+      };
+      panel.addEventListener('click', (ev) => {
+        if (ev.target.closest('a,[data-dir]')) show(trigger, false);
       });
     }
+    document.addEventListener('click', (ev) => closeOutside(ev.target));
+    document.addEventListener('focusin', (ev) => closeOutside(ev.target));
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') return;
+      const trigger = controls.find((el) => el.getAttribute('aria-expanded') === 'true');
+      if (trigger) {
+        show(trigger, false);
+        trigger.focus({ preventScroll: true });
+      }
+    });
+    compact.addEventListener('change', () => show(burger, false));
+    matchMedia('(max-width:660px)').addEventListener('change', () => {
+      if ($('#routeChoice')) show($('#routeChoice'), false);
+    });
+
     document.addEventListener(
       'error',
       (ev) => {

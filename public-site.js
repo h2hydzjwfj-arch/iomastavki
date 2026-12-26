@@ -45,11 +45,16 @@ const glyphs = [
   'M3 20h18M6 17V9m6 8V9m6 8V9M2 6l10-4 10 4v1H2Z',
   'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6m5-7 8 8m-5 0h5v-5',
   'M12 2 2 7.5v10L12 23l10-5.5v-10ZM2 7.5 12 13l10-5.5M12 13v10M7 5l10 5.5',
-  'M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3ZM19 1v6m-3-3h6m-2 13v4m-2-2h4',
+  'M19.5 10c0 5-7.5 12-7.5 12S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   'M3 7h18v13H3ZM8 7V4h8v3M3 11q9 5 18 0M12 12v3',
   'M4 3h14v16a2 2 0 004 0V8h-4M4 3v16q0 2 2 2h14M8 8h6m-6 4h6m-6 4h4',
   'M4 12h16m-6-6 6 6-6 6',
   'M6 18 18 6M6 6h12v12',
+  'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0',
+  'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
+  'M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3Zm5 10q2 3 4 0',
+  'm6 9 6 6 6-6',
+  'M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5',
 ];
 const icon = (i) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${glyphs[i]}"/></svg>`;
 const defaults = {
@@ -95,7 +100,7 @@ const tiles = [
   ['/tnved', 'Код, пошлина и НДС'],
   ['/tools/volume', 'Габариты, вес и транспорт'],
   ['/knowledge', 'Документы и маршруты'],
-  ['/ai-assistant', 'Задать вопрос по ВЭД'],
+  ['/tracking', 'Статус и документы'],
   ['/cases', 'Маршруты и примеры грузов'],
   ['/news', 'События и разборы'],
 ];
@@ -163,6 +168,10 @@ function tabs(p) {
       : '')
   );
 }
+function displayUser(user, settings) {
+  const name = settings?.adminProfile?.name;
+  return user.role === 'admin' && name ? { ...user, name } : user;
+}
 function header(path, user) {
   const admin = user.role === 'admin';
   const link = (url, label = titles[url]) =>
@@ -171,37 +180,41 @@ function header(path, user) {
   const guest = user.role === 'guest';
   const name = user.name || (admin ? 'Администратор' : 'Клиент');
   const chevron = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+  const avatar = esc(Array.from(name.trim())[0]?.toUpperCase() || '•');
   return `<header id="siteHeader"><div class="wrap bar">
     <a class="brand" href="/"${path === '/' ? ' aria-current="page"' : ''}>iomastavka<span>.</span></a>
-    <nav id="publicLinks" aria-label="Разделы сайта">
-      ${link('/services')}${link('/calculator', 'Калькулятор')}${link('/tracking')}${link('/cases')}${link('/news')}
-      <button id="toolsToggle" aria-controls="utilities" aria-expanded="false" class="${tools.includes(path) ? 'selected' : ''}">Инструменты${chevron}</button>
-      ${link('/contacts')}
-    </nav>
-    <nav id="utilities" class="flyout" aria-label="Инструменты">${tools.map((u) => link(u)).join('')}</nav>
-    <div class="preferences">
-      <button id="theme" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path/></svg><span>Тёмная тема</span></button>
-      <button id="language" aria-controls="languages" aria-label="Язык" aria-expanded="false"><b>RU</b>${chevron}</button>
-      <div id="languages" class="flyout" translate="no"><button data-language="ru">RU · Русский</button><button data-language="en">EN · English</button><button data-language="zh">CN · 简体中文</button></div>
-      ${admin ? '<a id="adminLink" href="/admin" title="Панель администратора" aria-label="Панель администратора"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Панель администратора</span></a>' : ''}
-      ${
-        guest
-          ? `<a class="button" id="signIn" href="/lk"${path === '/lk' ? ' aria-current="page"' : ''}>Войти</a>`
-          : `
-      <button id="menu" aria-label="Меню аккаунта" aria-controls="nav" aria-expanded="false"><span translate="no">${esc(Array.from(name.trim())[0]?.toUpperCase() || '•')}</span></button>
-      <nav id="nav" class="flyout" aria-label="Аккаунт и настройки">
-        <div class="who"><small>${admin ? 'Администратор' : 'Клиент'}</small><strong id="identity" translate="no">${esc(['Администратор', 'Клиент'].includes(user.name) ? '' : user.name || '')}</strong></div>
-        ${link('/lk#profile', 'Мой профиль')}
-        ${link(admin ? '/admin#shipments' : '/lk#shipments', 'Мои грузы')}
-        ${link('/lk#settings', 'Настройки аккаунта')}
-        <button data-logout>Выйти</button>
-      </nav>`
-      }
-    </div></div></header>`;
+    <button type="button" id="burger" aria-label="Меню сайта" aria-controls="siteMenu" aria-expanded="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/><path d="M5 5l14 14M19 5 5 19"/></svg>
+    </button>
+    <div id="siteMenu">
+      <nav id="publicLinks" aria-label="Разделы сайта">
+        ${link('/services')}${link('/calculator', 'Калькулятор')}${link('/tracking')}${link('/cases')}${link('/news')}
+        <div class="nav-tools">
+          <button id="toolsToggle" aria-controls="utilities" aria-expanded="false" class="${tools.includes(path) ? 'selected' : ''}">Инструменты${chevron}</button>
+          <div id="utilities" class="flyout">${tools.map((u) => link(u)).join('')}</div>
+        </div>
+        ${link('/contacts')}
+      </nav>
+      <div class="preferences">
+        <button id="theme" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path/></svg><span>Тёмная тема</span></button>
+        <button id="language" aria-controls="languages" aria-label="Язык" aria-expanded="false"><b>RU</b>${chevron}</button>
+        <div id="languages" class="flyout" translate="no"><button data-language="ru">RU · Русский</button><button data-language="en">EN · English</button><button data-language="zh">CN · 简体中文</button></div>
+        ${admin && path !== '/lk' ? '<a id="adminLink" href="/admin">Управление</a>' : ''}
+      </div>
+    </div>
+    ${
+      guest
+        ? `<a class="button" id="signIn" href="/lk"${path === '/lk' ? ' aria-current="page"' : ''}>Войти</a>`
+        : `<a id="accountLink" aria-label="Личный кабинет" href="/lk#account"${path === '/lk' ? ' aria-current="page"' : ''}><span data-initial translate="no">${avatar}</span></a>`
+    }
+  </div></header>`;
 }
+
 function home() {
   return `<section class="hero"><div class="copy">
-    <div class="directions">${['Китай → Россия', 'Европа → Россия', 'Выкуп и оплата'].map((x, i) => `<button data-dir="${i}" aria-pressed="${i === 0}">${x}</button>`).join('')}</div>
+    <div class="route-picker">
+    <button id="routeChoice" aria-controls="directions" aria-expanded="false"><span>Китай → Россия</span>${icon(11)}</button>
+    <div id="directions" class="directions">${['Китай → Россия', 'Европа → Россия', 'Выкуп и оплата'].map((x, i) => `<button data-dir="${i}" aria-pressed="${i === 0}">${x}</button>`).join('')}</div></div>
     <h1>Из Китая — в Россию.<br><span>Под ключ.</span></h1>
     <p id="intro">Заберём груз у поставщика, оформим документы и доставим до вашего склада. Сравните сроки и стоимость перевозки.</p>
     <div class="actions">${calc}${lead}</div></div>
@@ -314,16 +327,44 @@ function volume() {
   <div id="pair" hidden>${check('paired', 'Есть второй 20DC для отправки в паре')}</div><p id="rule"></p>
   ${submit('Проверить вместимость')}</form><div id="results" class="panel" hidden></div>`;
 }
-function account(role) {
+function account(role, user = {}) {
   if (role === 'guest')
     return `<section class="panel narrow"><div class="tabs"><a href="/lk">Войти</a><a href="#register">Регистрация</a></div>
     <form id="login">${field('Почта или логин', 'login', 'autocomplete="username" required')}${field('Пароль', 'password', 'type="password" required autocomplete="current-password"')}${check('remember', 'Запомнить меня')}${submit('Войти')}<a href="#forgot">Забыли пароль?</a></form>
     <form id="register" hidden>${field('Имя и фамилия', 'name', 'required')}${field('Почта', 'email', 'type="email" required')}${field('Компания', 'company')}${field('Телефон', 'phone', 'type="tel"')}${field('Пароль', 'password', 'type="password" minlength="8" autocomplete="new-password" required')}${submit('Создать аккаунт')}</form>
     <form id="forgot" hidden>${field('Почта', 'email', 'type="email" required')}${submit('Восстановить пароль')}</form></section>`;
-  return `<div class="panel account-shell"><div class="tabs">${role === 'admin' ? '<a href="/admin">Панель администратора ↗</a>' : '<a href="#shipments">Мои грузы</a><a href="#requests">Мои заявки</a><a href="#quotes">Мои КП</a>'}<a href="#profile">Профиль</a><a href="#settings">Настройки аккаунта</a></div>
-  <div id="accountContent"></div><div class="actions"><button data-logout>Выйти</button></div></div>`;
+  const admin = role === 'admin';
+  const label = admin ? 'Администратор' : 'Клиент';
+  const name = user.name && user.name !== label ? user.name : '';
+  const sections = [
+    ...(!admin
+      ? [
+          ['shipments', 'Мои грузы', 2],
+          ['requests', 'Мои заявки', 4],
+          ['quotes', 'Мои КП', 5],
+        ]
+      : []),
+    ['profile', 'Личные данные', 8],
+    ['settings', 'Сменить пароль', 9],
+    ['notifications', 'Уведомления в Telegram', 10],
+  ];
+  return `<section class="panel account-shell">
+    <div class="account-person"><span class="initial" data-initial translate="no">${esc(Array.from(name || label)[0].toUpperCase())}</span>
+      <div><strong id="identity" translate="no">${esc(name)}</strong><small>${label}</small></div>
+    </div>
+    ${admin ? `<a class="account-row" href="/admin">${icon(4)}<span>Панель администратора</span>${icon(7)}</a>` : ''}
+    ${sections
+      .map(
+        ([key, title, i]) => `<div class="account-section">
+      <button class="account-row" data-section="${key}" aria-expanded="false" aria-controls="section-${key}">${icon(i)}<span>${title}</span>${icon(11)}</button>
+      <div class="account-body" id="section-${key}" hidden></div>
+    </div>`,
+      )
+      .join('')}
+    <button class="account-row" data-logout>${icon(12)}<span>Выйти</span></button>
+  </section>`;
 }
-function contents(p, role, settings, config = {}) {
+function contents(p, role, settings, config = {}, user = {}) {
   const channels = contacts(config);
   if (utilities[p]) return `<section id="${utilities[p][1]}" class="tl"></section>`;
   switch (p) {
@@ -401,7 +442,7 @@ function contents(p, role, settings, config = {}) {
         ? '<section id="trackView" class="tl"><div class="skeleton"></div></section>'
         : `<div class="panel track-card"><div class="track-line">${icon(1)}<span></span>${icon(4)}</div><h2>Маршрут, статус и документы</h2><p>${role === 'client' ? 'В кабинете доступны маршрут, статус и документы по вашим отправлениям.' : 'Войдите в кабинет, чтобы проверить отправление по номеру груза или накладной.'}</p>${role === 'client' ? '<label>Номер груза или накладной<input id="trackFilter" type="search"></label><div id="shipments"></div>' : '<a class="button primary" href="/lk?next=tracking">Войти и отследить</a>'}</div>`;
     case '/lk':
-      return account(role);
+      return account(role, displayUser(user, config));
     case '/zayavka':
       return '<div id="directLead" class="panel narrow"></div>';
   }
@@ -437,8 +478,7 @@ function layout({
           : [];
 
   const site = esc((process.env.SITE_URL || 'https://iomastavki.onrender.com').replace(/\/$/, ''));
-  if (user.role === 'admin' && settings?.adminProfile?.name)
-    user = { ...user, name: settings.adminProfile.name };
+  user = displayUser(user, settings);
   const counter = settings.site?.counter ?? defaults.counter;
   const analytics =
     user.role === 'guest' &&
@@ -458,6 +498,7 @@ function layout({
     <main class="wrap ym-disable-keys ${['/calculator', '/tracking', '/tnved', '/tools/volume'].includes(p) ? 'ym-hide-content' : ''}${article ? ' reading' : ''}">${workspace[p] || utilities[p] ? tabs(p) : ''}${p === '/' || hideTitle ? '' : '<h1>' + esc(title) + '</h1>'}${body}</main>
     ${footer(settings, p)}
     ${analytics ? `<aside id="metrics" hidden data-counter="${counter}"><span>Разрешить Яндекс Метрике анализировать посещения и записывать действия на открытых страницах?</span> <a href="/privacy">Подробнее</a><button data-choice="yes">Разрешить</button><button data-choice="no">Отказаться</button></aside>` : ''}
+    <aside id="assistantHint" hidden><span>AI-ассистент поможет найти раздел и рассчитать доставку.</span><button type="button" aria-label="Больше не показывать">×</button></aside>
     <button id="assistant"${p === '/ai-assistant' ? ' aria-current="page"' : ''} aria-label="AI-ассистент" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M6 18l-3 3V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5H6Z"/><path d="M8 10.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.5"/></svg></button></body></html>`;
 }
 function mount(app, portal) {
@@ -513,7 +554,14 @@ function mount(app, portal) {
       .vary('Cookie')
       .type('html')
       .send(
-        layout({ req, p, title, body: contents(p, user.role, settings.contract, settings), user, settings }),
+        layout({
+          req,
+          p,
+          title,
+          body: contents(p, user.role, settings.contract, settings, user),
+          user,
+          settings,
+        }),
       );
   });
 }

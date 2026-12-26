@@ -20,6 +20,35 @@ const { titles } = require('../public-site');
       await p.goto(s.base + path, { waitUntil: 'domcontentloaded' });
       await p.evaluate(() => document.fonts.ready);
     };
+    const touch = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      await touch.clock.install();
+      await touch.goto(s.base + '/');
+      await touch.tap('#burger');
+      await touch.clock.fastForward(60000);
+      assert.equal(await touch.isVisible('#assistantHint'), false);
+      await touch.tap('#burger');
+      await touch.tap('[data-lead]');
+      await touch.focus('dialog input[name=contact]');
+      await touch.clock.fastForward(60000);
+      assert.equal(await touch.isVisible('#assistantHint'), false);
+      await touch.keyboard.press('Escape');
+      await touch.clock.fastForward(60000);
+      assert.equal(await touch.isVisible('#assistantHint'), true);
+      await touch.clock.fastForward(9000);
+      assert.equal(await touch.isVisible('#assistantHint'), false);
+      await touch.clock.fastForward(51000);
+      await touch.tap('#assistantHint button');
+      await touch.reload();
+      await touch.clock.fastForward(60000);
+      assert.equal(await touch.isVisible('#assistantHint'), false);
+    } finally {
+      await touch.close();
+    }
     await p.route('**/api/news', (r) => r.fulfill({ json: { ok: true, items: [] } }));
     for (const [width, height] of [
       [1440, 900],
@@ -36,9 +65,14 @@ const { titles } = require('../public-site');
           await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           path + ' ' + width,
         );
+        if (width <= 1080) {
+          assert.ok(await p.locator('#siteHeader').evaluate((h) => h.offsetHeight <= 62), path);
+          assert.equal(await p.isVisible('#publicLinks'), false);
+        }
         if (path === '/') {
           assert.equal(await p.locator('dialog,form,.view-layer').count(), 0);
           for (const tab of await p.locator('[data-dir]').all()) {
+            if (width <= 660) await p.click('#routeChoice');
             await tab.click();
             if (width > 900)
               assert.ok(
@@ -73,6 +107,7 @@ const { titles } = require('../public-site');
     assert.equal(await p.locator('#menu,#siteHeader [href="/ai-assistant"]').count(), 0);
     await p.waitForSelector('#signIn');
     await p.keyboard.press('Escape');
+    await p.click('#burger');
     await p.click('#toolsToggle');
     await p.waitForSelector('#utilities a[href="/knowledge"]');
     await p.keyboard.press('Escape');
@@ -113,7 +148,8 @@ const { titles } = require('../public-site');
     await p.setViewportSize({ width: 1440, height: 900 });
     await p.click('#assistant');
     await p.keyboard.press('Escape');
-    await p.click('.tiles a[href="/ai-assistant"]');
+    assert.equal(await p.locator('a[href="/ai-assistant"]').count(), 0);
+    await p.click('#assistant');
     assert.equal(await p.locator('#chat').count(), 1);
     await p.keyboard.press('Escape');
     await p.evaluate(() => localStorage.removeItem('ioma.chat.position'));
@@ -243,17 +279,20 @@ const { titles } = require('../public-site');
     await p.fill('#register [name=email]', 'release@example.test');
     await p.fill('#register [name=password]', 'local-pass-check');
     await p.click('#register .primary');
-    await p.waitForSelector('#accountContent');
-    await p.click('a[href="#profile"]');
+    await p.waitForSelector('.account-shell');
+    await p.click('[data-section=profile]');
     await p.fill('#profile [name=name]', 'Иван Иванов');
     await p.click('#profile .primary');
     await p.waitForSelector('text=Профиль сохранён');
-    await p.click('#menu');
-    await p.click('#nav a[href="/lk#settings"]');
+    await p.click('[data-section=settings]');
     await p.waitForSelector('#changePassword');
     assert.equal(await p.isVisible('#profile'), false);
-    await p.click('.tabs a[href="#requests"]');
-    await p.waitForSelector('#accountContent a[href="/zayavka"]');
+    assert.equal(await p.innerText('#identity'), 'Иван Иванов');
+    await p.click('[data-section=notifications]');
+    await p.waitForSelector('#notify');
+    assert.equal(await p.locator('[data-section][aria-expanded=true]').count(), 1);
+    await p.click('[data-section=requests]');
+    await p.waitForSelector('#section-requests a[href="/zayavka"]');
     await go('/admin');
     assert.equal(new URL(p.url()).pathname, '/lk');
     assert.equal(await p.locator('a[href="/admin"]').count(), 0);
@@ -269,6 +308,19 @@ const { titles } = require('../public-site');
     await p.waitForURL(s.base + '/admin');
     await p.waitForSelector('#dispatch');
     assert.equal(await p.locator('.workspace a').count(), 5);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.click('#accountLink');
+    await p.waitForSelector('.account-shell');
+    assert.equal(await p.locator('.account-shell a[href="/admin"]').count(), 1);
+    assert.equal(await p.locator('[data-section][aria-expanded=true]').count(), 0);
+    await p.click('[data-section=profile]');
+    await p.waitForSelector('#profile');
+    await p.click('[data-section=settings]');
+    await p.waitForSelector('#changePassword');
+    assert.equal(await p.isVisible('#profile'), false);
+    await p.click('.account-shell a[href="/admin"]');
+    await p.waitForSelector('#dispatch');
+    await p.setViewportSize({ width: 1440, height: 900 });
     const clients = await (await p.request.get(s.base + '/api/clients')).json();
     const clientId = clients.items.find((c) => c.email === 'release@example.test').id;
     const newCargo = await p.request.post(s.base + '/api/shipments', {
@@ -329,7 +381,6 @@ const { titles } = require('../public-site');
       await p.fill('#editor [name=' + k + ']', v);
     await p.click('#editor .primary');
     await p.waitForSelector('#publications a');
-    await p.click('#menu');
     await p.click('#theme');
     await p.keyboard.press('Escape');
     await p.click('#publications a');

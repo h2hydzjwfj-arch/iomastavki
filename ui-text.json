@@ -1,4 +1,11 @@
 {
+  "Статус и документы": ["Status and documents", "状态和文件"],
+  "Управление": ["Admin", "管理"],
+  "Личные данные": ["Personal details", "个人信息"],
+  "Меню сайта": ["Site menu", "网站菜单"],
+  "Больше не показывать": ["Don’t show again", "不再显示"],
+  "AI-ассистент поможет найти раздел и рассчитать доставку.": ["The AI assistant can help estimate shipping costs or find a section.", "AI 助手可以帮您估算运费或查找所需页面。"],
+
   "Роман": ["Roman", "罗曼"],
   "КП сохранено": ["Quote saved", "报价已保存"],
   "Карта сайта": ["Site map", "网站地图"],
@@ -92,7 +99,6 @@
   "Габариты, вес и транспорт": ["Dimensions, weight and transport", "尺寸、重量与运输方式"],
   "Документы и маршруты": ["Documents and routes", "文件和路线"],
   "AI-ассистент": ["AI assistant", "智能助手"],
-  "Задать вопрос по ВЭД": ["Ask a trade question", "咨询外贸问题"],
   "Маршруты и примеры грузов": ["Routes and cargo examples", "路线与货物示例"],
   "События и разборы": ["Events and analysis", "动态与分析"],
   "Политика конфиденциальности": ["Privacy policy", "隐私政策"],
