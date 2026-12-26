@@ -91,18 +91,132 @@
         btn = f.querySelector('.primary');
       report(msg, loading);
       f.setAttribute('aria-busy', 'true');
+      const saved = Array.from(btn.childNodes);
       btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      btn.textContent = loading;
       try {
         const result = await task(data(f), f);
         report(msg, result || '');
       } catch (err) {
         report(msg, err.message, true);
       } finally {
+        if (btn.textContent === loading || btn.textContent === window.iomaText(loading))
+          btn.replaceChildren(...saved);
+        btn.removeAttribute('aria-busy');
         btn.disabled = false;
         f.removeAttribute('aria-busy');
       }
     });
   }
+  const toggle = $('#mapToggle');
+  if (toggle) {
+    const expand = (on) => toggle.setAttribute('aria-expanded', String(on));
+    toggle.onclick = () => expand(toggle.getAttribute('aria-expanded') !== 'true');
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') expand(false);
+    });
+    document.addEventListener('click', (ev) => {
+      if (!ev.target.closest('footer')) expand(false);
+    });
+  }
+  const metrics = $('#metrics');
+  function goal(key) {
+    if (metrics && window.ym) window.ym(+metrics.dataset.counter, 'reachGoal', key);
+  }
+  if (metrics && !location.hash && !params.has('tg') && !params.has('token')) {
+    const choice = 'ioma-metrics-' + metrics.dataset.counter;
+    function analytics() {
+      metrics.hidden = true;
+      if (read(choice) !== 'yes' || window.ym) return;
+      const ym = (window.ym = function () {
+        (ym.a = ym.a || []).push(arguments);
+      });
+      ym.l = Date.now();
+      const script = document.createElement('script');
+      script.src = 'https://mc.yandex.ru/metrika/tag.js';
+      script.async = true;
+      document.head.append(script);
+      ym(+metrics.dataset.counter, 'init', {
+        webvisor: true,
+        clickmap: true,
+        trackLinks: false,
+        accurateTrackBounce: true,
+        sendTitle: false,
+        params: {},
+        url: location.origin + location.pathname,
+        referer: '',
+      });
+    }
+    if (read(choice)) analytics();
+    else metrics.hidden = false;
+    metrics.onclick = (ev) => {
+      if (ev.target.dataset.choice) {
+        save(choice, ev.target.dataset.choice);
+        analytics();
+      }
+    };
+    document.addEventListener('click', (ev) => {
+      const a = ev.target.closest('a');
+      if (!a) return;
+      if (a.classList.contains('primary') && a.pathname === '/calculator') goal('calculate_click');
+      if (a.hostname === 't.me') goal('telegram_click');
+      if (a.hostname === 'wa.me') goal('whatsapp_click');
+    });
+  }
+  if ($('#siteSettings'))
+    load($('#siteSettings'), async (form) => {
+      const { site } = await api('/api/manager/site');
+      form.innerHTML = `<h2>Контакты и аналитика</h2><div class="grid">${Object.entries({
+        person: 'Контактное лицо',
+        phone: 'Телефон и WhatsApp',
+        telegram: 'Telegram без @',
+        counter: 'Номер счётчика Яндекс Метрики',
+      })
+        .map(
+          ([k, title]) =>
+            `<label>${title}<input ${k === 'counter' ? 'inputmode="numeric"' : 'required'} name="${k}" value="${e(site[k])}"></label>`,
+        )
+        .join('')}</div>
+      <small>Оставьте номер пустым, чтобы отключить аналитику. В Метрике включите Вебвизор и карты. Идентификаторы целей JavaScript</small>
+      <code translate="no">calculate_click · quick_lead · estimate_complete · assistant_open · telegram_click · whatsapp_click</code><button class="primary">Сохранить настройки</button><p role="status"></p>`;
+      handle(form, 'Сохраняем…', async (b) => {
+        await api('/api/manager/site', b, 16000, 'PUT');
+        location.reload();
+      });
+    });
+  if ($('#caseEditor'))
+    load($('#caseEditor'), async (box) => {
+      const { items } = await api('/api/cases');
+      box.innerHTML = `<h2>Кейсы</h2><label>Перевозка<select id="caseChoice"><option value="">Новый кейс</option>${items.map((x, i) => `<option value="${i}">${e(x.goods)} · ${e(x.from)} → ${e(x.to)}</option>`).join('')}</select></label>
+    <form><div class="grid">${Object.entries({
+      goods: 'Груз',
+      from: 'Откуда',
+      to: 'Куда',
+      weight: 'Вес, кг',
+      volume: 'Объём, м³',
+    })
+      .map(
+        ([k, title]) =>
+          `<label>${title}<input name="${k}" ${['weight', 'volume'].includes(k) ? 'type="number" step="any" min="0"' : 'required'}></label>`,
+      )
+      .join('')}
+    <label>Транспорт<select name="transport"><option value="road">Авто</option><option value="rail">Ж/Д</option><option value="air">Авиа</option><option value="sea">Море</option><option value="multi">Мультимодальная</option></select></label></div>
+    <label>Описание<textarea name="note" required maxlength="600"></textarea></label><button class="primary">Опубликовать кейс</button><p role="status"></p></form>`;
+      const choice = $('#caseChoice'),
+        form = box.querySelector('form');
+      choice.onchange = () => {
+        form.reset();
+        const item = items[choice.value];
+        if (item) for (const k of Object.keys(data(form))) val(form, k).value = item[k] ?? '';
+      };
+      handle(form, 'Публикуем…', async (b) => {
+        const item = items[choice.value];
+        await api('/api/cases' + (item ? '/' + item.id : ''), b, 16000, item ? 'PATCH' : 'POST');
+        location.reload();
+      });
+    });
+
   function logout(b) {
     b.onclick = async () => {
       try {
@@ -118,6 +232,7 @@
     if (ev.persisted) location.reload();
   });
   function lead(container, comment = '', q = {}) {
+    const quick = !q.weight && !q.documents;
     const dialog = !container;
     if (dialog) {
       container = document.createElement('dialog');
@@ -137,11 +252,11 @@
       document.body.append(container);
     }
     container.innerHTML = `${dialog ? '<button class="close" aria-label="Закрыть">×</button><h2>Заявка на перевозку</h2>' : ''}
-  <form><label>Имя<input name="name" required autocomplete="name" maxlength="80" autofocus></label>
-  <label>Телефон, почта или Telegram<input name="contact" required minlength="4" maxlength="120"></label>
+  <form class="ym-hide-content">${quick ? '' : '<label>Имя<input name="name" required autocomplete="name" maxlength="80" autofocus></label>'}
+  <label>${quick ? 'Телефон, Telegram или WhatsApp' : 'Телефон, почта или Telegram'} *<input name="contact" ${quick ? 'autofocus' : ''} required minlength="4" maxlength="120"></label>
   <label hidden>Сайт<input name="website" tabindex="-1" autocomplete="off"></label>
-  <label>Маршрут и груз<textarea rows="3" name="comment" maxlength="1000">${e(comment)}</textarea></label>
-  <label>Документы, если есть<input name="files" type="file" multiple></label>
+  <label>${quick ? 'Что и откуда везём (необязательно)' : 'Маршрут и груз'}<textarea rows="3" name="comment" maxlength="1000">${e(comment)}</textarea></label>
+  ${quick ? '' : '<label>Документы, если есть<input name="files" type="file" multiple></label>'}
   <label class="check"><input type="checkbox" required name="consent" value="true"><span>Согласен на <a href="/privacy" target="_blank">обработку данных</a></span></label>
   <button class="primary">Отправить заявку</button><p role="status"></p></form>`;
     const f = container.querySelector('form');
@@ -162,8 +277,10 @@
     handle(f, 'Отправляем заявку…', async (b) => {
       const fd = new FormData(f);
       for (const k of ['from', 'to', 'weight', 'volume', 'mode', 'estimate']) if (q[k]) fd.set(k, q[k]);
-      if (f.elements.files.files.length) await api('/api/leads/docs', fd, 75000);
-      else await api('/api/leads', { ...Object.fromEntries(fd), consent: true, files: undefined }, 45000);
+      if (f.elements.files?.files.length) await api('/api/leads/docs', fd, 75000);
+      else
+        await api('/api/leads', { ...Object.fromEntries(fd), quick, consent: true, files: undefined }, 45000);
+      if (quick) goal('quick_lead');
       f.innerHTML = '<p role="status">Заявка принята. Логист свяжется с вами по указанному контакту.</p>';
     });
     if (dialog) container.showModal();
@@ -250,7 +367,7 @@
       show(result, await customs(b));
     });
   }
-  const professional = admin && location.pathname.replace(/\/$/, '') === '/admin';
+  const professional = admin && location.pathname.replace(/\/$/, '') === '/admin/calculator';
   const weightWarning =
     'Расчёт очень приблизительный (выполнен только по весу без учёта габаритов и объёма). Точную стоимость подтвердит логист';
   const calc = $('#estimate');
@@ -698,6 +815,17 @@
           total.append($('#order'));
           const options = result.querySelector('.options');
           options.before(total);
+          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const amount = total.querySelector('strong'),
+              start = performance.now();
+            requestAnimationFrame(function count(now) {
+              if (!amount.isConnected) return;
+              const t = Math.min(1, Math.max(0, (now - start) / 320));
+              amount.textContent =
+                t === 1 ? display(item) : num(Math.round(item.price * (1 - (1 - t) ** 3))) + ' USD';
+              if (t < 1) requestAnimationFrame(count);
+            });
+          }
           const details = document.createElement('details');
           details.innerHTML = '<summary>Из чего складывается стоимость</summary>';
           while (options.nextElementSibling !== actions) details.append(options.nextElementSibling);
@@ -724,8 +852,10 @@
         $('#save').onclick = async (ev) => {
           const btn = ev.currentTarget,
             msg = result.querySelector('[role=status]');
+          const original = btn.textContent;
+          btn.ariaBusy = 'true';
           btn.disabled = true;
-          msg.textContent = 'Сохраняем…';
+          msg.textContent = btn.textContent = 'Сохраняем…';
           try {
             const { quote } = await api('/api/quotes', { ...b, kind: item.kind }, 45000);
             save('iomaRecent', JSON.stringify([quote.id, ...recent()].slice(0, 15)));
@@ -733,10 +863,14 @@
           } catch (err) {
             report(msg, err.message, true);
             btn.disabled = false;
+          } finally {
+            btn.ariaBusy = 'false';
+            btn.textContent = btn.disabled ? 'КП сохранено' : original;
           }
         };
       }
       draw(r.options[0]);
+      if (!professional) goal('estimate_complete');
       if (!professional) step(3);
       else {
         result.hidden = false;
@@ -990,10 +1124,25 @@
           items
             .map(
               (item, i) =>
-                `<article class="panel"><a href="/news/${encodeURIComponent(item.slug)}">${e(item.title)}</a><button data-edit="${i}">Редактировать</button></article>`,
+                `<article class="panel"><a href="/news/${encodeURIComponent(item.slug)}">${e(item.title)}</a><button data-edit="${i}">Редактировать</button><button data-photos="${i}">Подобрать фото</button><small role="status"></small></article>`,
             )
             .join('');
-        for (const btn of box.querySelectorAll('button'))
+        for (const btn of box.querySelectorAll('[data-photos]'))
+          btn.onclick = async () => {
+            btn.disabled = true;
+            btn.ariaBusy = 'true';
+            const out = btn.nextElementSibling;
+            try {
+              await api('/api/admin/news/photos', { slug: items[btn.dataset.photos].slug }, 30000);
+              report(out, 'Иллюстрации обновлены');
+            } catch (err) {
+              report(out, err.message, true);
+            } finally {
+              btn.disabled = false;
+              btn.ariaBusy = 'false';
+            }
+          };
+        for (const btn of box.querySelectorAll('[data-edit]'))
           btn.onclick = () => {
             const p = items[btn.dataset.edit];
             editing = p.slug;
@@ -1057,13 +1206,7 @@
     (async () => {
       const cases = location.pathname.startsWith('/cases');
       try {
-        const deadline = Date.now() + 5000;
         const list = (await api(cases ? '/api/cases' : '/api/news/posts', undefined, 5000)).items;
-        if (!cases && !list.length) {
-          const external =
-            (await api('/api/news', undefined, Math.max(1, deadline - Date.now()))).items || [];
-          list.push(...external.filter((x) => !x.post));
-        }
         if (!list?.length) throw Error();
         feed.innerHTML = list
           .slice(0, 60)
@@ -1071,9 +1214,9 @@
             if (cases)
               return `<article class="panel">${x.photo?.startsWith('/api/cases/') ? `<img loading="lazy" alt="" src="${e(x.photo)}">` : ''}
         <h2>${e(x.goods)}</h2><b>${e(x.from)} → ${e(x.to)}</b><small>${[x.weight && num(x.weight) + ' кг', x.volume && num(x.volume) + ' м³', x.places && x.places + ' мест'].filter(Boolean).map(e).join(' · ')}</small><p>${e(x.note)}</p><a href="/calculator?weight=${+x.weight || ''}&amp;volume=${+x.volume || ''}">Рассчитать похожий груз →</a></article>`;
-            const link = x.slug ? '/news/' + encodeURIComponent(x.slug) : x.link;
+            const link = '/news/' + encodeURIComponent(x.slug);
             const date = x.pubDate || x.createdAt || x.date;
-            return `<article class="panel"><img alt="" data-cover loading="lazy" referrerpolicy="no-referrer" src="${e(x.cover || '/route-art.svg')}"><small>${e(x.outlet || x.source)} · ${isNaN(Date.parse(date)) ? '' : new Date(date).toLocaleDateString('ru-RU')}</small><h2>${e(x.title)}</h2><p>${e(x.lead || x.description)}</p>${/^(https?:\/\/|\/news\/)/i.test(link) ? '<a href="' + e(link) + '">' + (x.slug ? 'Читать статью →' : 'На сайте издания ↗') + '</a>' : ''}</article>`;
+            return `<article class="panel"><img alt="" data-cover loading="lazy" referrerpolicy="no-referrer" src="${e(x.cover || '/route-art.svg')}"><small>${e(x.outlet || x.source)} · ${isNaN(Date.parse(date)) ? '' : new Date(date).toLocaleDateString('ru-RU')}</small><h2>${e(x.title)}</h2><p>${e(x.lead || x.description)}</p><a href="${e(link)}">Читать статью →</a></article>`;
           })
           .join('');
       } catch {
@@ -1105,7 +1248,10 @@
             .join('') +
           '</dl>';
       } catch {
-        box.innerHTML = '<a href="https://t.me/iomasd">Запросить реквизиты у логиста ↗</a>';
+        const a = document.createElement('a');
+        a.href = $('.reach a[href^="https://t.me/"]').href;
+        a.textContent = 'Запросить реквизиты у логиста ↗';
+        box.replaceChildren(a);
       }
       box.classList.remove('skeleton');
     })();
@@ -1157,9 +1303,10 @@
   };
   let chatWindow;
   function openChat() {
+    goal('assistant_open');
     if (!chatWindow) {
       chatWindow = document.createElement('dialog');
-      chatWindow.className = 'chat';
+      chatWindow.className = 'chat ym-hide-content';
       chatWindow.setAttribute('aria-label', 'AI-ассистент');
       chatWindow.innerHTML = `<div class="chat-head"><strong>AI-ассистент</strong><button aria-label="Закрыть">×</button></div><div id="messages" role="log"><p>Что вы хотите перевезти? Расскажите про груз или прикрепите инвойс.</p></div><div class="actions"><button data-ask>Какие документы нужны?</button><button data-ask>Чем EXW отличается от FOB?</button></div><form id="chat"><label>Сообщение<textarea name="text" rows="2" maxlength="4000"></textarea></label><div class="actions"><label class="attachment">Прикрепить документы<input type="file" name="file" multiple aria-label="Документы"></label><button class="primary">Отправить</button><p role="status"></p></div></form>`;
       document.body.append(chatWindow);
@@ -1235,37 +1382,212 @@
       return [];
     }
   }
+  const stamp = (val) => (val ? new Date(val).toLocaleString(document.documentElement.lang) : '—');
+  const financeFields = {
+    agreed: 'Согласовано по КП',
+    received: 'Получено от клиента',
+    logistics: 'Логистика',
+    customs: 'Таможня',
+    services: 'Услуги',
+  };
+  function tracker(x) {
+    const pos = x.stages.findIndex((s) => s.key === x.stage);
+    const eta = x.eta || [x.etaFrom, x.etaTo].filter(Boolean).join(' – ');
+    const city =
+      x.nowCity ||
+      x.dislocStation ||
+      { wh: x.whCity, customs: x.customsPlace, border: x.crossing, done: x.to }[x.stage];
+    return `<h2>${e(x.stageName)}</h2><ol class="journey">${x.stages.map(({ label }, i) => `<li class="${i < pos ? 'past' : ''}" ${i === pos ? 'aria-current="step"' : ''}>${e(label)}</li>`).join('')}</ol>
+      <dl>${row('Местоположение', city || 'Уточняется')}${row(x.stage === 'done' ? 'Доставлен' : 'Прогноз прибытия', x.stage === 'done' ? stamp(x.stageAt.done) : eta || 'Уточняется')}</dl>
+      <details><summary>История перевозки</summary>${x.events
+        .slice()
+        .reverse()
+        .map(
+          (v) =>
+            `<p><small>${stamp(v.date)}</small> · ${e(x.stages.find((z) => z.key === v.stage)?.label)} ${e(v.note)}</p>`,
+        )
+        .join('')}</details>`;
+  }
+  function financeCard(x, path) {
+    const f = x.finance;
+    return `<div class="actions"><h2>Финансовая сводка</h2><a href="${path}/report.pdf">PDF ↓</a><a href="${path}/report.xlsx">Excel ↓</a></div>
+      <dl class="money">${row(financeFields.agreed, rub(f.agreed))}${row(financeFields.received, rub(f.received))}${row('Израсходовано', rub(f.spent))}${row(f.balance < 0 ? 'Переплата' : 'Остаток к оплате', rub(f.balance == null ? null : Math.abs(f.balance)))}</dl>
+      <details><summary>Расходы по этапам</summary><dl>${['logistics', 'customs', 'services'].map((k) => row(financeFields[k], rub(f[k]))).join('')}</dl></details>`;
+  }
+  function manageShipment(x, path) {
+    const f = x.finance;
+    const field = (label, key, value, attr = '') =>
+      `<label>${label}<input name="${key}" value="${e(value)}" ${attr}></label>`;
+    const options = (values, current) =>
+      Object.entries(values)
+        .map(([k, v]) => `<option value="${e(k)}" ${k === current ? 'selected' : ''}>${e(v)}</option>`)
+        .join('');
+    return `<form id="editShipment" class="panel"><h2>Обновить данные груза</h2>
+    <div class="grid"><label>Схема работы<select name="scheme">${options({ '': 'Уточняется', freight: 'Только логистика', customs: 'Логистика и растаможка', supply: 'Под ключ с УПД' }, f.scheme)}</select></label>
+    <label>Этап<select name="stage">${options({ '': 'Без изменений', ...Object.fromEntries(x.stages.map((s) => [s.key, s.label])) }, x.stage)}</select></label>
+    ${field('Через', 'waypoint', f.waypoint)}${field('Местоположение', 'nowCity', x.nowCity)}
+    ${field('Прогноз прибытия', 'eta', x.eta, 'maxlength="40"')}${field('Комментарий для клиента', 'eventNote', '')}
+    ${Object.entries(financeFields)
+      .map(([k, v]) => field(v + ' · ₽', k, f[k], 'inputmode="decimal"'))
+      .join('')}</div>
+    <small>Пустое поле означает, что сумма ещё не подтверждена. Если оплаты не было, укажите 0.</small>
+    <button class="primary">Сохранить изменения</button><p role="status"></p></form>`;
+  }
+  function documents(x, path) {
+    const docs = x.docs,
+      active = docs.filter((d) => !d.archived),
+      mine = active.filter((d) => d.owner === (admin ? 'staff' : 'client'));
+    const link = (d) =>
+      `<div class="doc"><a translate="no" href="${path}/docs/${e(d.id)}">${e(d.name)} ↓</a><small>v${d.version} · <span>${d.archived ? 'Архив' : 'Актуальный'}</span> · ${stamp(d.uploadedAt)}</small></div>`;
+    const list = (owner) =>
+      active
+        .filter((d) => d.owner === owner)
+        .map((d) => {
+          const prev = docs.filter((a) => a.groupId === d.groupId && a.archived).reverse();
+          return (
+            link(d) +
+            (prev.length
+              ? `<details><summary>История версий</summary>${prev.map(link).join('')}</details>`
+              : '')
+          );
+        })
+        .join('') || '<small>Документов пока нет</small>';
+    return `<div class="actions"><h2>Документы</h2>${docs.length ? `<a href="${path}/docs.zip">Все документы ZIP ↓</a>` : ''}</div>
+      <h3>От логиста</h3>${list('staff')}<h3>От клиента</h3>${list('client')}
+      <form id="sendDoc"><div class="grid">${mine.length ? `<label>Версия<select name="previousId"><option value="">Определить по имени файла</option>${mine.map((d) => `<option translate="no" value="${e(d.id)}">${e(d.name)} · v${d.version}</option>`).join('')}</select></label>` : ''}
+      <label>Документ<input type="file" required name="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xls,.xlsx,.doc,.docx,.csv,.txt,.zip"></label></div>
+      <small>При совпадении имени предыдущая версия сохранится в архиве.</small>
+      <button class="primary">Загрузить документ</button><p role="status"></p></form>`;
+  }
+  function detail(box, x) {
+    const path = '/api/shipments/' + encodeURIComponent(x.id);
+    const head = `<a href="#shipments">← Все грузы</a><div class="shipment-head"><small translate="no">№ ${e(x.number)}${x.trackNo ? ' · ' + e(x.trackNo) : ''}</small><h2 translate="no">${e(x.cargo || x.number)}</h2><strong translate="no">${e([x.from, x.finance.waypoint, x.to].filter(Boolean).join(' → '))}</strong>
+      <p>${x.weight == null ? '—' : num(x.weight)} кг / ${x.volume == null ? '—' : num(x.volume, 6)} м³ · <span>${e(x.finance.schemeName || 'Уточняется')}</span></p></div>`;
+    box.innerHTML = `<article class="shipment">${head}<section class="panel">${tracker(x)}<small><span>Обновлено</span> · ${stamp(x.updatedAt)}</small><span id="sync" role="status"></span></section>
+      <section class="panel">${financeCard(x, path)}</section>${admin ? manageShipment(x, path) : ''}<section class="panel">${documents(x, path)}</section></article>`;
+    handle($('#editShipment'), 'Сохраняем…', async (b) => {
+      const finance = { scheme: b.scheme, waypoint: b.waypoint };
+      for (const key in financeFields) finance[key] = b[key];
+      await api(
+        path,
+        {
+          finance,
+          revision: x.updatedAt,
+          stage: b.stage,
+          nowCity: b.nowCity,
+          eta: b.eta,
+          eventNote: b.eventNote,
+        },
+        16000,
+        'PATCH',
+      );
+      route();
+    });
+    let upload;
+    function wireUpload() {
+      upload = $('#sendDoc');
+      handle(upload, 'Загружаем…', async () => {
+        const { item, previousRevision } = await api(path + '/docs', new FormData(upload), 75000);
+        if (!upload.isConnected) return;
+        if (admin) {
+          if (x.updatedAt === previousRevision) x.updatedAt = item.updatedAt;
+          x.docs = item.docs;
+          const section = upload.closest('section');
+          section.innerHTML = documents(item, path);
+          wireUpload();
+          section.querySelector('[role=status]').textContent = 'Документ загружен';
+          return;
+        }
+        detail(box, item);
+        box.querySelector('#sendDoc [role=status]').textContent = 'Документ загружен';
+      });
+    }
+    wireUpload();
+    if (!admin) {
+      const sync = box.querySelector('#sync');
+      async function refresh() {
+        if (!sync.isConnected) return;
+        if (!document.hidden && !upload.elements.file.files.length) {
+          try {
+            const next = (await api('/api/my/shipments')).items.find((v) => v.id === x.id);
+            if (!sync.isConnected) return;
+            if (!next) {
+              route();
+              return;
+            }
+            if (next.updatedAt !== x.updatedAt && !upload.elements.file.files.length) {
+              detail(box, next);
+              return;
+            }
+            sync.textContent = '';
+          } catch {
+            sync.textContent = 'Нет обновлений. Проверьте подключение.';
+          }
+        }
+        setTimeout(refresh, 30000);
+      }
+      setTimeout(refresh, 30000);
+    }
+  }
   async function shipments(box, filter) {
-    const items = (await api('/api/my/shipments')).items;
+    const items = (await api(admin ? '/api/shipments' : '/api/my/shipments')).items;
+    const selected = location.hash.slice(10);
+    if (location.hash.startsWith('#shipment=')) {
+      const x = items.find((v) => v.id === selected);
+      if (!box.isConnected) return;
+      if (x) return detail(box, x);
+      box.innerHTML = '<p>Груз не найден</p><a href="#shipments">Все грузы</a>';
+      return;
+    }
     const update = () => {
-      const search = filter?.value.trim().toLowerCase() || '';
+      const q = filter?.value.trim().toLowerCase() || '';
       box.innerHTML =
         items
           .filter((x) =>
-            [x.number, x.trackNo].some((n) =>
+            [x.number, x.trackNo, x.cargo, x.from, x.to].some((n) =>
               String(n || '')
                 .toLowerCase()
-                .includes(search),
+                .includes(q),
             ),
           )
-          .map((x) => {
-            const path = '/api/shipments/' + encodeURIComponent(x.id) + '/docs';
-            return `<article class="record"><h2>${e(x.from)} → ${e(x.to)}</h2><b>${e(x.number)} · ${e(x.trackNo)}</b><p>${e(x.cargo)}</p>
-      <dl>${row('Статус', x.stageName || 'Груз оформлен')}${row('Местоположение', x.nowCity || x.dislocStation || 'Уточняется')}${row('Прибытие', x.eta || x.etaTo || 'Уточняется')}${row('Вес / объём', (x.weight ?? '—') + ' кг / ' + (x.volume ?? '—') + ' м³')}</dl>
-      ${x.events.map((v) => `<p>${e(v.date)} · ${e(v.note)}</p>`).join('')}
-      ${x.docs.map((d) => `<a href="${path}/${encodeURIComponent(d.id)}">${e(d.name)} ↓</a>`).join('')}
-      ${x.docs.length ? `<a href="${path}.zip">Все документы ZIP ↓</a>` : ''}</article>`;
-          })
+          .map(
+            (x) =>
+              `<a class="shipment-link panel" href="${admin ? '/admin' : '/lk'}#shipment=${e(x.id)}"><div translate="no"><small>№ ${e(x.number)}</small><h2>${e(x.cargo || x.trackNo || x.number)}</h2>${e(x.from)} → ${e(x.to)}</div><strong>${e(x.stageName)}</strong><span>→</span></a>`,
+          )
           .join('') ||
         '<p>' +
-          (search
-            ? 'Груз с этим номером не найден.'
-            : 'Здесь появятся ваши грузы после оформления перевозки.') +
+          (q ? 'Груз с этим номером не найден.' : 'Здесь появятся ваши грузы после оформления перевозки.') +
           '</p>';
     };
     if (filter) filter.oninput = update;
     update();
   }
+  function dashboard() {
+    const root = $('#dispatch');
+    const card = location.hash.startsWith('#shipment=');
+    root.innerHTML = `<div class="actions"><a href="/rabota#ships">Создать груз ↗</a><a href="/rabota">CRM и книга ↗</a></div>${card ? '' : '<section class="panel"><h2>Входящие заявки</h2><div id="incoming"></div></section><label>Грузы<input id="findShipment" type="search" placeholder="Номер, груз или город"></label>'}<div id="dispatchList"></div>`;
+    load($('#dispatchList'), (box) => shipments(box, $('#findShipment')));
+    if (!card)
+      load($('#incoming'), async (box) => {
+        const { items } = await api('/api/leads');
+        box.innerHTML =
+          items
+            .filter((x) => !['done', 'spam'].includes(x.status))
+            .map(
+              (x) =>
+                `<form class="lead-row"><div translate="no"><small>${stamp(x.createdAt)}</small><br><b>${e(x.name)} · ${e(x.contact)}</b><p>${e([x.from, x.to, x.cargo, x.comment].filter(Boolean).join(' · '))}</p></div><select name="status" aria-label="Статус"><option value="new">Новая</option><option value="work" ${x.status === 'work' ? 'selected' : ''}>В работе</option><option value="done">Готово</option><option value="spam">Спам</option></select><button class="primary">Сохранить</button><p role="status"></p></form>`,
+            )
+            .join('') || '<small>Нет открытых заявок</small>';
+        const open = items.filter((x) => !['done', 'spam'].includes(x.status));
+        box.querySelectorAll('form').forEach((f, i) =>
+          handle(f, 'Сохраняем…', async (b) => {
+            await api('/api/leads/' + open[i].id, b, 16000, 'PATCH');
+            dashboard();
+          }),
+        );
+      });
+  }
+
   async function load(box, fn) {
     box.innerHTML = '<div class="skeleton" aria-label="Загрузка"></div>';
     try {
@@ -1408,16 +1730,17 @@
       f.append(link);
       return 'Ссылка действует 15 минут.';
     });
-    if (admin) {
+  }
+  if ($('#contractors'))
+    load($('#contractors'), async (box) => {
       const contacts = (await api('/api/manager/contacts')).items;
       box.insertAdjacentHTML(
         'beforeend',
-        '<details><summary>Контакты подрядчиков · только для сотрудников</summary><dl>' +
+        '<h2>Контакты подрядчиков</h2><a href="/ekspeditory">Экспедиторы →</a><dl>' +
           contacts.map(([company, ...x]) => row(company, x.filter(Boolean).join(' · '))).join('') +
-          '</dl></details>',
+          '</dl>',
       );
-    }
-  }
+    });
   function quote(q, detail = false) {
     return `<article class="record"><b>${e(q.number)} · ${e(q.from)} → ${e(q.to)}</b><p>${e(q.basis)} · ${e(q.transitDays)} дн. · ${range(q.price, q.maxPrice)} ${e(q.currency)}</p>
     ${q.weightOnly ? '<p>' + weightWarning + '</p>' : ''}${q.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные.</p>' : ''}${q.scenario === 'supply' ? '<p>Под ключ. Указана только перевозка. Итог согласует логист.</p>' : ''}<dl>${(q.breakdown || []).map((x) => row(x.label, x.rub != null ? range(x.rub, x.maxRub) + ' ₽' : num(x.amount) + ' USD')).join('')}</dl>${detail ? '<p>Предварительный расчёт. Условия и срок действия ставки подтвердит логист.</p>' : '<a href="/lk#kp=' + e(q.id) + '">Открыть КП →</a>'}</article>`;
@@ -1443,6 +1766,7 @@
     );
   }
   function route() {
+    if ($('#dispatch')) return dashboard();
     const h = location.hash.slice(1);
     if (!location.pathname.startsWith('/lk')) {
       if (/^(kp=|reset=|cabinet|work|register)/.test(h) || params.has('tg'))

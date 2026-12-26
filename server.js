@@ -31,7 +31,9 @@ app.use(helmet({ contentSecurityPolicy: false }));
 const CSP_BASE = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
 app.use((req, res, next) => {
   req.cspNonce = crypto.randomBytes(16).toString('base64');
-  res.setHeader(process.env.CSP_REPORT_ONLY === '1' ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', `${CSP_BASE}; script-src 'self' 'nonce-${req.cspNonce}' https://cdnjs.cloudflare.com; script-src-attr 'none'`);
+  const metrics=indexable(req.path)&&!!(portal.store.load().settings?.site?.counter??process.env.YANDEX_METRIKA_ID)&&portal.roleOf(req).role==='guest';
+  const policy=metrics?CSP_BASE.replace("connect-src 'self'", "connect-src 'self' https://mc.yandex.ru https://mc.yandex.com https://*.mc.yandex.ru wss://mc.yandex.ru; frame-src 'self' https://mc.yandex.ru"):CSP_BASE;
+  res.setHeader(process.env.CSP_REPORT_ONLY === '1' ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', `${policy}; script-src 'self' 'nonce-${req.cspNonce}'${metrics?' https://mc.yandex.ru':''} https://cdnjs.cloudflare.com; script-src-attr 'none'`);
   next();
 });
 if (compression) app.use(compression());
@@ -51,8 +53,11 @@ const WATCH = require('./watchdog').make({
   blocked: () => (SENT && SENT.list ? (SENT.list() || []).length : 0)
 });
 app.use(WATCH.middleware);
-// Режим полной конфиденциальности: поисковики сайт не индексируют
-app.use((req, res, next) => { if (!req.path.startsWith('/api/')) res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
+// Индексируются только открытые разделы без параметров сессии.
+function indexable(path){
+  return (Object.hasOwn(pages.titles,path)&&!['/lk','/zayavka'].includes(path))||/^\/(?:stati(?:\/[a-z0-9-]+)?|news\/[a-z0-9-]+)$/.test(path);
+}
+app.use((req, res, next) => { if (!indexable(req.path)||req.originalUrl.includes('?')) res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 app.use((req, res, next) => SENT ? SENT.all(req, res, next) : next());
 // Общий лимит — только на API: статика (скрипты, стили, картинки) не считается, а работа в CRM делает много коротких запросов.
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: +process.env.API_RATE_MAX || 1500, standardHeaders: true, legacyHeaders: false }));
@@ -293,8 +298,8 @@ const SITE_URL = process.env.SITE_URL || 'https://iomastavki.onrender.com';
 // Шрифт «пишущая машинка» для КП (TT2020, лицензия SIL OFL — fonts/TT2020-OFL.txt)
 // Основной шрифт сайта — Onest (SIL OFL, fonts/Onest-OFL.txt)
 app.get('/fonts/:f', (req, res) => { const f = String(req.params.f); if (!/^(tt2020-base|tt2020-e)\.woff2$|^(Onest|Inter)\.ttf$/.test(f)) return res.status(404).end(); res.set('Cache-Control', 'public, max-age=31536000, immutable'); res.type(/\.ttf$/.test(f) ? 'font/ttf' : 'font/woff2'); res.sendFile(path.join(ROOT, 'fonts', f), { cacheControl: false }); });
-app.get('/robots.txt', (req,res) => { res.type('text/plain').send('User-agent: *\nDisallow: /\n'); });
-app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(Object.keys(pages.titles).filter(p=>p!=='/lk').concat(seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><lastmod>2026-11-06</lastmod><changefreq>${u === '/novosti' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
+app.get('/robots.txt', (req,res) => { res.type('text/plain').send(`User-agent: *\nDisallow: /api/\nDisallow: /admin\nDisallow: /lk\nDisallow: /rabota\nDisallow: /ekspeditory\nDisallow: /zayavka\nSitemap: ${SITE_URL}/sitemap.xml\n`); });
+app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(Object.keys(pages.titles).filter(indexable).concat('/news/zhd-kitay-rossiya',seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><changefreq>${u === '/news' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
 let seoPages = null;
 // Почему хранилище не подключилось — без значений ключей, только что не так (видно в проверке сайта и в «Работе»).
 let cloudError = '';
@@ -996,6 +1001,7 @@ app.use((req,res)=>res.status(404).type('html').send(pages.layout({req,p:'/404',
     const legal=(settings.entities||[]).find(x=>x.id && x.id===settings.publicEntityId);
     console.log('Public requisites:',legal?.inn&&legal?.ogrn?'configured':'not configured');
     console.log('Private directory:',require('./private-contacts').contacts.length);
+    console.log('Integrations: telegram='+Boolean(process.env.TELEGRAM_CHAT_ID&&portal.tg?.ready())+', pexels='+Boolean(process.env.PEXELS_API_KEY)+', metrika='+Boolean(portal.store.load().settings.site?.counter??process.env.YANDEX_METRIKA_ID));
     require('./selfcheck').checkPages(PORT).then(({total,failures})=>{
       console.log('Public routes:',total-failures.length+'/'+total,failures.join(', '));
     }).catch(()=>console.warn('Не удалось проверить публичные страницы'));

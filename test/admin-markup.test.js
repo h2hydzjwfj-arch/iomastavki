@@ -37,7 +37,7 @@ test('Главное меню и настройки аккаунта разде�
     assert.ok(!nav.includes('href="/admin"'));
     assert.ok(!html.includes('/ai-assistant'));
     assert.equal(html.includes('href="/admin"'), role === 'admin');
-    assert.equal(nav.includes('Мои заявки'), role !== 'guest');
+    assert.equal(nav.includes('Мои заявки'), false);
     assert.equal(html.includes('id="signIn"'), role === 'guest');
   }
 });

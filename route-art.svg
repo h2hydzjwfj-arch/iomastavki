@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" fill="none">
+<style>@media(prefers-reduced-motion:no-preference){path[stroke-dasharray]{animation:travel 2.4s linear infinite}@keyframes travel{to{stroke-dashoffset:-36}}}</style>
 <defs>
-<linearGradient id="ink" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#008a78"/><stop offset=".24" stop-color="#00c496"/><stop offset=".48" stop-color="#135d69"/><stop offset=".67" stop-color="#0a3775"/><stop offset=".86" stop-color="#00c996"/><stop offset="1" stop-color="#008672"/></linearGradient>
-<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46716f" opacity=".21"/></pattern>
+<linearGradient id="ink" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#2343a6"/><stop offset=".24" stop-color="#599eff"/><stop offset=".48" stop-color="#234ab4"/><stop offset=".67" stop-color="#172c78"/><stop offset=".86" stop-color="#5596fa"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#416fac" opacity=".21"/></pattern>
 <radialGradient id="fade"><stop offset=".55" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
 <mask id="fall"><rect width="600" height="380" fill="url(#fade)"/></mask>
-<g id="point"><circle r="16" fill="#fff" stroke="#b4dcd5"/><circle r="8" fill="#003f45"/><circle r="3.5" fill="#47ffc2"/></g>
+<g id="point"><circle r="16" fill="#fff" stroke="#94b9f5"/><circle r="8" fill="#1e40af"/><circle r="3.5" fill="#dbeafe"/></g>
 </defs>
 <rect width="600" height="380" fill="url(#dots)" mask="url(#fall)"/>
 <g stroke="url(#ink)" stroke-width="1.35"><path d="M42 301 C155 251 165 380 273 180 S518 15 501 99"/>
@@ -80,6 +81,6 @@
 <path d="M102 247 C-15 16 255 -1 326 202 S586 408 557 63"/>
 <path d="M103 246 C-18 12 257 -7 326 203 S587 413 558 63"/>
 <path d="M104 245 C-20 9 258 -12 327 203 S588 419 559 62"/></g>
-<path stroke="#072d35" stroke-dasharray="4 5" stroke-width="1.5" d="M73 273C157 85 238 226 300 192S479 115 530 80"/>
+<path stroke="#0c2663" stroke-dasharray="4 5" stroke-width="1.5" d="M73 273C157 85 238 226 300 192S479 115 530 80"/>
 <use href="#point" x="73" y="273"/><use href="#point" x="530" y="80"/>
 </svg>

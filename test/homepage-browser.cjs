@@ -57,6 +57,7 @@ const { titles } = require('../public-site');
       [960, 460],
       [1024, 400],
       [1366, 650],
+      [1250, 651],
     ]) {
       await p.setViewportSize({ width, height });
       await go('/');
@@ -67,7 +68,7 @@ const { titles } = require('../public-site');
       }
     }
     await p.setViewportSize({ width: 320, height: 680 });
-    console.log('14 pages × 5 viewports, 4 compact desktop sizes');
+    console.log('14 pages × 5 viewports, 5 compact desktop sizes');
     await go('/');
     assert.equal(await p.locator('#menu,#siteHeader [href="/ai-assistant"]').count(), 0);
     await p.waitForSelector('#signIn');
@@ -83,6 +84,11 @@ const { titles } = require('../public-site');
       await p.click('[data-lead]');
       assert.equal(await p.locator('dialog[open]').count(), 1);
       assert.equal(await p.locator('[name=website]').isVisible(), false);
+      assert.equal(
+        await p.locator('dialog input:visible:not([type=checkbox]),dialog textarea:visible').count(),
+        2,
+      );
+      assert.equal(await p.locator('dialog input[name=contact]').getAttribute('required'), '');
       if (how === 'Escape') await p.keyboard.press('Escape');
       if (how === 'close') await p.click('.close');
       if (how === 'backdrop') await p.mouse.click(20, 20);
@@ -246,8 +252,7 @@ const { titles } = require('../public-site');
     await p.click('#nav a[href="/lk#settings"]');
     await p.waitForSelector('#changePassword');
     assert.equal(await p.isVisible('#profile'), false);
-    await p.click('#menu');
-    await p.click('#nav a[href="/lk#requests"]');
+    await p.click('.tabs a[href="#requests"]');
     await p.waitForSelector('#accountContent a[href="/zayavka"]');
     await go('/admin');
     assert.equal(new URL(p.url()).pathname, '/lk');
@@ -262,6 +267,46 @@ const { titles } = require('../public-site');
     await p.fill('#login [name=password]', ADMIN_PASS);
     await p.click('#login .primary');
     await p.waitForURL(s.base + '/admin');
+    await p.waitForSelector('#dispatch');
+    assert.equal(await p.locator('.workspace a').count(), 5);
+    const clients = await (await p.request.get(s.base + '/api/clients')).json();
+    const clientId = clients.items.find((c) => c.email === 'release@example.test').id;
+    const newCargo = await p.request.post(s.base + '/api/shipments', {
+      data: { clientId, from: 'Шанхай', to: 'Москва', cargo: 'Магниты', weight: 10000, volume: 12 },
+    });
+    assert.equal(newCargo.status(), 200);
+    await go('/admin');
+    await p.click('.shipment-link');
+    for (const [k, v] of Object.entries({ agreed: '1450000', received: '1000000', logistics: '820000' }))
+      await p.fill('#editShipment [name=' + k + ']', v);
+    await p.click('#editShipment .primary');
+    await p.waitForFunction(() => document.querySelector('.money')?.innerText.includes('450'));
+    const customer = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await customer.request.post(s.base + '/api/login', {
+        data: { login: 'release@example.test', password: 'local-pass-check' },
+      });
+      await customer.goto(s.base + '/lk');
+      await customer.click('.shipment-link', { timeout: 8000 });
+      await customer.waitForSelector('#sendDoc', { timeout: 8000 });
+      assert.equal(await customer.locator('#editShipment').count(), 0);
+      assert.match(await customer.innerText('.money'), /450\s*000/);
+      for (let i = 1; i <= 2; i++) {
+        await customer.setInputFiles('#sendDoc input', {
+          name: 'Инвойс_v' + i + '.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('version ' + i),
+        });
+        await customer.click('#sendDoc .primary');
+        await customer.waitForSelector('.doc a:text("Инвойс_v' + i + '")', { timeout: 8000 });
+      }
+      await customer.click('summary:text("История версий")');
+      assert.match(await customer.innerText('.shipment'), /Архив/);
+      assert.ok(await customer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    } finally {
+      await customer.close();
+    }
+    await p.click('.workspace a[href="/admin/calculator"]');
     await p.click('#terms summary');
     for (const k of ['length', 'width', 'height']) await p.fill('[name=' + k + ']', '100');
     assert.equal(await p.inputValue('[name=volume]'), '1');

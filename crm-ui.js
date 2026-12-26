@@ -407,7 +407,7 @@
     $('[data-kq]',p).onclick=()=>{
       const q=new URLSearchParams({deal:x.id});
       for (const k of ['from','to','weight','volume']) if(x[k]) q.set(k,x[k]);
-      location.assign('/admin?'+q);
+      location.assign('/admin/calculator?'+q);
     };
   }
 

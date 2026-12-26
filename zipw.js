@@ -14,9 +14,9 @@ function uniq(names) {
   const seen = new Map();
   return names.map(n => { const k = n.toLowerCase(); const i = seen.get(k) || 0; seen.set(k, i + 1); return i ? n.replace(/(\.[^.]*)?$/, m => ` (${i + 1})` + (m || '')) : n; });
 }
-function zip(files) {
+function zip(files, options = {}) {
   const now = dosTime(new Date()); const locals = []; const central = []; let off = 0;
-  const names = uniq(files.map(f => String(f.name || 'file').replace(/[\\/]/g, '_')));
+  const names = uniq(files.map(f => options.paths ? f.name : String(f.name || 'file').replace(/[\\/]/g, '_')));
   files.forEach((f, i) => {
     const data = Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data || '');
     const name = Buffer.from(names[i], 'utf8'); const crc = crc32(data);

@@ -324,7 +324,7 @@ test('Telegram-бот по ролям, с меню кнопками: гость 
     assert.strictEqual((await app.call('POST', '/api/account/telegram/claim', { cookie: c.sess, body: { code } })).code, 200);
     await wait(); assert.match(last(77)[1], /Кабинет подключён/);
     await hook(77, 'мои грузы'); await wait(); assert.match(last(77)[1], /Пока у вас нет грузов/);
-    await app.call('POST', '/api/shipments', { cookie: admin, body: { clientId: c.id, from: 'Иу', to: 'Москва' } });
+    await app.call('POST', '/api/shipments', { cookie: admin, body: { number:'IO-TEST-42', clientId: c.id, from: 'Иу', to: 'Москва' } });
     await hook(77, 'Где мой груз?'); await wait(); assert.match(last(77)[1], /Иу → Москва/);
     // курс ЦБ и примерный код ТН ВЭД — всем
     await hook(77, '10 000 юаней в рубли'); await wait(); assert.match(last(77)[1], /110 000,00 ₽/); assert.match(last(77)[1], /Курс ЦБ РФ на 16\.11\.2026/);

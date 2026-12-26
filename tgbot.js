@@ -96,7 +96,10 @@ function make(o) {
     return JSON.stringify({ сделки: deals, грузы: ships, агентов: (d.crmAgents || []).length }).slice(0, 3500);
   }
 
+  const restricted = require('./private-contacts').contains;
+  const privateReply = 'Контакты подрядчиков закрыты. Обратитесь к логисту iomastavka.';
   async function run(messages, ms, opt = {}) {
+    if (restricted(messages)) return privateReply;
     if (!ai || !ai.enabled()) return '';
     try { return String(await ai.run(messages, { maxTokens: opt.maxTokens || 900, timeoutMs: ms || 30000, fast: opt.fast !== false })).replace(/\*\*/g, '').replace(/^#+\s*/gm, '').trim(); }
     catch (e) { console.warn('tg ai:', String(e.message || e).slice(0, 200)); return ''; }
@@ -255,7 +258,9 @@ function make(o) {
 
   // ответ: { text, extra } или null — не отвечать. История диалога пишется здесь, для всех ролей.
   async function handle(m, notifyAdmin) {
+    if (restricted([m.text,m.caption,m.document?.file_name])) return {text:privateReply,extra:NOKB};
     const r = await handle0(m, notifyAdmin);
+    if (r && restricted(r)) return {text:privateReply,extra:NOKB};
     const t = String(m.text || m.caption || '').trim();
     if (r && r.text && !/^\//.test(t)) { AS.remember(m.chat.id, 'user', t || '[файл]'); AS.remember(m.chat.id, 'assistant', r.text); }
     return r;

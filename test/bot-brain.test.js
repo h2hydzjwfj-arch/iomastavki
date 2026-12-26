@@ -127,3 +127,12 @@ test('меню кнопками: администратору — всё, кли
   assert.match((await cb(300, 'm:signup')).text, /Создать аккаунт/);
   assert.match((await B.handle({ chat: { id: 200 }, text: 'меню' })).text, /Что сделать/);
 });
+
+test('Telegram: закрытый справочник не попадает в запросы и ответы клиентам',async()=>{
+  const {B,calls}=bot(()=> 'Ф е с к о');
+  const ask=text=>B.handle({chat:{id:77},text});
+  assert.match((await ask('Контакты Ф е с к о')).text,/закрыты/);
+  assert.equal(calls.length,0);
+  assert.match((await ask('Какие условия доставки до склада?')).text,/закрыты/);
+  assert.ok(calls.length);
+});

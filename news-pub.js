@@ -221,13 +221,25 @@ function articleBody(p) {
         p.impact.map((x) => '<li>' + esc(x) + '</li>').join('') +
         '</ul>'
       : '') +
-    `<div class="src"><p><span>Источник</span>: ${esc(p.outlet || 'Редакция iomastavka')}, <span>автор</span>: <span translate="no">${esc(author)}</span> ${source ? `— <a href="${esc(source)}" rel="noopener nofollow" target="_blank">Ссылка на оригинал</a>` : ''} ${p.pubDate ? ' · ' + articleDate(p.pubDate) : ''}</p></div>`
+    `<div class="src"><p><span>Источник</span>: ${esc(p.outlet || 'Редакция iomastavka')}, <span>автор</span>: <span translate="no">${esc(author)}</span> ${source ? `— <a href="${esc(source)}" rel="noopener nofollow" target="_blank">Оригинал материала</a>` : ''} ${p.pubDate ? ' · ' + articleDate(p.pubDate) : ''}</p></div>`
   );
 }
 function setup(app, opts) {
   const N = make(opts);
   const { page, site, admin, store, roleOf } = opts;
   const safe = (p) => !require('./private-contacts').contains(p);
+  const archive = {
+    slug: 'zhd-kitay-rossiya',
+    title: 'Перевозки по железной дороге между Китаем и Россией',
+    author: 'Редакция iomastavka',
+    outlet: 'TKS',
+    createdAt: '2026-09-03T00:00:00Z',
+    link: 'https://www.tks.ru/logistics/2026/09/03/0002/rzhd-prognoziruyut-istoricheskij-maksimum-perevozok-gruzov-s-kitaem-v-2026-godu/',
+    paras: [
+      'В сентябре 2026 года РЖД прогнозировали рекордный годовой объём грузоперевозок с Китаем. Прогноз касается общего грузопотока. Срок конкретной отправки зависит от станции и наличия мест на поезде.',
+      'При запросе ставки укажите дату готовности груза и адрес поставщика. Попросите отдельно подтвердить ближайший выход поезда, время на консолидацию и условия хранения на станции прибытия.',
+    ],
+  };
   const publicList = () => N.posts().filter(safe);
   let refreshing = false;
   async function fillArchive() {
@@ -249,7 +261,7 @@ function setup(app, opts) {
   }
   app.get('/novosti/:slug', (req, res) => res.redirect(301, '/news/' + encodeURIComponent(req.params.slug)));
   app.get('/news/:slug', (req, res, next) => {
-    const p = N.bySlug(req.params.slug);
+    const p = N.bySlug(req.params.slug) || (req.params.slug === archive.slug ? archive : null);
     if (!p || !safe(p)) return next();
     const path = '/news/' + p.slug;
     const jsonld = {
@@ -287,6 +299,7 @@ function setup(app, opts) {
     if (photos.length && found && found.updatedAt === p.updatedAt) {
       found.photos = photos;
       N.save(list);
+      return true;
     }
   }
   app.get('/api/news/posts', (req, res) =>
@@ -308,6 +321,14 @@ function setup(app, opts) {
   app.get('/api/admin/news', admin, (req, res) =>
     res.set('Cache-Control', 'no-store').json({ ok: true, items: N.posts() }),
   );
+  app.post('/api/admin/news/photos', admin, async (req, res) => {
+    const p = N.posts().find((x) => x.slug === req.body?.slug);
+    if (!p) return res.status(404).json({ ok: false, error: 'Статья не найдена' });
+    try {
+      if (await enrich(p)) return res.json({ ok: true });
+    } catch {}
+    res.status(503).json({ ok: false, error: 'Подходящих фото пока нет. Повторите позже.' });
+  });
   app.post('/api/admin/news', admin, (req, res) => {
     const b = req.body || {},
       fail = (error) => res.status(400).json({ ok: false, error });

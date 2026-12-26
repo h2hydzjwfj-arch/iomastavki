@@ -84,6 +84,7 @@ function createStore(dataDir, cloud) {
 }
 
 // Что видит клиент о своём грузе (без внутренних заметок).
+const reports = require('./shipment-report');
 function publicShipment(s) {
   return {
     id: s.id, number: s.number, status: s.status, from: s.from, to: s.to, mode: s.mode,
@@ -93,7 +94,8 @@ function publicShipment(s) {
     eta: s.eta, costs: s.costs || [], events: s.events || [],
     kmLeft: s.kmLeft == null ? null : s.kmLeft, dislocAt: s.dislocAt || '', dislocStation: s.dislocStation || '', etaFrom: s.etaFrom || '', etaTo: s.etaTo || '',
     arrivedAt: s.arrivedAt || '', pickedAt: s.pickedAt || '', freeDays: s.freeDays == null ? null : s.freeDays, storageRate: s.storageRate == null ? null : s.storageRate, storage: require('./ops').storage(s),
-    docs: (s.docs || []).map(d => ({ id: d.id, name: d.name, size: d.size, uploadedAt: d.uploadedAt })),
+    finance: reports.summary(s), stages: trackStages(s).concat('done').map(key => ({key,label:STAGE_RU[key]})),
+    docs: (s.docs || []).map(d => ({ id:d.id, name:d.name, size:d.size, uploadedAt:d.uploadedAt, owner:d.owner||'staff', groupId:d.groupId||d.id, version:d.version||1, archived:!!d.archived })),
     createdAt: s.createdAt, updatedAt: s.updatedAt,
   };
 }
@@ -219,6 +221,10 @@ function setup(app, opts) {
       comment: str(b.comment, 1000), estimate: str(b.estimate, 120),
     };
     const owner=roleOf(req);
+    if (b.quick===true) {
+      lead.name=owner.name || 'Заявка с сайта';
+      if(lead.contact.length<4) return res.status(400).json({ok:false,error:'Укажите телефон или мессенджер'});
+    }
     if(owner.role==='client') lead.ownerUid=owner.uid;
     const points=PLACES.route(b);
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
@@ -331,7 +337,7 @@ function setup(app, opts) {
     return out;
   }
   const cbr = async () => { try { const r = await (opts.rates ? opts.rates() : null); return r && r.rates ? { date: r.date || '', rates: { USD: r.rates.USD, EUR: r.rates.EUR, CNY: r.rates.CNY } } : {}; } catch { return {}; } };
-  app.get('/api/shipments', admin, async (req, res) => { const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.map(s => ({ ...publicShipment(s), clientId: s.clientId, note: s.note || '' })) }); });
+  app.get('/api/shipments', admin, async (req, res) => { res.setHeader('Cache-Control','private, no-store'); const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.map(s => ({ ...publicShipment(s), clientId: s.clientId, note: s.note || '' })) }); });
   app.post('/api/shipments', admin, (req, res) => {
     const b = req.body || {}; const db = store.load();
     if (!db.users.some(u => u.id === b.clientId)) return res.status(400).json({ ok: false, error: 'Выберите клиента' });
@@ -345,10 +351,15 @@ function setup(app, opts) {
     res.json({ ok: true, item: s });
   });
   app.patch('/api/shipments/:id', admin, (req, res) => {
-    const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
+    const db = store.load(); const original = db.shipments.find(x => x.id === req.params.id); const s=original && structuredClone(original);
     if (!s) return res.status(404).json({ ok: false, error: 'Груз не найден' });
     const b = req.body || {}; const before = { stage: s.stage || STATUS_STAGE[s.status] || '', nowCity: s.nowCity || '' }; readShipment(b, s);
     const now = new Date().toISOString(); s.stageAt = s.stageAt || {}; s.events = s.events || [];
+    if (b.finance!==undefined) {
+      if(b.revision!==original.updatedAt) return res.status(409).json({ok:false,error:'Данные изменились. Обновите карточку перед сохранением.'});
+      s.finance=reports.parse(b.finance);
+      if(!s.finance) return res.status(400).json({ok:false,error:'Проверьте схему и суммы. Укажите рубли с точностью до копеек.'});
+    }
     const valid = trackStages(s).concat(['done']);
     if (b.stage != null && b.stage !== '' && !valid.includes(b.stage)) return res.status(400).json({ ok: false, error: 'Такого этапа нет для этого вида транспорта' });
     const cityNote = st => st === 'ru' && s.nowCity ? `сейчас — ${s.nowCity}` : st === 'border' && s.crossing ? s.crossing : st === 'customs' && s.customsPlace ? s.customsPlace : st === 'delivery' && s.address ? s.address : '';
@@ -368,7 +379,7 @@ function setup(app, opts) {
       s.events.push({ status: b.status, note: str(b.eventNote, 300), date: new Date().toISOString() });
       shipmentNotice(s, `Новый статус: ${ST_RU[s.status] || s.status}${b.eventNote ? ' — ' + str(b.eventNote, 300) : ''}`);
     } else if (b.eventNote) { s.events = s.events || []; s.events.push({ status: s.status, note: str(b.eventNote, 300), date: new Date().toISOString() }); shipmentNotice(s, str(b.eventNote, 300)); }
-    s.updatedAt = new Date().toISOString(); store.save(db); res.json({ ok: true, item: s });
+    s.updatedAt = new Date().toISOString(); Object.assign(original,s); store.save(db); res.json({ ok: true, item: s });
   });
   app.delete('/api/shipments/:id', admin, (req, res) => {
     const db = store.load(); const i = db.shipments.findIndex(x => x.id === req.params.id);
@@ -377,24 +388,64 @@ function setup(app, opts) {
   });
   const cabSeen = new Map();
   app.get('/api/my/shipments', need('client'), async (req, res) => {
+    res.setHeader('Cache-Control','private, no-store');
     const last = cabSeen.get(req.who.uid) || 0; if (Date.now() - last > 30 * 60 * 1000) { cabSeen.set(req.who.uid, Date.now()); log(req, 'cabinet', {}); }
     const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.filter(s => s.clientId === req.who.uid).map(publicShipment) });
   });
 
   // ---------- документы ----------
   const ALLOWED = /\.(pdf|jpe?g|png|webp|xlsx?|docx?|csv|txt|zip)$/i;
-  if (upload) app.post('/api/shipments/:id/docs', admin, upload.single('file'), async (req, res) => {
+
+  function own(req) {
+    const who=roleOf(req);
+    return store.load().shipments.find(x=>x.id===req.params.id && (who.role==='admin'||who.role==='client' && x.clientId===who.uid));
+  }
+  function requireShipment(req,res,next){
+    res.setHeader('Cache-Control','private, no-store');
+    if(!own(req))return res.status(404).json({ok:false,error:'Груз не найден'});
+    next();
+  }
+  app.get('/api/shipments/:id/report.:format',need('client'),requireShipment,(req,res)=>{
+    const type=req.params.format;
+    if(type!=='pdf'&&type!=='xlsx')return res.sendStatus(404);
+    const item=publicShipment(own(req));
+    res.attachment('shipment-'+item.id+'.'+type).send(reports[type](item));
+  });
+  const docKey=name=>name.normalize('NFC').toLowerCase().replace(/[\s_.-]+(?:v|версия\s*)\d+(?=\.[^.]+$)/u,'').replace(/[_\s]+/g,' ');
+  if (upload) app.post('/api/shipments/:id/docs', need('client'), requireShipment, upload.single('file'), async (req, res) => {
     const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
     if (!s) return res.status(404).json({ ok: false, error: 'Груз не найден' });
     const f = req.file; if (!f) return res.status(400).json({ ok: false, error: 'Файл не получен' });
     const name = str(Buffer.from(f.originalname || 'file', 'latin1').toString('utf8'), 120).replace(/[\\/:*?"<>|]/g, '_') || 'file';
     if (!ALLOWED.test(name)) return res.status(400).json({ ok: false, error: 'Можно загрузить PDF, фото, Excel, Word, CSV, TXT или ZIP' });
-    const id = newId(8);
-    try { await store.putDoc(s.id, id, f.buffer, f.mimetype); } catch (e) { return res.status(502).json({ ok: false, error: 'Не удалось сохранить файл, попробуйте ещё раз' }); }
-    s.docs = s.docs || []; s.docs.push({ id, name, size: f.size, mime: str(f.mimetype, 80), uploadedAt: new Date().toISOString() });
-    s.updatedAt = new Date().toISOString(); store.save(db); shipmentNotice(s, `Добавлен документ: ${name}`); res.json({ ok: true, item: s });
+    const id = newId(8), owner=req.who.role==='admin'?'staff':'client';
+    const previous=req.body.previousId;
+    const docs=s.docs||[];
+    const current=()=>docs.find(d=>(d.owner||'staff')===owner&&!d.archived&&(previous?d.id===previous:docKey(d.name)===docKey(name)));
+    const available=()=>docs.length<60 && f.size>0 && docs.reduce((a,d)=>a+d.size,f.size)<=64*1024*1024;
+    if(!available())return res.status(413).json({ok:false,error:'Проверьте размер файла. В архиве допускается до 60 файлов и 64 МБ.'});
+    if(previous&&!current())return res.status(409).json({ok:false,error:'Выберите актуальную версию своего документа'});
+    try { await store.putDoc(s.id, id, f.buffer, 'application/octet-stream'); } catch {
+      return res.status(502).json({ ok:false, error:'Не удалось сохранить файл, попробуйте ещё раз' });
+    }
+    const prior=current();
+    const previousRevision=s.updatedAt;
+    if(own(req)!==s || (s.docs && s.docs!==docs) || !available() || (previous&&!prior)){
+      await store.delDoc(s.id,id).catch(()=>{});
+      return res.status(409).json({ok:false,error:'Карточка изменилась. Обновите страницу.'});
+    }
+    if(prior)prior.archived=true;
+    s.docs=docs;
+    s.updatedAt=new Date().toISOString();
+    docs.push({id,name,size:f.size,mime:str(f.mimetype,80),uploadedAt:s.updatedAt,owner,
+      groupId:prior?.groupId||prior?.id||id,version:prior?(prior.version||1)+1:1});
+    store.save(db);
+    if(owner==='client')Promise.resolve().then(()=>notify('Клиент загрузил документ по грузу '+s.number+' · версия '+docs.at(-1).version+'\n'+SITE0+'/admin#shipment='+s.id)).catch(()=>console.error('Telegram: документ не отправлен'));
+    else shipmentNotice(s,'Добавлен документ: '+name);
+    res.json({ok:true,item:publicShipment(s),previousRevision});
   });
   app.get('/api/shipments/:id/docs/:docId', async (req, res) => {
+    res.setHeader('Cache-Control','private, no-store');
     const who = roleOf(req); const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
     if (!s || !(who.role === 'admin' || (who.role === 'client' && s.clientId === who.uid))) return res.status(404).json({ ok: false, error: 'Не найдено' });
     const d = (s.docs || []).find(x => x.id === req.params.docId);
@@ -408,6 +459,7 @@ function setup(app, opts) {
   });
   // все документы по грузу одним архивом
   app.get('/api/shipments/:id/docs.zip', async (req, res) => {
+    res.setHeader('Cache-Control','private, no-store');
     const who = roleOf(req); const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
     if (!s || !(who.role === 'admin' || (who.role === 'client' && s.clientId === who.uid))) return res.status(404).json({ ok: false, error: 'Не найдено' });
     const files = [];
@@ -423,6 +475,7 @@ function setup(app, opts) {
     const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
     const i = s ? (s.docs || []).findIndex(x => x.id === req.params.docId) : -1;
     if (i < 0) return res.status(404).json({ ok: false, error: 'Не найдено' });
+    if(s.docs[i].owner==='client'||s.docs[i].archived||s.docs[i].version>1)return res.status(409).json({ok:false,error:'Документ защищён историей версий'});
     try { await store.delDoc(s.id, s.docs[i].id); } catch {}
     s.docs.splice(i, 1); store.save(db); res.json({ ok: true });
   });
@@ -1039,7 +1092,8 @@ async function telegramNotify(text) {
   if (!token || !chat) return;
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 5000);
   try {
-    await fetch(`${tgBase()}/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 3900), disable_web_page_preview: true }), signal: ctrl.signal });
+    const response = await fetch(`${tgBase()}/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 3900), disable_web_page_preview: true }), signal: ctrl.signal });
+    if (!response.ok) console.warn('Telegram: уведомление не принято, HTTP',response.status);
   } finally { clearTimeout(t); }
 }
 

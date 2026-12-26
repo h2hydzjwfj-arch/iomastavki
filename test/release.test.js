@@ -91,7 +91,9 @@ test('Отдельные документы, актуальный курс, ро
     .get('set-cookie')
     .split(';')[0];
   const agents = await (await req('/api/crm/agents', null, admin)).json();
-  assert.ok(agents.items.some((a) => a.contact === 'SamplePrivate'));
+  assert.ok(!agents.items.some((a) => a.contact === 'SamplePrivate'));
+  const directory = await (await req('/api/manager/contacts',null,admin)).json();
+  assert.ok(directory.items.some(a=>a.includes('SamplePrivate')));
   for (const sample of [
     '8-900-345-67-89',
     'FOREIGN_STAFF@EXAMPLE.TEST',
@@ -122,7 +124,7 @@ test('Отдельные документы, актуальный курс, ро
   assert.ok(
     page.includes('Финальный абзац') &&
       page.includes('Тестовый автор') &&
-      page.includes('Ссылка на оригинал'),
+      page.includes('Оригинал материала'),
   );
   const g = await req('/admin');
   assert.match(g.url, /\/lk\?next=admin$/);
