@@ -71,13 +71,9 @@ function footer(settings, p) {
   const groups = [
     [
       'Услуги',
-      [
-        'Доставка Китай → Россия',
-        'Европа → Россия',
-        'Выкуп и оплата поставщику',
-        'Таможенное оформление',
-        'Поставка под ключ (УПД)',
-      ].map((title, i) => ['/services#service-' + i, title]),
+      ['Китай → Россия', 'Европа → Россия', 'Выкуп и оплата', 'Таможенное оформление', 'Под ключ с УПД'].map(
+        (title, i) => ['/services#service-' + i, title],
+      ),
     ],
     ['Инструменты', ['/calculator', '/tracking', '/tnved', '/tools/volume'].map((url) => [url, titles[url]])],
     [
@@ -86,13 +82,17 @@ function footer(settings, p) {
         ['/cases', 'Кейсы'],
         ['/news', 'Новости ВЭД'],
         ['/knowledge', 'Гид по доставке'],
-        ['/privacy', 'Политика конфиденциальности'],
       ],
     ],
   ];
-  return `<footer class="wrap sitemap"><div class="reach"><a class="brand" href="/">iomastavka<span>.</span></a>${contacts(settings)}</div>
- <button type="button" id="mapToggle" aria-expanded="false" aria-controls="mapLinks">Карта сайта</button>
- <div id="mapLinks">${groups.map(([title, links]) => `<div><b>${title}</b>${links.map(([url, label]) => `<a href="${url}" ${url === p ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</div>`).join('')}</div></footer>`;
+  const link = ([url, label]) => `<a href="${url}"${url === p ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<footer class="wrap sitemap">
+    <nav id="mapLinks" aria-label="Карта сайта">
+      <div class="reach"><a class="brand" href="/">iomastavka<span>.</span></a>${contacts(settings)}</div>
+      ${groups.map(([title, links]) => `<div><b>${title}</b>${links.map(link).join('')}</div>`).join('')}
+      ${link(['/privacy', 'Политика конфиденциальности'])}
+    </nav>
+  </footer>`;
 }
 const lead = '<button type="button" data-lead>Оставить заявку</button>';
 const calc = '<a class="button primary" href="/calculator">Рассчитать доставку ' + icon(6) + '</a>';

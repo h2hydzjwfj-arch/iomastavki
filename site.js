@@ -109,17 +109,6 @@
       }
     });
   }
-  const toggle = $('#mapToggle');
-  if (toggle) {
-    const expand = (on) => toggle.setAttribute('aria-expanded', String(on));
-    toggle.onclick = () => expand(toggle.getAttribute('aria-expanded') !== 'true');
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') expand(false);
-    });
-    document.addEventListener('click', (ev) => {
-      if (!ev.target.closest('footer')) expand(false);
-    });
-  }
   const metrics = $('#metrics');
   function goal(key) {
     if (metrics && window.ym) window.ym(+metrics.dataset.counter, 'reachGoal', key);

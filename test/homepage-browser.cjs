@@ -61,6 +61,15 @@ const { titles } = require('../public-site');
       for (const path of Object.keys(titles)) {
         await go(path);
         assert.equal(await p.locator('h1').count(), 1, path);
+        assert.equal(await p.locator('footer.sitemap button').count(), 0, path);
+        assert.equal(await p.locator('#mapLinks a:visible').count(), 17, path + ' footer ' + width);
+        assert.equal(
+          await p
+            .locator('#mapLinks')
+            .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
+          width > 900 ? 4 : 2,
+        );
+
         assert.ok(
           await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           path + ' ' + width,
@@ -106,12 +115,16 @@ const { titles } = require('../public-site');
     await go('/');
     assert.equal(await p.locator('#menu,#siteHeader [href="/ai-assistant"]').count(), 0);
     await p.waitForSelector('#signIn');
+    await p.click('#mapLinks a[href="/privacy"]');
+    await p.waitForURL('**/privacy');
+    await p.click('#mapLinks a.brand');
+    await p.waitForURL(s.base + '/');
     await p.keyboard.press('Escape');
     await p.click('#burger');
     await p.click('#toolsToggle');
     await p.waitForSelector('#utilities a[href="/knowledge"]');
     await p.keyboard.press('Escape');
-    await p.click('nav a[href="/calculator"]');
+    await p.click('#publicLinks a[href="/calculator"]');
     await p.waitForURL('**/calculator');
     await p.goBack();
     await p.setViewportSize({ width: 1440, height: 900 });

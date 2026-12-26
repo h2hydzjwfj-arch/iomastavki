@@ -47,10 +47,7 @@
       trigger.setAttribute('aria-expanded', String(on));
       if (trigger === burger) {
         document.body.classList.toggle('menu-open', on);
-        if (on) {
-          drawer.scrollTop = 0;
-          $('#mapToggle')?.setAttribute('aria-expanded', 'false');
-        }
+        if (on) drawer.scrollTop = 0;
         if (!on) for (const child of controls) if (drawer.contains(child)) show(child, false);
       }
     }
