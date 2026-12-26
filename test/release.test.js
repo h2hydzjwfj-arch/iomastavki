@@ -126,6 +126,43 @@ test('Отдельные документы, актуальный курс, ро
   );
   const g = await req('/admin');
   assert.match(g.url, /\/lk\?next=admin$/);
+  const wizard = {
+    wizard: true,
+    scenario: 'freight',
+    count: 3,
+    incoterms: 'FOB',
+    weight: 740,
+    volume: 987,
+    unit: 'cm',
+    length: 120,
+    width: 80,
+    height: 95,
+  };
+  const computed = await (await req('/api/estimate', wizard)).json();
+  assert.equal(computed.volume, 2.736);
+  assert.equal(computed.assumedRoute, true);
+  for (const patch of [
+    { count: 0 },
+    { width: 0 },
+    { height: -1 },
+    { from: 'Unknown' },
+    { fromId: 'XXX' },
+    { weight: 0, weightOnly: true },
+  ]) {
+    assert.equal((await req('/api/estimate', { ...wizard, ...patch })).status, 400);
+  }
+  const rough = await (await req('/api/estimate', { ...wizard, weightOnly: true })).json();
+  assert.equal(rough.volume, 0);
+  assert.equal(rough.weightOnly, true);
+  assert.equal(rough.assumedVolume, false);
+  assert.ok(rough.options[0].price > 0);
+  const en = await (await req('/api/i18n/dict?lang=en')).json();
+  assert.equal(en.map['Войти'], 'Sign in');
+  assert.doesNotMatch(JSON.stringify(en), /SamplePrivate|SamplePartner/);
+  const rejected = await (
+    await req('/api/i18n', { lang: 'zh', items: ['Мой личный документ'] }, admin)
+  ).json();
+  assert.deepEqual(rejected.map, {});
   const estimate = { weight: 500, volume: 2, professional: true, transport: 'auto', incoterms: 'EXW' };
   const getQuote = async (scenario, cookie) =>
     (await (await req('/api/estimate', { ...estimate, scenario }, cookie)).json()).options[0];

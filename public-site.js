@@ -131,29 +131,39 @@ function header(path, user) {
   const admin = user.role === 'admin';
   const link = (url, label = titles[url]) =>
     `<a href="${url}"${path === url || (url === '/admin' && workspace[path]) ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
-  const tools = ['/tnved', '/tools/volume', '/ai-assistant', '/knowledge'];
-  const main = ['/services', '/calculator', '/tracking', '/cases', '/news', '/contacts'];
-  const account =
-    user.role === 'guest'
-      ? link('/lk', 'Войти') + link('/lk#register', 'Регистрация')
-      : `<div class="who"><small>${admin ? 'Администратор' : 'Клиент'}</small><strong id="identity">${esc(user.name && !['Администратор', 'Клиент'].includes(user.name) ? user.name : '')}</strong></div>
-       ${admin ? link('/admin', 'Панель администратора') : ''}
-       ${link('/lk#profile', 'Профиль')}
-       ${link(admin ? '/rabota#ships' : '/lk#shipments', 'Мои грузы')}
-       ${link(admin ? '/rabota#leads' : '/lk#requests', 'Мои заявки')}
-       ${link(admin ? '/rabota#quotes' : '/lk#quotes', 'Мои КП')}`;
+  const tools = ['/tnved', '/tools/volume', '/knowledge'];
+  const guest = user.role === 'guest';
+  const name = user.name || (admin ? 'Администратор' : 'Клиент');
+  const chevron = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
   return `<header id="siteHeader"><div class="wrap bar">
     <a class="brand" href="/"${path === '/' ? ' aria-current="page"' : ''}>iomastavka<span>.</span></a>
-    <nav id="publicLinks" aria-label="Разделы сайта">${main.map((u) => link(u, u === '/calculator' ? 'Калькулятор' : titles[u])).join('')}</nav>
-    <button id="toolsToggle" aria-controls="utilities" aria-expanded="false" class="${tools.includes(path) ? 'selected' : ''}">Инструменты<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <nav id="publicLinks" aria-label="Разделы сайта">
+      ${link('/services')}${link('/calculator', 'Калькулятор')}${link('/tracking')}${link('/cases')}${link('/news')}
+      <button id="toolsToggle" aria-controls="utilities" aria-expanded="false" class="${tools.includes(path) ? 'selected' : ''}">Инструменты${chevron}</button>
+      ${link('/contacts')}
+    </nav>
     <nav id="utilities" class="flyout" aria-label="Инструменты">${tools.map((u) => link(u)).join('')}</nav>
-    <button id="menu"${path === '/lk' ? ' aria-current="page"' : ''} aria-label="Меню аккаунта" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-    <nav id="nav" class="flyout" aria-label="Аккаунт и настройки">
-      ${account}
+    <div class="preferences">
       <button id="theme" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path/></svg><span>Тёмная тема</span></button>
-      <small lang="ru">Язык · Русский</small>
-      ${user.role === 'guest' ? '' : '<button data-logout>Выйти</button>'}
-    </nav></div></header>`;
+      <button id="language" aria-controls="languages" aria-label="Язык" aria-expanded="false"><b>RU</b>${chevron}</button>
+      <div id="languages" class="flyout" translate="no"><button data-language="ru">RU · Русский</button><button data-language="en">EN · English</button><button data-language="zh">CN · 简体中文</button></div>
+      ${admin ? '<a id="adminLink" href="/admin" title="Панель администратора" aria-label="Панель администратора"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Панель администратора</span></a>' : ''}
+      ${
+        guest
+          ? `<a class="button" id="signIn" href="/lk"${path === '/lk' ? ' aria-current="page"' : ''}>Войти</a>`
+          : `
+      <button id="menu" aria-label="Меню аккаунта" aria-controls="nav" aria-expanded="false"><span translate="no">${esc(Array.from(name.trim())[0]?.toUpperCase() || '•')}</span></button>
+      <nav id="nav" class="flyout" aria-label="Аккаунт и настройки">
+        <div class="who"><small>${admin ? 'Администратор' : 'Клиент'}</small><strong id="identity" translate="no">${esc(['Администратор', 'Клиент'].includes(user.name) ? '' : user.name || '')}</strong></div>
+        ${link('/lk#profile', 'Мой профиль')}
+        ${link(admin ? '/rabota#ships' : '/lk#shipments', 'Мои грузы')}
+        ${link(admin ? '/rabota#leads' : '/lk#requests', 'Мои заявки')}
+        ${link(admin ? '/rabota#quotes' : '/lk#quotes', 'Мои КП')}
+        ${link('/lk#settings', 'Настройки аккаунта')}
+        <button data-logout>Выйти</button>
+      </nav>`
+      }
+    </div></div></header>`;
 }
 function home() {
   return `<section class="hero"><div class="copy">
@@ -166,7 +176,11 @@ function home() {
 }
 const field = (label, name, attrs = '') => `<label>${label}<input name="${name}" ${attrs}></label>`;
 const number = (label, name, attrs = '') =>
-  field(label, name, 'type="number" step="any" min="0" inputmode="decimal" ' + attrs);
+  field(
+    label,
+    name,
+    'type="number" step="any" inputmode="decimal" ' + (attrs.includes('min=') ? '' : 'min="0" ') + attrs,
+  );
 const positive = 'required min="0.000001"';
 const choice = (label, name, items) =>
   `<label>${label}<select name="${name}">${Object.entries(items)
@@ -190,31 +204,59 @@ const customs = `<div class="grid">${field('Код ТН ВЭД', 'code', 'inputm
 function service(name, text, options) {
   return `<div>${check(name + 'On', text)}<fieldset class="grid" disabled hidden>${options}</fieldset></div>`;
 }
+const terms = {
+  EXW: 'Забираем груз у поставщика.',
+  FOB: 'Поставщик грузит товар на судно в порту отправления.',
+  FCA: 'Поставщик передаёт груз перевозчику в согласованном месте.',
+  CIF: 'Продавец оплачивает фрахт и страховку до порта назначения.',
+  DAP: 'Продавец доставляет до места, импорт оформляет покупатель.',
+  DDP: 'Продавец оплачивает доставку и импортные платежи.',
+};
+const steps = `<ol id="steps">${['Схема работы', 'Маршрут и груз', 'Стоимость'].map((label, i) => `<li><span>${i + 1}</span>${label}</li>`).join('')}</ol>
+<section id="schemes" tabindex="-1"><h2>Как будем работать?</h2>
+<div class="scenarios">${Object.entries(require('./customer-pricing').scenarios)
+  .map(
+    ([id, [name, hint]], i) =>
+      `<button type="button" name="scenario" data-scheme="${esc(name)}" value="${id}"><span>${icon([1, 0, 4][i])}${icon(6)}</span><strong>${name}</strong><small>${hint}</small></button>`,
+  )
+  .join('')}</div></section>`;
+const shipmentFields = `
+  <input type="hidden" name="volume">
+  <div class="route-fields">
+    ${field('Откуда', 'from', 'placeholder="Шанхай" maxlength="120"')}
+    ${field('Куда', 'to', 'placeholder="Москва" maxlength="120"')}
+    <label>Инкотермс<select name="incoterms">${Object.entries(terms)
+      .map(([code, hint]) => `<option title="${hint}" data-hint="${hint}" value="${code}">${code}</option>`)
+      .join('')}</select></label>
+  </div>
+  <div class="route-note"><small id="defaultRoute">Если пропустить города, используем Шанхай и Москву.</small><small id="termHint"></small></div>
+  <div class="route-fields cargo-fields">
+  ${number('Общий вес, кг *', 'weight', positive)}
+  ${field('Мест, шт. *', 'count', 'type="number" min="1" step="1" required value="1" inputmode="numeric"')}
+  ${check('weightOnly', 'Нет габаритов')}
+  </div>
+  <fieldset id="sizeFields"><legend>Габариты одного места</legend>${['Длина', 'Ширина', 'Высота'].map((l, i) => number(l + ' *', ['length', 'width', 'height'][i], positive)).join('')}
+  ${choice('Единицы', 'unit', { cm: 'см', mm: 'мм', m: 'м' })}</fieldset>
+  <div class="volume-total"><span>Общий объём</span><output id="totalVolume"></output><button type="button" id="resizeCargo" hidden>Ввести габариты</button></div>
+  <small id="weightNote" class="notice" hidden></small>`;
 function calculator(settings, professional = false) {
   const { declarant, chz, markups } = rules(settings);
   const rub = (n) => Number(n).toLocaleString('ru-RU') + ' ₽';
-  return `<div class="panel"><div class="tabs"><button data-tab="manual" aria-pressed="true">Ввести параметры вручную</button><button data-tab="upload" aria-pressed="false">Загрузить инвойс / упаковочный лист (AI-разбор)</button></div>
+  return `${professional ? '' : steps}<div class="panel" id="inputs" ${professional ? '' : 'hidden'}>${professional ? '' : '<button id="backScheme" type="button">← <span></span></button>'}<div class="tabs"><button data-tab="manual" aria-pressed="true">${professional ? 'Ввести параметры вручную' : 'Вручную'}</button><button data-tab="upload" aria-pressed="false">${professional ? 'Загрузить инвойс / упаковочный лист (AI-разбор)' : 'Инвойс или упаковочный лист'}</button></div>
   <form id="invoice" hidden><label class="drop">Перетащите файлы или выберите на устройстве<input type="file" multiple name="files" required accept=".pdf,.xls,.xlsx,.doc,.docx,.png,.jpg,.jpeg,.webp,.csv"><small>PDF, Excel, Word или фото · до 6 файлов по 15 МБ, всего до 40 МБ</small></label>
   <small>Для разбора документы передаются AI-провайдеру. Уберите лишние персональные данные.</small>${submit('Разобрать документы')}</form>
   <form id="estimate"><div id="parsed"></div>
   ${
     professional
-      ? ''
-      : `<fieldset class="scenarios"><legend>Что вам нужно?</legend>${Object.entries(
-          require('./customer-pricing').scenarios,
-        )
-          .map(
-            ([id, [name, hint]]) =>
-              `<label><input type="radio" name="scenario" value="${id}" ${id === 'freight' ? 'checked' : ''}><span><strong>${name}</strong><small>${hint}</small></span></label>`,
-          )
-          .join('')}</fieldset>`
-  }
+      ? `
   <div class="grid">
   ${field('Откуда', 'from', 'placeholder="Шанхай" maxlength="120"')}${field('Куда', 'to', 'placeholder="Москва" maxlength="120"')}
   ${number('Вес брутто, кг *', 'weight', positive)}${number('Объём, м³ *', 'volume', positive)}
-  ${professional ? transport + choice('Условия поставки', 'incoterms', { EXW: 'EXW', FOB: 'FOB', FCA: 'FCA', CIF: 'CIF', DAP: 'DAP', DDP: 'DDP' }) : ''}
+  ${transport + choice('Условия поставки', 'incoterms', Object.fromEntries(Object.keys(terms).map((k) => [k, k])))}
   </div>
-  <small>* Обязательные поля. Если пропустить города, используем Шанхай и Москву.</small>
+  <small>* Обязательные поля. Если пропустить города, используем Шанхай и Москву.</small>`
+      : shipmentFields
+  }
   ${
     professional
       ? `<details id="terms"><summary>Габариты и особые условия</summary><p>Габариты одного места. Объём посчитается автоматически.</p>${dimensions}
@@ -225,11 +267,7 @@ function calculator(settings, professional = false) {
   ${check('delivery', 'Автовывоз по РФ · +' + rub(markups.delivery.amount) + ' к базовой ставке')}
   ${service('empty', 'Сдача порожнего контейнера в Москве и МО', choice('Место сдачи', 'empty', { inside: 'Внутри МКАД · 30 000–40 000 ₽', outside: 'За МКАД · +120 ₽/км' }) + number('За МКАД, км', 'outsideKm', positive + ' disabled'))}</details>
   <details><summary>Пошлина и НДС по коду ТН ВЭД</summary>${customs}</details>`
-      : field(
-          'Телефон, почта или Telegram для связи',
-          'contact',
-          'maxlength="120" minlength="4" placeholder="Необязательно для расчёта"',
-        )
+      : ''
   }
   <div class="actions">${submit('Рассчитать стоимость')}<a href="/tools/volume">Проверить вместимость ↗</a></div></form></div>
   <section id="results" tabindex="-1" hidden class="panel"></section>`;
@@ -248,7 +286,7 @@ function account(role) {
     <form id="login">${field('Почта или логин', 'login', 'autocomplete="username" required')}${field('Пароль', 'password', 'type="password" required autocomplete="current-password"')}${check('remember', 'Запомнить меня')}${submit('Войти')}<a href="#forgot">Забыли пароль?</a></form>
     <form id="register" hidden>${field('Имя и фамилия', 'name', 'required')}${field('Почта', 'email', 'type="email" required')}${field('Компания', 'company')}${field('Телефон', 'phone', 'type="tel"')}${field('Пароль', 'password', 'type="password" minlength="8" autocomplete="new-password" required')}${submit('Создать аккаунт')}</form>
     <form id="forgot" hidden>${field('Почта', 'email', 'type="email" required')}${submit('Восстановить пароль')}</form></section>`;
-  return `<div class="panel"><div class="tabs">${role === 'admin' ? '<a href="/admin">Панель администратора ↗</a>' : '<a href="#shipments">Мои грузы</a><a href="#requests">Мои заявки</a><a href="#quotes">Мои КП</a>'}<a href="#profile">Профиль</a></div>
+  return `<div class="panel"><div class="tabs">${role === 'admin' ? '<a href="/admin">Панель администратора ↗</a>' : '<a href="#shipments">Мои грузы</a><a href="#requests">Мои заявки</a><a href="#quotes">Мои КП</a>'}<a href="#profile">Профиль</a><a href="#settings">Настройки аккаунта</a></div>
   <div id="accountContent"></div><div class="actions"><button data-logout>Выйти</button></div></div>`;
 }
 function contents(p, role, settings) {
@@ -306,17 +344,17 @@ function contents(p, role, settings) {
       return `<div class="panel">${chapters.map(([h, t], i) => `<details id="chapter${i}" ${i === 0 ? 'open' : ''}><summary>${h}</summary><p>${t}</p></details>`).join('')}<a href="/stati">Все статьи →</a></div>`;
     case '/news':
     case '/cases':
-      return `<div aria-label="Загрузка" class="cards" id="feed"><div class="skeleton"></div><div class="skeleton"></div></div><template id="fallback">${p === '/cases' ? DEFAULT_CASES.map((c) => `<article class="panel"><h2>${esc(c.goods)}</h2><b>${esc(c.from)} → ${esc(c.to)}</b><p>${esc(c.note)}</p></article>`).join('') : `<article class="panel"><small>Из архива · 03.09.2026</small><h2>Перевозки по железной дороге между Китаем и Россией</h2><a href="https://www.tks.ru/logistics/2026/09/03/0002/rzhd-prognoziruyut-istoricheskij-maksimum-perevozok-gruzov-s-kitaem-v-2026-godu/">Прогноз РЖД на TKS ↗</a></article><article class="panel"><small>Гид</small><h2>Погранпереходы России и Китая</h2><a href="/stati/pogranperehody-rossiya-kitaj">Читать статью →</a></article>`}</template>`;
+      return `<div aria-label="Загрузка" class="cards ${p === '/news' ? 'news-grid' : ''}" id="feed"><div class="skeleton"></div><div class="skeleton"></div></div><template id="fallback">${p === '/cases' ? DEFAULT_CASES.map((c) => `<article class="panel"><h2>${esc(c.goods)}</h2><b>${esc(c.from)} → ${esc(c.to)}</b><p>${esc(c.note)}</p></article>`).join('') : `<article class="panel"><div class="rail-cover" aria-hidden="true"><svg viewBox="0 0 440 195" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor">${Array.from({length:14},(_,i)=>`<path opacity="${0.3+i/24}" d="M-10 ${15+i*9}H76 Q120 ${15+i*9} 175 ${95+i*6} T290 ${80+i*6} T460 ${35+i*7}"/>`).join('')}</g><circle cx="76" cy="87" r="8"/><circle cx="290" cy="128" r="8"/></svg></div><small>Из архива · 03.09.2026</small><h2>Перевозки по железной дороге между Китаем и Россией</h2><a href="https://www.tks.ru/logistics/2026/09/03/0002/rzhd-prognoziruyut-istoricheskij-maksimum-perevozok-gruzov-s-kitaem-v-2026-godu/">Прогноз РЖД на TKS ↗</a></article><article class="panel"><img src="/route-art.svg" alt=""><small>Гид</small><h2>Погранпереходы России и Китая</h2><a href="/stati/pogranperehody-rossiya-kitaj">Читать статью →</a></article>`}</template>`;
     case '/contacts':
       return `<div class="cards"><article class="panel"><h2>Связаться с логистом</h2><div class="contact">${channels}${lead}</div></article><article class="panel"><h2>Реквизиты</h2><div id="legal" class="skeleton"></div></article></div>`;
     case '/privacy':
       return `<article class="panel"><p>Для расчёта используются маршрут, параметры груза и загруженные документы. При автоматическом разборе документы передаются настроенному провайдеру AI. Не загружайте лишние данные.</p><p>Расчёт по документам сам по себе не создаёт заявку. При отправке заявки с вашего согласия контакты и параметры поставки передаются компании для подготовки предложения и связи с вами.</p><p>Кабинет использует cookie для авторизации. По вопросам обработки или удаления данных обратитесь к логисту.</p><div class="actions">${channels}</div></article>`;
     case '/ai-assistant':
-      return `<section class="panel chat"><div id="messages" role="log"><p>Что вы хотите перевезти? Расскажите про груз или прикрепите инвойс.</p></div><div class="actions"><button data-ask>Какие документы нужны?</button><button data-ask>Чем EXW отличается от FOB?</button></div><form id="chat"><label>Сообщение<textarea name="text" rows="2" maxlength="4000"></textarea></label><div class="actions"><label class="attachment">Прикрепить документы<input type="file" name="file" multiple aria-label="Документы"></label>${submit('Отправить')}</div></form></section>`;
+      return '<div class="panel narrow"><p>Задайте вопрос о маршруте, документах или стоимости доставки.</p><button class="primary" data-chat>Открыть чат</button></div>';
     case '/tracking':
       return role === 'admin'
         ? '<section id="trackView" class="tl"><div class="skeleton"></div></section>'
-        : `<div class="panel"><p>В кабинете доступны маршрут, статус и документы по вашим отправлениям.</p>${role === 'client' ? '<label>Номер груза или накладной<input id="trackFilter" type="search"></label><div id="shipments"></div>' : '<a class="button primary" href="/lk?next=tracking">Войти и отследить</a>'}</div>`;
+        : `<div class="panel track-card"><div class="track-line">${icon(1)}<span></span>${icon(4)}</div><h2>Маршрут, статус и документы</h2><p>${role === 'client' ? 'В кабинете доступны маршрут, статус и документы по вашим отправлениям.' : 'Войдите в кабинет, чтобы проверить отправление по номеру груза или накладной.'}</p>${role === 'client' ? '<label>Номер груза или накладной<input id="trackFilter" type="search"></label><div id="shipments"></div>' : '<a class="button primary" href="/lk?next=tracking">Войти и отследить</a>'}</div>`;
     case '/lk':
       return account(role);
     case '/zayavka':
@@ -362,13 +400,14 @@ function layout({
     <title>${esc(title)} — iomastavka</title><link rel="canonical" href="${site}${esc(p)}">
     <meta name="description" content="${esc(desc || title + '. Международная логистика, таможенное оформление и доставка до склада.')}">
     <script nonce="${req?.cspNonce || ''}">try{document.documentElement.dataset.iomaTheme=localStorage.getItem('iomastavka_theme3')==='dark'?'dark':'light'}catch{}</script>
-    <script src="/shell.js" defer></script>${metadata}
+    <script src="/localize.js" defer></script><script src="/shell.js" defer></script>${metadata}
     <link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script>
     ${styles.map((f) => `<link rel="stylesheet" href="/${f}.css">`).join('')}
     ${scripts.map((f) => `<script defer src="/${f}.js"></script>`).join('')}</head>
     <body class="role-${user.role} ${p === '/' ? 'home' : ''}">${header(active, user)}
     <main class="wrap${article ? ' reading' : ''}">${workspace[p] || utilities[p] ? tabs(p) : ''}${p === '/' || hideTitle ? '' : '<h1>' + esc(title) + '</h1>'}${body}</main>
-    <footer class="wrap">${channels}<a href="/privacy"${p === '/privacy' ? ' aria-current="page"' : ''}>Политика конфиденциальности</a></footer></body></html>`;
+    <footer class="wrap">${channels}<a href="/privacy"${p === '/privacy' ? ' aria-current="page"' : ''}>Политика конфиденциальности</a></footer>
+    <button id="assistant"${p === '/ai-assistant' ? ' aria-current="page"' : ''} aria-label="AI-ассистент" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M6 18l-3 3V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5H6Z"/><path d="M8 10.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.5"/></svg></button></body></html>`;
 }
 function mount(app, portal) {
   app.put('/api/company/public', portal.admin, (req, res) => {
@@ -386,7 +425,7 @@ function mount(app, portal) {
       .set('Cache-Control', 'private, no-store')
       .json({ ok: true, items: require('./private-contacts').contacts }),
   );
-  for (const file of ['site.css', 'site.js', 'route-art.svg', 'shell.js', 'controls.css'])
+  for (const file of ['site.css', 'site.js', 'localize.js', 'route-art.svg', 'shell.js', 'controls.css'])
     app.get('/' + file, (req, res) =>
       res.sendFile(require('path').join(__dirname, file), { cacheControl: false }),
     );
@@ -404,4 +443,13 @@ function mount(app, portal) {
       .send(layout({ req, p, title, body: contents(p, user.role, settings.contract), user, settings }));
   });
 }
-module.exports = { adminFiles, mount, titles, layout, header, tabs };
+function staticInterface(staff) {
+  const role = staff ? 'admin' : 'guest';
+  const paths = staff ? [...Object.keys(workspace), ...Object.keys(utilities)] : Object.keys(titles);
+  return (
+    header('/', { role }) +
+    paths.map((p) => contents(p, role, {})).join('') +
+    (staff ? tabs('/rabota') : account('client'))
+  );
+}
+module.exports = { staticInterface, adminFiles, mount, titles, layout, header, tabs };

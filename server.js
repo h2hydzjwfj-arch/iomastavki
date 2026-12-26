@@ -539,7 +539,12 @@ app.get('/api/geocode', async (req,res) => {
   if(!q)return res.json({ok:true,results:[]});
   const local=PLACES.search(q, scope==='asia'||scope==='china'?'asia':'russia', 12).filter(x=>scope==='asia'||scope==='china'?x.country_code==='CN':x.country_code==='RU');
   // The route picker searches our CN/RU gazetteer before using external services.
-  if(req.query.local==='1')return res.json({ok:true,results:local});
+  if(req.query.local==='1'){
+    for(const x of local){
+      x.nameZh=PLACES.byId.get(x.id)?.aliases?.find(s=>/[一-龥]/u.test(s))||x.nameEn;
+    }
+    return res.json({ok:true,results:local});
+  }
   try{
     const cc=scope==='asia'||scope==='china'?'cn,kr,in':country;
     const url=`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=ru&limit=20${cc?`&countrycodes=${encodeURIComponent(cc)}`:''}&q=${encodeURIComponent(q)}`;
@@ -618,9 +623,33 @@ const newsCache={at:0,items:[]};
 const newsItemsCached = async () => (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews();
 // Новости на своих страницах: свой текст + первоисточник (издание, ссылка, дата). Публикует сам раз в 6 часов.
 // перевод всего, что не покрыто словарями (интерфейс и ответы робота) — нейросеть + кэш в базе
-const I18N = require('./i18n-ai').setup(app, { store: portal.store, ai: AI_CHAIN, signedIn: req => portal.roleOf(req).role !== 'guest', siteText: () => {
-  return {html:pages.header('/',{role:'guest'}),js:[fs.readFileSync(path.join(ROOT,'site.js'),'utf8')]};
-} }); require('./hooks').i18n = I18N;
+const I18N = require('./i18n-ai').setup(app, {
+  store:portal.store, ai:AI_CHAIN, seed:require('./ui-text.json'),staffSeed:require('./staff-text.json'),
+  isStaff:req=>portal.roleOf(req).role==='admin',
+  siteText(staff) {
+    const files = staff ? pages.adminFiles.filter(f=>f.endsWith('.js')) : ['site.js','shell.js'];
+    return {html:pages.staticInterface(staff),js:files.map(f=>fs.readFileSync(path.join(ROOT,f),'utf8'))};
+  },
+  published(path) {
+    const d=portal.store.load().settings;
+    const safe=item=>!require('./private-contacts').contains(item);
+    if(path==='/stati'||path.startsWith('/stati/')){
+      const titles = require('./seo').ARTICLES;
+      if(path==='/stati')return titles.flatMap(x=>[x.title,x.desc]);
+      const article=titles.find(x=>x.slug===path.slice(7));
+      return article?[article.title,article.desc,...article.body.map(x=>x[1])]:[];
+    }
+    if(path==='/news')return [...(d.newsPosts||[]),...newsCache.items].filter(safe).slice(0,60)
+      .flatMap(x=>[x.title,x.lead,x.description]);
+    if(path==='/cases')return (d.cases||[]).filter(safe).flatMap(x=>[x.goods,x.note,x.from,x.to]);
+    if(path.startsWith('/news/')){
+      const post=(d.newsPosts||[]).find(x=>x.slug===path.slice(6));
+      if(post && safe(post))return [post.title,post.lead,...post.paras,...(post.impact||[])];
+    }
+    return [];
+  }
+});
+require('./hooks').i18n = I18N;
 const NEWS = require('./news-pub').setup(app, { roleOf:portal.roleOf,store: portal.store, ai: AI_CHAIN, admin: portal.admin, site: () => SITE_URL, page: require('./seo').page, newsItems: newsItemsCached, fetchSource: u => fetchArticleSource(u) });
 seoPages = require('./seo').setup(app, { portal, site: () => SITE_URL, posts: () => NEWS.posts().filter(p=>!require('./private-contacts').contains(p)) });
 // Самопроверка: ИИ, курсы, новости, загрузка документов, Telegram, почта, страницы — каждый день в Telegram и по команде «проверь сайт»
@@ -942,6 +971,8 @@ app.use((req,res)=>res.status(404).type('html').send(pages.layout({req,p:'/404',
     } else console.warn('Хранилище: локальные файлы. На бесплатном Render они стираются при перезапуске — подключите Supabase.');
     applyRateSeeds();
     await portal.store.init();
+    I18N.seed();
+    console.log('Interface translations:',Object.keys(require('./ui-text.json')).length,Object.keys(require('./staff-text.json')).length);
     await book.init({cloud,dir:DATA_DIR});
     await portal.tnved.init();
     portal.setEnvAdminCheck(verifyPassword);

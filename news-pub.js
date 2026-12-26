@@ -193,6 +193,11 @@ const ruDate = (iso) => {
       });
 };
 
+function articleDate(value) {
+  const label = ruDate(value);
+  return label ? `<time datetime="${new Date(value).toISOString()}">${esc(label)}</time>` : '';
+}
+
 function figure(photo) {
   if (!photo) return '';
   return `<figure><img data-cover loading="lazy" referrerpolicy="no-referrer" src="${esc(photo.url)}" alt="${esc(photo.alt)}"><figcaption><a href="${esc(photo.source)}" rel="noopener nofollow" target="_blank">Фото · ${esc(photo.author)} · ${esc(photo.license)}</a></figcaption></figure>`;
@@ -202,7 +207,7 @@ function articleBody(p) {
   const author = p.author || 'Редакция iomastavka';
   const [cover, inside] = p.photos || [];
   return (
-    `<a href="/news">← Новости ВЭД</a><p class="meta">${esc(ruDate(p.createdAt))}</p><h1>${esc(p.title)}</h1><button type="button" id="listen" hidden>Слушать статью</button>
+    `<a href="/news">← Новости ВЭД</a><p class="meta">${articleDate(p.createdAt)}</p><h1>${esc(p.title)}</h1><button type="button" id="listen" hidden>Слушать статью</button>
     ${cover ? figure(cover) : '<figure><img src="/route-art.svg" alt=""></figure>'}
     ${p.lead ? '<p class="lead">' + esc(p.lead) + '</p>' : ''}` +
     p.paras
@@ -216,7 +221,7 @@ function articleBody(p) {
         p.impact.map((x) => '<li>' + esc(x) + '</li>').join('') +
         '</ul>'
       : '') +
-    `<div class="src"><p>Источник: ${esc(p.outlet || 'Редакция iomastavka')}, автор: ${esc(author)} ${source ? `— <a href="${esc(source)}" rel="noopener nofollow" target="_blank">Ссылка на оригинал</a>` : ''} ${p.pubDate ? ' · ' + esc(ruDate(p.pubDate)) : ''}</p></div>`
+    `<div class="src"><p><span>Источник</span>: ${esc(p.outlet || 'Редакция iomastavka')}, <span>автор</span>: <span translate="no">${esc(author)}</span> ${source ? `— <a href="${esc(source)}" rel="noopener nofollow" target="_blank">Ссылка на оригинал</a>` : ''} ${p.pubDate ? ' · ' + articleDate(p.pubDate) : ''}</p></div>`
   );
 }
 function setup(app, opts) {

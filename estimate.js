@@ -53,7 +53,7 @@ function fobToExw(b) { if (!b || String(b.incoterms || '').toUpperCase() !== 'FO
 function estimate(q, t, baseRate) {
   const W = Math.max(0, Number(q.weight) || 0);
   let V = Math.max(0, Number(q.volume) || 0);
-  const assumedVolume = !V && W > 0;
+  const assumedVolume = !q.weightOnly && !V && W > 0;
   const dens = Number(t.assumedDensity) || 400;
   if (assumedVolume) V = Math.max(0.05, Math.round(W / dens * 100) / 100); // нет габаритов: плотность ~400 кг/м³
   if (!W && !V) return { ok: false, error: 'Укажите вес груза' };
@@ -130,7 +130,7 @@ function estimate(q, t, baseRate) {
   const best = out.reduce((a, b) => (score(b) < score(a) ? b : a));
   out.forEach(o => { o.tags = []; if (o === best) o.tags.push('best'); if (o === cheapest) o.tags.push('cheap'); if (o === fastest) o.tags.push('fast'); });
   out.sort((a, b) => (b === best) - (a === best) || a.price - b.price);
-  return { ok: true, weight: W, volume: V, assumedVolume, dangerous: dg, incoterms: inco || 'UNKNOWN', exwApplied, exwFee: exwApplied ? exwFee : 0, recommended: best.kind, options: out };
+  return { ok: true, weight: W, volume: V, weightOnly: q.weightOnly === true, assumedVolume, dangerous: dg, incoterms: inco || 'UNKNOWN', exwApplied, exwFee: exwApplied ? exwFee : 0, recommended: best.kind, options: out };
 }
 
 module.exports = { estimate, mergeTariffs, DEFAULT_TARIFFS, KINDS, MODE };

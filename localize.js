@@ -1,0 +1,189 @@
+'use strict';
+(() => {
+  const key = 'iomastavka_lang';
+  const root = document.documentElement;
+  const labels = { ru: 'RU', en: 'EN', zh: 'CN' };
+  const originals = new WeakMap();
+  const attrs = ['title', 'aria-label', 'placeholder', 'alt'];
+  const cy = /[а-яё]/i;
+  let lang = 'ru',
+    map = {},
+    request = 0,
+    missing = new Set(),
+    queued = new Set(),
+    timer;
+  const endpoint = () => '/api/i18n?lang=' + lang + '&path=' + encodeURIComponent(location.pathname);
+  const units = {
+    'м³': 'm³',
+    кг: 'kg',
+    мм: 'mm',
+    'дн.': 'days',
+    'шт.': 'pcs',
+    мест: 'packages',
+    'ТН ВЭД': 'HS',
+  };
+  const unitsZh = {
+    'м³': '立方米',
+    кг: '千克',
+    мм: '毫米',
+    'дн.': '天',
+    'шт.': '件',
+    мест: '件',
+    'ТН ВЭД': '海关编码',
+  };
+  function lookup(raw) {
+    if (lang === 'ru' || !cy.test(raw)) return raw;
+    const k = raw.trim();
+    if (map[k]) return raw.replace(k, () => map[k]);
+    // Only previously approved, server-provided UI keys may be requested.
+    if (missing.has(k)) {
+      queued.add(k);
+      if (!timer) timer = setTimeout(fill, 180);
+    }
+    let text = k;
+    if (text.endsWith(' — iomastavka'))
+      text = lookup(text.slice(0, -' — iomastavka'.length)) + ' — iomastavka';
+    else {
+      const parts = text.replace(/\.\s+/g, '.\n').split(/( · | → | ↗|\n)/);
+      text = parts
+        .map((s) => map[s] || s)
+        .join('')
+        .replace(/\.\n/g, '. ');
+      text = text.replace(/сохранено →$/, () => map['сохранено →'] || 'сохранено →');
+      const dictionary = lang === 'zh' ? unitsZh : units;
+      text = text.replace(
+        /(^|[^а-яё])(кг|м³|мм|дн\.|шт\.|мест|ТН ВЭД)(?![а-яё])/gi,
+        (_, prefix, s) => prefix + (dictionary[s] || s),
+      );
+    }
+    return raw.replace(k, () => text);
+  }
+  window.iomaText = lookup;
+  async function fill() {
+    const version = request;
+    timer = null;
+    const items = Array.from(queued).slice(0, 25);
+    if (!items.length) return;
+    for (const item of items) {
+      queued.delete(item);
+      missing.delete(item);
+    }
+    try {
+      const response = await fetch(endpoint(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang, items }),
+      });
+      const data = await response.json();
+      if (version !== request || !data.ok) return;
+      Object.assign(map, data.map);
+      render(document.documentElement);
+    } catch {}
+    if (version === request && queued.size && !timer) timer = setTimeout(fill, 500);
+  }
+  function update(node, attr) {
+    const current = attr ? node.getAttribute(attr) : node.nodeValue;
+    if (!current) return;
+    if (!attr && node.parentElement?.matches('option:not([value])'))
+      node.parentElement.value = node.parentElement.textContent;
+
+    const cache = originals.get(node) || {};
+    const original = cache[attr]?.shown === current ? cache[attr].source : current;
+    if (!cy.test(original)) return;
+    const shown = lookup(original);
+    cache[attr] = { source: original, shown };
+    originals.set(node, cache);
+    if (shown !== current) {
+      if (attr) node.setAttribute(attr, shown);
+      else node.nodeValue = shown;
+    }
+  }
+  function render(node) {
+    if (node.nodeType === 3) {
+      update(node, '');
+      return;
+    }
+    if (node.nodeType !== 1 || node.matches('script,style,textarea,[contenteditable], [translate=no],.mine'))
+      return;
+    if (node.matches('time[datetime]')) {
+      const date = new Date(node.dateTime);
+      if (!Number.isNaN(+date)) {
+        const text = date.toLocaleDateString(lang, {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'Europe/Moscow',
+        });
+        if (node.textContent !== text) node.textContent = text;
+        return;
+      }
+    }
+    for (const attr of attrs) if (node.hasAttribute(attr)) update(node, attr);
+    for (const child of node.childNodes) render(child);
+  }
+  const observer = new MutationObserver((records) => {
+    for (const ev of records) {
+      const el = ev.target.nodeType === 1 ? ev.target : ev.target.parentElement;
+      if (!el || el.closest('script,style,textarea,[contenteditable],[translate=no],.mine')) continue;
+      if (ev.type === 'childList') for (const n of ev.addedNodes) render(n);
+      else if (ev.type === 'attributes') update(ev.target, ev.attributeName);
+      else update(ev.target, '');
+    }
+  });
+  const button = document.querySelector('#language');
+  async function apply(next) {
+    if (!Object.hasOwn(labels, next)) next = 'ru';
+    button.removeAttribute('aria-busy');
+    const version = ++request;
+    queued.clear();
+    let data;
+    if (next !== 'ru') {
+      button.setAttribute('aria-busy', 'true');
+      try {
+        const url = '/api/i18n/dict?lang=' + next + '&path=' + encodeURIComponent(location.pathname);
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        data = await response.json();
+        if (!data.ok) throw Error();
+      } catch {
+        if (version === request) button.title = 'Перевод недоступен / Translation unavailable / 翻译暂不可用';
+        return;
+      } finally {
+        if (version === request) button.removeAttribute('aria-busy');
+      }
+    }
+    if (version !== request) return;
+    observer.disconnect();
+    lang = next;
+    map = data?.map || {};
+    missing = new Set(data?.missing || []);
+    root.lang = next;
+    button.querySelector('b').textContent = labels[lang];
+    button.removeAttribute('title');
+    for (const option of document.querySelectorAll('[data-language]'))
+      option.setAttribute('aria-pressed', String(option.dataset.language === lang));
+    try {
+      localStorage.setItem(key, lang);
+    } catch {}
+    render(root);
+    if (lang !== 'ru')
+      observer.observe(root, {
+        subtree: true,
+        characterData: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: attrs,
+      });
+    document.dispatchEvent(new Event('ioma-language'));
+  }
+  for (const option of document.querySelectorAll('[data-language]'))
+    option.onclick = () => {
+      button.click();
+      button.focus();
+      apply(option.dataset.language);
+    };
+  let saved;
+  try {
+    saved = localStorage.getItem(key);
+  } catch {}
+  apply(saved);
+})();

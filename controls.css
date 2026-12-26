@@ -48,7 +48,7 @@
 #publicLinks {
   flex: 1;
   justify-content: center;
-  gap: clamp(12px, 1.9vw, 31px);
+  gap: clamp(10px, 1.32vw, 24px);
 }
 #publicLinks a,
 #toolsToggle {
@@ -109,7 +109,7 @@
   display: grid;
 }
 #utilities {
-  right: min(56px, 100% - 275px);
+  right: min(17%, 100% - 275px);
 }
 .bar .flyout :is(a, button, small, .who) {
   font-size: 14px;
@@ -144,21 +144,74 @@
 .bar .who small {
   padding: 0;
 }
-.bar #theme {
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  margin-top: 4px;
+
+#siteHeader .bar {
+  width: min(94%, 1380px);
 }
-#theme[aria-pressed='true'] {
+.preferences {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.preferences > :is(button, a) {
+  border: 1px solid var(--line);
+  height: 37px;
+  padding: 0 10px;
+  font-size: 13px;
+  gap: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+}
+#theme span,
+#adminLink span {
+  position: absolute;
+  clip-path: inset(100%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (min-width: 1420px) {
+  #adminLink span {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+}
+#siteHeader #menu {
+  border-radius: 50%;
+  background: var(--glow);
+  color: var(--green);
+  font-weight: 700;
+  width: 37px;
+}
+#siteHeader #signIn {
+  background: var(--cta);
+  color: var(--on-cta);
+  padding-inline: 16px;
+}
+#language svg {
+  width: 14px;
+}
+#language b {
+  font-weight: 600;
+}
+#languages {
+  width: min(186px, 100%);
+}
+#languages [aria-pressed='true'],
+#theme[aria-pressed='true'],
+#adminLink {
   color: var(--green);
 }
-@media (max-width: 1170px) {
+@media (max-width: 1220px) {
   #siteHeader .bar {
-    width: 94%;
-    gap: 12px;
+    gap: 10px;
   }
   #publicLinks {
-    gap: 13px;
+    gap: 11px;
   }
   #publicLinks a,
   #toolsToggle {
@@ -168,13 +221,13 @@
     font-size: 22px;
   }
 }
-@media (max-width: 970px) {
+@media (max-width: 1080px) {
   #siteHeader .bar {
     display: grid;
-    grid-template-columns: 1fr auto auto;
-    gap: 0 12px;
+    grid-template-columns: 1fr auto;
+    gap: 0 6px;
     height: auto;
-    padding-top: 8px;
+    padding-top: 6px;
   }
   #publicLinks {
     grid-row: 2;
@@ -182,34 +235,44 @@
     justify-content: space-between;
     gap: 5px;
   }
-  #siteHeader .flyout {
-    top: 50px;
+  #utilities {
+    right: 0;
   }
 }
-@media (max-width: 620px) {
+@media (max-width: 740px) {
   #publicLinks {
-    display: grid;
-    grid-template-columns: 0.8fr 1fr 1.15fr;
-    gap: 0 4px;
-    padding-block: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 14px;
+    padding: 3px 0;
   }
-  #publicLinks a {
-    text-align: center;
-    padding: 6px 0;
-    font-size: clamp(12px, 3.35vw, 14px);
-  }
-  #siteHeader .bar {
-    gap: 0 6px;
+  #publicLinks a,
+  #toolsToggle {
+    flex: none;
+    padding-block: 6px;
+    font-size: clamp(11px, 3.2vw, 13px);
   }
   #siteHeader .brand {
     font-size: 20px;
   }
-  #menu {
-    width: 36px;
-    height: 36px;
+  #siteHeader .preferences {
+    gap: 4px;
   }
-  #utilities {
-    right: 0;
+  #siteHeader .preferences > :is(a, button) {
+    padding-inline: 8px;
+    height: 34px;
+  }
+}
+@media (max-width: 390px) {
+  #siteHeader .brand {
+    font-size: 18px;
+  }
+  #siteHeader .preferences > :is(button, a) {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  #language svg {
+    display: none;
   }
 }
 .workspace {

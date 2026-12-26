@@ -56,10 +56,10 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'нет'); };
       const c = await br.newContext(o); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
       await p.goto(B + '/', { waitUntil: 'networkidle', timeout: 60000 }); await p.waitForTimeout(2000); await p.screenshot({ path: path.join(OUT, n + '.png') });
       if(n==='live_desktop')await check('Калькулятор и тема',async()=>{
-        await p.click('#menu');await p.click('#theme');await p.keyboard.press('Escape');await p.click('.copy .primary');
+        await p.click('#theme');await p.keyboard.press('Escape');await p.click('.copy .primary');
         ok(await p.getAttribute('html','data-ioma-theme')==='dark');
-        await p.fill('#estimate [name=weight]','1200');
-        await p.fill('#estimate [name=volume]','5');
+        await p.click('[value=freight]');await p.fill('#estimate [name=weight]','1200');
+        await p.check('[name=weightOnly]');
         await p.click('#estimate .primary');await p.waitForSelector('#order');
         ok(await p.locator('[name=scenario]').count()===3);
       });

@@ -8,7 +8,8 @@
       .replaceAll('<', '&lt;')
       .replaceAll('"', '&quot;');
   const val = (f, k) => f.elements.namedItem(k);
-  const num = (n, d = 2) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: d });
+  const num = (n, d = 2) =>
+    Number(n).toLocaleString(document.documentElement.lang, { maximumFractionDigits: d });
   const range = (a, b) => num(a) + (b > a ? '–' + num(b) : '');
   const data = (f) => Object.fromEntries(new FormData(f));
   const rub = (n) => (n == null ? 'Уточняется' : num(n) + ' ₽');
@@ -57,6 +58,32 @@
   }
   function handle(f, loading, task) {
     if (!f) return;
+    f.addEventListener(
+      'invalid',
+      (ev) => {
+        const target = ev.target;
+        const msg = f.querySelector('[role=status]');
+        if (!msg || !target.labels?.length) return;
+        ev.preventDefault();
+        if (f.dataset.invalid) return;
+        f.dataset.invalid = 'true';
+        setTimeout(() => delete f.dataset.invalid, 0);
+        const label = (target.labels[0].firstChild?.textContent || target.labels[0].textContent)
+          .trim()
+          .replace(/\s*\*$/, '');
+        const why = target.validity.customError
+          ? target.validationMessage
+          : target.validity.valueMissing
+            ? 'Обязательное поле'
+            : 'Проверьте значение';
+        msg.replaceChildren(document.createTextNode(label + ' · '), document.createTextNode(why));
+        msg.classList.add('error');
+        target.setAttribute('aria-invalid', 'true');
+        target.focus();
+      },
+      true,
+    );
+    f.addEventListener('input', (ev) => ev.target.removeAttribute('aria-invalid'));
     f.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (f.ariaBusy === 'true') return;
@@ -118,7 +145,20 @@
   <label class="check"><input type="checkbox" required name="consent" value="true"><span>Согласен на <a href="/privacy" target="_blank">обработку данных</a></span></label>
   <button class="primary">Отправить заявку</button><p role="status"></p></form>`;
     const f = container.querySelector('form');
-    if (q.contact) f.elements.contact.value = q.contact;
+    if (q.documents?.length) {
+      const input = f.elements.files;
+      input.files = q.documents;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Убрать вложения';
+      remove.onclick = () => {
+        input.value = '';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        remove.remove();
+      };
+      input.closest('label').after(remove);
+    }
+
     handle(f, 'Отправляем заявку…', async (b) => {
       const fd = new FormData(f);
       for (const k of ['from', 'to', 'weight', 'volume', 'mode', 'estimate']) if (q[k]) fd.set(k, q[k]);
@@ -211,10 +251,57 @@
     });
   }
   const professional = admin && location.pathname.replace(/\/$/, '') === '/admin';
+  const weightWarning =
+    'Расчёт очень приблизительный (выполнен только по весу без учёта габаритов и объёма). Точную стоимость подтвердит логист';
   const calc = $('#estimate');
   if (calc) {
     const invoice = $('#invoice');
+    let selected,
+      importedVolume = 0,
+      documents;
+    function cityName(x) {
+      return document.documentElement.lang === 'zh'
+        ? x.nameZh
+        : document.documentElement.lang === 'en'
+          ? x.nameEn
+          : x.name;
+    }
+    const eu = params.get('direction') === 'eu';
+    function step(n) {
+      $('#schemes').hidden = n !== 1;
+      $('#inputs').hidden = n !== 2;
+      result.hidden = n !== 3;
+      all('#steps li').forEach((item, i) => {
+        if (i + 1 === n) item.setAttribute('aria-current', 'step');
+        else item.removeAttribute('aria-current');
+        item.classList.toggle('done', i + 1 < n);
+      });
+      window.scrollTo(0, 0);
+      [null, $('#schemes'), $('#backScheme'), result][n].focus({ preventScroll: true });
+    }
+    function cargo() {
+      if (professional) return;
+      const unknown = val(calc, 'weightOnly').checked;
+      const sizes = $('#sizeFields');
+      sizes.hidden = sizes.disabled = unknown || importedVolume > 0;
+      const b = data(calc);
+      const mm = dims(b);
+      const v =
+        importedVolume ||
+        (mm.every((x) => x > 0) && +b.count > 0
+          ? +(mm.reduce((a, v) => a * v, +b.count) / 1e9).toFixed(9)
+          : 0);
+      val(calc, 'volume').value = unknown || !v ? '' : v;
+      $('#totalVolume').textContent = (v ? num(v, 9) : '—') + ' м³';
+      $('.volume-total').hidden = unknown;
+      $('#weightNote').hidden = !unknown;
+      $('#resizeCargo').hidden = !importedVolume;
+      const t = val(calc, 'incoterms');
+      $('#termHint').textContent = t.title = t.selectedOptions[0]?.dataset.hint || '';
+    }
+    let revision = 0;
     function tab(upload) {
+      revision++;
       calc.hidden = upload;
       invoice.hidden = !upload;
       result.hidden = true;
@@ -225,7 +312,6 @@
     all('[data-tab]').forEach((x) => (x.onclick = () => tab(x.dataset.tab === 'upload')));
     if ($('#terms') && location.hash === '#terms') $('#terms').open = true;
     tab(location.hash === '#upload');
-    let revision = 0;
     function invalidate() {
       revision++;
       result.hidden = true;
@@ -233,7 +319,7 @@
     }
     calc.oninput = (ev) => {
       invalidate();
-      if (['length', 'height', 'width', 'count', 'unit'].includes(ev.target.name)) {
+      if (professional && ['length', 'height', 'width', 'count', 'unit'].includes(ev.target.name)) {
         const b = data(calc),
           mm = dims(b);
         val(calc, 'volume').value = mm.every((x) => x > 0)
@@ -242,6 +328,32 @@
       }
     };
     for (const k of ['weight', 'volume']) if (+params.get(k) > 0) val(calc, k).value = params.get(k);
+    if (!professional) {
+      step(1);
+      all('.scenarios button').forEach(
+        (card) =>
+          (card.onclick = () => {
+            selected = card;
+            $('#backScheme span').textContent = card.dataset.scheme;
+            invalidate();
+            step(2);
+          }),
+      );
+      $('#backScheme').onclick = () => {
+        invalidate();
+        step(1);
+      };
+      $('#weightNote').textContent = weightWarning;
+      $('#resizeCargo').onclick = () => {
+        importedVolume = 0;
+        invalidate();
+        cargo();
+        val(calc, 'length').focus();
+      };
+      importedVolume = +val(calc, 'volume').value;
+      calc.addEventListener('input', cargo);
+      cargo();
+    }
     for (const k of ['from', 'to']) {
       const input = val(calc, k);
       if (professional && params.get(k)) input.value = params.get(k).slice(0, 120);
@@ -267,7 +379,39 @@
         input.removeAttribute('aria-activedescendant');
       }
       close();
-      input.onblur = close;
+      const strict = !professional && !(k === 'from' && eu);
+      const hint = document.createElement('small');
+      hint.className = 'city-state';
+      hint.setAttribute('aria-live', 'polite');
+      field.append(hint);
+      const message = 'Выберите город из списка';
+      let place;
+      document.addEventListener('ioma-language', () => {
+        if (place && input.dataset.id) {
+          input.value = cityName(place);
+          accept(place);
+        } else if (input.validity.customError) input.setCustomValidity(window.iomaText(message));
+      });
+      function accept(x) {
+        place = x;
+        input.dataset.id = x.id || '';
+        input.dataset.label = cityName(x);
+
+        input.setCustomValidity('');
+        input.removeAttribute('aria-invalid');
+        hint.textContent =
+          '✓ ' +
+          (document.documentElement.lang === 'ru'
+            ? x.region || x.country || x.name
+            : window.iomaText(x.country));
+        field.classList.add('confirmed');
+      }
+      input.onblur = () => {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        if (!input.validity.valid && input.value) hint.textContent = message;
+      };
       input.onkeydown = (ev) => {
         if (list.hidden) return;
         if (ev.key === 'Escape') {
@@ -293,28 +437,70 @@
         input.setAttribute('aria-activedescendant', item.id);
         item.scrollIntoView({ block: 'nearest' });
       };
+      input.onfocus = () => {
+        if (input.value && !input.dataset.id) input.oninput();
+      };
       input.oninput = () => {
         const q = input.value.trim();
         close();
-        if (q.length < 2) return;
+        delete input.dataset.id;
+        delete input.dataset.label;
+        field.classList.remove('confirmed');
+        input.setCustomValidity(strict && q ? window.iomaText(message) : '');
+        hint.textContent = q && strict ? 'Проверяем…' : '';
+        if (!professional)
+          $('#defaultRoute').hidden = ['from', 'to'].every((key) => val(calc, key).value.trim()) || eu;
+        if (q.length < 1) return;
         timer = setTimeout(async () => {
           try {
             const d = await api(
-              '/api/geocode?q=' + encodeURIComponent(q) + '&scope=' + (k === 'from' ? 'asia' : 'russia'),
+              '/api/geocode?' +
+                (strict ? 'local=1&' : '') +
+                'q=' +
+                encodeURIComponent(q) +
+                '&scope=' +
+                (k === 'from' ? 'asia' : 'russia'),
             );
-            if (input.value.trim() !== q || document.activeElement !== input || !d.results?.length) return;
+            if (input.value.trim() !== q) return;
+            if (!d.results?.length) {
+              if (strict) hint.textContent = 'Город не найден. Проверьте название.';
+              return;
+            }
+            const exact = d.results.filter((x) =>
+              [x.name, x.nameEn, x.nameZh].some((v) => v?.toLowerCase() === q.toLowerCase()),
+            );
+            if (exact.length === 1) accept(exact[0]);
+            else if (strict) hint.textContent = message;
+            if (document.activeElement !== input) return;
             list.replaceChildren(
               ...d.results.slice(0, 10).map((x, i) => {
                 const option = document.createElement('div');
                 option.setAttribute('role', 'option');
                 option.id = list.id + '-' + i;
-                option.textContent = [x.name, x.region !== x.name ? x.region : '']
-                  .filter(Boolean)
-                  .join(' · ');
+                const label =
+                  document.documentElement.lang !== 'ru'
+                    ? [cityName(x), cityName(x) !== x.nameEn ? x.nameEn : '', window.iomaText(x.country)]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : [
+                        x.name,
+                        x.region !== x.name ? x.region : '',
+                        x.nameEn && !/[а-яё]/i.test(q) ? x.nameEn : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ');
+                const start = label.toLowerCase().indexOf(q.toLowerCase());
+                if (start === -1) option.textContent = label;
+                else {
+                  const mark = document.createElement('mark');
+                  mark.textContent = label.slice(start, start + q.length);
+                  option.append(label.slice(0, start), mark, label.slice(start + q.length));
+                }
                 option.onmousedown = (ev) => ev.preventDefault();
                 option.onclick = (ev) => {
                   ev.preventDefault();
-                  input.value = x.name;
+                  input.value = cityName(x);
+                  accept(x);
                   close();
                   invalidate();
                   input.focus();
@@ -325,9 +511,10 @@
             list.hidden = false;
             input.setAttribute('aria-expanded', 'true');
           } catch {
-            /* A city can always be entered manually. */
+            if (strict && input.value.trim() === q)
+              hint.textContent = 'Не удалось проверить город. Повторите ввод.';
           }
-        }, 350);
+        }, 120);
       };
     }
     if (params.get('direction') === 'eu') {
@@ -336,9 +523,9 @@
       calc.querySelector('.primary').textContent = 'Запросить ставку';
       val(calc, 'from').placeholder = 'Город отправления';
       val(calc, 'from').required = true;
+      if (!professional) $('#defaultRoute').hidden = true;
     }
-    let parsedDanger = false,
-      terms = 'EXW';
+    let parsedDanger = false;
     if (professional) val(calc, 'dangerClass').value = '';
     for (const check of all('#estimate input[type=checkbox]')) {
       const group = check.parentElement.nextElementSibling;
@@ -356,6 +543,10 @@
       },
       true,
     );
+    val(invoice, 'files').addEventListener('change', () => {
+      documents = undefined;
+      invalidate();
+    });
     const drop = $('.drop');
     drop.ondragover = (ev) => {
       ev.preventDefault();
@@ -377,7 +568,10 @@
         files.reduce((n, x) => n + x.size, 0) > 40 * 1048576
       )
         throw Error('До 6 файлов по 15 МБ, суммарно до 40 МБ.');
+      const pending = ++revision;
+      const uploaded = val(invoice, 'files').files;
       const d = (await api('/api/documents/analyze', new FormData(invoice), 72000)).data;
+      if (pending !== revision || val(invoice, 'files').files !== uploaded) return;
       const first = d.items?.length === 1 ? d.items[0] : {};
       const fields = {
         from: d.from,
@@ -393,7 +587,16 @@
       };
       for (const [k, v] of Object.entries(fields)) if (val(calc, k)) val(calc, k).value = v ?? '';
       parsedDanger = !!d.dangerous;
-      terms = ['EXW', 'FOB', 'FCA', 'CIF', 'DAP', 'DDP'].includes(d.incoterms) ? d.incoterms : 'EXW';
+      documents = uploaded;
+      if (!professional) {
+        importedVolume = +fields.volume || 0;
+        for (const k of ['length', 'width', 'height']) val(calc, k).value = '';
+        val(calc, 'count').value = d.totals.places || 1;
+        val(calc, 'weightOnly').checked = false;
+        if (!val(calc, 'incoterms').value) val(calc, 'incoterms').value = 'EXW';
+        for (const k of ['from', 'to']) val(calc, k).oninput();
+        cargo();
+      }
       if (professional) {
         if (!val(calc, 'incoterms').value) val(calc, 'incoterms').value = 'EXW';
         val(calc, 'dangerClass').value = '';
@@ -410,11 +613,17 @@
     handle(calc, 'Сравниваем тарифы…', async (b) => {
       const mine = ++revision;
       result.hidden = true;
-      const scenario = calc.querySelector('input[name=scenario]:checked + span strong')?.textContent || '';
-      const contact = b.contact;
-      delete b.contact;
-      if (!professional) b.incoterms = terms;
-      else {
+      const scenario = selected?.dataset.scheme || '';
+
+      if (!professional) {
+        b.scenario = selected.value;
+        b.wizard = true;
+        b.places = b.count;
+        b.weightOnly = !!b.weightOnly;
+        if (!b.weightOnly && !(+b.volume > 0)) throw Error('Укажите габариты или выберите «Нет габаритов».');
+        for (const key of ['from', 'to'])
+          if (val(calc, key).dataset.id) b[key + 'Id'] = val(calc, key).dataset.id;
+      } else {
         b.professional = true;
         if (params.has('deal')) b.dealId = params.get('deal');
       }
@@ -424,45 +633,53 @@
           scenario +
             ' · ' +
             (parsedDanger ? 'Проверить MSDS · ' : 'Европа → Россия · ') +
-            b.from +
+            (b.from || 'Шанхай') +
             ' → ' +
             (b.to || 'Москва') +
             ' · ' +
             b.weight +
             ' кг · ' +
-            b.volume +
-            ' м³',
-          { ...b, contact },
+            (b.weightOnly ? 'без габаритов' : b.volume + ' м³'),
+          { ...b, documents },
         );
         return;
       }
       b.dangerous = !!b.dangerClass;
       const r = await api('/api/estimate', b);
       if (mine !== revision) return;
-      const place = r.route.from + ' → ' + r.route.to;
+      const place = ['from', 'to'].map((k) => val(calc, k).dataset.label || r.route[k]).join(' → ');
       let extra = '';
       const display = (o) => range(o.price, o.maxPrice) + ' USD';
       function draw(item) {
         const summary =
-          (scenario ? scenario + (b.scenario === 'supply' ? ' (только перевозка)' : '') + ' · ' : '') +
+          (scenario ? scenario + (b.scenario === 'supply' ? ' · (только перевозка)' : '') + ' · ' : '') +
           place +
           ' · ' +
           b.weight +
           ' кг · ' +
-          b.volume +
-          ' м³ · ' +
+          (b.weightOnly ? 'без габаритов' : num(b.volume, 9) + ' м³') +
+          ' · ' +
+          (b.count ? b.count + ' мест · ' : '') +
+          (b.length && !b.weightOnly
+            ? [b.length, b.width, b.height].join(' × ') + ' ' + b.unit + ' · '
+            : '') +
+          b.incoterms +
+          ' · ' +
           modes[item.kind] +
           ' · ' +
           display(item) +
           ' · ' +
           item.days.join('–') +
-          ' дн.';
+          ' дн.' +
+          (b.weightOnly ? ' · ' + weightWarning : '') +
+          (r.assumedRoute ? ' · Маршрут ориентировочный' : '');
         const lines = item.breakdown
           .map((x) => row(x.label, x.rub == null ? num(x.amount) + ' USD' : range(x.rub, x.maxRub) + ' ₽'))
           .join('');
         const usd = r.currencySnapshot?.rates.USD;
         result.innerHTML = `<small>Предварительное предложение · iomastavka</small><h2>${e(place)}</h2>
-      <p>${e(b.weight)} кг · ${e(b.volume)} м³ · ${e(scenario || b.incoterms)}</p>
+      <p>${e(b.weight)} кг${b.weightOnly ? '' : ' · ' + num(b.volume, 9) + ' м³'} · ${e(scenario || b.incoterms)}${scenario ? ' · ' + e(b.incoterms) : ''}</p>
+      ${b.weightOnly ? '<small class="notice">' + weightWarning + '</small>' : ''}
       ${r.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные. Точную ставку подтвердит логист.</p>' : ''}
       ${b.scenario === 'supply' ? '<p><strong>Пока показана только перевозка.</strong> Для полной цены поставки логист проверит инвойс, выкуп, оформление и налоги.</p>' : ''}
       <div class="grid options">${r.options.map((o, i) => `<button data-option="${i}" aria-pressed="${o === item}">${modes[o.kind]}<b>${display(o)}</b><small>${o.days.join('–')} дн.</small></button>`).join('')}</div>
@@ -471,11 +688,39 @@
       <small>${e(cb(r.currencySnapshot))}${r.missingRate ? ' · Часть вариантов недоступна без курса.' : ''}</small>
       <p>${b.scenario === 'supply' ? '' : 'Пошлина, НДС, таможенные сборы и страхование в ставку не входят.'} ${item.kind === 'ltl_auto' ? 'Терминал для сборного авто уточнит логист.' : ''} ${b.delivery ? 'Базовый тариф до двери зависит от адреса.' : ''}</p>
       <div id="duties">${extra}</div>
-      <div class="actions"><button class="primary" id="order">Оформить заявку</button><button id="print">Печать / PDF</button><button id="save">Сохранить КП${client ? ' и отправить себе' : ''}</button><a target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(location.origin + '/calculator')}&amp;text=${encodeURIComponent(summary)}">Telegram ↗</a><a href="mailto:?body=${encodeURIComponent(summary)}">Почта ↗</a></div><p role="status"></p>`;
+      <div class="actions"><button class="primary" id="order">Оформить заявку</button><button id="print">Печать / PDF</button><button id="save">Сохранить КП${client ? ' и отправить себе' : ''}</button><a target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(location.origin + '/calculator')}&amp;text=${encodeURIComponent(window.iomaText(summary))}">Telegram ↗</a><a href="mailto:?body=${encodeURIComponent(window.iomaText(summary))}">Почта ↗</a></div><p role="status"></p>`;
+        if (!professional) {
+          const actions = result.querySelector('.actions');
+          const total = document.createElement('div');
+          total.className = 'offer';
+          total.innerHTML = `<div><strong>${display(item)}</strong> <span>${modes[item.kind]} · ${item.days.join('–')} дн.</span></div><button type="button" id="edit">Изменить данные</button>`;
+          $('#order').textContent = 'Закрепить ставку / Оставить заявку';
+          total.append($('#order'));
+          const options = result.querySelector('.options');
+          options.before(total);
+          const details = document.createElement('details');
+          details.innerHTML = '<summary>Из чего складывается стоимость</summary>';
+          while (options.nextElementSibling !== actions) details.append(options.nextElementSibling);
+          options.after(details);
+          $('#edit').onclick = () => {
+            invalidate();
+            step(2);
+          };
+          $('#print').onclick = () => {
+            details.open = true;
+            window.print();
+          };
+        }
         all('[data-option]').forEach((x) => (x.onclick = () => draw(r.options[+x.dataset.option])));
         $('#order').onclick = () =>
-          lead(null, summary, { ...b, contact, ...r.route, mode: item.mode, estimate: display(item) });
-        $('#print').onclick = () => window.print();
+          lead(null, window.iomaText(summary), {
+            ...b,
+            documents,
+            ...r.route,
+            mode: item.mode,
+            estimate: display(item),
+          });
+        if (professional) $('#print').onclick = () => window.print();
         $('#save').onclick = async (ev) => {
           const btn = ev.currentTarget,
             msg = result.querySelector('[role=status]');
@@ -492,8 +737,11 @@
         };
       }
       draw(r.options[0]);
-      result.hidden = false;
-      result.focus();
+      if (!professional) step(3);
+      else {
+        result.hidden = false;
+        result.focus();
+      }
       if (b.code) {
         $('#duties').textContent = 'Проверяем таможенные платежи…';
         try {
@@ -798,7 +1046,7 @@
         .map((x) => x.textContent)
         .join('. ');
       const voice = new SpeechSynthesisUtterance(text);
-      voice.lang = 'ru-RU';
+      voice.lang = document.documentElement.lang;
       voice.onend = voice.onerror = reset;
       speechSynthesis.speak(voice);
     };
@@ -861,8 +1109,85 @@
       }
       box.classList.remove('skeleton');
     })();
-  const chat = $('#chat');
-  if (chat) {
+  const fab = $('#assistant');
+  const positionKey = 'ioma.chat.position';
+  let position,
+    drag,
+    moved = false;
+  try {
+    position = JSON.parse(read(positionKey));
+  } catch {}
+  function place(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    fab.style.left = 'clamp(4px,' + x + 'px,calc(100% - var(--size) - 4px))';
+    fab.style.top = 'clamp(4px,' + y + 'px,calc(100dvh - var(--size) - 4px))';
+  }
+  function restore() {
+    place(position?.x, position?.y);
+  }
+  restore();
+
+  fab.onpointerdown = (ev) => {
+    if (!ev.isPrimary || ev.button !== 0) return;
+    moved = false;
+    const { x, y } = fab.getBoundingClientRect();
+    drag = { x, y, id: ev.pointerId, startX: ev.clientX, startY: ev.clientY };
+    fab.setPointerCapture(ev.pointerId);
+  };
+  fab.onpointermove = (ev) => {
+    if (drag?.id !== ev.pointerId) return;
+    const dx = ev.clientX - drag.startX,
+      dy = ev.clientY - drag.startY;
+    if (!moved && Math.hypot(dx, dy) < 6) return;
+    moved = true;
+    place(drag.x + dx, drag.y + dy);
+  };
+  fab.onpointerup = (ev) => {
+    if (drag?.id !== ev.pointerId) return;
+    drag = null;
+    if (moved) {
+      const { x, y } = fab.getBoundingClientRect();
+      position = { x, y };
+      save(positionKey, JSON.stringify(position));
+    }
+  };
+  fab.onpointercancel = () => {
+    drag = null;
+    restore();
+  };
+  let chatWindow;
+  function openChat() {
+    if (!chatWindow) {
+      chatWindow = document.createElement('dialog');
+      chatWindow.className = 'chat';
+      chatWindow.setAttribute('aria-label', 'AI-ассистент');
+      chatWindow.innerHTML = `<div class="chat-head"><strong>AI-ассистент</strong><button aria-label="Закрыть">×</button></div><div id="messages" role="log"><p>Что вы хотите перевезти? Расскажите про груз или прикрепите инвойс.</p></div><div class="actions"><button data-ask>Какие документы нужны?</button><button data-ask>Чем EXW отличается от FOB?</button></div><form id="chat"><label>Сообщение<textarea name="text" rows="2" maxlength="4000"></textarea></label><div class="actions"><label class="attachment">Прикрепить документы<input type="file" name="file" multiple aria-label="Документы"></label><button class="primary">Отправить</button><p role="status"></p></div></form>`;
+      document.body.append(chatWindow);
+      chatWindow.querySelector('.chat-head button').onclick = () => chatWindow.close();
+      chatWindow.onclick = (ev) => {
+        const r = chatWindow.getBoundingClientRect();
+        if (
+          ev.target === chatWindow &&
+          (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)
+        )
+          chatWindow.close();
+      };
+      setupChat($('#chat'));
+    }
+    chatWindow.showModal();
+  }
+  fab.onclick = (ev) => {
+    if (!moved || !ev.detail) openChat();
+  };
+  all('[data-chat],.tiles a[href="/ai-assistant"]').forEach(
+    (el) =>
+      (el.onclick = (ev) => {
+        ev.preventDefault();
+        openChat();
+      }),
+  );
+  if (location.pathname === '/ai-assistant') openChat();
+  function setupChat(chat) {
     let id = '',
       history = [];
     function send(t) {
@@ -880,6 +1205,7 @@
       fd.set('text', text);
       fd.set('history', JSON.stringify(history.slice(-8)));
       fd.set('calcId', id);
+      fd.set('lang', document.documentElement.lang);
       const box = $('#messages');
       box.insertAdjacentHTML(
         'beforeend',
@@ -1022,7 +1348,7 @@
       : '<p>Здесь появятся заявки, которые вы отправите из своего аккаунта.</p>';
     box.insertAdjacentHTML('beforeend', '<a href="/zayavka">Оставить заявку →</a>');
   }
-  async function profile(box) {
+  async function profile(box, settings = false) {
     const profile = await api('/api/account');
     box.innerHTML = `<strong>${admin ? 'Администратор' : 'Клиент'} · ${e(profile.email || profile.name)}</strong>
     <form id="profile"><div class="grid">${[
@@ -1041,15 +1367,18 @@
       )
       .join('')}</div>
     <button class="primary">Сохранить изменения</button><p role="status"></p></form>`;
+    $('#profile').hidden = settings;
     handle($('#profile'), 'Сохраняем…', async (b) => {
       await api('/api/account', b, 16000, 'PATCH');
       $('#identity').textContent = b.name;
+      $('#menu span').textContent = Array.from(b.name.trim())[0].toUpperCase();
       return 'Профиль сохранён';
     });
 
+    if (!settings) return;
     box.insertAdjacentHTML(
       'beforeend',
-      `<details><summary>Сменить пароль</summary>
+      `<details open><summary>Сменить пароль</summary>
     <form id="changePassword"><label>Текущий пароль<input type="password" name="current" autocomplete="current-password" required></label>
     <label>Новый пароль<input type="password" name="next" autocomplete="new-password" minlength="8" required></label>
     <button class="primary">Сохранить пароль</button><p role="status"></p></form></details>
@@ -1091,7 +1420,7 @@
   }
   function quote(q, detail = false) {
     return `<article class="record"><b>${e(q.number)} · ${e(q.from)} → ${e(q.to)}</b><p>${e(q.basis)} · ${e(q.transitDays)} дн. · ${range(q.price, q.maxPrice)} ${e(q.currency)}</p>
-    ${q.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные.</p>' : ''}${q.scenario === 'supply' ? '<p>Под ключ. Указана только перевозка. Итог согласует логист.</p>' : ''}<dl>${(q.breakdown || []).map((x) => row(x.label, x.rub != null ? range(x.rub, x.maxRub) + ' ₽' : num(x.amount) + ' USD')).join('')}</dl>${detail ? '<p>Предварительный расчёт. Условия и срок действия ставки подтвердит логист.</p>' : '<a href="/lk#kp=' + e(q.id) + '">Открыть КП →</a>'}</article>`;
+    ${q.weightOnly ? '<p>' + weightWarning + '</p>' : ''}${q.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные.</p>' : ''}${q.scenario === 'supply' ? '<p>Под ключ. Указана только перевозка. Итог согласует логист.</p>' : ''}<dl>${(q.breakdown || []).map((x) => row(x.label, x.rub != null ? range(x.rub, x.maxRub) + ' ₽' : num(x.amount) + ' USD')).join('')}</dl>${detail ? '<p>Предварительный расчёт. Условия и срок действия ставки подтвердит логист.</p>' : '<a href="/lk#kp=' + e(q.id) + '">Открыть КП →</a>'}</article>`;
   }
   async function quotes(box) {
     const [saved, shared] = await Promise.all([api('/api/my/quotes'), api('/api/my/kps')]);
@@ -1144,15 +1473,18 @@
       });
       return;
     }
-    const id = admin
-      ? 'profile'
-      : client
-        ? ['quotes', 'requests', 'profile'].includes(h)
-          ? h
-          : 'shipments'
-        : ['register', 'forgot'].includes(h)
-          ? h
-          : 'login';
+    const id =
+      (admin || client) && h === 'settings'
+        ? 'settings'
+        : admin
+          ? 'profile'
+          : client
+            ? ['quotes', 'requests', 'profile'].includes(h)
+              ? h
+              : 'shipments'
+            : ['register', 'forgot'].includes(h)
+              ? h
+              : 'login';
     all('.tabs a').forEach((x) =>
       x.setAttribute(
         'aria-current',
@@ -1162,7 +1494,7 @@
     if ($('#accountContent')) {
       const holder = document.createElement('div');
       $('#accountContent').replaceChildren(holder);
-      load(holder, { profile, quotes, shipments, requests }[id]);
+      load(holder, { settings: (box) => profile(box, true), profile, quotes, shipments, requests }[id]);
     } else all('main form').forEach((f) => (f.hidden = f.id !== id));
   }
   if ($('#login')) {

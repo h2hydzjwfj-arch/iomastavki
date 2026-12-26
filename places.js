@@ -55,6 +55,8 @@ function route(body){
  }
  return data;
 }
+const chineseNames={Moscow:'莫斯科','Saint Petersburg':'圣彼得堡',Vladivostok:'符拉迪沃斯托克',Novosibirsk:'新西伯利亚',Kazan:'喀山',Yekaterinburg:'叶卡捷琳堡'};
+for(const p of catalog)if(p.cc==='ru' && chineseNames[p.en])p.aliases=[...(p.aliases||[]),chineseNames[p.en]];
 const primaryByName=new Map();
 function reindex(){
  IDX=catalog.map(p=>[...new Set([norm(p.name),norm(p.en),toCyr(p.en),...(p.aliases||[]).map(norm)])].filter(Boolean));

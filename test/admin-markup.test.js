@@ -19,7 +19,7 @@ test('Оболочка без старых скрытых форм и видже
 test('Главное меню и настройки аккаунта разделены для каждой роли', () => {
   for (const role of ['guest', 'client', 'admin']) {
     const html = header('/', { role });
-    const nav = html.split('<nav id="nav"')[1];
+    const nav = html.split('<nav id="nav"')[1] || '';
     for (const path of [
       '/services',
       '/calculator',
@@ -27,16 +27,18 @@ test('Главное меню и настройки аккаунта разде�
       '/cases',
       '/news',
       '/contacts',
-      '/ai-assistant',
+      '/knowledge',
       '/tnved',
       '/tools/volume',
     ]) {
       assert.ok(html.includes('href="' + path + '"'));
       assert.ok(!nav.includes('href="' + path + '"'));
     }
-    assert.equal(nav.includes('href="/admin"'), role === 'admin');
+    assert.ok(!nav.includes('href="/admin"'));
+    assert.ok(!html.includes('/ai-assistant'));
+    assert.equal(html.includes('href="/admin"'), role === 'admin');
     assert.equal(nav.includes('Мои заявки'), role !== 'guest');
-    assert.equal(nav.includes('Регистрация'), role === 'guest');
+    assert.equal(html.includes('id="signIn"'), role === 'guest');
   }
 });
 test('Приватные модули существуют и не содержат вторую оболочку', () => {

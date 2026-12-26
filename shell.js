@@ -38,7 +38,7 @@
         0,
         activeTab.offsetLeft - activeTab.parentElement.offsetLeft - 12,
       );
-    const triggers = [menu, $('#toolsToggle')];
+    const triggers = [menu, $('#toolsToggle'), $('#language')].filter(Boolean);
     for (const trigger of triggers) {
       const panel = document.getElementById(trigger.getAttribute('aria-controls'));
       function expand(on) {
@@ -85,6 +85,7 @@
         input.before(holder);
         holder.append(input, action, status);
         const sync = () => {
+          status.translate = input.files.length === 0;
           status.textContent = Array.from(input.files, (f) => f.name).join(', ') || 'Файлы не выбраны';
         };
         input.addEventListener('change', sync);
@@ -101,8 +102,10 @@
     }).observe(document.body, { childList: true, subtree: true });
     document.addEventListener('reset', (ev) =>
       setTimeout(() => {
-        for (const input of ev.target.querySelectorAll('.file-control input'))
+        for (const input of ev.target.querySelectorAll('.file-control input')) {
+          input.closest('.file-control').lastChild.translate = true;
           input.closest('.file-control').lastChild.textContent = 'Файлы не выбраны';
+        }
       }),
     );
     // Keep the underlying select for labels, validation and the HTML form data.
@@ -127,6 +130,7 @@
         const item = document.createElement('button');
         item.type = 'button';
         item.textContent = opt.text;
+        if (opt.title) item.title = opt.title;
         item.disabled = opt.disabled || opt.parentElement.disabled === true;
         item.setAttribute('role', 'option');
         item.setAttribute('aria-selected', String(opt.selected));

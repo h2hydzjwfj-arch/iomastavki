@@ -617,6 +617,7 @@ function setup(app, ctx) {
       if(g&&!fs.length&&!/рассчитай|посчитай|груз.*(?:кг|тонн)|достав.*(?:кг|тонн)/iu.test(text))return res.json({ok:true,calcId:b.calcId||null,answer:g});
       let out = await L.message({ req, who, text, files: fs, calcId: String(b.calcId || ''), history, onExtract: extracted=>terms.push(extracted) });
       g=require('./handbook').glossaryReply(terms.filter(Boolean).join('\n'),who.role==='admin');
+      if(privateData([out,g])) return refuse();
       if(g)out.answer=[out.answer,g].filter(Boolean).join('\n\n');
       // клиент выбрал другой язык сайта — робот отвечает на нём (числа, суммы и коды не меняются)
       const lang = String(b.lang || ''), I = require('./hooks').i18n;

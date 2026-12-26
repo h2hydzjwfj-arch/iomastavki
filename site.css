@@ -860,39 +860,6 @@ footer {
 .registration {
   font-size: 12px;
 }
-.scenarios {
-  display: grid;
-  gap: 9px;
-  padding: 0;
-}
-.scenarios legend {
-  padding: 0 0 10px;
-  font-weight: 620;
-}
-.scenarios label {
-  display: flex;
-  align-items: start;
-  gap: 10px;
-  cursor: pointer;
-  padding: 13px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.scenarios input {
-  margin-top: 2px;
-}
-.scenarios small,
-.scenarios strong {
-  display: block;
-}
-.scenarios small {
-  font-weight: 420;
-  margin-top: 3px;
-}
-.scenarios label:has(:checked) {
-  background: var(--tint);
-  border-color: var(--green);
-}
 .reading.wrap {
   max-width: 770px;
 }
@@ -1064,16 +1031,481 @@ textarea::placeholder {
   }
 }
 
-main.wrap:has(.chat){padding-block:clamp(16px,3vh,36px)}
-main.wrap:has(.chat) h1 {margin-bottom:20px}
-.panel.chat {padding:clamp(16px,2vw,28px);gap:14px}
-.chat #chat {gap:12px}
-.chat #chat [role=status]:empty {display:none}
-.chat #messages p {margin:0}
-.chat [data-ask] {font-size:14px;padding:9px 12px}
-.chat .actions {align-items:flex-end}
-@media (max-width:660px){
-  .chat .actions{grid-template-columns:minmax(0,1fr);gap:8px}
-  .chat #messages{height:clamp(145px,23vh,325px)}
-  .chat .actions .file-control{min-width:0}
+.chat #chat {
+  gap: 12px;
+}
+.chat #chat [role='status']:empty {
+  display: none;
+}
+.chat #messages p {
+  margin: 0;
+}
+.chat [data-ask] {
+  font-size: 14px;
+  padding: 9px 12px;
+}
+.chat .actions {
+  align-items: flex-end;
+}
+@media (max-width: 660px) {
+  .chat .actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .chat #messages {
+    height: clamp(145px, 23vh, 325px);
+  }
+  .chat .actions .file-control {
+    min-width: 0;
+  }
+}
+#assistant {
+  position: fixed;
+  z-index: 44;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  --size: 50px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  color: var(--on-cta);
+  background: var(--cta);
+  border: 2px solid var(--surface);
+  box-shadow: 0 5px 22px #112b3d30;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+#assistant svg {
+  width: 23px;
+  height: 23px;
+  pointer-events: none;
+}
+#assistant:active {
+  cursor: grabbing;
+}
+footer.wrap {
+  padding-right: 60px;
+}
+dialog.chat {
+  width: min(440px, 96vw);
+  margin: auto 2vw 2vh auto;
+  max-height: 94dvh;
+  padding: 18px;
+  overflow: auto;
+}
+dialog.chat[open] {
+  display: grid;
+  gap: 12px;
+}
+.chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.chat-head button {
+  font-size: 22px;
+  padding: 2px 10px;
+}
+dialog.chat #messages {
+  height: clamp(140px, 38dvh, 410px);
+  gap: 10px;
+}
+dialog.chat .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+dialog.chat .actions :is(button, .attachment) {
+  padding: 9px;
+  font-size: 13px;
+}
+dialog.chat #chat {
+  gap: 10px;
+}
+dialog.chat .file-control {
+  padding: 4px;
+  display: flex;
+  flex-wrap: wrap;
+}
+.chat p {
+  font-size: 14px;
+}
+main:has(#steps) {
+  padding-block: clamp(18px, 4vh, 44px);
+}
+main:has(#steps) h1 {
+  font-size: clamp(27px, 3vw, 40px);
+  margin-bottom: 22px;
+}
+#steps {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  gap: 12px;
+  margin: 0 0 24px;
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--muted);
+}
+#steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+}
+#steps li:last-child {
+  flex: 0;
+}
+#steps li:not(:last-child)::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+#steps span {
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  height: 26px;
+  width: 26px;
+  background: var(--soft);
+  font-size: 13px;
+}
+#steps .done,
+#steps [aria-current] {
+  color: var(--green);
+}
+#steps [aria-current] span {
+  background: var(--green);
+  color: var(--surface);
+}
+#steps .done span {
+  background: var(--glow);
+}
+#schemes {
+  outline: none;
+  margin-top: clamp(32px, 7vh, 88px);
+}
+.scenarios {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+.scenarios button {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-direction: column;
+  text-align: left;
+  padding: 24px;
+  border-radius: 18px;
+  box-shadow: 0 5px 20px #152b3e05;
+}
+.scenarios span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  color: var(--green);
+}
+.scenarios svg:first-child {
+  width: 46px;
+  height: 46px;
+  padding: 11px;
+  border-radius: 14px;
+  background: var(--glow);
+}
+.scenarios strong {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+.scenarios small {
+  font-weight: 430;
+  line-height: 1.55;
+  font-size: 14px;
+}
+#steps ~ .panel {
+  gap: 13px;
+  padding: clamp(16px, 2vw, 26px);
+  margin-top: 0;
+}
+#steps ~ #inputs form {
+  gap: 13px;
+}
+#backScheme {
+  padding: 0;
+  background: none;
+  border: none;
+  justify-self: start;
+  color: var(--green);
+  font-size: 14px;
+}
+.route-fields,
+#sizeFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+#sizeFields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+}
+.cargo-fields {
+  align-items: center;
+}
+.route-note,
+.volume-total,
+.offer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.route-note small:last-child {
+  margin-left: auto;
+}
+#stepNote,
+.notice,
+.volume-total,
+.offer {
+  border-radius: 12px;
+  background: var(--tint);
+  padding: 11px 16px;
+}
+#totalVolume,
+.offer strong {
+  font-weight: 680;
+  color: var(--green);
+}
+.offer span {
+  display: block;
+  font-size: 14px;
+}
+.offer {
+  flex-wrap: wrap;
+}
+#steps ~ #results p,
+#steps ~ #results p strong {
+  font-size: 14px;
+}
+#steps ~ #results .options {
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 8px;
+}
+#steps ~ #results .options button {
+  padding: 10px 6px;
+  font-size: 13px;
+}
+#steps ~ #results .options b {
+  font-size: 15px;
+}
+.city-state:empty,
+#parsed:empty {
+  display: none;
+}
+.city-state {
+  color: var(--alert);
+  font-size: 12px;
+}
+.confirmed .city-state,
+.place-options mark {
+  color: var(--green);
+}
+.confirmed input {
+  border-color: var(--green);
+}
+.place-options mark {
+  background: var(--glow);
+  font-weight: 700;
+}
+@keyframes stepIn {
+  from {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+#steps ~ :is(#inputs, #schemes, #results) {
+  animation: stepIn 0.2s ease-out;
+}
+@media (max-width: 760px) {
+  .scenarios {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+  }
+  #schemes {
+    margin-top: 18px;
+  }
+  .scenarios button {
+    padding: 15px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 5px 10px;
+  }
+  .scenarios span {
+    grid-row: span 2;
+    align-self: start;
+    margin: 0;
+  }
+  .scenarios svg:last-child {
+    display: none;
+  }
+  .scenarios strong {
+    font-size: 17px;
+  }
+  .scenarios small {
+    font-size: 13px;
+  }
+  #steps {
+    font-size: 12px;
+    gap: 4px;
+    justify-content: space-between;
+  }
+  #steps li,
+  #steps li:last-child {
+    flex: 1;
+    flex-direction: column;
+    text-align: center;
+    gap: 4px;
+  }
+  .route-fields,
+  #sizeFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .route-fields > *:last-child {
+    grid-column: 1/-1;
+  }
+  .route-note {
+    display: grid;
+  }
+  .route-note small:last-child {
+    margin: 0;
+  }
+  #steps ~ .panel .actions {
+    padding-right: 10px;
+  }
+  #assistant {
+    --size: 44px;
+  }
+}
+@media print {
+  #assistant {
+    display: none;
+  }
+  footer.wrap {
+    padding: 0;
+  }
+}
+.track-card {
+  max-width: 680px;
+  background: linear-gradient(120deg, var(--surface) 55%, var(--tint));
+}
+.track-card .button {
+  justify-self: start;
+}
+.track-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--green);
+  width: 155px;
+}
+.track-line svg {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  background: var(--glow);
+  border-radius: 12px;
+}
+.track-line span {
+  flex: 1;
+  border-top: 2px dotted currentColor;
+}
+.news-grid article.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 14px;
+  overflow: hidden;
+  padding: 22px;
+}
+.news-grid article.panel img {
+  width: calc(100% + 44px);
+  margin: -22px -22px 4px;
+  max-width: none;
+  object-fit: cover;
+  aspect-ratio: 2.2;
+  background: var(--glow);
+}
+.news-grid article.panel > a {
+  margin-top: auto;
+}
+.news-grid article.panel h2 {
+  font-size: 22px;
+}
+@media (max-width: 740px) {
+  #steps ~ #inputs .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+  }
+  #steps ~ #inputs .tabs button {
+    padding: 8px 5px;
+  }
+  #steps ~ #inputs label {
+    font-size: 13px;
+  }
+}
+#sizeFields legend {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 0 6px;
+}
+body [aria-invalid='true'] {
+  border-color: var(--alert);
+}
+@media (min-width: 901px) and (max-height: 800px) {
+  main:has(#steps) {
+    padding-block: 16px;
+  }
+  main:has(#steps) h1 {
+    font-size: 32px;
+    margin-bottom: 15px;
+  }
+  #steps {
+    margin-bottom: 16px;
+  }
+  #steps ~ #inputs,
+  #steps ~ #inputs form {
+    gap: 9px;
+  }
+  #steps ~ #inputs :is(input:not([type='checkbox']), select) {
+    padding-block: 9px;
+  }
+  #steps ~ #inputs {
+    padding-block: 16px;
+  }
+}
+.rail-cover {
+  margin: -22px -22px 4px;
+  width: calc(100% + 44px);
+  aspect-ratio: 2.2;
+  background: #102732;
+  color: #6ef4c4;
+}
+.rail-cover svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.rail-cover circle {
+  fill: #102732;
+  stroke-width: 4;
 }
