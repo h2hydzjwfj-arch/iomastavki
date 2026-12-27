@@ -952,5 +952,5 @@
     };
   }
   window.Studio = { handbook, security };
-  document.querySelector('#openLogisticsBook').onclick = () => handbook();
+  if(location.hash==='#knowledge')handbook();
 })();

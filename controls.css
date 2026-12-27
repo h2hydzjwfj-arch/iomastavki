@@ -5,7 +5,7 @@
   font-display: swap;
 }
 :root {
-  --ink: #0f172a;
+  --ink: #080d18;
   --muted: #52627a;
   --line: #e2e8f0;
   --green: #1d4ed8;
@@ -17,7 +17,7 @@
   --tint: #eff6ff;
   --glow: #e0ecff;
   --alert: #ac3315;
-  --cta: #1d4ed8;
+  --cta: #204ae0;
   --on-cta: #fff;
 }
 :root[data-ioma-theme='dark'] {
@@ -66,24 +66,14 @@
   justify-content: center;
   gap: clamp(10px, 1.32vw, 24px);
 }
-#publicLinks a,
-#toolsToggle {
+#publicLinks a {
   font:
     550 14px/1.5 Inter,
     sans-serif;
   padding: 8px 0;
 }
-#toolsToggle {
-  gap: 5px;
-  border: 0;
-  background: none;
-}
-#toolsToggle svg,
 #language svg {
   width: 15px;
-}
-#toolsToggle[aria-expanded='true'] svg {
-  transform: rotate(180deg);
 }
 #siteHeader button[aria-expanded='true'],
 .workspace [aria-current='page'],
@@ -91,7 +81,6 @@
   background: var(--tint);
   color: var(--green);
 }
-.nav-tools,
 .preferences {
   position: relative;
 }
@@ -112,7 +101,6 @@
 .bar .flyout.expanded {
   display: grid;
 }
-#publicLinks #utilities a,
 #languages button {
   font-size: 14px;
   display: flex;
@@ -126,7 +114,6 @@
 #languages button {
   background: transparent;
 }
-#publicLinks #utilities a:hover,
 #languages button:hover,
 #languages button[aria-pressed='true'] {
   background: var(--tint);
@@ -175,8 +162,7 @@
   #publicLinks {
     gap: 10px;
   }
-  #publicLinks a,
-  #toolsToggle {
+  #publicLinks a {
     font-size: 13px;
   }
   #siteHeader .brand {
@@ -253,8 +239,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
-  #siteHeader #publicLinks > a,
-  #siteHeader #toolsToggle {
+  #siteHeader #publicLinks > a {
     width: 100%;
     display: flex;
     justify-content: space-between;
@@ -283,7 +268,6 @@
     padding: 4px;
     min-width: 0;
   }
-  #publicLinks #utilities a,
   #languages button {
     min-height: 44px;
     font-size: 15px;

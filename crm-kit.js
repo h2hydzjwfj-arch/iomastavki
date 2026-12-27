@@ -97,31 +97,21 @@
     if(tab==='settings')tab=lastSet();
     var panes=$$('#workView .cx-main > .v3p-tab'), target=panes.find(function(p){return p.dataset.pane===tab;});
     if(!target)return show('inbox',noLoad);
-    var isSet=SETTINGS.includes(tab);
     panes.forEach(function(p){p.hidden=p!==target;});
-    $$('#workView .cx-nav [data-tab]').forEach(function(b){var on=b.dataset.tab===(isSet?'settings':tab);b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
     current=tab;if(window.safeSetStorage)window.safeSetStorage('iomaWorkTab',tab);markSettings(tab);
     $('#workView').dataset.cur=tab;
     if(!noLoad&&loaders[tab])loaders[tab]();
     if(!noLoad&&tab==='journal')window.IOMA_JOURNAL?.load();
   }
-  // «Настройки»: компания, отгулы, праздники, почта, ИИ-бот, безопасность, журнал — одна строка меню и вкладки сверху
   var SETTINGS = ['company', 'locked', 'timeoff', 'holidays', 'mail', 'bot', 'security', 'journal'];
   function lastSet() { var v=window.safeGetStorage?window.safeGetStorage('iomaSetTab',''):''; return SETTINGS.indexOf(v)>=0?v:'company'; }
   function markSettings(tab) {
-    var isSet = SETTINGS.indexOf(tab) >= 0, chip = $('#workView .cx-nav [data-tab="settings"]'), bar = $('#cxSetBar');
-    if (chip) chip.classList.toggle('on', isSet);
-    if (bar) { bar.hidden = !isSet; $$('[data-sub]', bar).forEach(function (b) { b.classList.toggle('on', b.dataset.sub === tab); b.setAttribute('aria-selected', b.dataset.sub === tab ? 'true' : 'false'); }); }
+    var isSet = SETTINGS.includes(tab);
     if (isSet && window.safeSetStorage) window.safeSetStorage('iomaSetTab',tab);
   }
   function load(tab) {show(tab);}
   document.addEventListener('click', function (e) {
     if(e.target.closest?.('#workView [data-book-open]')){window.Studio?.handbook();return;}
-    var sb = e.target.closest && e.target.closest('#cxSetBar [data-sub]'); if (sb) return show(sb.dataset.sub);
-    var t = e.target.closest && e.target.closest('#workView .cx-nav [data-tab]'); if (!t) return;
-    if(!document.body.classList.contains('role-admin'))return;
-    show(t.dataset.tab);if(t.dataset.tab==='knowledge')window.Studio?.handbook(); var nav = t.closest('.cx-nav'); if (t.closest('.cx-sethid')) t = $('#workView .cx-nav [data-tab="settings"]') || t; if (nav) { nav.classList.remove('open'); if (nav.scrollWidth > nav.clientWidth && nav.scrollTo) nav.scrollTo({ left: Math.max(0, t.offsetLeft - nav.clientWidth / 2 + t.offsetWidth / 2), behavior: 'smooth' }); }
-    if (window.innerWidth < 900) { var pane = $('#workView [data-pane="' + (t.dataset.tab === 'settings' ? current : t.dataset.tab) + '"]'); if (pane) setTimeout(function () { pane.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); }
   });
   function lastTab() { return window.safeGetStorage?window.safeGetStorage('iomaWorkTab',null):null; }
   // отдельная «страница» внутри рабочего места (карточка сделки): прячем вкладки, кнопка «Назад» возвращает
@@ -132,8 +122,12 @@
   function badges() {
     clearTimeout(badgeT); if (!document.body.classList.contains('role-admin')) return;
     api('/api/crm/badges').then(function (b) {
-      var set = function (tab, n, hot) { var el = $('#workView .cx-nav [data-tab="' + tab + '"] .cx-badge'); if (!el) return; el.textContent = n > 99 ? '99+' : n || ''; el.hidden = !n; el.classList.toggle('hot', !!hot); };
-      set('inbox', b.inbox, b.inboxNew > 0); set('tasks', b.tasksOverdue + b.tasksToday, b.tasksOverdue > 0);
+      for (const [tab,count] of [['inbox',b.inbox],['tasks',b.tasksOverdue+b.tasksToday]]){
+        const option=document.querySelector('#workSwitch option[value="/rabota#'+tab+'"]');
+        if(!option)continue;
+        option.dataset.title ||= option.textContent;
+        option.textContent=option.dataset.title+(count?' ('+count+')':'');
+      }
       var off = $('#cxOffToday'); if (off) { off.hidden = !b.offToday.length; off.textContent = b.offToday.length ? 'Сегодня отсутствуют: ' + b.offToday.join(', ') : ''; }
     }).catch(function () {});
     badgeT = setTimeout(badges, 60000);

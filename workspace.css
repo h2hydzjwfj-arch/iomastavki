@@ -1,32 +1,16 @@
 main.wrap:has(#workView, #etrnRoot) {
   width: min(94%, 1420px);
 }
-#workView .cx-nav {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}
-#workView .cx-main,
-#workView .cx-nav {
+#workView .cx-main {
   min-width: 0;
 }
-#workView :is(.cx-nav, .v3p-ship, .v3p-qrow, .v3p-form, .v3p-lead, .crm-access),
+#workView :is(.v3p-ship, .v3p-qrow, .v3p-form, .v3p-lead, .crm-access),
 #etrnRoot {
   background: var(--surface);
   border: 1px solid var(--line);
   padding: 16px;
   border-radius: 16px;
   color: var(--ink);
-}
-#workView .cx-nav {
-  padding: 10px;
-}
-#workView :is(.cx-nav, .cx-subnav) button.on {
-  background: var(--tint);
-  color: var(--green);
-}
-#workView .cx-grp > b {
-  color: var(--muted);
 }
 #workView :is(.calculate, .primary),
 .cx-modal .primary {
@@ -84,15 +68,6 @@ body:has(.cx-ov.on) {
 #workView :is(input, select, textarea) {
   max-width: 100%;
   font-family: inherit;
-}
-@media (max-width: 900px) {
-  #workView .cx-nav {
-    flex-direction: row;
-    overflow: auto;
-  }
-  .cx-shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .trk-wrap,

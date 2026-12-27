@@ -40,7 +40,6 @@ nav,
 footer,
 .actions,
 .tabs,
-.directions,
 .tiles a,
 .check {
   display: flex;
@@ -221,24 +220,6 @@ small {
   gap: clamp(16px, 2.8vh, 36px);
   position: relative;
   z-index: 1;
-}
-.directions {
-  gap: clamp(12px, 1.8vw, 32px);
-}
-.directions button {
-  border-radius: 0;
-  border: 0;
-  background: none;
-  font-size: 14px;
-  color: var(--muted);
-  padding: 0 0 9px;
-  border-bottom: 2px solid transparent;
-  font-weight: 500;
-}
-.directions button[aria-pressed='true'] {
-  border-color: #2563eb;
-  color: var(--ink);
-  font-weight: 650;
 }
 .hero h1 {
   font-size: clamp(42px, min(4.48vw, 8.6vh), 65px);
@@ -568,9 +549,25 @@ dialog {
 }
 @media (min-width: 901px) and (min-height: 400px) {
   body.home {
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
+    --bar-size: 72px;
+  }
+  body.home #siteHeader .bar {
+    height: var(--bar-size);
+  }
+  body.home main {
+    flex: none;
+    height: calc(100vh - var(--bar-size) - 1px);
+    height: calc(100dvh - var(--bar-size) - 1px);
+  }
+}
+@media (max-width: 1080px), (max-height: 760px) {
+  body.home {
+    --bar-size: 60px;
+  }
+}
+@media (max-height: 555px) and (min-width: 901px) {
+  body.home {
+    --bar-size: 48px;
   }
 }
 @media (max-height: 760px) and (min-width: 901px) {
@@ -794,7 +791,7 @@ footer {
   font-size: 12px;
 }
 .reading.wrap {
-  max-width: 770px;
+  max-width: 1010px;
 }
 .reading :is(p, h2, ul, figure, .card, .box) {
   margin: 1.3em 0;
@@ -962,34 +959,6 @@ textarea::placeholder {
   }
 }
 
-.chat #chat {
-  gap: 12px;
-}
-.chat #chat [role='status']:empty {
-  display: none;
-}
-.chat #messages p {
-  margin: 0;
-}
-.chat [data-ask] {
-  font-size: 14px;
-  padding: 9px 12px;
-}
-.chat .actions {
-  align-items: flex-end;
-}
-@media (max-width: 660px) {
-  .chat .actions {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .chat #messages {
-    height: clamp(145px, 23vh, 325px);
-  }
-  .chat .actions .file-control {
-    min-width: 0;
-  }
-}
 #assistant {
   display: grid;
   place-items: center;
@@ -1018,50 +987,6 @@ textarea::placeholder {
 }
 #assistant:active {
   cursor: grabbing;
-}
-dialog.chat {
-  width: min(440px, 96vw);
-  margin: auto 2vw 2vh auto;
-  max-height: 94dvh;
-  padding: 18px;
-  overflow: auto;
-}
-dialog.chat[open] {
-  display: grid;
-  gap: 12px;
-}
-.chat-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.chat-head button {
-  font-size: 22px;
-  padding: 2px 10px;
-}
-dialog.chat #messages {
-  height: clamp(140px, 38dvh, 410px);
-  gap: 10px;
-}
-dialog.chat .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-dialog.chat .actions :is(button, .attachment) {
-  padding: 9px;
-  font-size: 13px;
-}
-dialog.chat #chat {
-  gap: 10px;
-}
-dialog.chat .file-control {
-  padding: 4px;
-  display: flex;
-  flex-wrap: wrap;
-}
-.chat p {
-  font-size: 14px;
 }
 main:has(#steps) {
   padding-block: clamp(18px, 4vh, 44px);
@@ -1505,35 +1430,6 @@ footer.sitemap {
   flex-wrap: wrap;
   gap: 6px 12px;
 }
-@media (min-width: 901px) and (max-height: 1020px) {
-  .home .sitemap {
-    --link-gap: 3px;
-    font-size: 13px;
-    padding-block: 14px;
-  }
-}
-@media (min-width: 901px) and (max-height: 780px) {
-  .home .sitemap {
-    --link-gap: 2px;
-    padding-block: 10px;
-  }
-}
-@media (min-width: 901px) and (max-height: 640px) {
-  .home .sitemap {
-    --link-gap: 1px;
-    padding-block: 6px;
-    font-size: 12px;
-  }
-}
-@media (min-width: 901px) and (max-height: 450px) {
-  .home .sitemap {
-    line-height: 1.25;
-    --link-gap: 0px;
-  }
-  .home .tiles strong {
-    font-size: 13px;
-  }
-}
 @media (max-width: 900px) {
   footer.sitemap {
     padding: 28px 0 max(72px, calc(env(safe-area-inset-bottom) + 56px));
@@ -1937,26 +1833,11 @@ main .account-shell a.account-row:hover {
   background: var(--paper);
 }
 @media (max-width: 900px) {
-  .home .tiles a:nth-child(n + 5) {
-    display: none;
-  }
   .home .tiles a[href='/tracking'] {
     order: -1;
   }
 }
 @media (max-width: 660px) {
-  .directions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .directions button {
-    padding: 6px 0;
-    align-self: stretch;
-    font-size: clamp(12px, 3.25vw, 14px);
-    white-space: normal;
-    text-wrap: balance;
-  }
   .home .hero {
     padding: 22px 0 28px;
   }
@@ -1978,9 +1859,9 @@ main .account-shell a.account-row:hover {
   .home .tiles a {
     display: flex;
     align-items: center;
-    padding: 16px;
-    gap: 13px;
-    min-height: 58px;
+    padding: 11px 14px;
+    gap: 12px;
+    min-height: 49px;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -2045,18 +1926,8 @@ main .account-shell a.account-row:hover {
   --ioma-muted: #a9b3cf;
 }
 .ioma-card {
-  background: var(--ioma-bg);
-  border: 1px solid var(--ioma-line);
-  border-radius: 18px;
   padding: 12px 18px 18px;
-  color: var(--ioma-ink);
-  transition:
-    border-color 0.3s,
-    box-shadow 0.3s;
-}
-.ioma-card:hover {
-  border-color: #2b4ed0;
-  box-shadow: 0 14px 34px -18px #2b4ed066;
+  color: var(--ink);
 }
 .ioma-card svg {
   display: block;
@@ -2160,11 +2031,14 @@ main .account-shell a.account-row:hover {
     column-gap: 3%;
     grid-template-columns: 53% 44%;
   }
-  .ioma-transport {
+  .transport-panel {
     contain: size;
     align-self: center;
     height: 100%;
-    max-height: 470px;
+    max-height: 490px;
+  }
+  .ioma-transport {
+    height: 100%;
     grid-template-rows: repeat(2, minmax(0, 1fr));
     gap: clamp(8px, 1.4vh, 16px);
   }
@@ -2225,8 +2099,10 @@ main .account-shell a.account-row:hover {
   }
 }
 @media (max-width: 900px) {
-  .ioma-transport {
+  .transport-panel {
     margin-top: 24px;
+  }
+  .ioma-transport {
     grid-auto-rows: 1fr;
   }
   .ioma-card svg {
@@ -2547,5 +2423,496 @@ main .account-shell a.account-row:hover {
   }
   #steps ~ #inputs .route-fields.cargo-fields {
     row-gap: 4px;
+  }
+}
+
+/* The hero and shortcuts share the first screen. The directory follows in normal flow. */
+.home .hero h1 {
+  font-size: clamp(30px, min(4.15vw, 7.6vh), 59px);
+  line-height: 1.09;
+  letter-spacing: -0.048em;
+}
+.home .copy {
+  min-width: 0;
+}
+.home .copy .actions button:not(.primary) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+.home .copy .actions button:hover {
+  opacity: 0.86;
+}
+.transport-panel {
+  border-radius: 26px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 65px -38px #204ae049;
+  overflow: hidden;
+}
+.transport-panel .ioma-transport {
+  position: relative;
+  gap: 1px;
+  background: var(--line);
+}
+.transport-panel .ioma-card {
+  position: relative;
+  border-radius: 0;
+  background: var(--surface);
+  overflow: hidden;
+}
+.transport-panel .ioma-card p {
+  color: var(--muted);
+}
+.transport-panel .ioma-card h3 {
+  font-weight: 680;
+}
+.transport-panel .ioma-transport::after {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  content: '';
+  width: 12px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--cta);
+  border: 5px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ioma-card {
+    animation: connection 12s ease-in-out infinite;
+  }
+  .ioma-card:nth-child(2) {
+    animation-delay: 3s;
+  }
+  .ioma-card:nth-child(4) {
+    animation-delay: 6s;
+  }
+  .ioma-card:nth-child(3) {
+    animation-delay: 9s;
+  }
+  @keyframes connection {
+    0%,
+    35%,
+    100% {
+      background: var(--surface);
+    }
+    16% {
+      background: var(--tint);
+    }
+  }
+  #assistantHint {
+    animation: stepIn 0.25s ease-out;
+  }
+}
+@media (min-width: 901px) {
+  .home .tiles {
+    gap: 10px;
+  }
+  .home .tiles a {
+    padding: 9px 16px;
+    gap: 12px;
+    border-radius: 14px;
+  }
+  .home .tiles strong {
+    font-size: 15px;
+  }
+  .home .tiles small {
+    font-size: 13px;
+  }
+  .home .tiles svg:first-child {
+    width: 23px;
+  }
+  .home main {
+    padding-bottom: clamp(18px, 4vh, 46px);
+  }
+  .home .hero {
+    padding-block: clamp(18px, 4vh, 40px);
+  }
+  .home .ioma-card {
+    padding-inline: clamp(14px, 1.4vw, 23px);
+  }
+}
+@media (min-width: 901px) and (max-height: 640px) {
+  .home .hero {
+    padding-block: 8px;
+  }
+  .home .tiles a {
+    padding: 6px 10px;
+  }
+  .home .tiles strong {
+    font-size: 13px;
+  }
+  .home .tiles small {
+    display: none;
+  }
+  .home main {
+    padding-bottom: 10px;
+  }
+}
+@media (min-width: 901px) and (max-height: 555px) {
+  .transport-panel {
+    max-height: 240px;
+  }
+  .home .ioma-card {
+    padding: 5px 9px;
+  }
+  .home .hero h1 {
+    font-size: min(3.6vw, 6.3vh);
+  }
+}
+@media (max-width: 900px) {
+  .home .hero h1 {
+    font-size: clamp(26px, 8.4vw, 56px);
+  }
+  .home main {
+    min-height: calc(100svh - 61px);
+  }
+  .transport-panel {
+    border-radius: 20px;
+  }
+  .transport-panel .ioma-card svg {
+    max-height: 138px;
+  }
+  .home .tiles a:first-child {
+    border-top: 0;
+  }
+}
+.lead-form [aria-invalid='true'],
+.lead-form [aria-invalid='true']:focus-visible {
+  border-color: #dc2626;
+  outline: 2px solid #dc2626;
+  outline-offset: 1px;
+  box-shadow: none;
+}
+.lead-form [role='status']:empty,
+#chat :is([role='status'], #attachments):empty {
+  display: none;
+}
+.account-tabs {
+  display: flex;
+  padding: 6px;
+  gap: 4px;
+  border-block: 1px solid var(--line);
+  background: var(--soft);
+  align-items: stretch;
+}
+.account-tabs button {
+  border: 1px solid transparent;
+  flex: 1;
+  font-size: 14px;
+  padding: 10px 5px;
+  line-height: 1.25;
+  background: transparent;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-tabs button[aria-expanded='true'] {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--green);
+  box-shadow: 0 2px 4px #07193909;
+}
+.account-shell .account-body {
+  animation: fadePanel 0.21s ease-out;
+  min-height: 230px;
+}
+@keyframes fadePanel {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 520px) {
+  .account-tabs button {
+    font-size: 12px;
+    padding: 9px 2px;
+  }
+  .account-tabs {
+    gap: 1px;
+  }
+}
+#workSwitch {
+  width: 192px;
+  font-size: 14px;
+  min-height: 40px;
+  padding-block: 7px;
+}
+.choice-list small {
+  font-size: 12px;
+  padding: 8px 10px 2px;
+  color: var(--muted);
+}
+.workspace {
+  justify-content: start;
+}
+@media (min-width: 1251px) {
+  .workspace {
+    flex-wrap: nowrap;
+  }
+  .workspace a {
+    white-space: nowrap;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1250px) {
+  .workspace > a {
+    display: none;
+  }
+  #workSwitch {
+    width: min(100%, 410px);
+  }
+}
+#dispatch #createShipment {
+  margin-bottom: 14px;
+}
+#newShipment {
+  margin-bottom: 18px;
+}
+#trackView .tl-grid {
+  grid-template-columns: 1fr;
+  max-width: 760px;
+}
+#trackView input::placeholder {
+  opacity: 1;
+  color: color-mix(in srgb, var(--muted) 72%, var(--surface));
+}
+#schemes {
+  margin-top: clamp(15px, 4vh, 45px);
+}
+#schemes h2 {
+  margin: 0 0 6px;
+}
+#schemes p {
+  font-size: 15px;
+}
+.scenarios button {
+  border: 1px solid var(--line);
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.scenarios button i {
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+.scenarios button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: var(--tint);
+  border-color: var(--green);
+  box-shadow: 0 6px 20px #1d4ed815;
+}
+.scenarios button:is(:hover, :focus-visible, [aria-pressed='true']) i {
+  border: 2px solid var(--green);
+  background: var(--green);
+  box-shadow: inset 0 0 0 4px var(--surface);
+}
+@media (max-width: 760px) {
+  #schemes p {
+    font-size: 13px;
+  }
+  .scenarios button {
+    position: relative;
+    padding: 13px 39px 13px 12px;
+  }
+  .scenarios button i {
+    position: absolute;
+    right: 12px;
+    top: 15px;
+    width: 17px;
+    height: 17px;
+  }
+  .scenarios button span svg {
+    width: 35px;
+    height: 35px;
+    padding: 7px;
+  }
+  .scenarios small {
+    line-height: 1.35;
+  }
+}
+main.wrap:has(#feed) {
+  width: min(92%, 1320px);
+}
+#feed.cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+#feed article.panel {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 17px;
+  margin: 0;
+}
+#feed article.panel img {
+  width: calc(100% + 34px);
+  margin: -17px -17px 5px;
+  aspect-ratio: 1.85;
+  object-fit: cover;
+  max-width: none;
+}
+#feed article.panel h2 {
+  font-size: 19px;
+  margin: 0;
+}
+#feed article.panel p {
+  font-size: 14px;
+}
+#feed article.panel > a {
+  margin-top: auto;
+  font-size: 14px;
+}
+@media (max-width: 1000px) {
+  #feed.cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  #feed.cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+dialog.chat::backdrop {
+  backdrop-filter: none;
+  background: #07132b12;
+}
+dialog.chat {
+  width: min(402px, 94vw);
+  margin: auto max(3vw, 12px) 2dvh auto;
+  padding: 16px;
+  max-height: 94dvh;
+  overflow: auto;
+}
+dialog.chat[open] {
+  display: grid;
+  gap: 12px;
+}
+.chat-head {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 36px;
+}
+.chat-head button {
+  position: absolute;
+  right: 0;
+  padding: 4px 10px;
+  font-size: 20px;
+  border: 0;
+}
+dialog.chat #messages {
+  height: clamp(100px, 24dvh, 220px);
+  align-content: start;
+  gap: 8px;
+}
+.chat #messages p {
+  padding: 10px 13px;
+  font-size: 14px;
+}
+.suggestions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.suggestions button {
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 22px;
+  color: var(--green);
+  background: var(--tint);
+}
+#chat {
+  gap: 6px;
+}
+.composer {
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  gap: 4px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.composer:focus-within {
+  border-color: var(--green);
+}
+.composer textarea {
+  flex: 1;
+  resize: none;
+  padding: 8px 0;
+  min-width: 0;
+  min-height: 40px;
+  height: 40px;
+  font-size: 16px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+.composer button {
+  padding: 9px;
+  font-size: 13px;
+  flex: none;
+}
+#attach {
+  background: none;
+  border: 0;
+  color: var(--green);
+}
+#attachments {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  padding: 5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-shell .account-body {
+    animation: none;
+  }
+}
+
+#dispatch #createShipment {
+  width: fit-content;
+  justify-self: start;
+}
+body:has(.chat[open]) #assistant {
+  visibility: hidden;
+}
+@media (max-width: 660px) {
+  .tools-index.tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+#draftPreview {
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  padding: 18px;
+  border-radius: 14px;
+  line-height: 1.65;
+}
+#draftPreview p {
+  margin-block: 14px;
+}
+#draftArticle[aria-busy='true']::before {
+  border-color: var(--line);
+  border-top-color: var(--green);
+}
+@media (max-width: 660px) {
+  .home .tiles a:nth-child(n + 5) {
+    display: flex;
   }
 }

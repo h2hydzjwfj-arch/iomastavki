@@ -329,14 +329,14 @@
     root.innerHTML = head('Инструменты', 'Отследить груз', 'Один экран для контейнера, коносамента B/L, номера вагона и авианакладной. Живые данные показываем там, где источник их действительно предоставляет.') +
       '<div class="tl-grid"><form class="panel tl-form" novalidate><div class="tl-seg" role="tablist" aria-label="Тип номера">' +
       '<button type="button" role="tab" data-t="cont">Контейнер</button><button type="button" role="tab" data-t="bl">Коносамент B/L</button><button type="button" role="tab" data-t="wagon">Вагон</button><button type="button" role="tab" data-t="awb">Авианакладная</button></div>' +
-      field('Номер', '<input data-k="no" autocomplete="off" spellcheck="false" placeholder="FESU5011022">', 'tl-wide') +
+      field('Номер', '<input data-k="no" autocomplete="off" spellcheck="false" placeholder="Например: FESU5011022">', 'tl-wide') +
       '<button class="tl-go primary" type="submit">Найти отправление</button><div class="tl-hist"></div>' +
       '<p class="tl-src">Контейнеры и B/L проверяются через бесплатный морской источник. Для вагона и авианакладной используются доступные профильные системы; наличие данных зависит от перевозчика.</p></form>' +
-      '<div class="panel tl-out" aria-live="polite"><p class="tl-empty">Выберите тип номера и введите идентификатор отправления.</p></div></div>';
+      '<div class="panel tl-out" aria-live="polite" hidden></div></div>';
     var f = $('form', root), out = $('.tl-out', root), inp = $('[data-k="no"]', f), hist = $('.tl-hist', f);
     function seg() {
       $$('[data-t]', f).forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t ? 'true' : 'false'); });
-      inp.placeholder = t === 'awb' ? '555-12345675' : t === 'wagon' ? '8 цифр, например 12345678' : t === 'bl' ? 'Номер коносамента / B/L' : 'FESU5011022';
+      inp.placeholder = t === 'awb' ? '555-12345675' : t === 'wagon' ? '8 цифр, например 12345678' : t === 'bl' ? 'Номер коносамента / B/L' : 'Например: FESU5011022';
       inp.inputMode = t === 'wagon' || t === 'awb' ? 'numeric' : 'text';
       store('track', { t: t });
     }
@@ -392,7 +392,7 @@
     inp.addEventListener('input',detect);
     f.addEventListener('click', function (e) {
       var b = e.target.closest('[data-t]');
-      if (b) { t = b.dataset.t; store('track', { t: t }); seg(); drawHist(); out.innerHTML = '<p class="tl-empty">Введите номер и нажмите «Найти отправление».</p>'; }
+      if (b) { t = b.dataset.t; store('track', { t: t }); seg(); drawHist(); out.hidden=true; out.replaceChildren(); }
       var n = e.target.closest('[data-no]');
       if (n) { inp.value = n.dataset.no; f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }
       var p = e.target.closest('[data-provider-url]');
@@ -400,7 +400,7 @@
     });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      detect();var v = inp.value.trim(); if (!v) { out.innerHTML = '<p class="tl-err">Введите номер для поиска.</p>'; inp.focus(); return; }
+      detect();out.hidden=false;var v = inp.value.trim(); if (!v) { out.innerHTML = '<p class="tl-err">Введите номер для поиска.</p>'; inp.focus(); return; }
       var btn = $('.tl-go', f); busy(btn, true); out.innerHTML = '<p class="tl-load">Проверяем номер…</p>';
       if (t === 'bl') {
         if (v.length < 5) { busy(btn, false); out.innerHTML = '<p class="tl-err">Проверьте номер коносамента B/L.</p>'; return; }

@@ -40,7 +40,7 @@
     const compact = matchMedia('(max-width:1080px)');
     const burger = $('#burger'),
       drawer = $('#siteMenu');
-    const controls = [$('#toolsToggle'), $('#language'), $('#accountLink'), burger].filter(Boolean);
+    const controls = [$('#language'), $('#accountLink'), burger].filter(Boolean);
     function show(trigger, on) {
       const panel = document.getElementById(trigger.getAttribute('aria-controls'));
       panel.classList.toggle('expanded', on);
@@ -133,10 +133,47 @@
       }),
     );
     // Keep the underlying select for labels, validation and the HTML form data.
-    let popup;
+    let popup, closePopup, reposition;
+    const nav = $('#workSwitch');
+    if (nav) {
+      const narrow = matchMedia('(max-width: 1250px)');
+      const update = () => {
+        const pane = $('#workView')?.dataset.cur;
+        const url = pane ? '/rabota#' + pane : location.pathname;
+        nav.querySelector('optgroup').hidden = !narrow.matches;
+        nav.value = !narrow.matches && url.startsWith('/admin') ? '' : url;
+        if (nav.selectedIndex < 0) nav.value = '';
+      };
+      nav.onchange = () => {
+        const url = nav.value;
+        if (!url) return update();
+        if (url === '/rabota#knowledge' && window.Studio) {
+          window.Studio.handbook();
+          update();
+          return;
+        }
+        location.assign(url);
+      };
+      if ($('#workView'))
+        new MutationObserver(update).observe($('#workView'), {
+          attributes: true,
+          attributeFilter: ['data-cur'],
+        });
+      narrow.addEventListener('change', update);
+      update();
+    }
+    document.addEventListener(
+      'pointerdown',
+      (ev) => {
+        if (popup && !popup.contains(ev.target)) closePopup();
+      },
+      true,
+    );
+    document.addEventListener('focusin', (ev) => {
+      if (popup && !popup.contains(ev.target)) closePopup();
+    });
     function open(select) {
-      popup?.remove();
-      const rect = select.getBoundingClientRect();
+      closePopup?.();
       const list = (popup = document.createElement('div'));
       list.className = 'choice-list';
       list.setAttribute('role', 'listbox');
@@ -145,12 +182,20 @@
         select.getAttribute('aria-label') || select.labels?.[0]?.firstChild?.textContent || 'Варианты',
       );
       const opts = Array.from(select.options);
-      const close = () => {
+      const close = (closePopup = () => {
+        reposition = closePopup = null;
         list.remove();
         if (popup === list) popup = null;
-      };
+      });
+      let group;
       for (const opt of opts) {
-        if (opt.hidden) continue;
+        if (opt.hidden || opt.parentElement.hidden) continue;
+        if (opt.parentElement.tagName === 'OPTGROUP' && opt.parentElement !== group) {
+          group = opt.parentElement;
+          const title = document.createElement('small');
+          title.textContent = group.label;
+          list.append(title);
+        }
         const item = document.createElement('button');
         item.type = 'button';
         item.textContent = opt.text;
@@ -158,6 +203,8 @@
         item.disabled = opt.disabled || opt.parentElement.disabled === true;
         item.setAttribute('role', 'option');
         item.setAttribute('aria-selected', String(opt.selected));
+        // Safari can blur the focused option before dispatching click.
+        item.onmousedown = (ev) => ev.preventDefault();
         item.onclick = () => {
           select.selectedIndex = opt.index;
           close();
@@ -166,13 +213,19 @@
         };
         list.append(item);
       }
-      const above = innerHeight - rect.bottom < 180 && rect.top > innerHeight - rect.bottom;
-      Object.assign(list.style, {
-        left: Math.max(6, Math.min(rect.left, innerWidth - Math.max(185, rect.width) - 6)) + 'px',
-        width: Math.min(innerWidth - 12, Math.max(185, rect.width)) + 'px',
-        maxHeight: Math.min(320, Math.max(90, (above ? rect.top : innerHeight - rect.bottom) - 12)) + 'px',
-        [above ? 'bottom' : 'top']: (above ? innerHeight - rect.top : rect.bottom) + 4 + 'px',
-      });
+      reposition = () => {
+        const rect = select.getBoundingClientRect();
+        const width = Math.min(innerWidth - 12, Math.max(select === nav ? 275 : 185, rect.width));
+        const above = innerHeight - rect.bottom < 180 && rect.top > innerHeight - rect.bottom;
+        Object.assign(list.style, {
+          left: Math.max(6, Math.min(rect.left, innerWidth - width - 6)) + 'px',
+          width: width + 'px',
+          maxHeight: Math.min(320, Math.max(90, (above ? rect.top : innerHeight - rect.bottom) - 12)) + 'px',
+          [above ? 'top' : 'bottom']: 'auto',
+          [above ? 'bottom' : 'top']: (above ? innerHeight - rect.top : rect.bottom) + 4 + 'px',
+        });
+      };
+      reposition();
       (select.closest('dialog') || document.body).append(list);
       const buttons = Array.from(list.querySelectorAll('button:not(:disabled)'));
       const current = buttons.find((x) => x.getAttribute('aria-selected') === 'true') || buttons[0];
@@ -190,9 +243,6 @@
           select.focus();
         }
       };
-      list.onfocusout = (ev) => {
-        if (!list.contains(ev.relatedTarget)) close();
-      };
     }
     for (const event of ['pointerdown', 'keydown']) {
       document.addEventListener(event, (ev) => {
@@ -208,11 +258,11 @@
         open(s);
       });
     }
-    window.addEventListener('resize', () => popup?.remove());
+    window.addEventListener('resize', () => reposition?.());
     document.addEventListener(
       'scroll',
       (ev) => {
-        if (popup && !popup.contains(ev.target)) popup.remove();
+        if (popup && !popup.contains(ev.target)) reposition?.();
       },
       true,
     );

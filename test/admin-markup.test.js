@@ -30,15 +30,12 @@ test('Главное меню и настройки аккаунта разде�
       '/tracking',
       '/cases',
       '/news',
-      '/contacts',
-      '/knowledge',
-      '/tnved',
-      '/tools/volume',
+      '/tools',
     ]) {
       assert.ok(html.includes('href="' + path + '"'));
       assert.ok(nav.includes('href="' + path + '"'));
     }
-    assert.ok(!nav.includes('href="/admin"'));
+    assert.doesNotMatch(nav, /<button|href="\/(admin|contacts)"/);
     assert.ok(!html.includes('/ai-assistant'));
     assert.equal(html.includes('href="/admin"'), role === 'admin');
     assert.equal(nav.includes('Мои заявки'), false);

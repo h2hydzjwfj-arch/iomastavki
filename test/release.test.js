@@ -108,7 +108,7 @@ test('Отдельные документы, актуальный курс, ро
   assert.equal((await req('/api/admin/news', {}, admin)).status, 400);
   const article = {
     title: 'Морской фрахт',
-    body: 'Текст\n\nФинальный абзац',
+    body: require('./news-fixture').body+'\n\nФинальный абзац',
     author: 'Тестовый автор',
     outlet: 'Журнал',
     link: 'https://example.test/news',
@@ -118,6 +118,7 @@ test('Отдельные документы, актуальный курс, ро
   }
   assert.equal((await req('/api/admin/news', { ...article, body: 'SamplePrivate' }, admin)).status, 400);
   assert.equal((await req('/api/admin/news', { ...article, link: 'example.test' }, admin)).status, 400);
+  assert.equal((await req('/api/admin/news',{...article,body:'Только анонс.'},admin)).status,400);
   const written = await (await req('/api/admin/news', article, admin)).json();
   assert.ok(written.slug);
   const page = await (await req('/news/' + written.slug)).text();

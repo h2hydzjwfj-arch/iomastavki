@@ -65,6 +65,12 @@
         const msg = f.querySelector('[role=status]');
         if (!msg || !target.labels?.length) return;
         ev.preventDefault();
+        if (f.matches('.lead-form')) {
+          msg.replaceChildren();
+          target.setAttribute('aria-invalid', 'true');
+          if (target === f.querySelector(':invalid')) target.focus({ preventScroll: true });
+          return;
+        }
         if (f.dataset.invalid) return;
         f.dataset.invalid = 'true';
         setTimeout(() => delete f.dataset.invalid, 0);
@@ -241,8 +247,8 @@
       document.body.append(container);
     }
     container.innerHTML = `${dialog ? '<button class="close" aria-label="Закрыть">×</button><h2>Заявка на перевозку</h2>' : ''}
-  <form class="ym-hide-content">${quick ? '' : '<label>Имя<input name="name" required autocomplete="name" maxlength="80" autofocus></label>'}
-  <label>${quick ? 'Телефон, Telegram или WhatsApp' : 'Телефон, почта или Telegram'} *<input name="contact" ${quick ? 'autofocus' : ''} required minlength="4" maxlength="120"></label>
+  <form class="lead-form ym-hide-content">${quick ? '' : '<label>Имя<input name="name" required autocomplete="name" maxlength="80" autofocus></label>'}
+  <label>${quick ? 'Телефон, Telegram или WhatsApp' : 'Телефон, почта или Telegram'} *<input name="contact" ${quick ? 'autofocus' : ''} required minlength="4" pattern=".*\\S.*" maxlength="120"></label>
   <label hidden>Сайт<input name="website" tabindex="-1" autocomplete="off"></label>
   <label>${quick ? 'Что и откуда везём (необязательно)' : 'Маршрут и груз'}<textarea rows="3" name="comment" maxlength="1000">${e(comment)}</textarea></label>
   ${quick ? '' : '<label>Документы, если есть<input name="files" type="file" multiple></label>'}
@@ -282,30 +288,6 @@
       new IntersectionObserver(([e]) => el.classList.toggle('is-paused', !e.isIntersecting)).observe(el);
   });
 
-  const dirData = [
-    ['Из Китая — в Россию.', 'Под ключ.', $('#intro')?.textContent],
-    [
-      'Из Европы — в Россию.',
-      'Под ключ.',
-      'Проверим ограничения на ввоз, подберём маршрут и согласуем документы с поставщиком.',
-    ],
-    [
-      'Выкуп и оплата',
-      'товара в Китае.',
-      'Проверим инвойс и договор, согласуем оплату поставщику и организуем доставку.',
-    ],
-  ];
-  all('[data-dir]').forEach(
-    (b, i) =>
-      (b.onclick = () => {
-        all('[data-dir]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-        const [h, s, intro] = dirData[i];
-        $('h1').innerHTML = e(h) + '<br><span>' + e(s) + '</span>';
-        $('#intro').textContent = intro;
-        $('[data-lead]').dataset.lead = b.textContent;
-        $('.copy .primary').href = ['/calculator', '/calculator?direction=eu', '/calculator#upload'][i];
-      }),
-  );
   function show(box, html) {
     box.innerHTML = html;
     box.hidden = false;
@@ -440,6 +422,7 @@
         (card) =>
           (card.onclick = () => {
             selected = card;
+            for (const el of all('.scenarios button')) el.setAttribute('aria-pressed', String(el === card));
             $('#backScheme span').textContent = card.dataset.scheme;
             invalidate();
             step(2);
@@ -1102,7 +1085,7 @@
       const { entities, publicEntityId } = await api('/api/company');
       form.innerHTML = `<h2>Реквизиты для сайта</h2><p>Банковские реквизиты и адрес выбранной компании будут опубликованы в разделе «Контакты».</p>
       <label>Публичное юрлицо<select name="id"><option value="">Не публиковать</option>${entities.map((x) => '<option value="' + e(x.id) + '">' + e(x.name) + ' · ' + e(x.inn) + '</option>').join('')}</select></label>
-      <button class="primary">Сохранить выбор</button><p role="status"></p><a href="/rabota">Редактировать юрлица в CRM →</a>`;
+      <button class="primary">Сохранить выбор</button><p role="status"></p><a href="/rabota#company">Редактировать юрлица в CRM →</a>`;
       val(form, 'id').value = publicEntityId || '';
       handle(form, 'Обновляем…', async (b) => {
         await api('/api/company/public', b, 16000, 'PUT');
@@ -1112,6 +1095,50 @@
   if ($('#editor')) {
     const form = $('#editor');
     let editing = '';
+    const draft = $('#draftArticle'),
+      note = $('#draftNote'),
+      preview = $('#draftPreview');
+    const discard = () => {
+      preview.replaceChildren();
+      preview.hidden = true;
+      note.textContent = '';
+    };
+    val(form, 'link').addEventListener('input', discard);
+    form.addEventListener('reset', discard);
+    draft.onclick = async () => {
+      const input = val(form, 'link');
+      if (!input.reportValidity()) return;
+      discard();
+      const link = input.value,
+        slug = editing;
+      draft.disabled = true;
+      draft.ariaBusy = 'true';
+      report(note, 'Читаем источник и проверяем цифры…');
+      try {
+        const { item } = await api(
+          '/api/admin/news/draft',
+          { link, outlet: val(form, 'outlet').value },
+          110000,
+        );
+        if (input.value !== link || slug !== editing) return;
+        const body = [item.lead, ...item.paras, 'Что это значит для импортёра', ...item.impact].filter(
+          Boolean,
+        );
+        preview.hidden = false;
+        preview.innerHTML = `<h3>${e(item.title)}</h3>${body.map((x) => `<p>${e(x)}</p>`).join('')}<button type="button">Заменить текст в редакторе</button>`;
+        preview.querySelector('button').onclick = () => {
+          for (const k of ['title', 'outlet', 'author', 'originalAuthor']) val(form, k).value = item[k] || '';
+          val(form, 'body').value = body.join('\n\n');
+          discard();
+        };
+        report(note, 'Черновик готов. Сверьте его с оригиналом.');
+      } catch (err) {
+        report(note, err.message, true);
+      } finally {
+        draft.disabled = false;
+        draft.removeAttribute('aria-busy');
+      }
+    };
     const refresh = () =>
       load($('#publications'), async (box) => {
         const { items } = await api('/api/admin/news');
@@ -1141,8 +1168,10 @@
         for (const btn of box.querySelectorAll('[data-edit]'))
           btn.onclick = () => {
             const p = items[btn.dataset.edit];
+            discard();
             editing = p.slug;
-            for (const key of ['title', 'author', 'outlet', 'link']) val(form, key).value = p[key] || '';
+            for (const key of ['title', 'author', 'outlet', 'link', 'originalAuthor'])
+              val(form, key).value = p[key] || '';
             val(form, 'body').value = [
               p.lead,
               ...p.paras,
@@ -1326,6 +1355,9 @@
       document.activeElement?.matches('input,select,textarea,[contenteditable]')
     )
       return;
+    try {
+      sessionStorage.setItem('ioma.chat.greeted', '1');
+    } catch {}
     hint.hidden = false;
     locateHint();
     setTimeout(hideHint, 8500);
@@ -1348,25 +1380,40 @@
   window.addEventListener('resize', locateHint);
   window.addEventListener('scroll', hideHint, { passive: true });
   document.addEventListener('ioma-language', locateHint);
-  if (!read(disabledKey)) {
-    const delay = 60000;
-    const timer = setInterval(() => {
-      if (read(disabledKey)) {
-        clearInterval(timer);
-        return;
-      }
-      suggestHelp();
-    }, delay);
+  let idle;
+  function scheduleHint() {
+    clearTimeout(idle);
+    if (read(disabledKey) || document.hidden) return;
+    try {
+      if (sessionStorage.getItem('ioma.chat.greeted')) return;
+    } catch {}
+    idle = setTimeout(suggestHelp, 20000);
   }
+  for (const type of [
+    'pointerdown',
+    'pointermove',
+    'keydown',
+    'input',
+    'scroll',
+    'visibilitychange',
+    'close',
+  ])
+    document.addEventListener(type, scheduleHint, { passive: true, capture: true });
+  scheduleHint();
 
   function openChat() {
     hideHint();
+    try {
+      sessionStorage.setItem('ioma.chat.greeted', '1');
+    } catch {}
+    clearTimeout(idle);
     goal('assistant_open');
     if (!chatWindow) {
       chatWindow = document.createElement('dialog');
       chatWindow.className = 'chat ym-hide-content';
       chatWindow.setAttribute('aria-label', 'AI-ассистент');
-      chatWindow.innerHTML = `<div class="chat-head"><strong>AI-ассистент</strong><button aria-label="Закрыть">×</button></div><div id="messages" role="log"><p>Что вы хотите перевезти? Расскажите про груз или прикрепите инвойс.</p></div><div class="actions"><button data-ask>Какие документы нужны?</button><button data-ask>Чем EXW отличается от FOB?</button></div><form id="chat"><label>Сообщение<textarea name="text" rows="2" maxlength="4000"></textarea></label><div class="actions"><label class="attachment">Прикрепить документы<input type="file" name="file" multiple aria-label="Документы"></label><button class="primary">Отправить</button><p role="status"></p></div></form>`;
+      chatWindow.innerHTML = `<div class="chat-head"><strong>AI-ассистент</strong><button aria-label="Закрыть">×</button></div><div id="messages" role="log"><p>Что вы хотите перевезти? Расскажите про груз или прикрепите инвойс.</p></div><div class="suggestions"><button data-ask>Какие документы нужны?</button><button data-ask>Чем EXW отличается от FOB?</button></div>
+      <form id="chat"><div class="composer"><button id="attach" type="button" title="Прикрепить документы" aria-label="Прикрепить документы"><svg viewBox="0 0 24 24"><path d="M20 11 11 20a6 6 0 0 1-8-9l9-9a4 4 0 1 1 6 6l-9 9a2 2 0 1 1-3-3l8-8"/></svg></button><input hidden type="file" name="file" multiple><textarea aria-label="Сообщение" placeholder="Ваш вопрос" name="text" rows="1" maxlength="4000"></textarea><button class="primary">Отправить</button></div><button type="button" id="attachments" aria-label="Убрать файлы" hidden></button><p role="status"></p></form>`;
       document.body.append(chatWindow);
       chatWindow.querySelector('.chat-head button').onclick = () => chatWindow.close();
       chatWindow.onclick = (ev) => {
@@ -1395,6 +1442,28 @@
   function setupChat(chat) {
     let id = '',
       history = [];
+    const files = val(chat, 'file'),
+      names = $('#attachments');
+    const textArea = val(chat, 'text');
+    textArea.oninput = () => {
+      textArea.style.height = 'auto';
+      textArea.style.height = Math.min(98, textArea.scrollHeight) + 'px';
+    };
+    $('#attach').onclick = () => files.click();
+    function clearFiles() {
+      files.value = '';
+      names.hidden = true;
+      names.textContent = '';
+    }
+    chat.onreset = () => {
+      clearFiles();
+      textArea.style.height = '';
+    };
+    names.onclick = clearFiles;
+    files.onchange = () => {
+      names.hidden = !files.files.length;
+      names.textContent = Array.from(files.files, (x) => x.name).join(' · ') + ' ×';
+    };
     function send(t) {
       val(chat, 'text').value = t;
       chat.requestSubmit();
@@ -1637,7 +1706,31 @@
   function dashboard() {
     const root = $('#dispatch');
     const card = location.hash.startsWith('#shipment=');
-    root.innerHTML = `<div class="actions"><a href="/rabota#ships">Создать груз ↗</a><a href="/rabota">CRM и книга ↗</a></div>${card ? '' : '<section class="panel"><h2>Входящие заявки</h2><div id="incoming"></div></section><label>Грузы<input id="findShipment" type="search" placeholder="Номер, груз или город"></label>'}<div id="dispatchList"></div>`;
+    root.innerHTML = `${card ? '' : '<button id="createShipment" class="primary">Создать груз</button><div id="newShipment" hidden></div>'}${card ? '' : '<section class="panel"><h2>Входящие заявки</h2><div id="incoming"></div></section><label>Грузы<input id="findShipment" type="search" placeholder="Номер, груз или город"></label>'}<div id="dispatchList"></div>`;
+    const create = $('#createShipment');
+    if (create)
+      create.onclick = () => {
+        const slot = $('#newShipment');
+        slot.hidden = !slot.hidden;
+        create.setAttribute('aria-expanded', String(!slot.hidden));
+        create.textContent = slot.hidden ? 'Создать груз' : 'Отменить';
+        if (!slot.hidden && !slot.querySelector('form'))
+          load(slot, async (box) => {
+            const { items } = await api('/api/clients');
+            const clients = items.filter((x) => x.active !== false);
+            if (!clients.length) {
+              box.innerHTML = '<a href="/rabota#clients">Сначала добавьте клиента →</a>';
+              return;
+            }
+            box.innerHTML = `<form class="panel"><label>Клиент *<select required name="clientId"><option value="">Выберите клиента</option>${clients.map((x) => `<option value="${e(x.id)}">${e(x.company || x.name)} · ${e(x.email)}</option>`).join('')}</select></label>
+        <div class="grid"><label>Груз *<input required name="cargo" maxlength="200"></label><label>Номер<input name="number" placeholder="Присвоим автоматически" maxlength="40"></label><label>Откуда *<input required name="from" maxlength="120"></label><label>Куда *<input required name="to" maxlength="120"></label></div>
+        <button class="primary">Создать и открыть карточку</button><p role="status"></p></form>`;
+            handle(box.querySelector('form'), 'Создаём…', async (data) => {
+              const { item } = await api('/api/shipments', data);
+              location.hash = 'shipment=' + item.id;
+            });
+          });
+      };
     load($('#dispatchList'), (box) => shipments(box, $('#findShipment')));
     if (!card)
       load($('#incoming'), async (box) => {
@@ -1981,7 +2074,9 @@
       if (!prefs && ['profile', 'settings', 'notifications'].includes(h))
         return location.replace('/lk/settings#' + h);
       if (prefs && ['shipments', 'requests', 'quotes'].includes(h)) return location.replace('/lk#' + h);
-      const id = h.startsWith('shipment=') ? 'shipments' : h || (prefs ? 'profile' : 'shipments');
+      const id = h.startsWith('shipment=')
+        ? 'shipments'
+        : (h === 'account' ? '' : h) || (prefs ? 'profile' : 'shipments');
       const render = { profile, settings, notifications, quotes, shipments, requests };
       for (const button of all('[data-section]')) {
         const key = button.dataset.section,
@@ -1990,7 +2085,9 @@
         button.setAttribute('aria-expanded', String(open));
         panel.hidden = !open;
         button.onclick = () => {
-          location.hash = open ? 'account' : key;
+          if (open && !h.startsWith('shipment=')) return;
+          history.pushState(null, '', '#' + key);
+          route();
         };
         if (!open) {
           if (key !== 'profile') panel.replaceChildren();
@@ -2001,13 +2098,7 @@
           panel.replaceChildren(holder);
           load(holder, render[key]);
         }
-        if (
-          button.getBoundingClientRect().top < $('#siteHeader').offsetHeight ||
-          button.getBoundingClientRect().bottom > innerHeight * 0.7
-        )
-          button.scrollIntoView({ block: 'start' });
       }
-      if (id === 'account') scrollTo(0, 0);
       return;
     }
     const id = ['register', 'forgot'].includes(h) ? h : 'login';

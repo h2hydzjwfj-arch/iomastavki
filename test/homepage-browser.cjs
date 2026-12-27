@@ -42,6 +42,10 @@ const { titles } = require('../public-site');
       await touch.clock.fastForward(9000);
       assert.equal(await touch.isVisible('#assistantHint'), false);
       await touch.clock.fastForward(51000);
+      assert.equal(await touch.isVisible('#assistantHint'), false);
+      await touch.evaluate(() => sessionStorage.removeItem('ioma.chat.greeted'));
+      await touch.reload();
+      await touch.clock.fastForward(20000);
       await touch.tap('#assistantHint button');
       await touch.reload();
       await touch.clock.fastForward(60000);
@@ -62,7 +66,7 @@ const { titles } = require('../public-site');
         await go(path);
         assert.equal(await p.locator('h1').count(), 1, path);
         assert.equal(await p.locator('footer.sitemap button').count(), 0, path);
-        assert.equal(await p.locator('#mapLinks a:visible').count(), 17, path + ' footer ' + width);
+        assert.equal(await p.locator('#mapLinks a:visible').count(), 18, path + ' footer ' + width);
         assert.equal(
           await p
             .locator('#mapLinks')
@@ -80,16 +84,13 @@ const { titles } = require('../public-site');
         }
         if (path === '/') {
           assert.equal(await p.locator('dialog,form,.view-layer').count(), 0);
-          for (const tab of await p.locator('[data-dir]').all()) {
-            await tab.click();
-            if (width > 900)
-              assert.ok(
-                await p.evaluate(
-                  () => document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight + 1,
-                ),
-                'footer ' + width + ' ' + (await tab.innerText()),
-              );
-          }
+          assert.equal(await p.locator('[data-dir]').count(), 0);
+          if (width > 900)
+            assert.ok(
+              Math.abs(
+                await p.locator('footer').evaluate((el) => el.getBoundingClientRect().top - innerHeight),
+              ) <= 1,
+            );
         }
         if (path === '/news') await p.waitForSelector('#feed article');
       }
@@ -103,14 +104,18 @@ const { titles } = require('../public-site');
     ]) {
       await p.setViewportSize({ width, height });
       await go('/');
-      for (const tab of await p.locator('[data-dir]').all()) {
-        await tab.click();
-        const bottom = await p.locator('footer').evaluate((el) => el.getBoundingClientRect().bottom);
-        assert.ok(bottom <= height + 1, width + '×' + height + ' footer ' + bottom);
-      }
+      assert.ok(
+        Math.abs(await p.locator('footer').evaluate((el) => el.getBoundingClientRect().top - innerHeight)) <=
+          1,
+      );
+      assert.ok(
+        await p.evaluate(
+          () => document.querySelector('.tiles').getBoundingClientRect().bottom <= innerHeight + 1,
+        ),
+      );
     }
     await p.setViewportSize({ width: 320, height: 680 });
-    console.log('14 pages × 5 viewports, 5 compact desktop sizes');
+    console.log('15 pages × 5 viewports, 5 compact desktop sizes');
     await go('/');
     assert.equal(await p.locator('#menu,#siteHeader [href="/ai-assistant"]').count(), 0);
     assert.equal(await p.locator('#routeChoice').count(), 0);
@@ -130,12 +135,14 @@ const { titles } = require('../public-site');
     await p.waitForURL(s.base + '/');
     await p.keyboard.press('Escape');
     await p.click('#burger');
-    await p.click('#toolsToggle');
-    await p.waitForSelector('#utilities a[href="/knowledge"]');
-    await p.keyboard.press('Escape');
+    await p.click('#publicLinks [href="/tools"]');
+    await p.waitForSelector('.tools-index a[href="/knowledge"]');
+    await p.click('#burger');
     await p.click('#publicLinks a[href="/calculator"]');
     await p.waitForURL('**/calculator');
     await p.goBack();
+    await p.waitForURL('**/tools');
+    await go('/');
     await p.setViewportSize({ width: 1440, height: 900 });
     for (const how of ['Escape', 'close', 'backdrop']) {
       await p.click('[data-lead]');
@@ -146,7 +153,12 @@ const { titles } = require('../public-site');
         2,
       );
       assert.equal(await p.locator('dialog input[name=contact]').getAttribute('required'), '');
-      if (how === 'Escape') await p.keyboard.press('Escape');
+      if (how === 'Escape') {
+        await p.click('dialog .primary');
+        assert.equal(await p.locator('dialog [aria-invalid=true]').count(), 2);
+        assert.equal(await p.textContent('dialog [role=status]'), '');
+        await p.keyboard.press('Escape');
+      }
       if (how === 'close') await p.click('.close');
       if (how === 'backdrop') await p.mouse.click(20, 20);
       await p.waitForSelector('dialog', { state: 'detached' });
@@ -185,6 +197,18 @@ const { titles } = require('../public-site');
     assert.equal(await p.locator('a[href="/ai-assistant"]').count(), 0);
     await p.click('#assistant');
     assert.equal(await p.locator('#chat').count(), 1);
+    assert.equal(
+      await p.locator('dialog.chat').evaluate((el) => getComputedStyle(el, '::backdrop').backdropFilter),
+      'none',
+    );
+    await p.setInputFiles('#chat [name=file]', {
+      name: 'invoice.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('test'),
+    });
+    await p.waitForSelector('#attachments');
+    await p.click('#attachments');
+    assert.equal(await p.isVisible('#attachments'), false);
     await p.keyboard.press('Escape');
     await p.evaluate(() => localStorage.removeItem('ioma.chat.position'));
     await changeLanguage('en');
@@ -192,6 +216,11 @@ const { titles } = require('../public-site');
     await p.click('.copy .primary');
     await p.waitForSelector('html[lang=en]');
     await p.click('[value=supply]');
+    for (const value of ['FOB', 'CIF', 'FCA', 'EXW']) {
+      await p.click('select[name=incoterms]');
+      await p.locator('.choice-list button', { hasText: value }).click();
+      assert.equal(await p.inputValue('select[name=incoterms]'), value);
+    }
     await p.fill('[name=weight]', '703');
     await p.check('[name=weightOnly]');
     assert.ok(!(await p.isVisible('#sizeFields')));
@@ -330,7 +359,10 @@ const { titles } = require('../public-site');
     await p.check('#profile [name=hasSignature]');
     await p.click('#profile .primary');
     await p.waitForSelector('text=Профиль сохранён');
+    await p.evaluate(() => window.scrollTo(0, 0));
+    const tabY = await p.locator('.account-tabs').evaluate((node) => node.getBoundingClientRect().top);
     await p.click('[data-section=settings]');
+    assert.equal(await p.locator('.account-tabs').evaluate((node) => node.getBoundingClientRect().top), tabY);
     await p.waitForSelector('#changePassword');
     assert.equal(await p.isVisible('#profile'), false);
     assert.equal(await p.innerText('#identity'), 'Иван Иванов');
@@ -421,6 +453,21 @@ const { titles } = require('../public-site');
     } finally {
       await customer.close();
     }
+    await go('/admin');
+    await p.click('#createShipment');
+    await p.selectOption('#newShipment [name=clientId]', clientId);
+    for (const [k, v] of Object.entries({ from: 'Шанхай', to: 'Омск', cargo: 'Проверка груза' }))
+      await p.fill('#newShipment [name=' + k + ']', v);
+    await p.click('#newShipment .primary');
+    await p.waitForSelector('#editShipment');
+    assert.ok(p.url().includes('/admin#shipment='));
+    await go('/tracking');
+    assert.equal(await p.inputValue('[data-k=no]'), '');
+    assert.equal(await p.getAttribute('[data-k=no]', 'placeholder'), 'Например: FESU5011022');
+    assert.equal(await p.isVisible('.tl-out'), false);
+    await p.click('.tl-go');
+    await p.waitForSelector('.tl-out');
+    await go('/admin');
     await p.click('.workspace a[href="/admin/calculator"]');
     await p.click('#terms summary');
     for (const k of ['length', 'width', 'height']) await p.fill('[name=' + k + ']', '100');
@@ -436,7 +483,7 @@ const { titles } = require('../public-site');
     await go('/admin/news');
     for (const [k, v] of Object.entries({
       title: 'Перевозки по железной дороге',
-      body: 'Начало статьи.\n\nКонец статьи.',
+      body: require('./news-fixture').body,
       author: 'Иван Тестов',
       outlet: 'Тест',
       link: 'https://example.org/article',
@@ -481,14 +528,19 @@ const { titles } = require('../public-site');
     await p.waitForSelector('#workView.open');
     assert.equal(await p.isVisible('#homeView'), false);
     await p.waitForSelector('#siteHeader #theme', { state: 'attached' });
+    assert.equal(await p.locator('.cx-nav,#cxSetBar,.staff-tools').count(), 0);
+    await p.click('#workSwitch');
+    await p.locator('.choice-list button').filter({ hasText: 'Задачи' }).click();
+    await p.waitForSelector('[data-pane=tasks]:not([hidden])', { state: 'attached' });
     const tabs = await p
       .locator('#workView [data-pane]')
       .evaluateAll((list) => list.map((x) => x.dataset.pane));
     for (const tab of tabs) {
+      assert.equal(await p.locator('#workSwitch option[value="/rabota#' + tab + '"]').count(), 1, tab);
       await p.evaluate((t) => window.CX.show(t), tab);
       await p.waitForSelector('[data-pane="' + tab + '"]:not([hidden])', { state: 'attached' });
     }
-    await p.click('#openLogisticsBook');
+    await p.selectOption('#workSwitch', '/rabota#knowledge');
     await p.waitForSelector('#logisticsReader[open]');
     await p.waitForSelector('#logisticsReader .folio-row');
     await p.click('#logisticsReader [data-ref]');

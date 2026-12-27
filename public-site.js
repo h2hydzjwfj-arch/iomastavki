@@ -8,9 +8,10 @@ const esc = (s) =>
     .replaceAll('<', '&lt;')
     .replaceAll('"', '&quot;');
 const titles = {
-  '/': 'Доставка грузов из Китая в Россию под ключ',
+  '/': 'Доставка грузов из любой точки мира в Россию под ключ',
   '/calculator': 'Калькулятор доставки',
   '/tnved': 'Проверка ТН ВЭД',
+  '/tools': 'Инструменты',
   '/tools/volume': 'Объём и вместимость',
   '/ai-assistant': 'AI-ассистент',
   '/services': 'Услуги',
@@ -30,7 +31,6 @@ const aliases = {
   '/uslugi': '/services',
   '/vlezet': '/tools/volume#fit',
   '/obem': '/tools/volume',
-  '/tools': '/tools/volume',
   '/assistent': '/ai-assistant',
   '/kejsy': '/cases',
   '/novosti': '/news',
@@ -82,6 +82,7 @@ function footer(settings, p) {
         ['/cases', 'Кейсы'],
         ['/news', 'Новости ВЭД'],
         ['/knowledge', 'Гид по доставке'],
+        ['/contacts', 'Контакты'],
       ],
     ],
   ];
@@ -147,26 +148,51 @@ const workspace = {
   '/admin/rates': 'Тарифы и подрядчики',
   '/admin/news': 'Новости ВЭД и кейсы',
   '/admin/company': 'Настройки сайта',
-  '/rabota': 'CRM и книга',
+  '/rabota': 'CRM',
   '/ekspeditory': 'Экспедиторы',
 };
+const sectionsCRM = {
+  CRM: {
+    inbox: 'Входящие',
+    deals: 'Сделки',
+    tasks: 'Задачи',
+    clients: 'Клиенты',
+    leads: 'Обработка заявок',
+    ships: 'Управление перевозками',
+    quotes: 'КП',
+    wallet: 'Мои средства',
+    analytics: 'Аналитика',
+  },
+  'Настройки CRM': {
+    company: 'Компания',
+    locked: 'Условия договора',
+    timeoff: 'Отгулы',
+    holidays: 'Праздники',
+    mail: 'Почта',
+    bot: 'ИИ-бот',
+    security: 'Безопасность',
+    journal: 'Журнал',
+  },
+  Расчёты: { ved: 'Калькулятор ВЭД', tnved: 'Коды ТН ВЭД', tariffs: 'Тарифы', agentrates: 'Ставки агентов' },
+};
 function tabs(p) {
-  return (
-    '<div class="workspace">' +
-    Object.entries(workspace)
-      .filter(([url]) => url.startsWith('/admin'))
-      .map(([href, label]) => `<a href="${href}" ${href === p ? 'aria-current="page"' : ''}>${label}</a>`)
-      .join('') +
-    (p === '/rabota' ? '<button id="openLogisticsBook">Книга знаний</button>' : '') +
-    '</div>' +
-    (p === '/rabota' || utilities[p]
-      ? '<div class="workspace staff-tools">' +
-        Object.entries(utilities)
-          .map(([url, [label]]) => `<a href="${url}" ${p === url ? 'aria-current="page"' : ''}>${label}</a>`)
-          .join('') +
-        '</div>'
-      : '')
-  );
+  const tabs = Object.entries(workspace).filter(([url]) => url.startsWith('/admin'));
+  const group = (title, links) =>
+    `<optgroup label="${title}">${links.map(([url, label]) => `<option value="${url}" ${p === url ? 'selected' : ''}>${label}</option>`).join('')}</optgroup>`;
+  return `<nav class="workspace" aria-label="Рабочие разделы">
+ ${tabs.map(([href, label]) => `<a href="${href}" ${href === p ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+ <select id="workSwitch" aria-label="Все рабочие разделы"><option value="">Ещё</option>
+ ${group('Рабочие разделы', tabs)}
+ ${Object.entries(sectionsCRM)
+   .map(([title, items]) =>
+     group(
+       title,
+       Object.entries(items).map(([key, label]) => ['/rabota#' + key, label]),
+     ),
+   )
+   .join('')}
+ ${group('Инструменты', [['/rabota#knowledge', 'Книга знаний'], ['/ekspeditory', 'Экспедиторы'], ...Object.entries(utilities).map(([url, [label]]) => [url, label])])}
+ </select></nav>`;
 }
 function portrait(user, initial) {
   return `<span data-initial translate="no"${user.hasAvatar ? ' hidden' : ''}>${initial}</span><img class="avatar-photo" alt="" ${user.hasAvatar ? 'src="/api/account/avatar"' : 'hidden'}>`;
@@ -180,7 +206,7 @@ function displayUser(user, settings) {
 function header(path, user) {
   const admin = user.role === 'admin';
   const link = (url, label = titles[url]) =>
-    `<a href="${url}"${path === url || (url === '/admin' && workspace[path]) ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+    `<a href="${url}"${path === url || (url === '/tools' && tools.includes(path)) || (url === '/admin' && workspace[path]) ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
   const tools = ['/tnved', '/tools/volume', '/knowledge'];
   const guest = user.role === 'guest';
   const name = user.name || (admin ? 'Администратор' : 'Клиент');
@@ -194,11 +220,7 @@ function header(path, user) {
     <div id="siteMenu">
       <nav id="publicLinks" aria-label="Разделы сайта">
         ${link('/services')}${link('/calculator', 'Калькулятор')}${link('/tracking')}${link('/cases')}${link('/news')}
-        <div class="nav-tools">
-          <button id="toolsToggle" aria-controls="utilities" aria-expanded="false" class="${tools.includes(path) ? 'selected' : ''}">Инструменты${chevron}</button>
-          <div id="utilities" class="flyout">${tools.map((u) => link(u)).join('')}</div>
-        </div>
-        ${link('/contacts')}
+        ${link('/tools')}
       </nav>
       <div class="preferences">
         <button id="theme" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path/></svg><span>Тёмная тема</span></button>
@@ -229,12 +251,10 @@ const transportGrid = require('node:fs').readFileSync(
 );
 function home() {
   return `<section class="hero"><div class="copy">
-    <div class="route-picker">
-    <div id="directions" class="directions">${['Китай → Россия', 'Европа → Россия', 'Выкуп и оплата'].map((x, i) => `<button data-dir="${i}" aria-pressed="${i === 0}">${x}</button>`).join('')}</div></div>
-    <h1>Из Китая — в Россию.<br><span>Под ключ.</span></h1>
-    <p id="intro">Заберём груз у поставщика, оформим документы и доставим до вашего склада. Сравните сроки и стоимость перевозки.</p>
+    <h1>Доставим груз<br>из любой точки мира<br><span>в Россию под ключ</span></h1>
+    <p id="intro">Заберём груз у поставщика, оформим документы и доставим до вашего склада.</p>
     <div class="actions">${calc}${lead}</div></div>
-    ${transportGrid}
+    <div class="transport-panel">${transportGrid}</div>
     </section><section class="tiles" aria-label="Сервисы">${tiles.map(([url, hint], i) => `<a href="${url}">${icon(i)}<div><strong>${titles[url]}</strong> <small>${hint}</small></div>${icon(7)}</a>`).join('')}</section>`;
 }
 const field = (label, name, attrs = '') => `<label>${label}<input name="${name}" ${attrs}></label>`;
@@ -276,11 +296,11 @@ const terms = {
   DDP: 'Продавец оплачивает доставку и импортные платежи.',
 };
 const steps = `<ol id="steps">${['Схема работы', 'Маршрут и груз', 'Стоимость'].map((label, i) => `<li><span>${i + 1}</span>${label}</li>`).join('')}</ol>
-<section id="schemes" tabindex="-1"><h2>Как будем работать?</h2>
+<section id="schemes" tabindex="-1"><h2>Как будем работать?</h2><p>Выберите подходящий формат сотрудничества, чтобы перейти к расчёту</p>
 <div class="scenarios">${Object.entries(require('./customer-pricing').scenarios)
   .map(
     ([id, [name, hint]], i) =>
-      `<button type="button" name="scenario" data-scheme="${esc(name)}" value="${id}"><span>${icon([1, 0, 4][i])}${icon(6)}</span><strong>${name}</strong><small>${hint}</small></button>`,
+      `<button type="button" aria-pressed="false" name="scenario" data-scheme="${esc(name)}" value="${id}"><span>${icon([1, 0, 4][i])}<i aria-hidden="true"></i></span><strong>${name}</strong><small>${hint}</small></button>`,
   )
   .join('')}</div></section>`;
 const shipmentFields = `
@@ -373,14 +393,8 @@ function account(role, user = {}, preferences = false) {
       <div><strong id="identity" translate="no">${esc(name)}</strong><small>${label}</small></div>
     </div>
     ${admin && !preferences ? `<a class="account-row" href="/admin">${icon(4)}<span>Заявки и грузы клиентов</span>${icon(7)}</a>` : ''}
-    ${sections
-      .map(
-        ([key, title, i]) => `<div class="account-section">
-      <button class="account-row" data-section="${key}" aria-expanded="false" aria-controls="section-${key}">${icon(i)}<span>${title}</span>${icon(11)}</button>
-      <div class="account-body" id="section-${key}" hidden></div>
-    </div>`,
-      )
-      .join('')}
+    <nav class="account-tabs" aria-label="Разделы кабинета">${sections.map(([key, title]) => `<button type="button" data-section="${key}" aria-expanded="false" aria-controls="section-${key}">${title}</button>`).join('')}</nav>
+    ${sections.map(([key]) => `<div class="account-body" id="section-${key}" hidden></div>`).join('')}
     <a class="account-row" href="${preferences ? '/lk' : '/lk/settings'}">${icon(preferences ? 2 : 8)}<span>${preferences ? 'Мои грузы и заявки' : 'Настройки профиля'}</span>${icon(7)}</a>
     <button class="account-row" data-logout>${icon(12)}<span>Выйти</span></button>
   </section>`;
@@ -401,6 +415,14 @@ function contents(p, role, settings, config = {}, user = {}) {
 
     case '/':
       return home();
+    case '/tools':
+      return `<section class="tiles tools-index">${tiles
+        .slice(0, 3)
+        .map(
+          ([url, hint], i) =>
+            `<a href="${url}">${icon(i)}<div><strong>${titles[url]}</strong><small>${hint}</small></div>${icon(7)}</a>`,
+        )
+        .join('')}</section>`;
     case '/calculator':
       return calculator(settings, false);
     case '/admin':
@@ -413,10 +435,14 @@ function contents(p, role, settings, config = {}, user = {}) {
       return '<form id="siteSettings" class="panel"></form><form id="company" class="panel"><div class="skeleton"></div></form>';
     case '/admin/news':
       return `<form id="editor" class="panel">
+      ${field('Ссылка на оригинал', 'link', 'required type="url" maxlength="2000"')}
+      <button type="button" id="draftArticle">Подготовить разбор по ссылке</button>
+      <small id="draftNote" aria-live="polite"></small><section id="draftPreview" hidden></section>
       ${field('Заголовок', 'title', 'required maxlength="180"')}
       <label>Текст статьи<textarea name="body" rows="12" required maxlength="90000"></textarea></label>
       <div class="grid">${field('Автор статьи', 'author', 'required maxlength="120"')}${field('Источник — издание', 'outlet', 'required maxlength="150"')}</div>
-      ${field('Ссылка на оригинал', 'link', 'required type="url" maxlength="2000"')}
+      ${field('Автор оригинала, если указан', 'originalAuthor', 'maxlength="150"')}
+      <small>От 900 знаков и 4 абзацев. Перед публикацией сверьте цифры, имена и выводы с оригиналом.</small>
       <small>Публикуйте собственные тексты или материалы с разрешением правообладателя. Указание источника само по себе не даёт права на перепечатку.</small>
       ${submit('Опубликовать')}</form><section id="publications"></section><section class="panel" id="caseEditor"></section>`;
     case '/tools/volume':
@@ -520,7 +546,7 @@ function layout({
     <main class="wrap ym-disable-keys ${['/calculator', '/tracking', '/tnved', '/tools/volume'].includes(p) ? 'ym-hide-content' : ''}${article ? ' reading' : ''}">${workspace[p] || utilities[p] ? tabs(p) : ''}${p === '/' || hideTitle ? '' : '<h1>' + esc(title) + '</h1>'}${body}</main>
     ${footer(settings, p)}
     ${analytics ? `<aside id="metrics" hidden data-counter="${counter}"><span>Разрешить Яндекс Метрике анализировать посещения и записывать действия на открытых страницах?</span> <a href="/privacy">Подробнее</a><button data-choice="yes">Разрешить</button><button data-choice="no">Отказаться</button></aside>` : ''}
-    <aside id="assistantHint" hidden><span>AI-ассистент поможет найти раздел и рассчитать доставку.</span><button type="button" aria-label="Больше не показывать">×</button></aside>
+    <aside id="assistantHint" hidden><span>Я AI-ассистент, могу подсказать по доставке и расчёту</span><button type="button" aria-label="Больше не показывать">×</button></aside>
     <button id="assistant"${p === '/ai-assistant' ? ' aria-current="page"' : ''} aria-label="AI-ассистент" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M6 18l-3 3V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5H6Z"/><path d="M8 10.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.5"/></svg></button></body></html>`;
 }
 function mount(app, portal) {

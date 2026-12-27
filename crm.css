@@ -1,29 +1,12 @@
-/* IOMASTAVKA — рабочее место (CRM): боковое меню, списки, канбан, карточка сделки, калькулятор ВЭД, системные разделы.
+/* IOMASTAVKA — рабочее место (CRM): списки, канбан, карточка сделки, калькулятор ВЭД, системные разделы.
    Только токены темы сайта (--v-*): светлая и тёмная тема работают сами. */
 #workView .cx-wide{width:min(1480px,100%)}
 .cx-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
 .cx-head h1{flex:0 0 auto}.cx-head p{flex:1 1 300px}
 .cx-off{flex-basis:100%!important;color:var(--green)!important;font-weight:600;font-size:13.5px!important}
 :root[data-ioma-theme=dark] body .cx-off{color:var(--green)!important}
-.cx-shell{display:grid;grid-template-columns:232px minmax(0,1fr);gap:18px;align-items:start}
-.cx-main{min-width:0}
 
-/* ---------- боковое меню */
-.cx-nav.v3p-tabs{position:sticky;top:85px;display:flex;flex-direction:column;gap:14px;padding:14px 10px;border-radius:24px;background:var(--surface);border:1px solid var(--line);box-shadow:0 3px 14px #101e2907;max-height:calc(100vh - 40px);overflow:auto;scrollbar-width:thin}
-.cx-grp{display:flex;flex-direction:column;gap:2px}
-.cx-grp>b{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:0 12px 6px}
-.cx-nav.v3p-tabs .chip{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:12px;font-weight:600;font-size:14px;line-height:1.2;font-family:inherit;color:var(--ink);cursor:pointer;position:relative;transition:background .15s,color .15s}
-.cx-nav.v3p-tabs .chip svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
-.cx-nav.v3p-tabs .chip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cx-nav.v3p-tabs .chip:hover{background:var(--field)}
-.cx-nav.v3p-tabs .chip:focus-visible{outline:2px solid var(--green);outline-offset:1px}
-.cx-nav.v3p-tabs .chip.on{background:var(--tint);color:var(--green)}
-:root[data-ioma-theme=dark] body .cx-nav.v3p-tabs .chip.on{color:#9BE0BF}
-.cx-nav.v3p-tabs .chip.on svg{opacity:1}
-.cx-nav.v3p-tabs .chip.on::before{content:'';position:absolute;left:-10px;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--green)}
-.cx-badge{font-style:normal;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--green);color:#1B2B26;font-size:11.5px;font-weight:800;display:inline-grid;place-items:center}
-.cx-badge.hot{background:var(--cta);color:#fff}
-.cx-badge[hidden]{display:none}
+.cx-main{min-width:0}
 
 /* ---------- общие элементы */
 .cx-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:14px;line-height:1;font-family:inherit;cursor:pointer;text-decoration:none;white-space:nowrap;transition:background .15s,transform .1s,box-shadow .15s}
@@ -429,11 +412,7 @@ html:root body #customsFind{width:100%;box-sizing:border-box;padding:13px 16px;b
   .cx-deal{grid-template-columns:1fr}
 }
 @media (max-width:900px){
-  .cx-shell{grid-template-columns:1fr;gap:12px}
-  .cx-nav.v3p-tabs{position:static;z-index:1;flex-direction:row;flex-wrap:nowrap;gap:4px;padding:6px;border-radius:18px;overflow-x:auto;overflow-y:hidden;max-height:none;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}.cx-nav.v3p-tabs::-webkit-scrollbar{display:none}
-  .cx-grp{flex-direction:row;flex-wrap:nowrap;gap:4px;flex:none}.cx-grp>b{display:none}.cx-grp+.cx-grp{padding-left:6px;border-left:1px solid var(--line)}
-  .cx-nav.v3p-tabs .chip{width:auto;padding:8px 11px;white-space:nowrap;scroll-snap-align:start}.cx-nav.v3p-tabs .chip span{overflow:visible}
-  .cx-nav.v3p-tabs .chip.on::before{display:none}
+
   .cx-hgrid,.cx-fin,.cx-q2{grid-template-columns:1fr}
   .cx-main>.v3p-tab{scroll-margin-top:72px}
 }
@@ -484,25 +463,6 @@ html:root body #workView textarea{min-height:0}
 #workView .cx-head .cx-off{font-size:13px!important;margin:0}
 html:root body #workView .cx-head .v3p-warn{flex-basis:100%;order:5;margin:6px 0 0!important;padding:8px 12px;border-radius:10px;font-size:13px!important;font-weight:600;line-height:1.35}
 
-/* меню: никогда не переносится во вторую колонку */
-.cx-shell{grid-template-columns:220px minmax(0,1fr)}
-.cx-nav.v3p-tabs{flex-wrap:nowrap!important;gap:10px;padding:12px 8px}
-.cx-grp{flex:none}
-.cx-grp>b{padding:4px 12px 4px}
-.cx-nav.v3p-tabs .chip.on::before{display:none}
-.cx-nav.v3p-tabs .chip{padding:9px 12px}
-.cx-grp-end{padding-top:10px;border-top:1px solid var(--line)}
-.cx-sethid,.cx-sethid[hidden]{display:none!important}
-.cx-nav.v3p-tabs .chip.on{box-shadow:inset 3px 0 0 var(--green)}
-
-/* вкладки «Настроек» */
-.cx-subnav{display:flex;gap:4px;padding:4px;margin:0 0 14px;border-radius:14px;background:var(--field);overflow-x:auto;scrollbar-width:none}
-.cx-subnav::-webkit-scrollbar{display:none}
-.cx-subnav[hidden]{display:none}
-.cx-subnav button{all:unset;flex:none;padding:8px 14px;border-radius:10px;font-weight:600;font-size:13.5px;line-height:1.1;color:var(--muted);cursor:pointer;white-space:nowrap}
-.cx-subnav button:hover{color:var(--ink)}
-.cx-subnav button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.cx-subnav button:focus-visible{outline:2px solid var(--green)}
 /* в «Настройках» — без длинных пояснений под заголовками */
 #cxCompany section.k>h3+p.cx-mut,#cxSecurity section.k>h3+p.cx-mut,#cxHolidays section.k>h3+p.cx-mut,#cxBot section.k>h3+p.cx-mut{display:none}
 #workView .jrn-intro{display:none}
@@ -594,10 +554,7 @@ html:root body #workView .calculate:hover{background:var(--green)!important}
 
 /* узкий экран */
 @media (max-width:900px){
-  .cx-shell{grid-template-columns:1fr}
-  .cx-nav.v3p-tabs{gap:4px;padding:6px;position:sticky;top:0;z-index:20;box-shadow:0 6px 16px rgba(0,0,0,.08)}
-  .cx-grp-end{padding-top:0;border-top:0;padding-left:6px;border-left:1px solid var(--line)}
-  .cx-nav.v3p-tabs .chip.on{box-shadow:none}
+
   .cx-bar .cx-search{flex-basis:100%}
 }
 /* отслеживание груза по номеру контейнера / рейса */

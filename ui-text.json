@@ -1,4 +1,13 @@
 {
+  "Убрать файлы": ["Remove files", "移除文件"],
+  "Ваш вопрос": ["Your question", "您的问题"],
+  "Я AI-ассистент, могу подсказать по доставке и расчёту": ["I’m your AI assistant. I can help with shipping and pricing.", "我是 AI 助手，可以为您解答运输和费用问题。"],
+  "Выберите подходящий формат сотрудничества, чтобы перейти к расчёту": ["Choose a service to continue to your estimate", "请选择合作方式，继续估算费用"],
+  "Заберём груз у поставщика, оформим документы и доставим до вашего склада.": ["We collect your goods, handle the paperwork and deliver to your warehouse.", "我们从供应商处提货，办理手续并送达您的仓库。"],
+  "в Россию под ключ": ["to Russia, door to door", "一站式送达俄罗斯"],
+  "из любой точки мира": ["from anywhere", "从世界各地"],
+  "Доставим груз": ["We deliver freight", "全球货运"],
+  "Доставка грузов из любой точки мира в Россию под ключ": ["Door-to-door shipping to Russia from anywhere", "全球到俄罗斯一站式运输"],
   "Фото удалено": ["Photo removed", "头像已删除"],
   "Фото сохранено": ["Photo saved", "头像已保存"],
   "Сравнить варианты доставки": ["Compare shipping options", "比较运输方案"],
