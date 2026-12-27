@@ -27,9 +27,9 @@ const titles = {
 const aliases = {
   '/raschet': '/calculator',
   '/calc': '/calculator',
-  '/raschet/usloviya': '/calculator#terms',
+  '/raschet/usloviya': '/calculator',
   '/uslugi': '/services',
-  '/vlezet': '/tools/volume#fit',
+  '/vlezet': '/tools/volume',
   '/obem': '/tools/volume',
   '/assistent': '/ai-assistant',
   '/kejsy': '/cases',
@@ -104,7 +104,7 @@ const toolsIndex = [
   ['/knowledge', 'Документы и маршруты'],
 ];
 const tiles = [
-  ['/calculator', 'Стоимость и сроки доставки', 13],
+  ['/calculator', 'По размерам или инвойсу', 13],
   ...toolsIndex,
   ['/tracking', 'Статус и документы', 3],
   ['/cases', 'Маршруты и примеры грузов', 4],
@@ -177,7 +177,7 @@ const sectionsCRM = {
     security: 'Безопасность',
     journal: 'Журнал',
   },
-  Расчёты: { ved: 'Калькулятор ВЭД', tnved: 'Коды ТН ВЭД', tariffs: 'Тарифы', agentrates: 'Ставки агентов' },
+  Расчёты: { ved: 'Калькулятор ВЭД', tnved: 'Коды ТН ВЭД', tariffs: 'Прайсы и условия агентов', agentrates: 'Ставки агентов' },
 };
 function tabs(p) {
   const active =
@@ -264,7 +264,7 @@ const transportGrid = require('node:fs').readFileSync(
 function home() {
   return `<section class="hero"><div class="copy">
     <h1>Доставим груз<br>из любой точки мира<br><span>в Россию под ключ</span></h1>
-    <p id="intro">Заберём груз у поставщика, оформим документы и доставим до вашего склада.</p>
+    <p id="intro">Онлайн-расчёт из Китая. Другие страны — по заявке.</p>
     <div class="actions">${calc}${lead}</div></div>
     <div class="transport-panel">${transportGrid}</div>
     </section><section class="tiles" aria-label="Сервисы">${tiles.map(([url, hint, glyph], i) => `<a href="${url}">${icon(glyph ?? i - 1)}<div><strong>${titles[url]}</strong> <small>${hint}</small></div>${icon(7)}</a>`).join('')}</section>`;
@@ -301,9 +301,9 @@ function service(name, text, options) {
 }
 const terms = {
   EXW: 'Забираем груз у поставщика.',
-  FOB: 'Поставщик грузит товар на судно в порту отправления.',
-  FCA: 'Поставщик передаёт груз перевозчику в согласованном месте.',
-  CIF: 'Продавец оплачивает фрахт и страховку до порта назначения.',
+  FOB: 'От порта отправления. Поставщик грузит товар на судно.',
+  FCA: 'От места передачи груза перевозчику. Уточните адрес у поставщика.',
+  CIF: 'Продавец оплатит фрахт и страховку до порта. Уточните у логиста цену оставшегося пути.',
   DAP: 'Продавец доставляет до места, импорт оформляет покупатель.',
   DDP: 'Продавец оплачивает доставку и импортные платежи.',
 };
@@ -340,7 +340,7 @@ function calculator(settings, professional = false) {
   const rub = (n) => Number(n).toLocaleString('ru-RU') + ' ₽';
   return `${professional ? '' : steps}<div class="panel" id="inputs" ${professional ? '' : 'hidden'}>${professional ? '' : '<button id="backScheme" type="button">← <span></span></button>'}<div class="tabs"><button data-tab="manual" aria-pressed="true">${professional ? 'Ввести параметры вручную' : 'Вручную'}</button><button data-tab="upload" aria-pressed="false">${professional ? 'Загрузить инвойс / упаковочный лист (AI-разбор)' : 'Инвойс или упаковочный лист'}</button></div>
   <form id="invoice" hidden><label class="drop">Перетащите файлы или выберите на устройстве<input type="file" multiple name="files" required accept=".pdf,.xls,.xlsx,.doc,.docx,.png,.jpg,.jpeg,.webp,.csv"><small>PDF, Excel, Word или фото · до 6 файлов по 15 МБ, всего до 40 МБ</small></label>
-  <small>Для разбора документы передаются AI-провайдеру. Уберите лишние персональные данные.</small>${submit('Разобрать документы')}</form>
+  <small>Для разбора документы передаются AI-провайдеру. Уберите лишние персональные данные. Можно выбрать ручной ввод и приложить документы только для логиста.</small>${submit('Разобрать документы')}</form>
   <form id="estimate"><div id="parsed"></div>
   ${
     professional
@@ -358,10 +358,10 @@ function calculator(settings, professional = false) {
       ? `<details id="terms"><summary>Габариты и особые условия</summary><p>Габариты одного места. Объём посчитается автоматически.</p>${dimensions}
   ${choice('Класс опасности по MSDS', 'dangerClass', { '': 'Неопасный', ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 'Класс ' + (i + 1)])) })}</details>
   <details><summary>Оформление, маркировка и автовывоз</summary>
-  ${service('clearance', 'Таможенное оформление', choice('Вариант', 'clearance', { ecp: 'ЭЦП клиента · ' + rub(declarant.ecp), broker: 'Печать брокера · ' + rub(declarant.broker) }))}
-  ${service('marking', 'Маркировка «Честный знак»', choice('Вариант', 'marking', { first: 'Первый раз · ' + rub(chz.first) + ' + ' + rub(chz.perUnit) + '/шт.', work: 'Повторно · ' + rub(chz.work) + ' + ' + rub(chz.perUnit) + '/шт.' }) + field('Штук', 'units', 'type="number" min="1" required'))}
-  ${check('delivery', 'Автовывоз по РФ · +' + rub(markups.delivery.amount) + ' к базовой ставке')}
-  ${service('empty', 'Сдача порожнего контейнера в Москве и МО', choice('Место сдачи', 'empty', { inside: 'Внутри МКАД · ' + rub(arrival.emptyMin) + '–' + rub(arrival.emptyMax), outside: 'За МКАД · +' + rub(arrival.outsideKm) + '/км' }) + number('За МКАД, км', 'outsideKm', positive + ' disabled'))}</details>
+  ${service('clearance', 'Таможенное оформление · за заказ', choice('Вариант', 'clearance', { ecp: 'ЭЦП клиента · ' + rub(declarant.ecp), broker: 'Печать брокера · ' + rub(declarant.broker) }))}
+  ${service('marking', 'Маркировка «Честный знак»', choice('Вариант', 'marking', { first: 'Первый раз · ' + rub(chz.first) + ' за заказ + ' + rub(chz.perUnit) + '/шт.', work: 'Повторно · ' + rub(chz.work) + ' за заказ + ' + rub(chz.perUnit) + '/шт.' }) + field('Штук', 'units', 'type="number" min="1" required'))}
+  ${check('delivery', 'Автовывоз по РФ · +' + rub(markups.delivery.amount) + ' за единицу транспорта')}
+  ${service('empty', 'Нужно вернуть порожний контейнер · за контейнер', choice('Место сдачи', 'empty', { inside: 'Внутри МКАД · ' + rub(arrival.emptyMin) + '–' + rub(arrival.emptyMax), outside: 'За МКАД · +' + rub(arrival.outsideKm) + '/км' }) + number('За МКАД, км', 'outsideKm', positive + ' disabled'))}</details>
   <details><summary>Пошлина и НДС по коду ТН ВЭД</summary>${customs}</details>`
       : ''
   }
@@ -476,7 +476,7 @@ function contents(p, role, settings, config = {}, user = {}) {
           .join('')}</div></details>`
       );
     case '/admin/rates':
-      return '<section class="panel" id="contractors"></section><div class="actions"><a href="/ekspeditory">Ставки экспедиторов →</a><a href="/rabota#knowledge">Книга знаний →</a></div><form id="tariffs" class="panel"><div class="skeleton"></div></form><form id="baseRates" class="panel"><div class="skeleton"></div></form>';
+      return '<section class="panel" id="contractors"></section><div class="actions"><a href="/rabota#tariffs">Прайсы и условия агентов →</a><a href="/ekspeditory">Ставки экспедиторов →</a><a href="/rabota#knowledge">Книга знаний →</a></div><form id="tariffs" class="panel"><div class="skeleton"></div></form><form id="baseRates" class="panel"><div class="skeleton"></div></form>';
     case '/admin/company':
       return '<form id="siteSettings" class="panel"></form><section class="panel"><h2>Курсы валют ЦБ РФ</h2><p id="fxSnapshot" role="status"></p><button type="button" id="refreshFx">Обновить курсы</button></section><form id="company" class="panel"><div class="skeleton"></div></form>';
     case '/admin/news':
@@ -518,16 +518,18 @@ function contents(p, role, settings, config = {}, user = {}) {
             `<article id="service-${i}" class="panel"><h2>${h}</h2><p>${t}</p><button data-lead="${h}">Запросить условия ↗</button></article>`,
         )
         .join('')}</section>
-    <h2>Как проходит доставка</h2><ol class="steps">${['Поставщик в Китае', 'Склад консолидации', 'Таможенное оформление', 'Ваш склад в РФ'].map((x, i) => `<li><small>0${i + 1}</small>${x}</li>`).join('')}</ol>${calc}`;
+    <h2>Как проходит доставка из Китая</h2><ol class="steps">${['Поставщик в Китае', 'Склад консолидации', 'Таможенное оформление', 'Ваш склад в РФ'].map((x, i) => `<li><small>0${i + 1}</small>${x}</li>`).join('')}</ol>${calc}`;
     case '/knowledge':
-      return `<div class="panel">${chapters.map(([h, t], i) => `<details id="chapter${i}" ${i === 0 ? 'open' : ''}><summary>${h}</summary><p>${t}</p></details>`).join('')}<a href="/stati">Все статьи →</a></div>`;
+      const sections=['route','borders','incoterms','documents','hazards','medical','purchase','consolidation','density','leasing'];
+      const links=['/calculator','/services','/calculator','/tnved','/tnved','/services','/services#service-2','/tools/volume','/tools/volume','/services'];
+      return `<div class="panel guide">${chapters.map(([h, t], i) => `<details id="chapter${i}" ${i === 0 ? 'open' : ''}><summary id="${sections[i]}">${h}</summary><p>${t}</p><div class="actions"><a href="${links[i]}">${titles[links[i].split('#')[0]]} →</a><a href="#${sections[i]}">Ссылка на главу</a></div></details>`).join('')}<a href="/stati">Все статьи →</a></div>`;
     case '/news':
     case '/cases':
       return feed(p, config);
     case '/contacts':
       return `<article class="panel narrow"><h2>Связаться с логистом</h2><div class="contact">${channels}${lead}</div></article>`;
     case '/privacy':
-      return `<article class="panel"><p>Для расчёта используются маршрут, параметры груза и загруженные документы. При автоматическом разборе документы передаются настроенному провайдеру AI. Не загружайте лишние данные.</p><p>Расчёт по документам сам по себе не создаёт заявку. При отправке заявки с вашего согласия контакты и параметры поставки передаются компании для подготовки предложения и связи с вами.</p><p>При вашем согласии Яндекс Метрика получает данные о посещении открытых страниц, переходах и кликах, включая запись действий Вебвизором. Вы можете отозвать согласие, очистив данные сайта в браузере.</p><p>Кабинет использует cookie для авторизации. По вопросам обработки или удаления данных обратитесь к логисту.</p><div class="actions">${channels}</div></article>`;
+      return `<article class="panel"><p>Для расчёта используются маршрут, параметры груза и загруженные документы. При выборе автоматического разбора содержимое документа может быть отправлено внешнему AI-провайдеру (Groq, Gemini или OpenRouter). Уберите лишние персональные данные. При ручном вводе файлы заявки обрабатываются локально и сохраняются для логиста. Уведомление о заявке содержит её номер и ссылку на кабинет.</p><p>Расчёт по документам сам по себе не создаёт заявку. При отправке заявки с вашего согласия контакты и параметры поставки передаются компании для подготовки предложения и связи с вами.</p><p>При вашем согласии Яндекс Метрика получает данные о посещении открытых страниц, переходах и кликах, включая запись действий Вебвизором. Вы можете отозвать согласие, очистив данные сайта в браузере.</p><p>Кабинет использует cookie для авторизации. По вопросам обработки или удаления данных обратитесь к логисту.</p><div class="actions">${channels}</div></article>`;
     case '/ai-assistant':
       return '<div class="panel narrow"><p>Задайте вопрос о маршруте, документах или стоимости доставки.</p><button class="primary" data-chat>Открыть чат</button></div>';
     case '/tracking':
@@ -590,7 +592,7 @@ function layout({
     <meta name="description" content="${esc(desc || title + '. Международная логистика, таможенное оформление и доставка до склада.')}">
     <script nonce="${req?.cspNonce || ''}">try{document.documentElement.dataset.iomaTheme=localStorage.getItem('iomastavka_theme3')==='dark'?'dark':'light'}catch{}</script>
     <script src="/localize.js" defer></script><script src="/shell.js" defer></script>${metadata}
-    <link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script>
+    <link rel="stylesheet" href="/site.css">${['/tools/volume','/calculator','/admin/calculator'].includes(p)?'<script defer src="/capacity.js"></script>':''}<script defer src="/site.js"></script>
     ${styles.map((f) => `<link rel="stylesheet" href="/${f}.css">`).join('')}
     ${scripts.map((f) => `<script defer src="/${f}.js"></script>`).join('')}</head>
     <body class="role-${user.role} ${p === '/' ? 'home' : ''}">${header(active, user)}
@@ -641,6 +643,7 @@ function mount(app, portal) {
     'favicon.svg',
     'site.css',
     'site.js',
+    'capacity.js',
     'localize.js',
     'route-art.svg',
     'shell.js',

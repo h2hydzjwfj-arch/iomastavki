@@ -50,6 +50,9 @@
       if (!timer) timer = setTimeout(fill, 180);
     }
     let text = k;
+    if(map['раб. дн.'])text=text.replace(/раб\. дн\./g,map['раб. дн.']);
+    if(map['при'])text=text.replace(/ при 100 /g,' '+map['при']+' 100 ');
+    if(map['Логист свяжется с вами по указанному контакту.'])text=text.replace('Логист свяжется с вами по указанному контакту.',map['Логист свяжется с вами по указанному контакту.']);
     if (text.endsWith(' — iomastavka'))
       text = lookup(text.slice(0, -' — iomastavka'.length)) + ' — iomastavka';
     else {
@@ -86,6 +89,7 @@
       const data = await response.json();
       if (version !== request || !data.ok) return;
       Object.assign(map, data.map);
+      markOriginals();
       render(document.documentElement);
     } catch {}
     if (version === request && queued.size && !timer) timer = setTimeout(fill, 500);
@@ -108,11 +112,43 @@
       else node.nodeValue = shown;
     }
   }
+  // Either display a complete translated article or keep its original together.
+  // The dictionary is keyed by source text and locale. Changes invalidate the corresponding entry.
+  function markOriginals(){
+    const labels={en:'Article in Russian',tr:'Makale Rusça',zh:'俄文原文'};
+    for(const el of document.querySelectorAll('main.reading a.card,#feed.news-grid article,main.reading')){
+      if(el.matches('main.reading') && !/^\/(news|stati)\/.+/.test(location.pathname))continue;
+      const selector=el.matches('main')?'h1,h2,h3,p:not(.meta),li':el.matches('article')?'h2,p':'b,span';
+      const blocks=Array.from(el.querySelectorAll(selector)).filter(b=>!b.closest('.src'));
+      let badge=el.querySelector('[data-original]');
+      const pending=lang!=='ru' && blocks.some(b=>{
+        const text=b.textContent.trim();
+        return cy.test(text)&&!map[text];
+      });
+      if(pending&&!badge){
+        badge=document.createElement('small');
+        badge.dataset.original='';badge.setAttribute('translate','no');
+        el.prepend(badge);
+      }
+      if(badge){badge.textContent=labels[lang]||'';badge.hidden=!pending;}
+      for(const b of blocks) {
+        if(pending){
+          b.dataset.russian='';b.setAttribute('lang','ru');b.setAttribute('translate','no');
+          const t=b.textContent.trim();
+          if(missing.has(t))lookup(t);
+        }else if('russian' in b.dataset){
+          delete b.dataset.russian;b.removeAttribute('translate');b.removeAttribute('lang');
+        }
+      }
+    }
+  }
   function render(node) {
     if (node.nodeType === 3) {
       update(node, '');
       return;
     }
+    if(node.nodeType===1 && node.matches('textarea[placeholder],textarea[aria-label]'))
+      for(const attr of attrs)if(node.hasAttribute(attr))update(node,attr);
     if (node.nodeType !== 1 || node.matches('script,style,textarea,[contenteditable], [translate=no],.mine'))
       return;
     if (node.matches('time[datetime]')) {
@@ -135,7 +171,10 @@
     for (const ev of records) {
       const el = ev.target.nodeType === 1 ? ev.target : ev.target.parentElement;
       if (!el || el.closest('script,style,textarea,[contenteditable],[translate=no],.mine')) continue;
-      if (ev.type === 'childList') for (const n of ev.addedNodes) render(n);
+      if (ev.type === 'childList') {
+        if(el.matches('#feed') && ev.addedNodes.length)markOriginals();
+        for(const n of ev.addedNodes)render(n);
+      }
       else if (ev.type === 'attributes') update(ev.target, ev.attributeName);
       else update(ev.target, '');
     }
@@ -174,6 +213,8 @@
     try {
       localStorage.setItem(key, lang);
     } catch {}
+    if(lang!=='ru'){const nextLang=lang;lang='ru';render(root);lang=nextLang;}
+    markOriginals();
     render(root);
     if (lang !== 'ru')
       observer.observe(root, {

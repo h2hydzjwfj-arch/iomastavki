@@ -163,3 +163,17 @@ body:has(.cx-ov.on) {
     width: 100%;
   }
 }
+
+#workView .cx-main :is(.cx-table,.cx-ttable,.v3p-ship),
+.cx-modal :is(.cx-table,.cx-ttable) {
+  max-width:100%;
+  min-width:0;
+  overflow-x:auto;
+  overscroll-behavior-inline:contain;
+}
+#workView .cx-main .cx-tr > *, .cx-modal .cx-tr > * {min-width:0;overflow-wrap:anywhere}
+@media(max-width: 850px) {
+  html:root body :is(#workView,#knowledgeBook,.cx-ov,#etrnRoot,.cx-modal) :is(input,textarea,select) {
+    font-size:16px !important;
+  }
+}

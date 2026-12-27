@@ -156,7 +156,7 @@ function setup(app, ctx) {
     x.finance = items; if (b.note != null) x.financeNote = str(b.note, 4000);
     const t = VED.finance(items); x.financeTotals = { income: t.income, expense: t.expense, margin: t.margin, percent: t.percent }; x.financeAt = now();
     if (log.length) { x.activity = x.activity || []; x.activity.push({ id: newId(4), at: now(), type: 'finance', by: who(req), text: log.join('\n'), section: 'finance', internal: true }); }
-    x.updatedAt = now(); store.save(d); res.json(finView(d, x));
+    x.updatedAt = now(); store.save(d); await store.flush?.(); res.json(finView(d, x));
   });
 
   // ================= КАЛЬКУЛЯТОР ВЭД =================
@@ -231,7 +231,7 @@ function setup(app, ctx) {
     res.json({ ok: true, fields: LOCKED.map(([key, label, min, max]) => ({ key, label, min, max, value: getPath(cur, key) ?? getPath(CONTRACT.DEFAULTS, key), def: getPath(CONTRACT.DEFAULTS, key), changed: getPath(cur, key) != null && getPath(cur, key) !== getPath(CONTRACT.DEFAULTS, key) })),
       feeBase: cur.feeBase || CONTRACT.DEFAULTS.feeBase, history: (d.settings.contractHistory || []).slice(0, 100) });
   });
-  app.put('/api/contract/settings', admin, (req, res) => {
+  app.put('/api/contract/settings', admin, async (req, res) => {
     const d = db(), b = req.body || {}, reason = str(b.reason, 300);
     if (reason.length < 3) return bad(res, 'Напишите причину изменения — она попадёт в историю');
     if (b.values != null && (typeof b.values !== 'object' || Array.isArray(b.values))) return bad(res,'Проверьте тарифы.');
@@ -252,7 +252,7 @@ function setup(app, ctx) {
     if (!changes.length) return bad(res, 'Ничего не изменилось');
     d.settings.contract = next;
     d.settings.contractHistory = [{ at: now(), by: who(req), reason, changes }].concat(d.settings.contractHistory || []).slice(0, 500);
-    store.save(d); res.json({ ok: true, changes });
+    store.save(d); await store.flush?.(); res.json({ ok: true, changes });
   });
 
   // Таблица цен сертификации владельца (Наименование · Код ТН ВЭД (группа) · ТР ТС / документ · Стоимость Киргизия · Стоимость РФ · Образцы · Примечания)

@@ -281,6 +281,18 @@ function setup(app, opts = {}) {
 
   app.post('/api/tools/phone', staff, limit, wrap(async (req, res) => res.json(await phoneInfo((req.body || {}).number))));
 
+  const tariffRevision={mc:'2026-11',sher:'2026-11-01'};
+  function reviewed(terminal){
+    return opts.store?.load().settings?.airTariffChecks?.[terminal+'@'+tariffRevision[terminal]]||null;
+  }
+  app.post('/api/tools/terminal/review',staff,limit,wrap(async(req,res)=>{
+    const terminal=req.body?.terminal;
+    if(!opts.store||!Object.hasOwn(tariffRevision,terminal))return res.status(400).json({ok:false,error:'Выберите терминал'});
+    const db=opts.store.load();
+    (db.settings.airTariffChecks||={})[terminal+'@'+tariffRevision[terminal]]=new Date().toISOString();
+    await opts.store.commit(db);
+    res.json({ok:true,reviewedAt:reviewed(terminal)});
+  }));
   app.post('/api/tools/terminal', staff, limit, wrap(async (req, res) => {
     const b = req.body || {}, today = new Date().toISOString().slice(0, 10);
     const q = { airline: /^([A-Z0-9]{2}|OTHER)$/.test(b.airline || '') ? b.airline : 'OTHER', weight: num(b.weight), chargeable: num(b.chargeable), places: Math.round(num(b.places, 1)), category: MC_TYPES.hasOwnProperty(b.category) ? b.category : 'general',
@@ -288,9 +300,9 @@ function setup(app, opts = {}) {
     if (!(q.weight > 0) || q.weight > 200000) return res.status(400).json({ ok: false, error: 'Укажите фактический вес груза, кг' });
     if (!q.chargeable || q.chargeable < q.weight) q.chargeable = q.weight;
     if (q.to < q.from) return res.status(400).json({ ok: false, error: 'Дата получения раньше даты прибытия' });
-    if (b.terminal === 'sher') return res.json(sherTariff(q));
+    if (b.terminal === 'sher') return res.json({...sherTariff(q),reviewedAt:reviewed('sher')});
     try { res.json(await cached('mc:' + JSON.stringify(q), 30 * 60 * 1000, () => moscowCargo(q))); }
-    catch (e) { const t = mcTariff(q); t.note = 'Калькулятор Москва Карго не ответил, посчитано по прейскуранту для рейсов: ' + t.airline + '.'; res.json(t); }
+    catch (e) { const t = mcTariff(q); t.reviewedAt=reviewed('mc'); t.note = 'Калькулятор Москва Карго не ответил, посчитано по прейскуранту для рейсов: ' + t.airline + '.'; res.json(t); }
   }));
 
   app.post('/api/tools/terminal-estimate', limit, wrap(async (req, res) => {

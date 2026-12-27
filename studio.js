@@ -618,18 +618,18 @@
       get('[data-prev]').disabled = value || !page;
       get('[data-next]').disabled = value || page >= pages.length - 1;
     }
-    function discard() {
+    async function discard() {
       if (busy) return false;
       if (!dirty) return true;
-      if (!confirm('Закрыть главу без сохранения изменений?')) return false;
+      if (!await window.IOMA_CONFIRM('Закрыть главу без сохранения изменений?', 'Продолжить редактирование','Выйти без сохранения')) return false;
       if (!dirty.id) chapters.pop();
       else Object.assign(dirty, dirty.saved);
       dirty = null;
       paginate();
       return true;
     }
-    function close() {
-      if (!dirty || discard()) dialog.close();
+    async function close() {
+      if (!dirty || await discard()) dialog.close();
     }
     dialog.oncancel = (e) => {
       e.preventDefault();
@@ -649,8 +649,8 @@
     }
     window.addEventListener('beforeunload', warn);
     get('[data-close]').onclick = close;
-    get('[data-ref]').onclick = () => {
-      if (discard()) {
+    get('[data-ref]').onclick = async () => {
+      if (await discard()) {
         returnToBook = true;
         dialog.close();
       }
@@ -779,18 +779,18 @@
       number();
       lock(false);
     }
-    function go(n) {
+    async function go(n) {
       if (busy || !pages[n]) return;
       const dest = pages[n];
       const offset = dest.c ? n - dest.c.start : 0;
-      if (dirty && dest.c !== dirty && !discard()) return;
+      if (dirty && dest.c !== dirty && !await discard()) return;
       draw(dest.c ? dest.c.start + offset : n);
     }
     get('[data-index]').onclick = () => go(0);
     get('[data-prev]').onclick = () => go(page - 1);
     get('[data-next]').onclick = () => go(page + 1);
-    get('[data-add]').onclick = () => {
-      if (!discard()) return;
+    get('[data-add]').onclick = async () => {
+      if (!await discard()) return;
       dirty = { title: '', text: '' };
       chapters.push(dirty);
       paginate();
@@ -807,7 +807,7 @@
         if (
           id === 'company-fee' &&
           p.before !== p.after &&
-          !confirm(
+          !await window.IOMA_CONFIRM(
             'Комиссия от фрахта изменится с ' + p.before + ' до ' + p.after + '. Применить к новым расчётам?',
           )
         ) {

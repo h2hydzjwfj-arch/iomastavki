@@ -30,6 +30,7 @@ function summary(s) {
   for (const k of fields) out[k] = data[k] ?? null;
   const cents = (k) => Math.round(out[k] * 100);
   const expenses = fields.slice(2);
+  out.partial=expenses.some(k=>out[k]==null);
   out.spent = expenses.some((k) => out[k] != null) ? expenses.reduce((a, k) => a + cents(k), 0) / 100 : null;
   out.balance =
     out.agreed != null && out.received != null ? (cents('agreed') - cents('received')) / 100 : null;
@@ -48,13 +49,14 @@ function rows(s) {
     ['Контейнер или фура', s.equipment],
     ['Этап', s.stageName],
     ['Местоположение', s.nowCity || s.dislocStation],
-    ['Прибытие', s.eta || [s.etaFrom, s.etaTo].filter(Boolean).join(' – ')],
+    ['Номер перевозчика',s.trackNo],
+    ['Прибытие', [[s.etaFrom,s.etaTo].filter(Boolean).join(' – '),s.eta].filter(Boolean).join(' · ')],
     ['Согласовано, ₽', f.agreed],
     ['Получено, ₽', f.received],
     ['Логистика, ₽', f.logistics],
     ['Таможня, ₽', f.customs],
     ['Услуги, ₽', f.services],
-    ['Израсходовано, ₽', f.spent],
+    [f.partial?'Учтено на текущий момент, ₽':'Израсходовано, ₽', f.spent],
     [f.balance < 0 ? 'Переплата, ₽' : 'Остаток к оплате, ₽', f.balance == null ? null : Math.abs(f.balance)],
     ['Обновлено, UTC', s.updatedAt],
   ];

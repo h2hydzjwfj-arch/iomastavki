@@ -79,10 +79,12 @@ test('сумма прописью: падежи, род и копейки', () =
   const a = W.amountWords(1001.01, 'rub', 'nom', {}); assert.strictEqual(a.w + ' ' + a.unit + ' ' + a.small, 'одна тысяча один рубль 01 копейка');
   const b = W.amountWords(22.5, 'rub', 'dat', { kopWords: true }); assert.strictEqual(b.w + ' ' + b.unit + ' ' + b.small, 'двадцати двум рублям пятидесяти копейкам');
 });
-test('влезет ли: высокий груз — только Open Top / Flat Rack или мега; 10 паллет — 40′', () => {
-  const W = tools();
-  const tall = W.fitCheck([{ l: 300, w: 200, h: 275, kg: 5000, q: 1, tilt: false, stack: false }]);
-  assert.ok(tall.rows.find(r => r.e.id === '40hc').fail); assert.ok(!tall.rows.find(r => r.e.id === '40ot').fail); assert.strictEqual(tall.bestT.e.id, 'mega');
-  const pal = W.fitCheck([{ l: 120, w: 80, h: 150, kg: 300, q: 10, tilt: false, stack: true }]);
-  assert.strictEqual(pal.bestC.e.id, '40dc'); assert.strictEqual(pal.rows.find(r => r.e.id === '20dc').units, 2);
+test('Контейнеры — проверка поворота, проёма, грузоподъёмности в единой модели', () => {
+  const {capacity,check}=require('../capacity');
+  const t=require('../estimate').DEFAULT_TARIFFS;
+  const box=[12032,2352,2698];
+  assert.equal(capacity([3000,2600,2750],box,2585),0);
+  assert.ok(capacity([1200,800,1500],box,2585)>=10);
+  assert.ok(capacity([1200,3100,900],box,2585)>0);
+  assert.ok(check({length:1,width:1,height:1,unit:'m',count:1,weight:26001},t));
 });

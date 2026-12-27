@@ -216,6 +216,8 @@ async function analyze(files, ai) {
     const raw = texts.filter(x => x.text).map(x => `${x.f.name}:\n${x.text.slice(0, 3000)}`).join('\n\n');
     return { ok: false, reason: 'ai-off', summary: '', raw };
   }
+  const privacy=require('./private-contacts');
+  if(!privacy.allowsModel(texts.map(({f,text})=>[f.name,text])))return {ok:false,reason:'private'};
   const content = [{ type: 'input_text', text: PROMPT }];
   for (const { f, text } of texts) {
     const k = kindOf(f.name, f.mime);
@@ -226,6 +228,7 @@ async function analyze(files, ai) {
   if (content.length === 1) return { ok: false, reason: 'unsupported', summary: '' };
   try {
     const text = await ai.run([{ role: 'user', content }], { model: process.env.OPENAI_PARSE_MODEL || 'gpt-4o-mini' });
+    if(!privacy.allowsModel(text))return {ok:false,reason:'private'};
     const data = enrich(parseJson(text));
     return { ok: true, data, summary: summary(data) };
   } catch (e) {

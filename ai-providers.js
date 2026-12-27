@@ -100,6 +100,9 @@ async function compatible(id, key, input, opt) {
 function make() {
   const enabled = () => order().length > 0;
   const run = async (input, opt = {}) => {
+    const privacy=require('./private-contacts');
+    const visible=JSON.stringify(input,(key,value)=>['image_url','file_data','data'].includes(key)&&typeof value==='string'&&value.startsWith('data:')?'':value);
+    if(!privacy.allowsModel(visible))throw Error('Закрытые сведения исключены из обработки.');
     const deadline = Date.now() + (opt.timeoutMs || 90000), image = hasImages(input), file = hasFiles(input), binary = image || file;
     const tried = [], ids = order().slice();
     if (binary) {
@@ -118,6 +121,7 @@ function make() {
         const answer = id === 'gemini'
           ? await gemini(keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, 45000) })
           : await compatible(id, keyOf(id), input, { maxTokens: opt.maxTokens, ms: Math.min(left, opt.fast ? 12000 : 45000) });
+        if (!privacy.allowsModel(answer)) throw Error('Закрытые сведения исключены из ответа.');
         if (!answer) throw new Error('пустой ответ');
         br(id).success(); run.last = p.label; return answer;
       } catch (e) {

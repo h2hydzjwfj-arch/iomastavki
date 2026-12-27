@@ -8,6 +8,13 @@ async function check(n, fn, soft) { try { const extra = await fn(); res.push('�
 const ok = (c, m) => { if (!c) throw new Error(m || 'нет'); };
 (async () => {
   await check('Сайт просыпается и отвечает', async () => { for (let i = 0; i < 6; i++) { try { const r = await fetch(B + '/api/health'); if (r.ok) { const j = await r.json(); return 'хранилище: ' + (j.storage || 'старая версия') + (j.storageIssue ? ' (' + j.storageIssue + ')' : ''); } } catch {} await new Promise(r => setTimeout(r, 15000)); } throw new Error('не отвечает'); });
+  await check('Сервер готов к записи',async()=>{
+    const response=await fetch(B+'/api/ready');
+    ok(response.ok && (await response.json()).ok,'Запись приостановлена');
+    const {revision}=await (await fetch(B+'/api/health')).json();
+    if(process.env.EXPECTED_SHA)ok(revision===process.env.EXPECTED_SHA.slice(0,12),'Не совпадает версия сайта');
+    return revision;
+  });
   await check('Хранилище постоянное (Supabase)', async () => { const j = await (await fetch(B + '/api/health')).json(); ok(j.storage === 'supabase', 'сейчас: ' + (j.storage || 'неизвестно') + (j.storageIssue ? ' — ' + j.storageIssue : '') + ' — данные сотрутся при перезапуске'); }, true);
   await check('Главная и разделы', async()=>{
     const titles=new Set();

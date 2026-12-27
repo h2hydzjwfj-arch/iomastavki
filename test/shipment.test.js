@@ -89,6 +89,15 @@ test('Карточка груза: права двух клиентов, неи�
     if (url.endsWith('xlsx')) assert.ok(body.includes('xl/worksheets/sheet1.xml'));
     if (url.endsWith('pdf')) assert.ok(body.toString('ascii', 0, 4) === '%PDF');
   }
+  const detail='/api/my/shipments/'+item.id;
+  const current=await (await call(a,detail)).json();
+  assert.equal(current.item.docs.length,4);
+  assert.equal((await (await call(a,detail+'?revision='+current.item.updatedAt)).json()).unchanged,true);
+  assert.equal((await call(admin,path,{},'DELETE')).status,400);
+  assert.equal((await call(admin,path,{reason:'Выдан клиенту'},'DELETE')).status,200);
+  assert.equal((await call(a,detail)).status,404);
+  assert.equal((await call(admin,path+'/restore',{reason:'Запрос отчёта'})).status,200);
+  assert.equal((await (await call(a,detail)).json()).item.docs.length,4);
   assert.equal((await call(a, '/api/manager/site')).status, 403);
   assert.equal((await call(a, '/api/manager/contacts')).status, 403);
   assert.equal((await call(a, '/api/admin/news/photos', {})).status, 403);

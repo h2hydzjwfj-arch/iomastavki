@@ -221,9 +221,9 @@
           buttons[(buttons.indexOf(ev.target) + step + buttons.length) % buttons.length].focus();
         }
         if (['Escape', 'Tab'].includes(ev.key)) {
-          ev.preventDefault();
+          if(ev.key==='Escape')ev.preventDefault();
           close();
-          select.focus();
+          select.focus({preventScroll:true});
         }
       };
     }

@@ -362,7 +362,11 @@ function make(ctx) {
       extra: (turnkey ? 'Дополнительные расходы (ИДК, взвешивание и т. д.) в ставку не включены, при их возникновении они оплачиваются по факту. ' : '') + 'Ставка валидна до ' + lt.valid + ' г. Если срок действия истёк, ставку необходимо обновить.',
       notes: notes() };
   }
-  function pdfOf(c, q, o) { return require('./kp-pdf').build(kpData(c, q, o)); }
+  function pdfOf(c,q,o) {
+    const data=kpData(c,q,o);
+    if(!require('./private-contacts').allowsModel(data))throw Error('КП требует проверки логистом');
+    return require('./kp-pdf').build(data);
+  }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   function kpHtml(q, f, text) { return '<div class="kp kp-logist"><pre style="white-space:pre-wrap;font:inherit;margin:0">' + esc(text || quoteText(q, f)) + '</pre></div>'; }
 
@@ -370,30 +374,28 @@ function make(ctx) {
   async function deliver(c, q, u, lt) {
     const d = db(), data = kpData(c, q, { name: u && u.name });
     const out = { cabinet: false, telegram: false, email: false };
+    if(!require('./private-contacts').allowsModel([data,lt.text]))return out;
     if (u) {
       if (!Array.isArray(d.clientKps)) d.clientKps = [];
       d.clientKps.unshift({ id: newId(), dealId: null, uid: u.id, number: data.number, title: 'КП: ' + [c.facts.from, c.facts.to].filter(Boolean).join(' → '), createdAt: new Date().toISOString(), by: 'Робот-помощник',
         total: q.total, currency: q.currency, rub: q.rub, route: [c.facts.from, c.facts.to].filter(Boolean).join(' — '), cargo: data.cargo, valid: data.valid, html: kpHtml(q, c.facts, lt.text), text: lt.text.slice(0, 8000) });
-      d.clientKps = d.clientKps.slice(0, 5000); store.save(d); out.cabinet = true;
+      d.clientKps = d.clientKps.slice(0, 5000); store.save(d); await store.flush?.(); out.cabinet = true;
       if (ctx.deliverKp) { try { const s = await ctx.deliverKp(u, data, lt.text); out.telegram = !!s.telegram; out.email = !!s.email; } catch {} }
     }
     return out;
   }
   // гость оставил почту — PDF и текст на почту
   async function mailGuest(c, q, lt) {
-    if (!c.email || !ctx.sendMail) return false;
+    if (!c.email || !ctx.sendMail || !require('./private-contacts').allowsModel([c.email,lt.text])) return false;
     try { const pdf = pdfOf(c, q); return !!(await ctx.sendMail(c.email, 'Коммерческое предложение IOMASTAVKA ' + kpData(c, q).number, lt.text + '\n\nIOMASTAVKA', [{ filename: pdf.name, content: pdf.buffer }])); } catch { return false; }
   }
-  // администратору в Telegram: само КП (PDF + полный текст), затем короткая шапка заявки и документ клиента
-  async function lead(c, q, via) {
-    if (!ctx.tg || !ctx.tg.ready || !ctx.tg.ready() || !process.env.TELEGRAM_CHAT_ID) return;
-    const chat = process.env.TELEGRAM_CHAT_ID;
-    const head = 'КП подготовлено роботом (' + via + ')' + (c.name ? '\nКлиент: ' + c.name : '') + (c.contact ? '\nКонтакт: ' + c.contact : '') + (c.email ? '\nПочта: ' + c.email : '') + (q ? '\nСхема: ' + SCHEMES[q.scheme].title : '');
-    if (q) {
-      try { const pdf = pdfOf(c, q); if (ctx.tg.sendDocument) await ctx.tg.sendDocument(chat, pdf.buffer, pdf.name, head.slice(0, 1000)); else await ctx.tg.send(chat, head); } catch { try { await ctx.tg.send(chat, head); } catch {} }
-      const text = letter(c, q).text; for (let i = 0; i < text.length; i += 3900) { try { await ctx.tg.send(chat, text.slice(i, i + 3900)); } catch {} }
-    } else { try { await ctx.tg.send(chat, (head + '\n' + summary(c.facts)).slice(0, 3900)); } catch {} }
-    if (c.file && c.file.b64 && ctx.tg.sendDocument) { try { await ctx.tg.sendDocument(chat, Buffer.from(c.file.b64, 'base64'), c.file.name, 'Документ клиента'); } catch {} }
+  // Не пересылаем исходные файлы и контактные данные в уведомлении.
+  async function lead(c,q) {
+    const chat=process.env.TELEGRAM_CHAT_ID;
+    if(chat && ctx.tg?.ready?.()){
+      const origin=process.env.SITE_URL||'https://iomastavki.onrender.com';
+      await ctx.tg.send(chat,(q?'Подготовлено КП':'Новый запрос')+' · '+c.id+'\n'+origin+'/admin');
+    }
   }
 
   // ---------- диалог ----------
@@ -569,6 +571,7 @@ function make(ctx) {
     if (q) {
       const lt = letter(c, q, { name: from.first_name && ((from.first_name || '') + (from.last_name ? ' ' + from.last_name : '')) });
       try { const pdf = pdfOf(c, q, { name: from.first_name }); await ctx.tg.sendDocument(chat, pdf.buffer, pdf.name, 'Коммерческое предложение IOMASTAVKA'); } catch {}
+      if(!require('./private-contacts').allowsModel(lt.text))return;
       for (let i = 0; i < lt.text.length; i += 3900) await ctx.tg.send(chat, lt.text.slice(i, i + 3900));
       await ctx.tg.send(chat, 'Вопросы по расчёту — пишите сюда, менеджер на связи.');
     }
@@ -622,6 +625,7 @@ function setup(app, ctx) {
       // клиент выбрал другой язык сайта — робот отвечает на нём (числа, суммы и коды не меняются)
       const lang = String(b.lang || ''), I = require('./hooks').i18n;
       if (I && lang && lang !== 'ru') { try { out = await I.reply(lang, out); } catch {} }
+      if(!require('./private-contacts').allowsModel(out))return refuse();
       res.json(out);
     } catch (e) { res.status(500).json({ ok: false, error: 'Не удалось обработать запрос. Попробуйте ещё раз.' }); }
   });

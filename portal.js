@@ -57,17 +57,44 @@ function createStore(dataDir, cloud) {
     try { fs.mkdirSync(dataDir, { recursive: true }); const tmp = file + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db, null, 1)); fs.renameSync(tmp, file); }
     catch (e) { if (!cloud) throw e; }
   }
-  async function flush() {
-    if (!cloud || !dirty) return; dirty = false;
-    try { await cloud.put('state/portal.json', Buffer.from(JSON.stringify(cache)), 'application/json'); }
-    catch (e) { dirty = true; console.error('portal save', e.message); clearTimeout(timer); timer = setTimeout(flush, 5000); }
+  // One writer per object. A slow earlier upload must never overwrite a later revision.
+  let writer = Promise.resolve(), fault = false, initialized = !cloud;
+  function schedule(delay) {
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer=null; flush().catch(() => {}); },delay);
+    timer.unref?.();
+  }
+  function flush() {
+    if (!cloud) return Promise.resolve();
+    const task = writer.then(async () => {
+      if (!dirty || !initialized) return;
+      dirty=false;
+      try {
+        await cloud.put('state/portal.json', Buffer.from(JSON.stringify(cache)), 'application/json');
+        fault=false;
+      } catch {
+        if(!fault)console.error('Portal storage unavailable. Writes suspended until recovery.');
+        fault=dirty=true;
+        schedule(5000);
+        throw Object.assign(Error('Сохранение пока не подтверждено. Проверьте данные перед повтором.'),{status:503,expose:true});
+      }
+    });
+    writer=task.catch(()=>{});
+    return task;
+  }
+  async function commit(db) {
+    if(!initialized)throw Object.assign(Error('Хранилище ещё недоступно'),{status:503});
+    save(db);
+    await flush();
   }
   async function init() {
-    if (cloud) { const buf = await cloud.get('state/portal.json'); if (buf) { cache = { ...empty(), ...JSON.parse(buf.toString('utf8')) }; writeLocal(cache); return; } }
-    cache = readLocal(); if (cloud && (cache.users.length || cache.shipments.length || cache.leads.length)) { dirty = true; await flush(); }
+    if (cloud) { const buf = await cloud.get('state/portal.json'); if (buf) { cache = { ...empty(), ...JSON.parse(buf.toString('utf8')) }; writeLocal(cache); initialized=true; return; } }
+    if(cloud && process.env.RENDER && process.env.NODE_ENV!=='test')
+      throw Error('Нет подтверждённого снимка портала');
+    cache = readLocal(); initialized=true; if (cloud && (cache.users.length || cache.shipments.length || cache.leads.length)) { dirty = true; await flush(); }
   }
   function load() { if (!cache) cache = readLocal(); return cache; }
-  function save(db) { cache = db; writeLocal(db); if (cloud) { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 300); } }
+  function save(db) { cache = db; writeLocal(db); if (cloud && initialized) { dirty = true; if (!fault && !timer) schedule(300); } }
   async function putDoc(shipId, id, buf, mime) {
     if (cloud) return cloud.put(`docs/${shipId}/${id}`, buf, mime || 'application/octet-stream');
     const dir = path.join(docsDir, shipId); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, id), buf);
@@ -80,7 +107,7 @@ function createStore(dataDir, cloud) {
     if (cloud) return cloud.del(`docs/${shipId}/${id}`);
     try { fs.unlinkSync(path.join(docsDir, shipId, id)); } catch {}
   }
-  return { init, load, save, flush, putDoc, getDoc, delDoc, file, kind: cloud ? 'supabase' : 'local' };
+  return { init, load, save, flush, commit, ready:()=>initialized&&!fault, putDoc, getDoc, delDoc, file, kind: cloud ? 'supabase' : 'local' };
 }
 
 // Что видит клиент о своём грузе (без внутренних заметок).
@@ -112,6 +139,11 @@ function cleanCosts(list) {
 function setup(app, opts) {
   const { verifySession, DATA_DIR, upload, rateLimit } = opts;
   const store = opts.store || createStore(DATA_DIR, opts.cloud || null);
+  const persist = async db => {
+    if(store.commit) return store.commit(db);
+    store.save(db);
+    await store.flush?.();
+  };
   const notify = opts.notify || telegramNotify;
 
   function session(req) { return verifySession(req.cookies && req.cookies.auth); }
@@ -176,7 +208,9 @@ function setup(app, opts) {
   // клиентам и гостям — с пометкой «данные примерные» и строже лимит
   const tnvedLimiter = rateLimit ? rateLimit({ windowMs: 10 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много проверок. Подождите несколько минут.' } }) : (q, s, n) => n();
   const tnvedGuestLimiter = rateLimit ? rateLimit({ windowMs: 10 * 60 * 1000, max: 15, standardHeaders: true, legacyHeaders: false, skip: req => roleOf(req).role === 'admin', message: { ok: false, error: 'Слишком много проверок. Подождите несколько минут или войдите в кабинет.' } }) : (q, s, n) => n();
-  const tnvedOut = r => ({ ok: true, code: r.code, report: r.report, url: r.url, levels: r.levels, duty: r.duty, dutyAmount: r.dutyCalc.amount == null ? null : Math.round(r.dutyCalc.amount),
+  const dutyChecks=new Map();
+  const dutyKey=b=>offer.hash([b.code,b.value,b.currency,b.freight,b.net??b.weight,b.qty].map(x=>String(x??'').trim()));
+  const tnvedOut = r => ({ ok: true, source:r.source, code: r.code, report: r.report, url: r.url, levels: r.levels, duty: r.duty, dutyAmount: r.dutyCalc.amount == null ? null : Math.round(r.dutyCalc.amount),
     dutyDetail: r.dutyCalc.detail, missing: r.dutyCalc.missing, vat: r.vat, vatRate: r.vatRate, vatAmount: r.vatAmount, excise: r.excise, value: r.value, fee: r.fee, feeSource: r.feeSource, radio: r.radio,
     permits: r.permits, ratesDate: r.ratesDate, levels: r.levels, money: r.money, freight: r.freight, freightMoney: r.freightMoney, insurance: r.insurance, insuranceMoney: r.insuranceMoney, cv: r.cv,
     dutyExact: r.dutyCalc.amount, rates: r.rates ? { USD: r.rates.USD, CNY: r.rates.CNY, EUR: r.rates.EUR } : null });
@@ -185,6 +219,14 @@ function setup(app, opts) {
     try { const output=tnvedOut(await TNV.check({ code: b.code, value: b.value, currency: b.currency, freight: b.freight, freightCurrency: b.freightCurrency, insurance: b.insurance, insuranceCurrency: b.insuranceCurrency, weight: b.weight, qty: b.qty, withRates: !!b.withRates }, { ...tnvedDeps, forClient: !isAdmin }));
       const note=require('./handbook').glossaryReply(String(b.code).replace(/\D/g,''),isAdmin);
       if(note){output.bookNote=note;output.report=[output.report,note].filter(Boolean).join('\n\n')}
+      if(isAdmin && [output.dutyAmount,output.vatAmount,output.fee].every(x=>Number.isFinite(x)&&x>=0) && !output.missing){
+        const id=newId(18);
+        const {code,dutyAmount,vatAmount,fee,ratesDate,source}=output;
+        const payments={code,dutyAmount,vatAmount,fee,ratesDate,source,totalRub:Math.round((dutyAmount+vatAmount+fee)*100)/100};
+        dutyChecks.set(id,{scope:analysisScope(req),key:dutyKey(b),payments,rates:output.rates,until:Date.now()+900000});
+        while(dutyChecks.size>100)dutyChecks.delete(dutyChecks.keys().next().value);
+        Object.assign(output,{checkId:id,payments});
+      }
       res.json(output);
     }
     catch (e) {
@@ -205,88 +247,138 @@ function setup(app, opts) {
   require('./site-edit-api').setup(app, { store, admin, upload, cloud: opts.cloud || null, DATA_DIR });
   let REM = null; const keepFile = f => REM ? REM.keep(f) : null;
   require('./robot').setup(app, { store, admin, upload, str, newId, ai: opts.ai, crm, who: req => roleOf(req).name || 'Администратор', mergeRates: opts.mergeRates || null, disloc: t => opts.disloc ? opts.disloc(t) : null, keepFile });
-  const splitContact = c => { c = String(c || '').trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) ? { contactEmail: c } : { contactPhone: c }; };
+  const splitContact = c => require('./offer').contact(c)||{};
   function dealFromLead(lead, extraText) {
     const text = ['Новая заявка с сайта', `Имя: ${lead.name}`, `Контакт: ${lead.contact}`, `Маршрут: ${lead.from || '—'} → ${lead.to || '—'}`, lead.cargo ? `Груз: ${lead.cargo}` : '', lead.weight != null ? `Вес: ${lead.weight} кг` : '', lead.volume != null ? `Объём: ${lead.volume} м³` : '', lead.estimate ? `Оценка с сайта: ${lead.estimate}` : '', lead.comment ? `Комментарий: ${lead.comment}` : '', extraText || ''].filter(Boolean).join('\n');
     return crm.create({ contactName: lead.name, ...splitContact(lead.contact), from: lead.from, to: lead.to, cargo: lead.cargo, weight: lead.weight, volume: lead.volume, mode: lead.mode === 'road' ? 'auto' : lead.mode, leadId: lead.id, source: 'Сайт', funnel: 'Входящие', stage: 'Новая заявка', activityText: text, activityType: 'lead' }, 'Сайт');
   }
 
   // ---------- заявки ----------
-  app.post('/api/leads', leadLimiter, async (req, res) => {
-    const b = req.body || {};
-    if (str(b.website)) return res.json({ ok: true }); // ловушка для ботов
-    const lead = {
-      id: newId(), createdAt: new Date().toISOString(), status: 'new',
-      name: str(b.name, 80), contact: str(b.contact, 120), from: str(b.from, 120), to: str(b.to, 120),
-      cargo: str(b.cargo, 200), weight: num(b.weight), volume: num(b.volume), mode: MODES.includes(b.mode) ? b.mode : '',
-      comment: str(b.comment, 1000), estimate: str(b.estimate, 120),
-    };
-    const owner=roleOf(req);
-    if (b.quick===true) {
-      lead.name=owner.name || 'Заявка с сайта';
-      if(lead.contact.length<4) return res.status(400).json({ok:false,error:'Укажите телефон или мессенджер'});
-    }
-    if(owner.role==='client') lead.ownerUid=owner.uid;
-    const points=PLACES.route(b);
-    if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
-    Object.assign(lead,points);
-    if (!lead.name || !lead.contact) return res.status(400).json({ ok: false, error: 'Укажите имя и телефон или Telegram' });
-    if (b.consent !== true) return res.status(400).json({ ok: false, error: 'Нужно согласие на обработку данных' });
-    const db = store.load(); db.leads.unshift(lead); db.leads = db.leads.slice(0, 2000); store.save(db);
-    try { const deal = dealFromLead(lead); lead.dealId = deal.id; const d2 = store.load(); const l2 = d2.leads.find(x => x.id === lead.id); if (l2) { l2.dealId = deal.id; store.save(d2); } } catch (e) { console.error('deal from lead:', e.message); }
-    log(req, 'lead', { name: lead.name, contact: lead.contact, from: lead.from, to: lead.to, cargo: lead.cargo, weight: lead.weight, volume: lead.volume, mode: lead.mode, comment: lead.comment, result: lead.estimate ? 'Оценка с сайта: ' + lead.estimate : '', number: lead.id });
-    try { await notify(`Новая заявка с сайта\n${lead.name} · ${lead.contact}\n${lead.from || '—'} → ${lead.to || '—'}\nГруз: ${lead.cargo || '—'}${lead.weight != null ? ', ' + lead.weight + ' кг' : ''}${lead.volume != null ? ', ' + lead.volume + ' м³' : ''}\n${lead.estimate ? 'Оценка: ' + lead.estimate + '\n' : ''}${lead.comment || ''}`); } catch {}
-    res.json({ ok: true });
-  });
-  // ---------- заявка с документами: инвойс, упаковочный лист, фото → разбор и заявка менеджеру с файлами
+  // Снимок хранится на сервере. Перед отправкой из мастера цена проверяется заново.
+  const offer=require('./offer');
   const DOC_EXT = /\.(pdf|xlsx|xls|docx|doc|csv|txt|jpe?g|png|webp)$/i;
   const docParse = require('./docparse');
-  if (upload) app.post('/api/leads/docs', leadLimiter, upload.array('files', 6), async (req, res) => {
-    const b = req.body || {};
-    if (str(b.website)) return res.json({ ok: true });
-    const files = (req.files || []).map(f => ({ name: Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 160), mime: f.mimetype, buf: f.buffer }));
-    if (!files.length) return res.status(400).json({ ok: false, error: 'Прикрепите инвойс, упаковочный лист или фото' });
-    const bad = files.find(f => !DOC_EXT.test(f.name)); if (bad) return res.status(400).json({ ok: false, error: `Файл «${bad.name}» не подходит: нужен PDF, Excel, Word или фото` });
-    if (files.reduce((a, f) => a + f.buf.length, 0) > 40 * 1024 * 1024) return res.status(400).json({ ok: false, error: 'Слишком большие файлы: до 40 МБ вместе' });
-    const lead = { id: newId(), createdAt: new Date().toISOString(), status: 'new', name: str(b.name, 80), contact: str(b.contact, 120), from: str(b.from, 120), to: str(b.to, 120), cargo: str(b.cargo, 200), weight: num(b.weight), volume: num(b.volume), mode: '', comment: str(b.comment, 1000), estimate: '' };
-    const owner=roleOf(req);
-    if(owner.role==='client') lead.ownerUid=owner.uid;
-    const points=PLACES.route(b);
-    if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
-    Object.assign(lead,points);
-    if (!lead.name || !lead.contact) return res.status(400).json({ ok: false, error: 'Укажите имя и телефон или Telegram' });
-    if (b.consent !== 'true' && b.consent !== true) return res.status(400).json({ ok: false, error: 'Нужно согласие на обработку данных' });
-    const an = await Promise.race([docParse.analyze(files, opts.ai), new Promise(r => setTimeout(() => r({ ok: false, reason: 'timeout', summary: '' }), 60000))]);
-    const t = an.ok && an.data && an.data.totals || {};
-    if (lead.weight == null && +t.grossKg) lead.weight = +t.grossKg;
-    if (lead.volume == null && +t.volumeM3) lead.volume = +t.volumeM3;
-    if (!lead.cargo && an.ok && Array.isArray(an.data.items) && an.data.items.length) lead.cargo = str(an.data.items.map(i => i.name).filter(Boolean).slice(0, 3).join(', '), 200);
-    if (!lead.from && an.ok && an.data.loading) lead.from = str(an.data.loading, 120);
-    lead.docs = files.map(f => ({ name: f.name, size: f.buf.length }));
-    lead.parsed = an.summary || '';
-    const db = store.load(); db.leads.unshift(lead); db.leads = db.leads.slice(0, 2000); store.save(db);
-    log(req, 'lead_docs', { name: lead.name, contact: lead.contact, from: lead.from, to: lead.to, cargo: lead.cargo, weight: lead.weight, volume: lead.volume, comment: lead.comment, files: lead.docs.map(f => f.name).join(', '), result: lead.parsed || (an.reason === 'ai-off' ? 'Автоматический разбор выключен' : ''), number: lead.id });
-    const extra = an.summary ? '\nРаспознано из документов:\n' + an.summary : (an.raw ? '\nСодержимое таблиц (без ИИ):\n' + an.raw.slice(0, 3000) : '');
-    let deal = null; try { deal = dealFromLead(lead, extra); for (const f of files) await crm.attach(deal, f); const d2 = store.load(); const x = d2.deals.find(v => v.id === deal.id); if (x) x.files = deal.files; const l2 = d2.leads.find(v => v.id === lead.id); if (l2) l2.dealId = deal.id; store.save(d2); } catch (e) { console.error('docs deal:', e.message); }
-    const head = `Новая заявка с документами\n${lead.name} · ${lead.contact}\n${lead.from || '—'} → ${lead.to || '—'}${lead.comment ? '\n' + lead.comment : ''}`;
-    const body = head + (an.summary ? '\n\n' + an.summary : an.reason === 'ai-off' ? '\n\nАвтоматический разбор выключен (нет бесплатного AI-провайдера) — файлы во вложении.' + (an.raw ? '\n\n' + an.raw.slice(0, 2500) : '') : '\n\nФайлы во вложении.');
-    const sent = { telegram: false, email: false };
-    try { sent.telegram = await adminTelegramDocs(body, files); } catch {}
-    const adminEmail = String(process.env.ADMIN_EMAIL || '').trim();
-    if (adminEmail && mail.enabled()) { try { await mail.send(adminEmail, `Заявка с документами: ${lead.name}`, body, files.map(f => ({ filename: f.name, content: f.buf }))); sent.email = true; } catch (e) { console.error('docs mail:', e.message); } }
-    if (!sent.telegram) { try { await notify(body); } catch {} }
-    res.json({ ok: true, summary: an.summary || '', parsed: !!an.ok });
-  });
-  async function adminTelegramDocs(text, files) {
-    const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID; if (!token || !chat) return false;
-    const r = await fetch(`${tgBase()}/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 3900), disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) });
-    for (const f of files) { const fd = new FormData(); fd.append('chat_id', chat); fd.append('document', new Blob([f.buf], { type: f.mime || 'application/octet-stream' }), f.name); try { await fetch(`${tgBase()}/bot${token}/sendDocument`, { method: 'POST', body: fd, signal: AbortSignal.timeout(30000) }); } catch {} }
-    return r.ok;
+  const submissions=new Set(), analyses=new Map();
+  function fileKey(f) {
+    return crypto.createHash('sha256').update(f.name).update('\0').update(f.buf).digest('hex');
   }
+  const analysisScope=req=>offer.hash([roleOf(req).uid||roleOf(req).role,req.cookies?.auth||'',req.ip]);
+  function remember(req,files,d) {
+    for (const [id,v] of analyses) if(v.until<=Date.now()) analyses.delete(id);
+    if(analyses.size>=100) analyses.delete(analyses.keys().next().value);
+    const id=newId(20);
+    analyses.set(id,{until:Date.now()+900000,scope:analysisScope(req),keys:files.map(fileKey).join(),data:{
+      totals:d.totals,items:d.items?.slice(0,3).map(i=>({name:str(i.name,130)})),loading:d.loading
+    }});
+    return id;
+  }
+  async function recalculate(req,res,raw) {
+    let b;
+    try {b=JSON.parse(raw);} catch {}
+    if(!b || typeof b!=='object'||Array.isArray(b)||!b.version||!b.kind){
+      res.status(400).json({ok:false,error:'Обновите расчёт.'});return;
+    }
+    const request={body:b,cookies:req.cookies};
+    let valid=false;
+    validateCargo(request,res,()=>{valid=true;});
+    if(!valid)return;
+    const points=PLACES.route(b);
+    if(!points){res.status(400).json({ok:false,error:'Проверьте маршрут'});return;}
+    const rt=await cbr();
+    const result=runEstimate({...b,...points},rt.rates?.USD);
+    const o=result.options?.find(item=>item.kind===b.kind);
+    if(!o){res.status(409).json({ok:false,error:result.error||'Тариф изменился. Повторите расчёт.'});return;}
+    const snap=offer.snapshot(b,o,rt);
+    if(snap.version!==b.version){offer.changed(res,snap);return;}
+    return {...snap,assumedRoute:!!request.assumedRoute,ruleRevision:require('./handbook').stamp()};
+  }
+  async function submitLead(req,res) {
+    const b=req.body||{}, owner=roleOf(req), quick=b.quick===true||b.quick==='true';
+    const invalid=error=>res.status(400).json({ok:false,error});
+    if(str(b.website))return res.json({ok:true});
+    const files=(req.files||[]).map(f=>({name:Buffer.from(f.originalname,'latin1').toString('utf8').slice(0,160),mime:f.mimetype,buf:f.buffer}));
+    if(req.files && !files.length)return invalid('Прикрепите инвойс, упаковочный лист или фото');
+    if(files.some(f=>!DOC_EXT.test(f.name)||!f.buf.length))return invalid('Нужен непустой PDF, Excel, Word, CSV, TXT или фото.');
+    if(files.reduce((n,f)=>n+f.buf.length,0)>40*1024*1024)return invalid('Максимум 40 МБ вместе.');
+    const contact=str(b.contact,120), name=quick?owner.name||'Заявка с сайта':str(b.name,80);
+    if(!name||!contact)return invalid('Укажите имя и контакт для связи');
+    if(quick&&!offer.contact(contact))return invalid('Проверьте телефон или имя в мессенджере.');
+    if(![true,'true'].includes(b.consent))return invalid('Нужно согласие на обработку данных');
+    const key=b.submissionId && /^[a-f0-9-]{32,64}$/i.test(b.submissionId)?
+      offer.hash([owner.uid||owner.role,b.submissionId,contact]):newId(16);
+    if(submissions.has(key))return res.status(409).json({ok:false,error:'Заявка уже обрабатывается.'});
+    submissions.add(key);
+    try {
+      const db=store.load();
+      let lead=db.leads.find(l=>l.requestKey===key);
+      if(lead?.complete){await store.flush?.();return res.json({ok:true,id:lead.id});}
+      let deal=lead&&db.deals?.find(d=>d.id===lead.dealId);
+      if(!lead){
+        const calculation=b.calculation?await recalculate(req,res,b.calculation):null;
+        if(b.calculation&&!calculation)return;
+        const points=PLACES.route(b);
+        if(!points)return invalid('Проверьте пункт маршрута');
+        const c=calculation||b;
+        lead={id:newId(),requestKey:key,createdAt:new Date().toISOString(),status:'new',name,contact,
+          service:str(b.service,140),from:str(c.from,120),to:str(c.to,120),cargo:str(b.cargo,200),weight:num(c.weight),volume:num(c.volume),
+          mode:MODES.includes(c.mode)?c.mode:'',comment:str(b.comment,1000),calculation,dimensions:offer.dimensions(c.dimensions||b),
+          equipment:str(c.equipment,20),paired:[true,'1','on'].includes(c.paired),scenario:str(c.scenario,20),incoterms:str(c.incoterms,10),
+          estimate:calculation?c.price+(c.price!==c.maxPrice?'–'+c.maxPrice:'')+' USD':str(b.estimate,120),...points};
+        if(owner.role==='client')lead.ownerUid=owner.uid;
+        let extra='';
+        if(files.length){
+          const receipt=analyses.get(b.analysisId);
+          const reused=receipt&&receipt.scope===analysisScope(req)&&receipt.until>Date.now()&&receipt.keys===files.map(fileKey).join();
+          // При отсутствии квитанции разбираем локально. Внешний AI вызывается только при явном запросе разбора.
+          const an=reused?{ok:true,data:receipt.data}:await docParse.analyze(files,null);
+          const t=an.data?.totals||docParse.packingTotals(files)||{};
+          if(lead.weight==null&&+t.grossKg)lead.weight=+t.grossKg;
+          if(lead.volume==null&&+t.volumeM3)lead.volume=+t.volumeM3;
+          if(!lead.cargo&&an.data?.items)lead.cargo=str(an.data.items.map(i=>i.name).join(', '),200);
+          if(!lead.from&&an.data?.loading)lead.from=str(an.data.loading,120);
+          lead.docs=[]; lead.expectedFiles=files.map(f=>({key:fileKey(f),name:f.name}));
+          extra=an.raw?'Содержимое таблиц (локально)\n'+an.raw.slice(0,3000):'';
+        }
+        deal=dealFromLead(lead,[lead.service,lead.scenario,lead.incoterms,lead.equipment,extra].filter(Boolean).join('\n'));
+        lead.dealId=deal.id;
+        deal.calculation=calculation; deal.service=lead.service;
+        if(offer.contact(contact)?.contactMessenger)deal.contactMessenger=contact;
+        db.leads.unshift(lead);
+        await persist(db);
+      }
+      if(!deal)return res.status(409).json({ok:false,error:'Проверьте статус заявки с логистом.'});
+      if(lead.expectedFiles){
+        for(const file of files){
+          const digest=fileKey(file);
+          if(!lead.expectedFiles.some(x=>x.key===digest)||lead.docs.some(x=>x.key===digest))continue;
+          try{
+            const id=await crm.attach(deal,file);
+            lead.docs.push({id,key:digest,name:file.name,size:file.buf.length});
+            await persist(db);
+          }catch{break;}
+        }
+        const pending=lead.expectedFiles.filter(f=>!lead.docs.some(x=>x.key===f.key));
+        if(pending.length)return res.status(503).json({ok:false,id:lead.id,error:'Заявка № '+lead.id+' создана. Повторите отправку в этой форме. Остались файлы — '+pending.map(f=>f.name).join(', ')});
+      }
+      lead.complete=true;
+      await persist(db);
+      analyses.delete(b.analysisId);
+      log(req,lead.docs?'lead_docs':'lead',{number:lead.id,result:'Заявка сохранена'});
+      const notice='Новая заявка № '+lead.id+(lead.docs?' · документов '+lead.docs.length:'')+'\n'+SITE0+'/admin';
+      Promise.resolve().then(()=>notify(notice)).catch(()=>{});
+      if(lead.docs&&process.env.ADMIN_EMAIL&&mail.enabled())Promise.resolve().then(()=>mail.send(process.env.ADMIN_EMAIL,'Новая заявка',notice)).catch(()=>{});
+      res.json({ok:true,id:lead.id});
+    }finally{submissions.delete(key);}
+  }
+  app.post('/api/leads',leadLimiter,submitLead);
+  if(upload)app.post('/api/leads/docs',leadLimiter,upload.array('files',6),submitLead);
   app.get('/api/my/leads', need('client'), (req, res) => {
     const items = store.load().leads
       .filter(l => req.who.uid && l.ownerUid === req.who.uid && l.status !== 'spam')
-      .map(({createdAt, from, to, cargo, status}) => ({createdAt, from, to, cargo, status}));
+      .map(({id,createdAt,from,to,cargo,status,service,calculation:c,docs,expectedFiles})=>({
+        id,createdAt,from,to,cargo,status,service,files:docs?.length||0,pending:Math.max(0,(expectedFiles?.length||0)-(docs?.length||0)),
+        offer:c&&{kind:c.kind,price:c.price,maxPrice:c.maxPrice,scenario:c.scenario,incoterms:c.incoterms,calculatedAt:c.calculatedAt}
+      }));
     res.set('Cache-Control','private, no-store').json({ok:true,items});
   });
   app.get('/api/leads', admin, (req, res) => res.json({ ok: true, items: store.load().leads }));
@@ -337,24 +429,40 @@ function setup(app, opts) {
     if (b.costs != null) out.costs = cleanCosts(b.costs);
     return out;
   }
-  const cbr = async () => { try { const r = await (opts.rates ? opts.rates() : null); return r && r.rates ? { date: r.date || '', rates: { USD: r.rates.USD, EUR: r.rates.EUR, CNY: r.rates.CNY } } : {}; } catch { return {}; } };
-  app.get('/api/shipments', admin, async (req, res) => { res.setHeader('Cache-Control','private, no-store'); const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.map(s => ({ ...publicShipment(s), clientId: s.clientId, note: s.note || '' })) }); });
-  app.post('/api/shipments', admin, (req, res) => {
+  const cbr = async () => { try { const r = await (opts.rates ? opts.rates() : null); return r && r.rates ? { date: r.date || '', stale:!!r.stale, rates: { USD: r.rates.USD, EUR: r.rates.EUR, CNY: r.rates.CNY } } : {}; } catch { return {}; } };
+  app.get('/api/shipments', admin, async (req, res) => { res.setHeader('Cache-Control','private, no-store'); const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.map(s => ({ ...publicShipment(s), archivedAt:s.archivedAt, archiveReason:s.archiveReason, clientId: s.clientId, note: s.note || '' })) }); });
+  function validArrival(b,s,res) {
+    for(const k of ['etaFrom','etaTo']){
+      if(b[k]===undefined)continue;
+      const v=b[k];
+      if(v!==''&&!(typeof v==='string' && /^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v)){
+        res.status(400).json({ok:false,error:'Проверьте дату прибытия'});return false;
+      }
+      s[k]=v;
+    }
+    if(s.etaFrom && s.etaTo && s.etaFrom>s.etaTo && (b.etaFrom!==undefined||b.etaTo!==undefined)){
+      res.status(400).json({ok:false,error:'Конец интервала раньше начала'});return false;
+    }
+    return true;
+  }
+  app.post('/api/shipments', admin, async (req, res) => {
     const b = req.body || {}; const db = store.load();
     if (!db.users.some(u => u.id === b.clientId)) return res.status(400).json({ ok: false, error: 'Выберите клиента' });
     const now = new Date().toISOString();
     const s = readShipment(b, { id: newId(), clientId: b.clientId, status: 'new', stage: '', stageAt: {}, docs: [], events: [{ status: 'new', note: 'Груз оформлен', date: now }], createdAt: now, updatedAt: now });
+    if(!validArrival(b,s,res))return;
     if (b.stage && (trackStages(s).includes(b.stage) || b.stage === 'done')) { s.stage = b.stage; s.status = STAGE_STATUS[b.stage]; s.stageAt[b.stage] = now; s.events.push({ stage: b.stage, status: s.status, note: '', date: now }); }
     if (!s.number) s.number = 'IO-' + now.slice(2, 10).replace(/-/g, '') + '-' + s.id.slice(0, 4).toUpperCase();
-    db.shipments.unshift(s); store.save(db);
+    db.shipments.unshift(s); await persist(db);
     const cu = db.users.find(u => u.id === s.clientId);
     log(req, 'ship', { number: s.number, from: s.from, to: s.to, mode: s.mode, cargo: s.cargo, weight: s.weight, volume: s.volume, places: s.places, comment: cu ? 'Клиент: ' + cu.name + ' (' + cu.email + ')' : '' });
     res.json({ ok: true, item: s });
   });
-  app.patch('/api/shipments/:id', admin, (req, res) => {
-    const db = store.load(); const original = db.shipments.find(x => x.id === req.params.id); const s=original && structuredClone(original);
+  app.patch('/api/shipments/:id', admin, async (req, res) => {
+    const db = store.load(); const original = db.shipments.find(x => x.id === req.params.id); const s=original && !original.archivedAt && structuredClone(original);
     if (!s) return res.status(404).json({ ok: false, error: 'Груз не найден' });
     const b = req.body || {}; const before = { stage: s.stage || STATUS_STAGE[s.status] || '', nowCity: s.nowCity || '' }; readShipment(b, s);
+    if(!validArrival(b,s,res))return;
     const now = new Date().toISOString(); s.stageAt = s.stageAt || {}; s.events = s.events || [];
     if (b.finance!==undefined) {
       if(b.revision!==original.updatedAt) return res.status(409).json({ok:false,error:'Данные изменились. Обновите карточку перед сохранением.'});
@@ -364,42 +472,60 @@ function setup(app, opts) {
     const valid = trackStages(s).concat(['done']);
     if (b.stage != null && b.stage !== '' && !valid.includes(b.stage)) return res.status(400).json({ ok: false, error: 'Такого этапа нет для этого вида транспорта' });
     const cityNote = st => st === 'ru' && s.nowCity ? `сейчас — ${s.nowCity}` : st === 'border' && s.crossing ? s.crossing : st === 'customs' && s.customsPlace ? s.customsPlace : st === 'delivery' && s.address ? s.address : '';
+    let notice;
     if (b.stage && b.stage !== before.stage) {
       s.stage = b.stage; s.status = STAGE_STATUS[b.stage] || s.status; s.stageAt[b.stage] = now;
       const note = [cityNote(b.stage), str(b.eventNote, 300)].filter(Boolean).join('. ');
       s.events.push({ stage: b.stage, status: s.status, note, date: now });
-      shipmentNotice(s, `${STAGE_RU[b.stage]}${note ? ': ' + note : ''}`);
+      notice=(`${STAGE_RU[b.stage]}${note ? ': ' + note : ''}`);
       log(req, 'ship_update', { number: s.number, from: s.from, to: s.to, mode: s.mode, result: STAGE_RU[b.stage] + (note ? ': ' + note : '') });
     } else if ((s.stage || before.stage) === 'ru' && s.nowCity && s.nowCity !== before.nowCity) {
       const note = [`сейчас — ${s.nowCity}`, str(b.eventNote, 300)].filter(Boolean).join('. ');
-      s.events.push({ stage: 'ru', status: s.status, note, date: now }); shipmentNotice(s, `В пути по России: ${note}`);
+      s.events.push({ stage: 'ru', status: s.status, note, date: now }); notice=(`В пути по России: ${note}`);
       log(req, 'ship_update', { number: s.number, from: s.from, to: s.to, mode: s.mode, result: 'В пути по России: ' + note });
     } else if (STATUSES.includes(b.status) && b.status !== s.status) {
       s.stage = STATUS_STAGE[b.status] || '';
       s.status = b.status; s.events = s.events || [];
       s.events.push({ status: b.status, note: str(b.eventNote, 300), date: new Date().toISOString() });
-      shipmentNotice(s, `Новый статус: ${ST_RU[s.status] || s.status}${b.eventNote ? ' — ' + str(b.eventNote, 300) : ''}`);
-    } else if (b.eventNote) { s.events = s.events || []; s.events.push({ status: s.status, note: str(b.eventNote, 300), date: new Date().toISOString() }); shipmentNotice(s, str(b.eventNote, 300)); }
-    s.updatedAt = new Date().toISOString(); Object.assign(original,s); store.save(db); res.json({ ok: true, item: s });
+      notice=(`Новый статус: ${ST_RU[s.status] || s.status}${b.eventNote ? ' — ' + str(b.eventNote, 300) : ''}`);
+    } else if (b.eventNote) { s.events = s.events || []; s.events.push({ status: s.status, note: str(b.eventNote, 300), date: new Date().toISOString() }); notice=(str(b.eventNote, 300)); }
+    s.updatedAt = new Date().toISOString(); Object.assign(original,s); await persist(db); if(notice)shipmentNotice(s,notice); res.json({ ok: true, item: s });
   });
-  app.delete('/api/shipments/:id', admin, (req, res) => {
-    const db = store.load(); const i = db.shipments.findIndex(x => x.id === req.params.id);
-    if (i < 0) return res.status(404).json({ ok: false, error: 'Груз не найден' });
-    db.shipments.splice(i, 1); store.save(db); res.json({ ok: true });
-  });
+  async function archiveShipment(req,res) {
+    const db=store.load(), s=db.shipments.find(x=>x.id===req.params.id);
+    if(!s)return res.status(404).json({ok:false,error:'Груз не найден'});
+    const restore=req.method==='POST';
+    const reason=str(req.body?.reason,240);
+    if(req.body?.revision && req.body.revision!==s.updatedAt)return res.status(409).json({ok:false,error:'Карточка изменилась. Обновите страницу.'});
+    if(!reason)return res.status(400).json({ok:false,error:'Укажите причину'});
+    if(!!s.archivedAt!==restore)return res.status(409).json({ok:false,error:'Обновите карточку'});
+    const now=new Date().toISOString();
+    (s.archiveLog||=[]).push({at:now,by:roleOf(req).name,restore,reason});
+    s.archivedAt=restore?'':now; s.archiveReason=restore?'':reason; s.updatedAt=now;
+    await persist(db);
+    res.json({ok:true});
+  }
+  app.delete('/api/shipments/:id',admin,archiveShipment);
+  app.post('/api/shipments/:id/restore',admin,archiveShipment);
   const cabSeen = new Map();
   app.get('/api/my/shipments', need('client'), async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
     const last = cabSeen.get(req.who.uid) || 0; if (Date.now() - last > 30 * 60 * 1000) { cabSeen.set(req.who.uid, Date.now()); log(req, 'cabinet', {}); }
-    const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.filter(s => s.clientId === req.who.uid).map(publicShipment) });
+    const db = store.load(); res.json({ ok: true, cbr: await cbr(), items: db.shipments.filter(s => !s.archivedAt && s.clientId === req.who.uid).map(publicShipment) });
   });
 
+  app.get('/api/my/shipments/:id',need('client'),requireShipment,(req,res)=>{
+    const s=own(req);
+    if(!s)return res.status(404).json({ok:false,error:'Груз не найден'});
+    if(req.query.revision===s.updatedAt)return res.json({ok:true,unchanged:true});
+    res.json({ok:true,item:publicShipment(s)});
+  });
   // ---------- документы ----------
   const ALLOWED = /\.(pdf|jpe?g|png|webp|xlsx?|docx?|csv|txt|zip)$/i;
 
   function own(req) {
     const who=roleOf(req);
-    return store.load().shipments.find(x=>x.id===req.params.id && (who.role==='admin'||who.role==='client' && x.clientId===who.uid));
+    return store.load().shipments.find(x=>x.id===req.params.id && !x.archivedAt && (who.role==='admin'||who.role==='client' && x.clientId===who.uid));
   }
   function requireShipment(req,res,next){
     res.setHeader('Cache-Control','private, no-store');
@@ -419,10 +545,14 @@ function setup(app, opts) {
     const f = req.file; if (!f) return res.status(400).json({ ok: false, error: 'Файл не получен' });
     const name = str(Buffer.from(f.originalname || 'file', 'latin1').toString('utf8'), 120).replace(/[\\/:*?"<>|]/g, '_') || 'file';
     if (!ALLOWED.test(name)) return res.status(400).json({ ok: false, error: 'Можно загрузить PDF, фото, Excel, Word, CSV, TXT или ZIP' });
+    const digest=crypto.createHash('sha256').update(f.buffer).digest('hex');
     const id = newId(8), owner=req.who.role==='admin'?'staff':'client';
     const previous=req.body.previousId;
     const docs=s.docs||[];
     const current=()=>docs.find(d=>(d.owner||'staff')===owner&&!d.archived&&(previous?d.id===previous:docKey(d.name)===docKey(name)));
+    const repeat=()=>docs.find(d=>d.owner===owner&&!d.archived&&d.name===name&&d.digest===digest);
+    if(repeat()){await store.flush?.();return res.json({ok:true,item:publicShipment(s),previousRevision:s.updatedAt});}
+    const priorId=current()?.id;
     const available=()=>docs.length<60 && f.size>0 && docs.reduce((a,d)=>a+d.size,f.size)<=64*1024*1024;
     if(!available())return res.status(413).json({ok:false,error:'Проверьте размер файла. В архиве допускается до 60 файлов и 64 МБ.'});
     if(previous&&!current())return res.status(409).json({ok:false,error:'Выберите актуальную версию своего документа'});
@@ -431,16 +561,16 @@ function setup(app, opts) {
     }
     const prior=current();
     const previousRevision=s.updatedAt;
-    if(own(req)!==s || (s.docs && s.docs!==docs) || !available() || (previous&&!prior)){
+    if(own(req)!==s || prior?.id!==priorId || (s.docs && s.docs!==docs) || !available() || (previous&&!prior)){
       await store.delDoc(s.id,id).catch(()=>{});
       return res.status(409).json({ok:false,error:'Карточка изменилась. Обновите страницу.'});
     }
     if(prior)prior.archived=true;
     s.docs=docs;
     s.updatedAt=new Date().toISOString();
-    docs.push({id,name,size:f.size,mime:str(f.mimetype,80),uploadedAt:s.updatedAt,owner,
+    docs.push({id,name,digest,size:f.size,mime:str(f.mimetype,80),uploadedAt:s.updatedAt,owner,
       groupId:prior?.groupId||prior?.id||id,version:prior?(prior.version||1)+1:1});
-    store.save(db);
+    await persist(db);
     if(owner==='client')Promise.resolve().then(()=>notify('Клиент загрузил документ по грузу '+s.number+' · версия '+docs.at(-1).version+'\n'+SITE0+'/admin#shipment='+s.id)).catch(()=>console.error('Telegram: документ не отправлен'));
     else shipmentNotice(s,'Добавлен документ: '+name);
     res.json({ok:true,item:publicShipment(s),previousRevision});
@@ -448,7 +578,7 @@ function setup(app, opts) {
   app.get('/api/shipments/:id/docs/:docId', async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
     const who = roleOf(req); const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
-    if (!s || !(who.role === 'admin' || (who.role === 'client' && s.clientId === who.uid))) return res.status(404).json({ ok: false, error: 'Не найдено' });
+    if (!s || s.archivedAt || !(who.role === 'admin' || (who.role === 'client' && s.clientId === who.uid))) return res.status(404).json({ ok: false, error: 'Не найдено' });
     const d = (s.docs || []).find(x => x.id === req.params.docId);
     if (!d || !/^[a-f0-9]{16}$/.test(d.id)) return res.status(404).json({ ok: false, error: 'Не найдено' });
     let buf = null; try { buf = await store.getDoc(s.id, d.id); } catch {}
@@ -462,7 +592,7 @@ function setup(app, opts) {
   app.get('/api/shipments/:id/docs.zip', async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
     const who = roleOf(req); const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
-    if (!s || !(who.role === 'admin' || (who.role === 'client' && s.clientId === who.uid))) return res.status(404).json({ ok: false, error: 'Не найдено' });
+    if (!s || s.archivedAt || !(who.role === 'admin' || (who.role === 'client' && s.clientId === who.uid))) return res.status(404).json({ ok: false, error: 'Не найдено' });
     const files = [];
     for (const d of (s.docs || []).slice(0, 60)) { if (!/^[a-f0-9]{16}$/.test(d.id)) continue; let buf = null; try { buf = await store.getDoc(s.id, d.id); } catch {} if (buf) files.push({ name: d.name, data: buf }); }
     if (!files.length) return res.status(404).json({ ok: false, error: 'Документов пока нет' });
@@ -474,7 +604,7 @@ function setup(app, opts) {
   });
   app.delete('/api/shipments/:id/docs/:docId', admin, async (req, res) => {
     const db = store.load(); const s = db.shipments.find(x => x.id === req.params.id);
-    const i = s ? (s.docs || []).findIndex(x => x.id === req.params.docId) : -1;
+    const i = s && !s.archivedAt ? (s.docs || []).findIndex(x => x.id === req.params.docId) : -1;
     if (i < 0) return res.status(404).json({ ok: false, error: 'Не найдено' });
     if(s.docs[i].owner==='client'||s.docs[i].archived||s.docs[i].version>1)return res.status(409).json({ok:false,error:'Документ защищён историей версий'});
     try { await store.delDoc(s.id, s.docs[i].id); } catch {}
@@ -569,7 +699,7 @@ function setup(app, opts) {
       u.email = email;
     }
     Object.assign(db.users.find(x=>x.id===r.uid),u);
-    store.save(db); log(req, 'profile', { name: u.name, email: u.email, phone: u.phone, birthday: u.birthday ? 'указана' : '' });
+    store.save(db); log(req,'profile',{uid:r.uid,result:'Профиль обновлён'});
     res.json({ ok: true, item: publicUser(u) });
   });
   // поздравление с днём рождения: один раз в год, в Telegram (если привязан), после 10:00 по Москве
@@ -787,12 +917,14 @@ function setup(app, opts) {
   const quoteLimiter = rateLimit ? rateLimit({ windowMs: 60 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false, message: { ok: false, error: 'Слишком много расчётов. Попробуйте позже.' } }) : (q, s, n) => n();
   const MODE_RU = { road: 'Авто', auto: 'Авто', rail: 'ЖД', sea: 'Море', air: 'Авиа', multimodal: 'Море + ЖД' };
   function publicQuote(q) {
-    const { company, notes, source, ownerUid, guestEmail, baseRate, commission, historical, dealId, revision, ...pub } = q; return pub;
+    const { company, notes, source, ownerUid, guestEmail, baseRate, commission, historical, dealId, revision, ruleRevision, ...pub } = q; return pub;
   }
   function quoteText(q) {
     return `${q.number} · iomastavka\n${q.weightOnly?"Расчёт очень приблизительный (выполнен только по весу без учёта габаритов).\n":""}${q.assumedRoute?"Ставка ориентировочная, так как не указаны точные данные.\n":""}${q.scenario==="supply"?"Под ключ. Указана только перевозка. Итог согласует логист.\n":""}${q.from} → ${q.to}${q.mode ? ' · ' + (MODE_RU[q.mode] || q.mode) : ''}\n` +
       `${q.weight != null ? 'Вес ' + q.weight + ' кг' : ''}${q.volume ? ' · объём ' + q.volume + ' м³' : ''}\n` +
       `Ставка: ${Number(q.price).toLocaleString('ru-RU')}${q.maxPrice>q.price?'–'+q.maxPrice.toLocaleString('ru-RU'):''} ${q.currency}${q.transitDays ? ' · срок ' + q.transitDays + ' дн.' : ''}\n` +
+      (q.calculation?.payments ? 'Пошлина, НДС и сбор по коду '+q.calculation.payments.code+' · '+q.calculation.payments.totalRub+' ₽ сверх ставки.\n' : 'Таможенные платежи не включены.\n') +
+      (q.calculation?.currencySnapshot ? 'Курс ЦБ РФ на '+q.calculation.currencySnapshot.date+' · '+q.calculation.currencySnapshot.rates.USD+' ₽ за доллар.\n':'')+
       `${q.historical?'Предварительная стоимость, подтверждается менеджером.':'Действует до '+new Date(q.validUntil).toLocaleDateString('ru-RU')+'.'} Терминальные расходы в пункте прибытия уточняются.\n${SITE}/#kp=${q.id}`;
   }
   // ---------- сравнение видов транспорта (ориентир) ----------
@@ -844,7 +976,7 @@ function setup(app, opts) {
         b[key] = point.name;
       }
       if (b.weightOnly === true) {
-        b.volume = 0;
+        b.volume = Number(b.weight)/EST.DEFAULT_TARIFFS.assumedDensity;
         delete b.count;
         delete b.places;
         for (const key of ['length','width','height','unit']) delete b[key];
@@ -859,7 +991,15 @@ function setup(app, opts) {
           return invalid('Проверьте габариты');
         b.volume = +(dims.reduce((v,x)=>v*x*scale,b.places)).toFixed(9);
       }
-    } else delete b.weightOnly;
+    } else {
+      delete b.weightOnly;
+      if(b.professional && [b.length,b.width,b.height].some(Boolean)){
+        const scale={mm:0.001,cm:0.01,m:1}[b.unit], n=Number(b.count||b.places);
+        if(!Number.isSafeInteger(n)||n<1||!scale||![b.length,b.width,b.height].every(x=>Number.isFinite(+x)&&+x>0))
+          return res.status(400).json({ok:false,error:'Проверьте количество мест и все три размера.'});
+        b.volume=+(n*b.length*b.width*b.height*scale**3).toFixed(9);b.places=n;
+      }
+    }
     if(b.scenario && !b.incoterms) b.incoterms='EXW';
     if(!b.from?.trim?.() || !b.to?.trim?.()){
       req.assumedRoute=true;
@@ -873,6 +1013,9 @@ function setup(app, opts) {
   function runEstimate(b, usdRub, internal=false) {
     const errors=cargoErrors(b);
     if(Object.keys(errors).length)return {ok:false,error:Object.values(errors).join('. '),errors};
+    const limits=tariffs();
+    const review=require('./capacity').check(b,limits);
+    if(review)return {ok:false,needsReview:true,error:review};
     const agents={};
     const lookup=(from,to,mode,container)=>{
       const ids={fromId:b.fromId,toId:b.toId};
@@ -881,12 +1024,15 @@ function setup(app, opts) {
       if(rate) agents[{rail:'fcl_rail',auto:'ftl_auto',multimodal:'fcl_sea'}[mode]]=rate;
       return rate;
     };
-    const result=EST.estimate({ weightOnly:b.weightOnly===true, transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), lookup);
+    const result=EST.estimate({ explain:b.professional===true, equipment:b.equipment, weightOnly:b.weightOnly===true, transport: str(b.transport, 16), usdRub: usdRub || 0, incoterms: str(b.incoterms, 20), from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), dangerClass: str(b.dangerClass,3), dangerous: b.dangerous === true || b.dangerous === 'true' || b.dangerous === '1' }, tariffs(), lookup);
+    for(const o of result.options||[]) o.routeBasis=o.source!=='base'?'general':agents[o.kind]?.viaHub?'hub':'agent';
     if(internal) return result;
     const base=new Map((result.options||[]).map(x=>[x.kind,x.price]));
     const priced=require('./customer-pricing').price(result,b,usdRub,require('./handbook').commission(),agents,store.load().settings?.contract);
     if(b.professional===true && priced.ok)for(const o of priced.options){
       o.costUsd=base.get(o.kind);
+      o.costFactors={commission:require('./handbook').commission(),terminalIncluded:!!agents[o.kind]?.terminalIncluded,
+        agentPct:o.kind==='fcl_rail' && o.source==='base' && o.agentPct || 0,exw:o.exwFee||0};
       o.markupUsd=Math.round((o.breakdown[0].amount-o.costUsd)*100)/100;
       o.maxMarkupUsd=Math.round((o.breakdown[0].maxAmount-o.costUsd)*100)/100;
     }
@@ -902,14 +1048,15 @@ function setup(app, opts) {
     let timer;
     try {
       const parsed = await Promise.race([docParse.analyze(files, opts.ai), new Promise(resolve => { timer = setTimeout(() => resolve({ ok: false, reason: 'timeout' }), 65000); })]);
+      if(parsed.reason==='private')return res.status(422).json({ok:false,error:'Документ требует ручной проверки логистом.'});
       if (!parsed.ok || !parsed.data) {
         const totals = docParse.packingTotals(files);
-        if (totals) return res.json({ok:true,data:{totals,items:[],partial:true}});
+        if (totals) return res.json({ok:true,analysisId:remember(req,files,{totals}),data:{totals,items:[],partial:true}});
         return res.status(422).json({ ok: false, error: parsed.reason === 'ai-off' ? 'Автоматический разбор временно недоступен. Введите параметры вручную или отправьте документы логисту.' : 'Не удалось надёжно разобрать документы. Введите параметры вручную или отправьте документы логисту.' });
       }
       const d = parsed.data;
       if(roleOf(req).role!=='admin' && require('./private-contacts').contains([d,parsed.summary]))return res.status(422).json({ok:false,error:'Проверьте документ вместе с логистом.'});
-      res.json({ ok: true, data: { from: d.loadingCityRu || d.loading || '', to: d.destinationCityRu || '', incoterms: d.incoterms || '', currency: d.currency || '', dangerous: !!d.isDangerous, totals: d.totals || {}, items: (d.items || []).slice(0, 100).map(i => ({ name: i.name, qty: i.qty, total: i.total, hsHint: i.hsHint || '' })) }, summary: parsed.summary || '' });
+      res.json({ ok: true, analysisId:remember(req,files,d), data: { from: d.loadingCityRu || d.loading || '', to: d.destinationCityRu || '', incoterms: d.incoterms || '', currency: d.currency || '', dangerous: !!d.isDangerous, totals: d.totals || {}, items: (d.items || []).slice(0, 100).map(i => ({ name: i.name, qty: i.qty, total: i.total, hsHint: i.hsHint || '' })) }, summary: parsed.summary || '' });
     } finally { clearTimeout(timer); }
   });
   app.post('/api/estimate', quoteLimiter, validateCargo, async (req, res) => {
@@ -918,6 +1065,7 @@ function setup(app, opts) {
     if(!points)return res.status(400).json({ok:false,error:'Проверьте пункт маршрута'});
     const isAdmin=roleOf(req).role==='admin';
     const r = runEstimate({...b,...points}, usd, isAdmin && b.internal===true);
+    if(!b.internal)for(const o of r.options||[])o.version=offer.snapshot(b,o,currencySnapshot).version;
     Object.assign(r,{route:{from:b.from,to:b.to,...points},assumedRoute:!!req.assumedRoute,currencySnapshot,calculatedAt:new Date().toISOString()});if(isAdmin && b.internal===true)r.revision=require('./handbook').stamp();
     const src = { map: 'Карта на главной', calc: 'Калькулятор', home: 'Главная' }[String(b.source || '')] || 'Калькулятор';
     if (!r.ok) { log(req, 'calc', { from: str(b.from, 120), to: str(b.to, 120), weight: num(b.weight), volume: num(b.volume), places: num(b.places), result: 'Не посчитано: ' + (r.error || ''), source: src }); return res.status(400).json(r); }
@@ -931,7 +1079,7 @@ function setup(app, opts) {
     res.json(r);
   });
   app.get('/api/tariffs', admin, (req, res) => res.json({ ok: true, tariffs: tariffs(), defaults: EST.DEFAULT_TARIFFS }));
-  app.put('/api/tariffs', admin, (req, res) => {
+  app.put('/api/tariffs', admin, async (req, res) => {
     const input = req.body?.tariffs;
     if (!input || typeof input !== 'object' || Array.isArray(input)) return res.status(400).json({ok:false,error:'Проверьте тарифы'});
     const next = EST.mergeTariffs(input);
@@ -941,7 +1089,7 @@ function setup(app, opts) {
           return res.status(400).json({ok:false,error:'Проверьте габариты и вместимость контейнера'});
       }
     }
-    const db = store.load(); db.settings = db.settings || {}; db.settings.tariffs = next; store.save(db);
+    const db = store.load(); db.settings = db.settings || {}; db.settings.tariffs = next; await persist(db);
     res.json({ ok: true, tariffs: db.settings.tariffs });
   });
 
@@ -953,21 +1101,34 @@ function setup(app, opts) {
     const from = str(b.from, 120), to = str(b.to, 120);
     if (!from || !to) return res.status(400).json({ ok: false, error: 'Укажите откуда и куда' });
     if((req.assumedRoute||b.wizard===true)&&!Object.hasOwn(EST.MODE,String(b.kind)))return res.status(400).json({ok:false,error:'Выберите вариант перевозки'});
-    let best = null;
+    let best = null, calculation=null;
     if (b.kind && Object.hasOwn(EST.MODE,String(b.kind))) {
       // КП по выбранному варианту из сравнения — цена считается здесь же, на сервере
-      let usd=0;try{const rt=await Promise.race([opts.rates?.(),new Promise(ok=>setTimeout(()=>ok(null),2500))]);usd=Number(rt?.rates?.USD)||0}catch{}
-      const e = runEstimate(b,usd,who.role==='admin' && b.internal===true); const o = e.ok && e.options.find(x => x.kind === b.kind);
+      const rt=await cbr(), usd=rt.rates?.USD||0;
+      const e = runEstimate(b,usd,who.role==='admin' && b.internal===true);
+      if(e.needsReview)return res.status(422).json(e);
+      const o = e.ok && e.options.find(x => x.kind === b.kind);
       if (!o) return res.status(400).json({ ok: false, error: 'Этот вариант не подходит для такого груза — пересчитайте' });
+      calculation=offer.snapshot(b,o,rt);
+      if(b.version&&b.version!==calculation.version)return offer.changed(res,calculation);
+      if(b.checkId){
+        const dc=dutyChecks.get(b.checkId);
+        if(who.role!=='admin'||!b.professional||!dc||dc.until<Date.now()||dc.scope!==analysisScope(req)||
+          dc.key!==dutyKey({...b,net:b.net||''})||!usd||
+          (dc.payments.ratesDate && dc.payments.ratesDate!==rt.date)||
+          ['USD','CNY','EUR'].some(k=>dc.rates?.[k] && dc.rates[k]!==rt.rates[k]))
+            return res.status(409).json({ok:false,error:'Повторите проверку таможенных платежей и курса перед сохранением.'});
+        calculation.payments=dc.payments;
+      }
       const NAMES = { air: 'Авиа', ltl_auto: 'Авто, сборный груз', lcl_rail: 'ЖД, сборный груз', lcl_sea: 'Море + ЖД, сборный груз', fcl_rail: 'ЖД, контейнер 40\'', ftl_auto: 'Авто, машина целиком', fcl_sea:'Море + ЖД, контейнер 40′' };
-      best = { rate: o.price, maxPrice:o.maxPrice, breakdown:o.breakdown, currency: 'USD', mode: o.mode, transitDays: o.days.join('–'), basis: NAMES[o.kind], container: o.kind === 'fcl_rail' ? '40HC' : '', company: o.source === 'base' ? 'база ставок' : 'ориентир по рынку', historical:!!o.historical, notes: [o.historical?'Ориентировочно по прошлому периоду':'',o.note, e.assumedVolume ? 'Объём не указан, расчётный объём ' + e.volume + ' м³.' : '', e.dangerous ? 'Опасный груз — с надбавкой.' : ''].filter(Boolean).join(' '), _noCommission: true };
+      best = { rate: o.price, maxPrice:o.maxPrice, breakdown:o.breakdown, currency: 'USD', mode: o.mode, transitDays: o.days.join('–'), basis: NAMES[o.kind], container: o.kind.startsWith('fcl_') ? '40HC' : o.kind==='ftl_auto'?'Фура':'', company: o.source === 'base' ? 'база ставок' : 'ориентир по рынку', historical:!!o.historical, notes: [o.historical?'Ориентировочно по прошлому периоду':'',o.note, e.assumedVolume ? 'Объём не указан, расчётный объём ' + e.volume + ' м³.' : '', e.dangerous ? 'Опасный груз — с надбавкой.' : ''].filter(Boolean).join(' '), _noCommission: true };
     } else if(who.role==='admin') best = await engine({ ...points,from, to, mode: str(b.mode, 20), distance: num(b.distance) });
     if (!best || !Number.isFinite(Number(best.rate))) return res.status(404).json({ ok: false, error: 'В базе нет ставки для этого маршрута — оставьте заявку, посчитаем вручную' });
     const now = Date.now(); const id = newId(8);
     const chinese = !best._noCommission && /中国|china|chinese|\.cn$/i.test(`${best.company || ''} ${best.source || ''} ${best.notes || ''}`);
     const base = Number(best.rate), commission = chinese ? Math.round(base * 0.05 * 100) / 100 : 0;
     const q = {
-      ...points, revision:require('./handbook').version(),id, number: 'КП-' + new Date(now).toISOString().slice(2, 10).replace(/-/g, '') + '-' + id.slice(0, 4).toUpperCase(),
+      ...points, calculation,ruleRevision:require('./handbook').stamp(),revision:require('./handbook').version(),id, number: 'КП-' + new Date(now).toISOString().slice(2, 10).replace(/-/g, '') + '-' + id.slice(0, 4).toUpperCase(),
       createdAt: new Date(now).toISOString(), validUntil: new Date(now + 7 * 864e5).toISOString(),
       from, to, mode: best.mode || str(b.mode, 20), weight: num(b.weight), volume: num(b.volume), places: num(b.places), incoterms: str(b.incoterms, 10),
       weightOnly:b.weightOnly===true, scenario:b.scenario||'freight', maxPrice:best.maxPrice, breakdown:best.breakdown, assumedRoute:!!req.assumedRoute, price: Math.round((base + commission) * 100) / 100, baseRate: base, commission, currency: str(best.currency || 'USD', 5).toUpperCase(),
@@ -977,6 +1138,7 @@ function setup(app, opts) {
     const db = store.load(); db.quotes = db.quotes || []; db.quotes.unshift(q); db.quotes = db.quotes.slice(0, 5000);
     if (who.role === 'admin' && b.dealId) { const deal = (db.deals || []).find(x => x.id === str(b.dealId, 40)); if (deal) { q.dealId = deal.id; deal.activity = deal.activity || []; deal.activity.push({ id: newId(4), at: q.createdAt, type: 'quote', by: 'Администратор', text: `${q.number}: ${q.price} ${q.currency}${q.basis ? ' · ' + q.basis : ''}${q.transitDays ? ' · ' + q.transitDays + ' дн.' : ''}` }); deal.updatedAt = q.createdAt; if (['Новая заявка', 'Запрос', 'Расчёт'].includes(deal.stage)) deal.stage = 'КП отправлено'; } }
     if(q.dealId){const deal=db.deals.find(x=>x.id===q.dealId);if(deal)require('./workflow').advance(db,deal)}
+    await persist(db);
     let delivered = { telegram: false, email: false };
     if (who.role === 'client') {
       const u = db.users.find(x => x.id === who.uid);

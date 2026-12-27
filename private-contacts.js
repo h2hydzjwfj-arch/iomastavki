@@ -1,6 +1,6 @@
 'use strict';
 // Server only. Populated via the service secret, never included in model context.
-let contacts = [];
+let contacts = [], valid=true;
 try {
   const list = JSON.parse(process.env.IOMA_MANAGER_CONTACTS || '[]');
   contacts = list.filter(
@@ -12,7 +12,9 @@ try {
       row[0].trim() &&
       row[1].trim(),
   );
+  valid=list.length===contacts.length;
 } catch {
+  valid=false;
   console.warn('Проверьте формат справочника подрядчиков');
 }
 const normalize = (s) =>
@@ -37,4 +39,9 @@ function contains(value) {
     digits = raw.replace(/\D/g, '');
   return /(?:fastrans|fesco|фастранс|феско)/iu.test(text) || terms.some((term) => text.includes(term)) || numbers.some((num) => digits.includes(num));
 }
-module.exports = { contacts, contains };
+function allowsModel(value) {
+  if(!valid || contains(value)) return false;
+  if (!contacts.length && /(?:подрядчик|экспедитор|партн[её]р|contractor|forwarder|承运商|taşeron)/iu.test(JSON.stringify(value))) return false;
+  return true;
+}
+module.exports={contacts,contains,allowsModel,configured:valid&&contacts.length>0};

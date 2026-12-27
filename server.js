@@ -82,6 +82,15 @@ function activeDb(){
  return {...db, records:book.apply(db.records).filter(effective_tariff)};
 }
 const cloud = require('./cloud').createCloud();
+let cloudError = '';
+function writable() {
+  return !cloudError && (!process.env.RENDER || process.env.NODE_ENV==='test' || !!cloud) && portal.store.ready();
+}
+app.get('/api/ready', (req,res)=>res.status(writable()?200:503).set('Cache-Control','no-store').json({ok:writable()}));
+app.use('/api',(req,res,next)=>{
+  if (['GET','HEAD','OPTIONS'].includes(req.method) || req.path==='/logout' || writable()) return next();
+  res.status(503).json({ok:false,error:'Запись временно недоступна. Повторите после восстановления хранилища.'});
+});
 // Лучшая ставка из базы для КП (тот же подбор, что и в /api/rates/recommend).
 function samePoints(r,points){
   return ['from','to'].every(side=>{
@@ -132,7 +141,7 @@ OPS = require('./ops').setup(app, { store: portal.store, admin: portal.admin, tg
 if (process.env.NODE_ENV !== 'test') OPS.start();
 app.use(['/api/agents', '/api/agents/import', '/api/rates/import', '/api/rates/import-text', '/api/rates/import-local',
   '/api/tts', '/api/transcribe', '/api/realtime/call', '/api/customs/check', '/api/news/article/audio'], portal.admin);
-require('./tools-api').setup(app, { rateLimit, admin: portal.admin }); // инструменты логиста — только для сотрудников (администратор)
+require('./tools-api').setup(app, { rateLimit, admin: portal.admin, store:portal.store }); // инструменты логиста — только для сотрудников (администратор)
 book.mount(app,portal,ensureRateDb);
 app.get('/api/rates', portal.admin);
 app.put('/api/rates', portal.admin);
@@ -303,7 +312,6 @@ app.get('/robots.txt', (req,res) => { res.type('text/plain').send(`User-agent: *
 app.get('/sitemap.xml', (req,res) => { const urls = [...new Set(Object.keys(pages.titles).filter(indexable).concat('/news/zhd-kitay-rossiya',seoPages ? seoPages.urls() : []))]; res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE_URL}${u === '/' ? '/' : u}</loc><changefreq>${u === '/news' || u === '/' ? 'daily' : 'monthly'}</changefreq><priority>${u === '/' ? '1.0' : '0.7'}</priority></url>`).join('')}</urlset>`); });
 let seoPages = null;
 // Почему хранилище не подключилось — без значений ключей, только что не так (видно в проверке сайта и в «Работе»).
-let cloudError = '';
 function storageIssue() {
   if (cloud) return cloudError ? 'Supabase не отвечает: ' + cloudError.slice(0, 160) : '';
   const C = require('./cloud'), u = C.supabaseUrl(), k = C.supabaseKey(), seen = C.supabaseVarNames();
@@ -315,7 +323,7 @@ function storageIssue() {
   return 'ключи заданы, но подключение не создано' + hint;
 }
 // здоровье: гостям — только «работает» и вид хранилища; подробности (текст ошибок, переменные) — администратору
-app.get('/api/health', (req,res) => res.json({ ok: true, storage: cloud && !cloudError ? 'supabase' : 'local', storageIssue: isAdminReq(req) ? (storageIssue() || undefined) : undefined, uptime: Math.round(process.uptime()), ai: AI_CHAIN.enabled() ? 'free-ready' : 'off', bot: ENV.flags.telegramWebhook ? 'webhook' : ENV.flags.telegram ? 'token-only' : 'off' }));
+app.get('/api/health', (req,res) => res.json({ ok: true, revision:process.env.RENDER_GIT_COMMIT?.slice(0,12), ready:writable(), storage: cloud && !cloudError ? 'supabase' : 'local', storageIssue: isAdminReq(req) ? (storageIssue() || undefined) : undefined, uptime: Math.round(process.uptime()), ai: AI_CHAIN.enabled() ? 'free-ready' : 'off', bot: ENV.flags.telegramWebhook ? 'webhook' : ENV.flags.telegram ? 'token-only' : 'off' }));
 app.get('/api/version', (req,res) => res.json({ok:true,version:'28',build:'IOMASTAVKA_FILE_28'}));
 // Weather without API key: Open-Meteo (fixed URL, cached 10 min).
 let weatherCache = { at: 0, data: null };
@@ -339,6 +347,7 @@ app.get('/api/config', (req,res) => res.json({ weatherConfigured: true, aiConfig
 // Курсы ЦБ РФ: на сегодня или на выбранную дату (?date=YYYY-MM-DD) + динамика за 30 дней для мини-графиков.
 const CBR_IDS = { USD: 'R01235', EUR: 'R01239', CNY: 'R01375' };
 const curCache = new Map();
+const fxArchive=require('./fx-archive')(DATA_DIR);
 const pad2 = n => String(n).padStart(2, '0');
 const cbrDate = d => `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
 const numRu = v => Number(String(v || '').replace(/\s/g, '').replace(',', '.'));
@@ -421,10 +430,14 @@ async function cbrSeries(code, from, to) {
 // Курс ЦБ на любую прошедшую дату (для бота: «какой курс был 12.12.2020»). ЦБ отдаёт последний установленный на эту дату.
 const cbrPast = new Map();
 async function cbrRatesOn(day) {
-  const key = cbrDate(day); if (cbrPast.has(key)) return cbrPast.get(key);
+  const key = cbrDate(day);
+  const stored=fxArchive.lookup(day.toISOString().slice(0,10));
+  if(stored?.items)return {date:stored.date,stale:true,rates:Object.fromEntries(Object.entries(stored.items).map(([k,v])=>[k,v.value]))};
+  if (cbrPast.has(key)) return cbrPast.get(key);
   try {
     const xml = await fetchText('https://www.cbr.ru/scripts/XML_daily.asp?date_req=' + key), p = parseCbrDaily(xml);
-    if (!p.items.USD) return null;
+    if (!p.items.USD || !p.date || p.date.split('.').reverse().join('-')>day.toISOString().slice(0,10)) return null;
+    fxArchive.remember(day.toISOString().slice(0,10),{...p,ok:true});
     const rates = {}; for (const k of Object.keys(p.items)) rates[k] = p.items[k].value;
     const dm = xml.match(/Date="(\d{2})\.(\d{2})\.(\d{4})"/), data = { date: dm ? dm[1] + '.' + dm[2] + '.' + dm[3] : key.replace(/\//g, '.'), rates };
     if (cbrPast.size > 500) cbrPast.clear(); cbrPast.set(key, data); return data;
@@ -441,7 +454,7 @@ app.get('/api/currency', async (req,res) => {
     const m = String(req.query.date).match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) return res.status(400).json({ ok: false, error: 'Дата в формате ГГГГ-ММ-ДД' });
     day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-    if (isNaN(day) || day < new Date(Date.UTC(1993, 0, 1)) || day > new Date(today.getTime() + 864e5)) return res.status(400).json({ ok: false, error: 'Выберите дату с 1993 года по завтрашний день' });
+    if (isNaN(day) || day.toISOString().slice(0,10)!==req.query.date || day < new Date(Date.UTC(1993, 0, 1)) || day > new Date(today.getTime() + 864e5)) return res.status(400).json({ ok: false, error: 'Выберите дату с 1993 года по завтрашний день' });
   }
   const key = day.toISOString().slice(0, 10), isToday = key === today.toISOString().slice(0, 10);
   const hit = curCache.get(key);
@@ -459,6 +472,10 @@ app.get('/api/currency', async (req,res) => {
       if (items.USD && items.EUR && items.CNY) { const d = new Date(j.Date); if(!Number.isFinite(+d))throw Error('Нет даты'); data = { ok: true, source: 'cbr-xml-daily.ru', date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, items }; }
     } catch {}
   }
+  if(req.query.date){
+    if(data && data.date.split('.').reverse().join('-')>key)data=null;
+    if(!data){const saved=fxArchive.lookup(key);if(saved)return res.json(saved);}
+  }
   if(!req.query.date && !data && cbrToday.data){
     const {date,rates}=cbrToday.data;
     return res.json({ok:true,stale:true,date,source:'ЦБ РФ · кэш',items:Object.fromEntries(Object.entries(rates).map(([k,value])=>[k,{value}]))});
@@ -475,6 +492,7 @@ app.get('/api/currency', async (req,res) => {
     }
   } catch {}
   data.updatedAt=new Date().toISOString();
+  if(req.query.date)fxArchive.remember(key,data);
   curCache.set(key, { at: Date.now(), data });
   if (curCache.size > 200) curCache.delete(curCache.keys().next().value);
   res.json(data);
@@ -499,12 +517,13 @@ app.get('/api/currency/dynamics', async (req, res) => {
   if (hit && Date.now() - hit.at < fresh) return res.json(hit.data);
   let list;
   try { list = parseCbrDynamic(await fetchText(`https://www.cbr.ru/scripts/XML_dynamic.asp?date_req1=${cbrDate(from)}&date_req2=${cbrDate(to)}&VAL_NM_RQ=${DYN_IDS[code]}`)); }
-  catch { return res.status(502).json({ ok: false, error: 'ЦБ сейчас не отвечает — попробуйте через минуту' }); }
+  catch { const saved=fxArchive.lookup(key); if(saved)return res.json(saved); return res.status(502).json({ ok: false, error: 'ЦБ сейчас не отвечает — попробуйте через минуту' }); }
   if (!list.length) return res.status(404).json({ ok: false, error: 'За этот период у ЦБ нет курса ' + code });
   const nom = DYN_NOMINAL[code] || 1;
   const points = list.map(x => { const [d, m, y] = x.date.split('.'); return { d: `${y}-${m}-${d}`, v: +(x.value * nom).toFixed(4) }; });
   const vals = points.map(p => p.v), first = vals[0], last = vals[vals.length - 1];
   const data = { ok: true, code, nominal: nom, from: points[0].d, to: points[points.length - 1].d, points, min: Math.min(...vals), max: Math.max(...vals), first, last, change: +(last - first).toFixed(4), changePct: +((last - first) / first * 100).toFixed(2) };
+  fxArchive.remember(key,data);
   dynCache.set(key, { at: Date.now(), data }); if (dynCache.size > 300) dynCache.delete(dynCache.keys().next().value);
   res.json(data);
 });
@@ -776,7 +795,7 @@ app.post('/api/register', registerLimiter, async (req,res) => {
   if (b.website) return res.json({ ok: true, role: 'guest' }); // ловушка для ботов
   const r = await portal.registerClient(b);
   if (r.error) return res.status(r.status || 400).json({ ok: false, error: r.error });
-  portal.log(req, 'register', { role: 'client', uid: r.user.id, name: r.user.name, email: r.user.email, phone: r.user.phone, company: r.user.company });
+  portal.log(req, 'register', {role:'client',uid:r.user.id});
   const ttl = 30 * 24 * 60 * 60 * 1000;
   res.cookie('auth', signSession({ role: 'client', uid: r.user.id, name: r.user.name }, Date.now(), ttl), { httpOnly:true, secure:true, sameSite:'lax', maxAge:ttl, path:'/' });
   res.json({ ok: true, role: 'client', name: r.user.name });
@@ -981,7 +1000,7 @@ app.use((req,res)=>res.status(404).type('html').send(pages.layout({req,p:'/404',
   try {
     if (cloud) {
       await cloud.ensureBucket();
-      await cloud.syncFiles(DATA_DIR, ['rates.json', 'agents.json','cbr-last.json']);
+      await cloud.syncFiles(DATA_DIR, ['rates.json', 'agents.json','cbr-last.json','cbr-history.json']);
       try{
         const snapshot=JSON.parse(fs.readFileSync(cbrPath,'utf8'));
         if(validRates(snapshot))cbrToday.data=snapshot;
@@ -1009,12 +1028,24 @@ app.use((req,res)=>res.status(404).type('html').send(pages.layout({req,p:'/404',
       // команда «Меню» в Telegram — все функции кнопками
       portal.tg.api('setMyCommands', { commands: [{ command: 'menu', description: 'Меню — все функции кнопками' }, { command: 'start', description: 'Начать' }] }).catch(() => {});
     }
-  } catch (e) { console.error('Ошибка подключения хранилища:', e.message); if (cloud) cloudError = String(e.message || e).replace(/eyJ[\w.-]+/g, '***'); }
+  } catch (e) { console.error('Ошибка подключения хранилища:', e.message); cloudError = String(e.message || e).replace(/eyJ[\w.-]+/g, '***'); }
   app.use(RES.errorHandler()); // последним: любая ошибка маршрута — вменяемый ответ, процесс живёт
   void cbrRatesToday().then(data=>{
     console.log('Currency cache:',validRates(data)?'USD, CNY, EUR available':'unavailable');
   }).catch(()=>console.warn('Currency cache: unavailable'));
   app.listen(PORT, () => {
+    console.log('Release readiness',process.env.RENDER_GIT_COMMIT||'local',writable());
+    let previous=true;
+    const reportStorage=()=>{
+      const current=writable();
+      if(previous!==current){
+        previous=current;
+        const message=current?'Запись данных восстановлена.':'Запись приостановлена. Проверьте подключение к хранилищу.';
+        console.warn(message);
+        if(process.env.TELEGRAM_CHAT_ID && portal.tg?.ready())portal.tg.send(process.env.TELEGRAM_CHAT_ID,message).catch(()=>{});
+      }
+    };
+    reportStorage(); setInterval(reportStorage,30000).unref();
     const settings=portal.store.load().settings||{};
     const legal=(settings.entities||[]).find(x=>x.id && x.id===settings.publicEntityId);
     console.log('Public requisites:',legal?.inn&&legal?.ogrn?'configured':'not configured');

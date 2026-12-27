@@ -20,7 +20,7 @@ const DEFAULT_TARIFFS = {
   ftl_auto: { price: 14000, capM3: 82, capKg: 20000, days: [18, 25] },
   dangerousPct: 35,
   exwChinaUsd: 900,
-  assumedDensity: 400,
+  assumedDensity: 100,
 };
 const MODE = { air: 'air', ltl_auto: 'auto', lcl_rail: 'rail', lcl_sea: 'sea', fcl_rail: 'rail', fcl_sea: 'sea', ftl_auto: 'auto' };
 const KINDS = Object.keys(MODE).filter(k => k !== 'fcl_sea'); // fcl_sea — только по КП агентов, своего тарифа нет
@@ -37,7 +37,7 @@ function mergeTariffs(saved) {
     }
     if (Number.isFinite(+saved.dangerousPct) && +saved.dangerousPct >= 0 && +saved.dangerousPct <= 300) t.dangerousPct = +saved.dangerousPct;
     if (Number.isFinite(+saved.exwChinaUsd) && +saved.exwChinaUsd >= 0 && +saved.exwChinaUsd <= 5000) t.exwChinaUsd = +saved.exwChinaUsd;
-    if (Number.isFinite(+saved.assumedDensity) && +saved.assumedDensity >= 50 && +saved.assumedDensity <= 2000) t.assumedDensity = +saved.assumedDensity;
+
   }
   return t;
 }
@@ -57,9 +57,8 @@ function fobToExw(b) { if (!b || String(b.incoterms || '').toUpperCase() !== 'FO
 function estimate(q, t, baseRate) {
   const W = Math.max(0, Number(q.weight) || 0);
   let V = Math.max(0, Number(q.volume) || 0);
-  const assumedVolume = !q.weightOnly && !V && W > 0;
-  const dens = Number(t.assumedDensity) || 400;
-  if (assumedVolume) V = Math.max(0.05, Math.round(W / dens * 100) / 100); // нет габаритов: плотность ~400 кг/м³
+  const assumedVolume = (!V || q.weightOnly === true) && W > 0;
+  if (assumedVolume) V = W / DEFAULT_TARIFFS.assumedDensity;
   if (!W && !V) return { ok: false, error: 'Укажите вес груза' };
   const dg = !!q.dangerous, dc=Number(q.dangerClass)||0;
   if(dg&&[1,7].includes(dc))return {ok:false,error:'По запросу — индивидуальный расчёт опасного груза, требуется MSDS.'};
@@ -80,17 +79,17 @@ function estimate(q, t, baseRate) {
     const cv = Math.max(f ? cw / f : V, V, tk.minM3);           // оплачиваемый объём (не меньше минимума)
     add(k, f ? cv * tk.perM3 : Math.max(cv * tk.perM3, W * tk.perKg), { chargeableKg: Math.round(cw), chargedM3: Math.round(cv * 100) / 100, factor: f, note: dg ? 'Опасный груз — требуется MSDS и подтверждение перевозчика' : '' });
   }
-  if (V >= 15 || W >= 7000) {
+  if (V >= 15 || W >= 7000 || q.equipment==='40HC') {
     const n = Math.max(1, Math.ceil(Math.max(V / t.fcl_rail.capM3, W / t.fcl_rail.capKg)));
-    let price = t.fcl_rail.price, source = 'tariff', days = t.fcl_rail.days.slice();
+    let agentPct=0, price = t.fcl_rail.price, source = 'tariff', days = t.fcl_rail.days.slice();
     const b = baseRate && baseRate(q.from, q.to, 'rail', '40'); // только 40-футовые: тариф и вместимость считаются под 40'
     if (b && Number.isFinite(Number(b.rate)) && String(b.currency || 'USD').toUpperCase() === 'USD') {
       const chinese = /中国|china|chinese|\.cn$/i.test(`${b.company || ''} ${b.source || ''} ${b.notes || ''}`);
-      price = Number(b.rate) * (chinese ? 1.05 : 1); source = 'base';
+      agentPct=chinese?5:0; price = Number(b.rate) * (chinese ? 1.05 : 1); source = 'base';
       const m = String(b.transitDays || '').match(/(\d+)\D+(\d+)/); if (m) days = [+m[1], +m[2]];
       price += fobToExw(b) + inlandCn(b);
     }
-    out.push({ kind: 'fcl_rail', mode: 'rail', price: r10(price * n * dgK('fcl_rail')), currency: 'USD', days, source,historical:!!b?.historical, units: n, note: (n > 1 ? `${n} контейнера 40'` : 'Контейнер 40\' целиком') + (source === 'base' ? ' · по КП агента' + (b.viaHub ? viaNote(b) : (fobToExw(b) ? ', с забором (FOB + ' + fobToExw(b) + ' $)' : '')) : '') });
+    out.push({ ...(q.explain?{agentPct}:{}),kind: 'fcl_rail', mode: 'rail', price: r10(price * n * dgK('fcl_rail')), currency: 'USD', days, source,historical:!!b?.historical, units: n, note: (n > 1 ? `${n} контейнера 40'` : 'Контейнер 40\' целиком') + (source === 'base' ? ' · по КП агента' + (b.viaHub ? viaNote(b) : (fobToExw(b) ? ', с забором (FOB + ' + fobToExw(b) + ' $)' : '')) : '') });
     // море до Дальнего Востока + ЖД — только по КП агента (ставка $ + ЖД в ₽ по курсу ЦБ)
     const s = baseRate && q.usdRub > 0 && baseRate(q.from, q.to, 'multimodal', '40');
     if (s && Number(s.rate) > 0 && String(s.currency || 'USD').toUpperCase() === 'USD') {
@@ -99,7 +98,7 @@ function estimate(q, t, baseRate) {
         note: `${s.seaLabel || 'Море до ДВ'} ${Math.round(Number(s.rate))} $` + (s.plusRub ? ` + ${s.plusRubLabel || 'ЖД'} ${Math.round(s.plusRub).toLocaleString('ru-RU')} ₽` : '') + (fobToExw(s) && !s.viaHub ? ` + забор ${fobToExw(s)} $` : '') + ' · по КП агента' + viaNote(s) });
     }
   }
-  if (V >= 15 || W >= 7000) { // от 15 м³ или 7 т — дополнительно целая фура
+  if (V >= 15 || W >= 7000 || q.equipment==='truck') { // от 15 м³ или 7 т — дополнительно целая фура
     const n = Math.max(1, Math.ceil(Math.max(V / t.ftl_auto.capM3, W / t.ftl_auto.capKg)));
     // фура целиком: ставка агентов из базы (CRM, КП), если есть; иначе — ориентир из тарифов
     const fb = baseRate && baseRate(q.from, q.to, 'auto', 'FTL');
@@ -111,6 +110,10 @@ function estimate(q, t, baseRate) {
   if (SEA_ONLY.test(String(q.to || '').toLowerCase())) {
     for (let i = out.length - 1; i >= 0; i--) if (out[i].mode === 'auto' || out[i].mode === 'rail') out.splice(i, 1);
     out.forEach(o => { if (o.mode === 'sea' && !/Владивосток|Магадан/.test(o.note || '')) o.note = (o.note ? o.note + ' · ' : '') + 'морем через Владивосток, далее авто до адреса'; });
+  }
+  if (q.equipment==='40HC' || q.equipment==='truck') {
+    const prefix=q.equipment==='40HC'?'fcl_':'ftl_';
+    for (let i=out.length-1;i>=0;i--) if (!out[i].kind.startsWith(prefix)) out.splice(i,1);
   }
   // Apply route restrictions before selecting a mode and ranking available offers.
   if (q.transport && q.transport !== 'all') {

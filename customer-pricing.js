@@ -77,7 +77,7 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
     else if (b.clearance) add('Таможенное оформление', feesConfig.declarant[b.clearance]);
     if (b.marking) add('Честный знак', feesConfig.chz[b.marking] + feesConfig.chz.perUnit * Number(b.units));
     if (b.empty) {
-      if (!['rail', 'sea'].includes(o.mode)) continue;
+      if (!['rail', 'sea'].includes(o.mode) || o.kind.startsWith('lcl_')) continue;
       const extra = b.empty === 'outside' ? arrival.outsideKm * Number(b.outsideKm) : 0;
       add('Сдача порожнего контейнера', (arrival.emptyMin + extra) * n, (arrival.emptyMax + extra) * n);
     }
@@ -85,6 +85,7 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
       result.missingRate = true;
       continue;
     }
+    if(b.professional===true)o.surcharge={units:n,marginRub,marginUsd,maxUsd:marginUsd+(o.mode==='sea'?(m.sea.maxAmount-m.sea.amount)*n:0)};
     const freight = (extraUsd) =>
       round(((o.price + marginUsd + extraUsd + (marginRub ? marginRub / usd : 0)) * (100 + percent)) / 100);
     const shipping = freight(0);
@@ -113,7 +114,7 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
     return fail(
       result.missingRate
         ? 'Для пересчёта нужен курс USD. Повторите позже или оставьте заявку.'
-        : blocked || 'Для сдачи контейнера выберите море или Ж/Д.',
+        : blocked || 'Для сдачи контейнера выберите полный контейнер на море или Ж/Д.',
     );
   const lowest = (f) => options.reduce((x, y) => (f(x) <= f(y) ? x : y));
   const best = lowest((o) => o.price * (1 + (o.days[0] + o.days[1]) / 60));

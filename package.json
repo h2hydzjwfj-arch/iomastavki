@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/handbook.test.js test/free-only-policy.test.js test/assistant-memory.test.js test/security.test.js test/portal.test.js test/journal.test.js test/crm.test.js test/tnved-check.test.js test/resilience.test.js test/contract.test.js test/robot.test.js test/tools.test.js test/ai.test.js test/site-edit.test.js test/etrn.test.js test/guard.test.js test/ops.test.js test/kontur-forms.test.js test/reminders.test.js test/bot-brain.test.js test/logist.test.js test/zipw.test.js test/admin-markup.test.js test/news-pub.test.js test/i18n-ai.test.js test/security-a.test.js test/sentinel.test.js test/estimate-v2.test.js test/docparse-v2.test.js test/studio.test.js test/palette.test.js test/homepage-api.test.js test/release.test.js test/shipment.test.js",
+    "test": "node --test test/handbook.test.js test/free-only-policy.test.js test/assistant-memory.test.js test/security.test.js test/portal.test.js test/journal.test.js test/crm.test.js test/tnved-check.test.js test/resilience.test.js test/contract.test.js test/robot.test.js test/tools.test.js test/ai.test.js test/site-edit.test.js test/etrn.test.js test/guard.test.js test/ops.test.js test/kontur-forms.test.js test/reminders.test.js test/bot-brain.test.js test/logist.test.js test/zipw.test.js test/admin-markup.test.js test/news-pub.test.js test/i18n-ai.test.js test/security-a.test.js test/sentinel.test.js test/estimate-v2.test.js test/docparse-v2.test.js test/studio.test.js test/palette.test.js test/homepage-api.test.js test/release.test.js test/shipment.test.js test/audit-fixes.test.js",
     "e2e": "node test/e2e.js",
     "test:memory": "node --test test/assistant-memory.test.js",
     "test:ai-free": "node --test test/ai.test.js test/bot-brain.test.js",
-    "test:homepage": "node test/homepage-browser.cjs"
+    "test:homepage": "node test/homepage-browser.cjs",
+    "postinstall": "node tools/render-preflight.js"
   },
   "dependencies": {
     "@fontsource/lora": "5.3.1",
@@ -18,7 +19,7 @@
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.1.0",
-    "htmlparser2": "10.0.0",
+    "htmlparser2": "12.0.0",
     "multer": "^2.3.0",
     "nodemailer": "^10.4.0",
     "otpauth": "9.4.1",
@@ -26,5 +27,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
   }
 }

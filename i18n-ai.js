@@ -178,6 +178,7 @@ function setup(app, { store, ai, siteText, seed = {}, staffSeed = {}, isStaff, p
       staticCopy.set(staff, [
         ...new Set([
           ...Object.keys(transport),
+          ...Object.keys(turkish),
           ...Object.keys(labels),
           ...copy.filter((k) => staff || !Object.hasOwn(staffSeed, k)),
         ]),

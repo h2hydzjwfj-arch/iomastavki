@@ -44,7 +44,11 @@ function createCloud(env = process.env) {
   async function get(name) {
     const r = await call('GET', `/storage/v1/object/${bucket}/${enc(name)}`);
     if (r.ok) return Buffer.from(await r.arrayBuffer());
-    if (r.status === 404 || r.status === 400) return null;
+    if (r.status === 404) return null;
+    if (r.status === 400) {
+      const info = await r.json().catch(()=>({}));
+      if (String(info.statusCode)==='404' || /object not found/i.test(info.message||'')) return null;
+    }
     throw new Error('Supabase get ' + r.status);
   }
   async function put(name, data, contentType = 'application/octet-stream', overwrite = true) {

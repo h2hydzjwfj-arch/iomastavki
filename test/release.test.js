@@ -188,9 +188,9 @@ test('Отдельные документы, актуальный курс, ро
     assert.equal((await req('/api/estimate', { ...wizard, ...patch })).status, 400);
   }
   const rough = await (await req('/api/estimate', { ...wizard, weightOnly: true })).json();
-  assert.equal(rough.volume, 0);
+  assert.equal(rough.volume, wizard.weight / 100);
   assert.equal(rough.weightOnly, true);
-  assert.equal(rough.assumedVolume, false);
+  assert.equal(rough.assumedVolume, true);
   assert.ok(rough.options[0].price > 0);
   const en = await (await req('/api/i18n/dict?lang=en')).json();
   assert.equal(en.map['Войти'], 'Sign in');

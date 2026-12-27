@@ -10,10 +10,10 @@ function fakeApp() {
   const routes = [];
   const add = m => (p, ...h) => routes.push({ m, p, h });
   const app = { get: add('GET'), post: add('POST'), patch: add('PATCH'), delete: add('DELETE'), put: add('PUT'), use() {} };
-  app.call = async (m, url, { body = {}, cookie, params, headers = {} } = {}) => {
+  app.call = async (m, url, { body = {}, cookie, params, files, headers = {} } = {}) => {
     const r = routes.find(x => x.m === m && match(x.p, url));
     if (!r) throw new Error('no route ' + m + ' ' + url);
-    const req = { body, cookies: cookie ? { auth: cookie } : {}, params: params || match(r.p, url), headers, get(h) { return this.headers[h.toLowerCase()]; } };
+    const req = { body, files, cookies: cookie ? { auth: cookie } : {}, params: params || match(r.p, url), headers, get(h) { return this.headers[h.toLowerCase()]; } };
     const res = { code: 200, json(o) { this.out = o; return this; }, status(c) { this.code = c; return this; }, setHeader() {}, send(b) { this.body = b; return this; }, end() { return this; }, download(f) { this.file = f; } };
     let i = 0; const next = async () => { const h = r.h[i++]; if (h) await h(req, res, next); };
     await next(); return res;
@@ -32,7 +32,7 @@ function make(o = {}) {
   const tg = { ready: () => true, send: o.tgSend || (async (c, t, x) => tgSent.push([c, t, x])), username: async () => 'iomabot', setWebhook: async () => ({ ok: true }) };
   const mail = { enabled: () => true, send: async (to, sub, t) => mailSent.push([to, sub, t]) };
   const engine = ({ from, to }) => (/шанхай/i.test(from) && /москв/i.test(to) ? { rate: 9600, currency: 'USD', company: 'Ruscargo', notes: 'внутреннее', mode: 'rail', transitDays: '30-35', basis: 'container' } : null);
-  const portal = setup(app, { verifySession, DATA_DIR: dir, upload: null, rateLimit: null, notify: async t => sent.push(t), tg, mail, engine, ai: o.ai, rates: o.rates || (async () => ({ date: '16.11.2026', rates: { USD: 80, CNY: 11, EUR: 92 } })) });
+  const portal = setup(app, { verifySession, DATA_DIR: dir, upload: o.upload||null, rateLimit: null, notify: async t => sent.push(t), tg, mail, engine, ai: o.ai, rates: o.rates || (async () => ({ date: '16.11.2026', rates: { USD: 80, CNY: 11, EUR: 92 } })) });
   portal.setEnvAdminCheck(pw => pw === 'env-admin-pass');
   return { app, portal, sent, tgSent, mailSent, admin: signSession({ role: 'admin' }) };
 }
@@ -48,7 +48,7 @@ test('гость: роль guest, оставляет заявку, уведом�
   const bad = await app.call('POST', '/api/leads', { body: { name: 'Иван' } });
   assert.strictEqual(bad.code, 400);
   const ok = await app.call('POST', '/api/leads', { body: { name: 'Иван', contact: '@ivan', from: 'Шанхай', to: 'Москва', consent: true } });
-  assert.strictEqual(ok.out.ok, true); assert.strictEqual(sent.length, 1); assert.match(sent[0], /Иван/);
+  assert.strictEqual(ok.out.ok, true); assert.strictEqual(sent.length, 1); assert.match(sent[0], /Новая заявка №/); assert.doesNotMatch(sent[0], /Иван|@ivan/);
 });
 
 test('гость не видит заявки, клиентов и грузы', async () => {
@@ -240,6 +240,13 @@ test('ТН ВЭД: /api/tnved/check — всем (гостю с пометкой
     const g = await app.call('POST', '/api/tnved/check', { body: { code: '0401101000', value: '1 250 000' } });
     assert.strictEqual(g.out.ok, true); assert.match(g.out.report, /Данные примерные/);
     const r = await app.call('POST', '/api/tnved/check', { cookie: admin, body: { code: '0401 10 100 0', value: '1 250 000' } });
+    assert.ok(r.out.checkId);
+    const body={professional:true,weight:500,volume:1,from:'Шанхай',to:'Москва',incoterms:'EXW',
+      kind:'lcl_rail',code:'0401 10 100 0',value:'1 250 000',checkId:r.out.checkId};
+    const saved=await app.call('POST','/api/quotes',{cookie:admin,body:{...body}});
+    assert.equal(saved.code,200,JSON.stringify(saved.out.error));
+    assert.deepEqual(saved.out.quote.calculation.payments,r.out.payments);
+    assert.equal((await app.call('POST','/api/quotes',{cookie:admin,body:{...body,value:'1000'}})).code,409);
     assert.strictEqual(r.out.ok, true); assert.strictEqual(r.out.fee, 13541); assert.strictEqual(r.out.dutyAmount, 187500);
     assert.match(r.out.report, /^📋 Код: 0401 10 100 0 — /); assert.ok(!/Данные примерные/.test(r.out.report));
     assert.match(r.out.report, /💰 Пошлина: 15% ≈ 187 500 ₽/);
@@ -358,4 +365,28 @@ test('Профиль администратора отделён от досту
   assert.equal(a.role,'admin');
   assert.deepEqual(await read(c.sess),client);
   assert.equal((await app.call('GET','/api/account')).code,401);
+});
+
+test('Сбой второго вложения оставляет одну заявку и допускает досылку без дублей',async()=>{
+  const pass=()=>async(req,res,next)=>next();
+  const {portal,app,sent}=make({upload:{single:pass,array:pass,any:pass,fields:pass}});
+  const put=portal.store.putDoc;
+  let calls=0;
+  portal.store.putDoc=(...args)=>{if(++calls===2)throw Error('test');return put(...args);};
+  const files=['packing.csv','invoice.csv'].map(originalname=>({originalname,mimetype:'text/csv',buffer:Buffer.from('one,1')}));
+  const send=()=>app.call('POST','/api/leads/docs',{body,files});
+  const body={contact:'@ioma_test',name:'Тест',consent:'true',submissionId:crypto.randomUUID()};
+  const first=await send();
+  assert.equal(first.code,503);
+  assert.ok(first.out.error.includes(files[1].originalname));
+  assert.equal(sent.length,0);
+  const second=await send();
+  assert.equal(second.code,200);
+  assert.equal(first.out.id,second.out.id);
+  assert.equal((await send()).out.id,first.out.id);
+  assert.equal(calls,3);
+  assert.equal(sent.length,1);
+  const db=portal.store.load();
+  assert.equal(db.leads.length,1);
+  assert.equal(db.deals[0].files.length,2);
 });

@@ -12,8 +12,8 @@ test('оплачиваемый вес = max(брутто, объём × факт
   assert.equal(opt(r, 'lcl_rail').chargeableKg, 1920); assert.equal(opt(r, 'lcl_sea').chargeableKg, 3840);
   assert.equal(r.exwApplied, false); assert.ok(r.options.every(o => !o.exwFee));
 });
-test('нет объёма — плотность 400 кг/м³, флаг assumedVolume', () => {
-  const r = E.estimate({ weight: 800 }, t); assert.ok(r.assumedVolume); assert.equal(r.volume, 2);
+test('нет объёма — плотность 100 кг/м³, флаг assumedVolume', () => {
+  const r = E.estimate({ weight: 800 }, t); assert.ok(r.assumedVolume); assert.equal(r.volume, 8);
 });
 test('EXW или не указано — +600 $ к каждому варианту по тарифу, флаг exwApplied; FOB — без надбавки', () => {
   const a = E.estimate({ weight: 300, volume: 1, incoterms: 'EXW' }, t), b = E.estimate({ weight: 300, volume: 1, incoterms: 'FOB' }, t), c = E.estimate({ weight: 300, volume: 1 }, t);

@@ -42,7 +42,7 @@
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result || result.ok === false)
-        throw Error(result?.error || 'Сервис временно недоступен. Повторите позже.');
+        throw Object.assign(Error(result?.error || 'Сервис временно недоступен. Повторите позже.'), {response:result});
       return result;
     } catch (err) {
       if (ac.signal.aborted) throw Error('Сервер долго отвечает. Попробуйте ещё раз.');
@@ -227,7 +227,8 @@
     if (ev.persisted) location.reload();
   });
   function lead(container, comment = '', q = {}) {
-    const quick = !q.weight && !q.documents;
+    const submissionId=crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+    const quick = !q.weight && !q.documents?.length;
     const dialog = !container;
     if (dialog) {
       container = document.createElement('dialog');
@@ -255,6 +256,22 @@
   <label class="check"><input type="checkbox" required name="consent" value="true"><span>Согласен на <a href="/privacy" target="_blank">обработку данных</a></span></label>
   <button class="primary">Отправить заявку</button><p role="status"></p></form>`;
     const f = container.querySelector('form');
+    if(quick){
+      const input=f.elements.contact;
+      const hint=document.createElement('small');
+      hint.className='error';
+      hint.setAttribute('aria-live','polite');
+      input.after(hint);
+      const validate=()=>{
+        const v=input.value.trim();
+        const ok=/^@[a-z0-9_]{3,32}$/i.test(v)||/^(?:https?:\/\/)?(?:t\.me|wa\.me|api\.whatsapp\.com)\/[a-z0-9_+?=&.-]+$/i.test(v)
+          || (/^\+?[\d\s().-]+$/.test(v)&&/^\d{7,15}$/.test(v.replace(/\D/g,'')))||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+        input.setCustomValidity(ok||!input.value?'':window.iomaText('Укажите телефон, @имя или ссылку на мессенджер.'));
+        hint.textContent='';
+      };
+      input.addEventListener('input',validate);
+      input.addEventListener('invalid',()=>{hint.textContent=input.validity.customError?input.validationMessage:'';});
+    }
     if (q.documents?.length) {
       const input = f.elements.files;
       input.files = q.documents;
@@ -272,16 +289,18 @@
     handle(f, 'Отправляем заявку…', async (b) => {
       const fd = new FormData(f);
       for (const k of ['from', 'to', 'weight', 'volume', 'mode', 'estimate']) if (q[k]) fd.set(k, q[k]);
-      if (f.elements.files?.files.length) await api('/api/leads/docs', fd, 75000);
-      else
-        await api('/api/leads', { ...Object.fromEntries(fd), quick, consent: true, files: undefined }, 45000);
+      fd.set('submissionId',submissionId);
+      if(q.calculation) fd.set('calculation',JSON.stringify(q.calculation));
+      for(const k of ['service','analysisId','length','width','height','count','unit','equipment','paired','scenario','incoterms']) if(q[k])fd.set(k,q[k]);
+      const answer=f.elements.files?.files.length?await api('/api/leads/docs',fd,75000):
+        await api('/api/leads',{...Object.fromEntries(fd),quick,consent:true,files:undefined},45000);
       if (quick) goal('quick_lead');
-      f.innerHTML = '<p role="status">Заявка принята. Логист свяжется с вами по указанному контакту.</p>';
+      f.innerHTML = '<p role="status"><span>Заявка принята.</span> '+(answer.id?'№ '+e(answer.id)+' · ':'')+'<span>Логист свяжется с вами по указанному контакту.</span></p>';
     });
     if (dialog) container.showModal();
   }
   if ($('#directLead')) lead($('#directLead'), params.get('service') || '');
-  all('[data-lead]').forEach((b) => (b.onclick = () => lead(null, b.dataset.lead)));
+  all('[data-lead]').forEach((b) => (b.onclick = () => lead(null,b.dataset.lead,{service:b.dataset.lead})));
 
   document.querySelectorAll('.ioma-transport').forEach((el) => {
     if ('IntersectionObserver' in window)
@@ -334,7 +353,14 @@
     refresh.onclick = () => rates(true);
     rates(false);
   }
-  async function customs(b) {
+  function duties(p){
+    if(!p)return '';
+    return `<h3>Платежи сверх ставки · ${e(p.code)}</h3><dl>${row('Пошлина',rub(p.dutyAmount))}${row('НДС',rub(p.vatAmount))}${row('Сбор',rub(p.fee))}</dl><strong>Всего платежей · ${rub(p.totalRub)}</strong>`;
+  }
+  function combined(item,p,usd){
+    return p && usd?`<p>Ориентир с платежами · ${range(Math.round(item.price*usd+p.totalRub),Math.round((item.maxPrice??item.price)*usd+p.totalRub))} ₽</p>`:'';
+  }
+  async function customs(b,accept) {
     if (!/^\d{10}$/.test(b.code.replace(/[.\s]/g, ''))) throw Error('Укажите 10 цифр кода ТН ВЭД.');
     const v = await api(
       '/api/tnved/check',
@@ -346,8 +372,19 @@
       },
       40000,
     );
-    return `<h2>ТН ВЭД · ${e(v.code)}</h2><dl>${row('Пошлина', rub(v.dutyAmount))}${row('НДС', rub(v.vatAmount))}${row('Сбор', rub(v.fee))}</dl><p>${e(v.report)}</p>`;
+    const missing=v.missing||(!v.value?'стоимость товара':'');
+    const key=/кг|вес|масс/i.test(missing)?'net':/стоим|руб|₽/i.test(missing)?'value':'qty';
+    const meta=`<small>${v.source==='local'?'Справочник сайта':'alta.ru'} · ${e(b.currency)} · ${e(v.ratesDate?'Курс ЦБ на '+v.ratesDate:'Дата курса не подтверждена')}</small>`;
+    if(v.checkId && accept) {accept(v.checkId,v.payments);return meta;}
+    return meta+`<h2>ТН ВЭД · ${e(v.code)}</h2><dl>${row('Пошлина', rub(v.dutyAmount))}${row('НДС', rub(v.vatAmount))}${row('Сбор', rub(v.fee))}</dl>${missing?'<button type="button" data-needed="'+key+'">Уточнить · '+e(missing)+'</button>':''}<p>${e(v.report)}</p>`;
   }
+  document.addEventListener('click',ev=>{
+    const node=ev.target.closest('[data-needed]');
+    if(!node)return;
+    const input=document.querySelector('#customs [name="'+node.dataset.needed+'"], #estimate [name="'+node.dataset.needed+'"]');
+    if(input?.closest('details'))input.closest('details').open=true;
+    input?.focus();
+  });
   if ($('#customs')) {
     $('#customs [name=code]').required = true;
     if (/^\d{10}$/.test(params.get('code'))) val($('#customs'), 'code').value = params.get('code');
@@ -441,7 +478,8 @@
           : '';
       }
     };
-    for (const k of ['weight', 'volume']) if (+params.get(k) > 0) val(calc, k).value = params.get(k);
+    for (const k of ['weight','volume','length','width','height','count']) if (val(calc,k) && +params.get(k)>0) val(calc, k).value = params.get(k);
+    if (['cm','mm','m'].includes(params.get('unit'))) val(calc,'unit').value=params.get('unit');
     if (!professional) {
       step(1);
       all('.scenarios button').forEach(
@@ -573,7 +611,13 @@
             );
             if (input.value.trim() !== q) return;
             if (!d.results?.length) {
-              if (strict) hint.textContent = 'Город не найден. Проверьте название.';
+              if(strict){
+                hint.textContent='Город не найден. ';
+                const ask=document.createElement('button');
+                ask.type='button';ask.textContent='Передать маршрут Роману';
+                ask.onclick=()=>{const b=data(calc);lead(null,[b.from,b.to].filter(Boolean).join(' → '),{...b,documents,analysisId});};
+                hint.append(ask);
+              }
               return;
             }
             const exact = d.results.filter((x) =>
@@ -635,7 +679,7 @@
       val(calc, 'from').required = true;
       if (!professional) $('#defaultRoute').hidden = true;
     }
-    let parsedDanger = false;
+    let parsedDanger = false, analysisId='';
     if (professional) val(calc, 'dangerClass').value = '';
     for (const check of all('#estimate input[type=checkbox]')) {
       const group = check.parentElement.nextElementSibling;
@@ -680,8 +724,10 @@
         throw Error('До 6 файлов по 15 МБ, суммарно до 40 МБ.');
       const pending = ++revision;
       const uploaded = val(invoice, 'files').files;
-      const d = (await api('/api/documents/analyze', new FormData(invoice), 72000)).data;
+      const analysis=await api('/api/documents/analyze',new FormData(invoice),72000);
+      const d=analysis.data;
       if (pending !== revision || val(invoice, 'files').files !== uploaded) return;
+      analysisId=analysis.analysisId;
       const first = d.items?.length === 1 ? d.items[0] : {};
       const fields = {
         from: d.from,
@@ -752,17 +798,26 @@
             b.weight +
             ' кг · ' +
             (b.weightOnly ? 'без габаритов' : b.volume + ' м³'),
-          { ...b, documents },
+          { ...b, documents, analysisId },
         );
         return;
       }
       b.dangerous = !!b.dangerClass;
-      const r = await api('/api/estimate', b);
+      let r;
+      try { r=await api('/api/estimate', b); }
+      catch (err) {
+        if (!err.response?.needsReview) throw err;
+        if(mine!==revision)return;
+        lead(null,[err.message,b.from||'Шанхай','→',b.to||'Москва',b.weight+' кг',b.equipment].filter(Boolean).join(' '),{...b,documents,analysisId});
+        return;
+      }
       if (mine !== revision) return;
       const place = ['from', 'to'].map((k) => val(calc, k).dataset.label || r.route[k]).join(' → ');
-      let extra = '';
+      let extra = '',checkId,payments,chosen;
+      const pendingDuties=!!b.code;
       const display = (o) => range(o.price, o.maxPrice) + ' USD';
       function draw(item) {
+        chosen=item;
         const summary =
           (scenario ? scenario + (b.scenario === 'supply' ? ' · (только перевозка)' : '') + ' · ' : '') +
           place +
@@ -795,23 +850,27 @@
           .join('');
         const usd = r.currencySnapshot?.rates.USD;
         result.innerHTML = `<small>Предварительное предложение · iomastavka</small><h2>${e(place)}</h2>
+      ${item.routeBasis==='general'?'<p class="notice">Базовый ориентир. Маршрут, срок и довоз подтвердит логист.</p>':item.routeBasis==='hub'?'<p>Предварительно через ближайший узел. Довоз нужно подтвердить.</p>':''}
+      ${b.weightOnly?'<p>Оценка объёма · '+num(r.volume,4)+' м³ при 100 кг/м³</p>':''}
       <p>${e(b.weight)} кг${b.weightOnly ? '' : ' · ' + num(b.volume, 9) + ' м³'} · ${e(scenario || b.incoterms)}${scenario ? ' · ' + e(b.incoterms) : ''}</p>
       ${b.weightOnly ? '<small class="notice">' + weightWarning + '</small>' : ''}
       ${r.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные. Точную ставку подтвердит логист.</p>' : ''}
       ${b.scenario === 'supply' ? '<p><strong>Пока показана только перевозка.</strong> Для полной цены поставки логист проверит инвойс, выкуп, оформление и налоги.</p>' : ''}
       <div class="grid options">${r.options.map((o, i) => `<button data-option="${i}" aria-pressed="${o === item}">${modes[o.kind]}<b>${display(o)}</b><small>${o.days.join('–')} раб. дн.</small></button>`).join('')}</div>
-      ${professional && item.costUsd != null ? `<div class="staff-cost"><small>Только для логиста · ${item.source === 'base' ? 'ставка агента' : 'базовый тариф'}</small><dl>${row('До наценки', num(item.costUsd) + ' USD')}${row('Наценка и комиссия за перевозку', range(item.markupUsd, item.maxMarkupUsd) + ' USD')}</dl></div>` : ''}
+      ${professional && item.costUsd != null ? `<div class="staff-cost"><small>Только для логиста · ${item.source === 'base' ? 'ставка агента' : 'базовый тариф'}</small><dl>${row('Единиц транспорта',item.surcharge?.units||1)}${row('Корректировка ставки агента',num(item.costFactors.agentPct)+' %')}${row('Забор в базе',num(item.costFactors.exw)+' USD')}${row('Терминал',item.costFactors.terminalIncluded?'Включён агентом':item.breakdown.some(x=>x.label.startsWith('Терминал'))?'Отдельной строкой':'Требует проверки')}${row('Маржа на партию',range(item.surcharge.marginUsd,item.surcharge.maxUsd)+' USD + '+rub(item.surcharge.marginRub))}${row('Комиссия по книге',num(item.costFactors.commission)+' %')}${row('До наценки', num(item.costUsd) + ' USD')}${row('Наценка и комиссия за перевозку', range(item.markupUsd, item.maxMarkupUsd) + ' USD')}</dl></div>` : ''}
       <dl>${lines}</dl><strong>${display(item)} ${usd ? ' · ' + range(Math.round(item.price * usd), Math.round(item.maxPrice * usd)) + ' ₽' : ''}</strong>
       <small>${e(cb(r.currencySnapshot))}${r.missingRate ? ' · Часть вариантов недоступна без курса.' : ''}</small>
+      ${b.incoterms==='CIF'?'<p>При CIF фрахт и страховку до порта оплачивает продавец. До согласования участка с логистом этот ориентир не прибавляйте к инвойсу.</p>':''}
       <p>${b.scenario === 'supply' ? '' : 'Пошлина, НДС, таможенные сборы и страхование в ставку не входят.'} ${item.kind === 'ltl_auto' ? 'Терминал для сборного авто уточнит логист.' : ''} ${b.delivery ? 'Базовый тариф до двери зависит от адреса.' : ''}</p>
-      <div id="duties">${extra}</div>
+      <div id="duties">${duties(payments)}${combined(item,payments,usd)}${extra}</div>
       <div class="actions"><button class="primary" id="order">Оформить заявку</button><button id="print">Печать / PDF</button><button id="save">Сохранить КП${client ? ' и отправить себе' : ''}</button><a target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(location.origin + '/calculator')}&amp;text=${encodeURIComponent(window.iomaText(summary))}">Telegram ↗</a><a href="mailto:?body=${encodeURIComponent(window.iomaText(summary))}">Почта ↗</a></div><p role="status"></p>`;
+        if(professional && pendingDuties && !checkId)$('#save').textContent='Сохранить только перевозку';
         if (!professional) {
           const actions = result.querySelector('.actions');
           const total = document.createElement('div');
           total.className = 'offer';
           total.innerHTML = `<div><strong>${display(item)}</strong> <span>${modes[item.kind]} · ${item.days.join('–')} раб. дн.</span></div><button type="button" id="edit">Изменить данные</button>`;
-          $('#order').textContent = 'Оставить заявку';
+          $('#order').textContent = b.scenario==='supply'?'Запросить цену с выкупом и УПД':'Оставить заявку';
           total.append($('#order'));
           const options = result.querySelector('.options');
           options.before(total);
@@ -854,6 +913,7 @@
             ...r.route,
             mode: item.mode,
             estimate: display(item),
+            calculation:{...b,kind:item.kind,version:item.version},analysisId,
           });
         if (professional) $('#print').onclick = () => window.print();
         $('#save').onclick = async (ev) => {
@@ -864,7 +924,7 @@
           btn.disabled = true;
           msg.textContent = btn.textContent = 'Сохраняем…';
           try {
-            const { quote } = await api('/api/quotes', { ...b, kind: item.kind }, 45000);
+            const { quote } = await api('/api/quotes', { ...b, kind: item.kind, version:item.version,checkId }, 45000);
             save('iomaRecent', JSON.stringify([quote.id, ...recent()].slice(0, 15)));
             msg.innerHTML = `<a href="/lk#kp=${quote.id}">${e(quote.number)} сохранено →</a>`;
           } catch (err) {
@@ -884,13 +944,21 @@
         result.focus();
       }
       if (b.code) {
-        $('#duties').textContent = 'Проверяем таможенные платежи…';
+        extra='Проверяем таможенные платежи…';
+        $('#duties').textContent=extra;
         try {
-          extra = await customs(b);
+          extra = await customs(b,(id,p)=>{if(r.currencySnapshot?.rates.USD){checkId=id;payments=p;}});
         } catch (err) {
           extra = '<p>' + e(err.message) + '</p>';
         }
-        if (mine === revision) $('#duties').innerHTML = extra;
+        if (mine === revision) {
+          if($('#save').disabled){
+            checkId=payments=undefined;
+            $('#duties').textContent='В сохранённое КП вошла только перевозка. Для добавления платежей повторите расчёт.';
+            return;
+          }
+          draw(chosen);
+        }
       }
     });
     const note = document.createElement('small');
@@ -952,19 +1020,7 @@
         row('Плотность', num(weight / total) + ' кг/м³');
       for (const [name, l, w, h, cap, door, limitKg] of containers.reverse()) {
         if (!['auto', name].includes(b.equipment) || b.transport === 'auto') continue;
-        const [x, y, z] = mm;
-        const limit = Math.max(
-          ...[
-            [x, y, z],
-            [y, x, z],
-            [z, x, y],
-            [x, z, y],
-            [y, z, x],
-            [z, y, x],
-          ].map(([a, b, c]) =>
-            b <= 2343 && c <= door ? Math.floor(l / a) * Math.floor(w / b) * Math.floor(h / c) : 0,
-          ),
-        );
+        const limit = window.iomaCapacity.capacity(mm,[l,w,h],door);
         const fit = weight <= limitKg && total <= cap && limit >= count;
         const paired = name === '20DC' && b.transport === 'rail' && !b.paired;
         out += row(
@@ -992,10 +1048,10 @@
       show(
         result,
         `<dl>${out}</dl><p>Оценка контейнеров учитывает поворот одинаковых мест, дверной проём и укладку рядами. Для фур проверены объём и ориентир 20 т. Сверьте размеры кузова и возможность штабелирования.</p>
-      ${b.equipment === 'FR' ? '<button id="fr">Запросить спецперевозку</button>' : `<a class="button primary" href="/calculator?weight=${weight}&amp;volume=${+total.toFixed(9)}&amp;equipment=${b.equipment}&amp;paired=${b.paired ? '1' : '0'}&amp;transport=${b.transport}">Перейти к расчёту →</a>`}`,
+      ${b.equipment === 'FR' ? '<button id="fr">Запросить спецперевозку</button>' : `<a class="button primary" href="/calculator?weight=${weight}&amp;volume=${+total.toFixed(9)}&amp;count=${count}&amp;length=${+b.length}&amp;width=${+b.width}&amp;height=${+b.height}&amp;unit=${b.unit}&amp;equipment=${b.equipment}&amp;paired=${b.paired ? '1' : '0'}&amp;transport=${b.transport}">Перейти к расчёту →</a>`}`,
       );
       if ($('#fr'))
-        $('#fr').onclick = () => lead(null, 'Flat Rack · ' + mm.join(' × ') + ' мм · ' + weight + ' кг');
+        $('#fr').onclick = () => lead(null, 'Flat Rack · ' + mm.join(' × ') + ' мм · ' + weight + ' кг', {...b,weight,volume:total});
     });
   }
   if (calc && params.has('equipment')) {
@@ -1073,6 +1129,22 @@
         input('exwChinaUsd', 'Забор в Китае, USD', tariffs.exwChinaUsd) +
         input('dangerousPct', 'Опасный груз, %', tariffs.dangerousPct) +
         '</div><button class="primary">Сохранить базовые ставки</button><p role="status"></p>';
+      const previews=['ltl_auto','lcl_rail','lcl_sea'].map(k=>{
+        const field=name=>form.elements.namedItem(k+'.'+name);
+        const note=document.createElement('small');
+        field('perKg').closest('.grid').after(note);
+        return ()=>{
+          const read=name=>Number(field(name).value);
+          const factor=read('factor');
+          field('perKg').readOnly=factor>0;
+          const base=t=>Math.max(10,10*Math.round(Math.max(Math.max(1,t.minM3,t.factor?500/t.factor:0)*t.perM3,t.factor?0:500*t.perKg)/10));
+          const example=base(Object.fromEntries(['factor','perKg','perM3','minM3'].map(n=>[n,read(n)])));
+          note.textContent=(factor?'Берём больший объём из фактического, веса / плотности и минимума. Ставка за кг не применяется.':'Берём большую сумму по весу или объёму с учётом минимума.')+' База за 500 кг и 1 м³ · '+base(tariffs[k])+' → '+example+' USD';
+        };
+      });
+      const preview=()=>previews.forEach(update=>update());
+      form.addEventListener('input',preview);
+      preview();
       handle(form, 'Сохраняем…', async (values) => {
         const next = structuredClone(tariffs);
         for (const [key, v] of Object.entries(values)) {
@@ -1086,7 +1158,7 @@
           const [k, field] = input.name.split('.');
           input.value = field ? tariffs[k][field] : tariffs[k];
         }
-        return 'Базовые ставки сохранены';
+        preview();return 'Базовые ставки сохранены';
       });
     });
   if ($('#tariffs'))
@@ -1434,9 +1506,14 @@
         )
           chatWindow.close();
       };
+      document.addEventListener('keydown',ev=>{
+        if(ev.key==='Escape' && chatWindow.open && !document.querySelector(':modal') && !ev.defaultPrevented)chatWindow.close();
+      });
       setupChat($('#chat'));
     }
-    chatWindow.showModal();
+    if(chatWindow.open){chatWindow.close();return;}
+    if(matchMedia('(min-width: 901px)').matches)chatWindow.show();
+    else chatWindow.showModal();
   }
   fab.onclick = (ev) => {
     if (!moved || !ev.detail) openChat();
@@ -1530,9 +1607,10 @@
   };
   function tracker(x) {
     const pos = x.stages.findIndex((s) => s.key === x.stage);
-    const eta = x.eta || [x.etaFrom, x.etaTo].filter(Boolean).join(' – ');
+    const interval=[x.etaFrom,x.etaTo].filter(Boolean);
+    const eta=[interval.join(' – '),x.eta].filter(Boolean).join(' · ');
     const today = Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Moscow' }));
-    const days = (x.eta ? [x.eta] : [x.etaFrom, x.etaTo]).filter(Boolean).map((d) => {
+    const days = (interval.length?interval:[x.eta]).filter(Boolean).map((d) => {
       const iso = String(d).replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return NaN;
       return (Date.parse(iso) - today) / 86400000;
@@ -1540,7 +1618,7 @@
     const remaining =
       x.stage !== 'done' && days.length && days.every(Number.isFinite) && days.at(-1) >= 0
         ? row('Осталось дней', [...new Set(days.map((n) => Math.max(0, n)))].join('–'))
-        : '';
+        : x.stage!=='done' && days.at(-1)<0 ? row('Прогноз','Срок прошёл. Ждём уточнения.') : '';
     const city =
       x.nowCity ||
       x.dislocStation ||
@@ -1559,9 +1637,10 @@
   function financeCard(x, path) {
     const f = x.finance;
     return `<div class="actions"><h2>Финансовая сводка</h2><a href="${path}/report.pdf">PDF ↓</a><a href="${path}/report.xlsx">Excel ↓</a></div>
-      <dl class="money">${row(financeFields.agreed, rub(f.agreed))}${row(financeFields.received, rub(f.received))}${row('Израсходовано', rub(f.spent))}${row(f.balance < 0 ? 'Переплата' : 'Остаток к оплате', rub(f.balance == null ? null : Math.abs(f.balance)))}</dl>
+      <dl class="money">${row(financeFields.agreed, rub(f.agreed))}${row(financeFields.received, rub(f.received))}${row(f.partial?'Учтено на текущий момент':'Израсходовано', rub(f.spent))}${row(f.balance < 0 ? 'Переплата' : 'Остаток к оплате', rub(f.balance == null ? null : Math.abs(f.balance)))}</dl>
       <details><summary>Расходы по этапам</summary><dl>${['logistics', 'customs', 'services'].map((k) => row(financeFields[k], rub(f[k]))).join('')}</dl></details>`;
   }
+  const dateInput=s=>String(s||'').replace(/^(\d\d)\.(\d\d)\.(\d{4})$/, '$3-$2-$1').slice(0,10);
   function manageShipment(x, path) {
     const f = x.finance;
     const field = (label, key, value, attr = '') =>
@@ -1575,7 +1654,9 @@
     <label>Этап<select name="stage">${options({ '': 'Без изменений', ...Object.fromEntries(x.stages.map((s) => [s.key, s.label])) }, x.stage)}</select></label>
     ${field('Через', 'waypoint', f.waypoint)}${field('Местоположение', 'nowCity', x.nowCity)}
     ${field('Тип контейнера или фуры', 'equipment', x.equipment, 'maxlength="80"')}${field('Мест', 'places', x.places, 'type="number" min="1" step="1"')}
-    ${field('Прогноз прибытия', 'eta', x.eta, 'maxlength="40"')}${field('Комментарий для клиента', 'eventNote', '')}
+    ${field('Номер перевозчика','trackNo',x.trackNo,'maxlength="40"')}
+    ${field('Прибытие с','etaFrom',dateInput(x.etaFrom),'type="date"')}${field('Прибытие по','etaTo',dateInput(x.etaTo),'type="date"')}
+    ${field('Примечание к прогнозу', 'eta', x.eta, 'maxlength="40"')}${field('Комментарий для клиента', 'eventNote', '')}
     ${Object.entries(financeFields)
       .map(([k, v]) => field(v + ' · ₽', k, f[k], 'inputmode="decimal"'))
       .join('')}</div>
@@ -1605,7 +1686,7 @@
       <h3>От логиста</h3>${list('staff')}<h3>От клиента</h3>${list('client')}
       <form id="sendDoc"><div class="grid">${mine.length ? `<label>Версия<select name="previousId"><option value="">Определить по имени файла</option>${mine.map((d) => `<option translate="no" value="${e(d.id)}">${e(d.name)} · v${d.version}</option>`).join('')}</select></label>` : ''}
       <label>Документ<input type="file" required name="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xls,.xlsx,.doc,.docx,.csv,.txt,.zip"></label></div>
-      <small>При совпадении имени предыдущая версия сохранится в архиве.</small>
+      <small class="quota"></small><small>При совпадении имени предыдущая версия сохранится в архиве.</small>
       <button class="primary">Загрузить документ</button><p role="status"></p></form>`;
   }
   function detail(box, x) {
@@ -1613,8 +1694,17 @@
     const head = `<a href="#shipments">← Все грузы</a><div class="shipment-head"><small translate="no">№ ${e(x.number)}${x.trackNo ? ' · ' + e(x.trackNo) : ''}</small><h2 translate="no">${e(x.cargo || x.number)}</h2><strong translate="no">${e([x.from, x.finance.waypoint, x.to].filter(Boolean).join(' → '))}</strong>
 </div>`;
     const parameters = `<section class="panel"><h2>Параметры груза</h2><dl>${row('Груз', x.cargo || 'Уточняется')}${row('Вес', x.weight ? num(x.weight) + ' кг' : 'Уточняется')}${row('Объём', x.volume ? num(x.volume, 6) + ' м³' : 'Уточняется')}${row('Мест', x.places || 'Уточняется')}${row('Тип контейнера или фуры', x.equipment || 'Уточняется')}${row('Схема работы', x.finance.schemeName || 'Уточняется')}</dl></section>`;
+    const archive=`<form class="panel" id="archive"><h3>${x.archivedAt?'Вернуть из архива':'Архивировать груз'}</h3><p>${x.archivedAt?e(x.archiveReason):'Доступ клиента будет приостановлен. История и документы сохранятся.'}</p><label>Причина<input name="reason" maxlength="240" required></label><button class="primary">${x.archivedAt?'Восстановить доступ':'В архив'}</button><p role="status"></p></form>`;
     box.innerHTML = `<article class="shipment">${head}<section class="panel">${tracker(x)}<small><span>Обновлено</span> · ${stamp(x.updatedAt)}</small><span id="sync" role="status"></span></section>
-      <section class="panel">${financeCard(x, path)}</section>${parameters}${admin ? manageShipment(x, path) : ''}<section class="panel">${documents(x, path)}</section></article>`;
+      <section class="panel">${financeCard(x, path)}</section>${parameters}${admin ? manageShipment(x, path) : ''}<section class="panel">${documents(x, path)}</section>${admin?archive:''}</article>`;
+    if(admin){
+      if(x.archivedAt)box.innerHTML=head+archive;
+      handle($('#archive'),'Сохраняем…',async b=>{
+        await api(path+(x.archivedAt?'/restore':''),{...b,revision:x.updatedAt},16000,x.archivedAt?'POST':'DELETE');
+        route();
+      });
+      if(x.archivedAt)return;
+    }
     handle($('#editShipment'), 'Сохраняем…', async (b) => {
       const finance = { scheme: b.scheme, waypoint: b.waypoint };
       for (const key in financeFields) finance[key] = b[key];
@@ -1627,7 +1717,7 @@
           nowCity: b.nowCity,
           equipment: b.equipment,
           places: b.places || undefined,
-          eta: b.eta,
+          eta:b.eta, etaFrom:b.etaFrom, etaTo:b.etaTo, trackNo:b.trackNo,
           eventNote: b.eventNote,
         },
         16000,
@@ -1638,6 +1728,21 @@
     let upload;
     function wireUpload() {
       upload = $('#sendDoc');
+      const quota=upload.querySelector('.quota');
+      function preview(){
+        const remain=64*1024*1024-x.docs.reduce((s,d)=>s+d.size,0);
+        const files=60-x.docs.length;
+        const file=upload.elements.file.files[0];
+        const previous=upload.elements.previousId?.value;
+        const key=name=>name.normalize('NFC').toLowerCase().replace(/[\s_.-]+(?:v|версия\s*)\d+(?=\.[^.]+$)/u,'').replace(/[_\s]+/g,' ');
+        const prior=x.docs.find(d=>!d.archived&&d.owner===(admin?'staff':'client')&&(previous?previous===d.id:file&&key(file.name)===key(d.name)));
+        const full=files<=0||remain<=0||file?.size>Math.min(remain,15*1024*1024);
+        upload.querySelector('.primary').disabled=full;
+        quota.textContent='Доступно '+files+' файлов · '+num(remain/1048576)+' МБ · до 15 МБ за раз. '+
+          (full?'Недостаточно места или файл слишком велик. Свяжитесь с логистом.':prior?'Версия '+(prior.version+1):'Новый документ');
+      }
+      upload.onchange=preview;
+      preview();
       handle(upload, 'Загружаем…', async () => {
         const { item, previousRevision } = await api(path + '/docs', new FormData(upload), 75000);
         if (!upload.isConnected) return;
@@ -1659,20 +1764,23 @@
       const sync = box.querySelector('#sync');
       async function refresh() {
         if (!sync.isConnected) return;
-        if (!document.hidden && !upload.elements.file.files.length) {
+        if (!document.hidden && !upload.elements.file.files.length && !upload.elements.previousId?.value) {
           try {
-            const next = (await api('/api/my/shipments')).items.find((v) => v.id === x.id);
-            if (!sync.isConnected) return;
-            if (!next) {
-              route();
+            const {item:next}=await api('/api/my/shipments/'+encodeURIComponent(x.id)+'?revision='+encodeURIComponent(x.updatedAt));
+            if(!sync.isConnected)return;
+            if(next && !upload.elements.file.files.length && !upload.elements.previousId?.value){
+              const open=Array.from(box.querySelectorAll('details'),d=>d.open);
+              const focus=Array.from(box.querySelectorAll('summary')).indexOf(document.activeElement);
+              const y=window.scrollY;
+              detail(box,next);
+              box.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);
+              if(focus>=0)box.querySelectorAll('summary')[focus]?.focus({preventScroll:true});
+              window.scrollTo({top:y,behavior:'instant'});
               return;
             }
-            if (next.updatedAt !== x.updatedAt && !upload.elements.file.files.length) {
-              detail(box, next);
-              return;
-            }
-            sync.textContent = '';
-          } catch {
+            sync.textContent=' · На связи · '+new Date().toLocaleTimeString();
+          } catch (err) {
+            if(err.response?.error==='Груз не найден'){route();return;}
             sync.textContent = 'Нет обновлений. Проверьте подключение.';
           }
         }
@@ -1694,8 +1802,9 @@
     const update = () => {
       const q = filter?.value.trim().toLowerCase() || '';
       if (filter?.id === 'trackFilter' && !q) return;
+      const exact=x=>q&&[x.number,x.trackNo].some(n=>n?.toLowerCase()===q)?1:0;
       box.innerHTML =
-        items
+        items.slice().sort((a,b)=>exact(b)-exact(a)||Number(!!a.archivedAt)-Number(!!b.archivedAt))
           .filter((x) =>
             (filter?.id === 'trackFilter'
               ? [x.number, x.trackNo]
@@ -1708,7 +1817,7 @@
           )
           .map(
             (x) =>
-              `<a class="shipment-link panel" href="${admin ? '/admin' : '/lk'}#shipment=${e(x.id)}"><div translate="no"><small>№ ${e(x.number)}</small><h2>${e(x.cargo || x.trackNo || x.number)}</h2>${e(x.from)} → ${e(x.to)}</div><strong>${e(x.stageName)}</strong><span>→</span></a>`,
+              `<a class="shipment-link panel" href="${admin ? '/admin' : '/lk'}#shipment=${e(x.id)}"><div translate="no"><small>№ ${e(x.number)}${x.trackNo?' · '+e(x.trackNo):''}${x.archivedAt?' · Архив':''}</small><h2>${e(x.cargo || x.trackNo || x.number)}</h2>${e(x.from)} → ${e(x.to)}</div><strong>${e(x.stageName)}</strong><span>→</span></a>`,
           )
           .join('') ||
         '<p>' +
@@ -1738,7 +1847,7 @@
               return;
             }
             box.innerHTML = `<form class="panel"><label>Клиент *<select required name="clientId"><option value="">Выберите клиента</option>${clients.map((x) => `<option value="${e(x.id)}">${e(x.company || x.name)} · ${e(x.email)}</option>`).join('')}</select></label>
-        <div class="grid"><label>Груз *<input required name="cargo" maxlength="200"></label><label>Номер<input name="number" placeholder="Присвоим автоматически" maxlength="40"></label><label>Откуда *<input required name="from" maxlength="120"></label><label>Куда *<input required name="to" maxlength="120"></label></div>
+        <div class="grid"><label>Груз *<input required name="cargo" maxlength="200"></label><label>Номер<input name="number" placeholder="Присвоим автоматически" maxlength="40"></label><label>Номер перевозчика<input name="trackNo" maxlength="40"></label><label>Откуда *<input required name="from" maxlength="120"></label><label>Куда *<input required name="to" maxlength="120"></label></div>
         <button class="primary">Создать и открыть карточку</button><p role="status"></p></form>`;
             handle(box.querySelector('form'), 'Создаём…', async (data) => {
               const { item } = await api('/api/shipments', data);
@@ -1780,7 +1889,10 @@
     try {
       await fn(box);
     } catch (err) {
-      box.textContent = err.message;
+      const retry=document.createElement('button');
+      retry.type='button';retry.textContent='Повторить';
+      retry.onclick=()=>load(box,fn);
+      box.replaceChildren(document.createTextNode(err.message+' '),retry);
     }
   }
   if ($('#trackSearch')) {
@@ -1889,7 +2001,9 @@
       ? items
           .map(
             (x) =>
-              `<article class="record"><small>${e(new Date(x.createdAt).toLocaleDateString('ru-RU'))} · ${states[x.status] || 'Принята'}</small><h2>${e([x.from, x.to].filter(Boolean).join(' → ') || 'Заявка на перевозку')}</h2><p>${e(x.cargo)}</p></article>`,
+              `<article class="record"><small>${e(new Date(x.createdAt).toLocaleDateString('ru-RU'))} · ${states[x.status] || 'Принята'}</small><h2>${e([x.from, x.to].filter(Boolean).join(' → ') || 'Заявка на перевозку')}</h2><p>№ ${e(x.id)} · ${e(x.service||x.cargo)}</p>
+                ${x.offer?`<p>${e(modes[x.offer.kind])} · ${e(x.offer.incoterms)} · ${range(x.offer.price,x.offer.maxPrice)} USD</p>`:''}
+                ${x.files||x.pending?`<small>Документов сохранено · ${x.files}${x.pending?' · ожидаем ещё '+x.pending:''}</small>`:''}</article>`,
           )
           .join('')
       : '<p>Здесь появятся заявки, которые вы отправите из своего аккаунта.</p>';
@@ -1918,7 +2032,7 @@
       ${field('phone', 'Телефон', 'type="tel" autocomplete="tel" maxlength="40"')}
       ${field('telegramHandle', 'Telegram', 'placeholder="@username" maxlength="40"')}
       ${field('whatsapp', 'WhatsApp', 'type="tel" maxlength="40"')}
-      ${field('email', 'Почта', 'type="email" autocomplete="email" maxlength="120" ' + (client ? 'required' : ''))}
+      ${field('email', client?'Почта · после сохранения это ваш логин':'Почта для связи · логин не изменится', 'type="email" autocomplete="email" maxlength="120" ' + (client ? 'required' : ''))}
       ${client ? '<label id="confirmEmail" hidden>Текущий пароль для изменения почты<input type="password" autocomplete="current-password" name="currentPassword" disabled></label>' : ''}</div>
       <fieldset><legend>Данные для сделок</legend><div class="grid">
       ${field('company', 'Компания или ИП', 'maxlength="120" autocomplete="organization"')}
@@ -1942,8 +2056,10 @@
       updateIdentity(item.name);
       $('.menu-person strong').textContent = item.name;
       if (client) {
+        const changed=user.email!==item.email;
         user.email = email.value = item.email;
         email.oninput();
+        if(changed)return 'Профиль сохранён. Для следующего входа используйте новую почту.';
       }
       return 'Профиль сохранён';
     });
@@ -2064,16 +2180,13 @@
   if ($('#contractors'))
     load($('#contractors'), async (box) => {
       const contacts = (await api('/api/manager/contacts')).items;
-      box.insertAdjacentHTML(
-        'beforeend',
-        '<h2>Контакты подрядчиков</h2><a href="/ekspeditory">Экспедиторы →</a><dl>' +
+      box.innerHTML='<h2>Контакты подрядчиков</h2>'+(contacts.length?'<dl>': '<p>Нет сохранённых контактов</p>') +
           contacts.map(([company, ...x]) => row(company, x.filter(Boolean).join(' · '))).join('') +
-          '</dl>',
-      );
+          (contacts.length?'</dl>':'');
     });
   function quote(q, detail = false) {
     return `<article class="record"><b>${e(q.number)} · ${e(q.from)} → ${e(q.to)}</b><p>${e(q.basis)} · ${e(q.transitDays)} раб. дн. · ${range(q.price, q.maxPrice)} ${e(q.currency)}</p>
-    ${q.weightOnly ? '<p>' + weightWarning + '</p>' : ''}${q.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные.</p>' : ''}${q.scenario === 'supply' ? '<p>Под ключ. Указана только перевозка. Итог согласует логист.</p>' : ''}<dl>${(q.breakdown || []).map((x) => row(x.label, x.rub != null ? range(x.rub, x.maxRub) + ' ₽' : range(x.amount, x.maxAmount) + ' USD')).join('')}</dl>${detail ? '<p>Предварительный расчёт. Условия и срок действия ставки подтвердит логист.</p>' : '<a href="/lk#kp=' + e(q.id) + '">Открыть КП →</a>'}</article>`;
+    ${q.weightOnly ? '<p>' + weightWarning + '</p>' : ''}${q.assumedRoute ? '<p>Ставка ориентировочная, так как не указаны точные данные.</p>' : ''}${q.scenario === 'supply' ? '<p>Под ключ. Указана только перевозка. Итог согласует логист.</p>' : ''}<dl>${(q.breakdown || []).map((x) => row(x.label, x.rub != null ? range(x.rub, x.maxRub) + ' ₽' : range(x.amount, x.maxAmount) + ' USD')).join('')}</dl>${duties(q.calculation?.payments)}${combined(q,q.calculation?.payments,q.calculation?.currencySnapshot?.rates.USD)}${q.calculation?.currencySnapshot?'<small>'+e(cb(q.calculation.currencySnapshot))+'</small>':''}${q.calculation?.routeBasis==='general'?'<p>Базовый ориентир. Маршрут требует подтверждения.</p>':''}${detail ? '<p>Предварительный расчёт. Условия и срок действия ставки подтвердит логист.</p>' : '<a href="/lk#kp=' + e(q.id) + '">Открыть КП →</a>'}</article>`;
   }
   async function quotes(box) {
     const [saved, shared] = await Promise.all([api('/api/my/quotes'), api('/api/my/kps')]);
@@ -2098,6 +2211,16 @@
   function route() {
     if ($('#dispatch')) return dashboard();
     const h = location.hash.slice(1);
+    if(location.pathname==='/knowledge' && h){
+      const section=document.getElementById(h)?.closest('details');
+      if(section){section.open=true;section.scrollIntoView({block:'start'});}
+    }
+    if(location.pathname==='/rabota'){
+      const dest=['tariffs','agentrates','knowledge'].includes(h)?'/admin/rates':
+        ['ved','tnved'].includes(h)?'/admin/calculator':
+        ['company','security','bot','mail','holidays','timeoff','journal','locked'].includes(h)?'/admin/company':'/admin';
+      for(const tab of all('nav.workspace a'))tab.setAttribute('aria-current',tab.pathname===dest?'page':'false');
+    }
     if (!location.pathname.startsWith('/lk')) {
       if (/^(kp=|reset=|cabinet|work|register)/.test(h) || params.has('tg'))
         location.replace('/lk' + location.search + location.hash);
@@ -2152,6 +2275,12 @@
           return shipments(box);
         },
       };
+      if(location.pathname==='/lk/settings') history.replaceState(null,'','/lk'+location.search+'#'+hash);
+      document.title=window.iomaText(document.querySelector('[data-section="'+id+'"]').textContent)+' · iomastavka';
+      for (const a of all('#accountMenu a[href^="/lk"]')) {
+        const active=(a.hash==='#settings' && id==='settings')||(!a.hash&&id==='shipments');
+        if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+      }
       for (const button of all('[data-section]')) {
         const key = button.dataset.section,
           open = key === id;

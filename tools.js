@@ -7,9 +7,15 @@
   function rub(n) { return new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' ₽'; }
   function store(k, v) { try { if (v === undefined) return JSON.parse((window.safeGetStorage?window.safeGetStorage('ioma_tl_' + k,'null'):'null') || 'null'); if(window.safeSetStorage)window.safeSetStorage('ioma_tl_' + k,JSON.stringify(v)); } catch (e) { return null; } }
   function api(url, body) {
-    return fetch(url, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin' })
+    const signal=AbortSignal.timeout(25000);
+    return fetch(url, body ? { signal, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { signal,credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Сервер ответил не так, как ожидалось (' + r.status + ')' }; }); })
       .catch(function () { return { ok: false, error: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.' }; });
+  }
+  function retry(out,f,text){
+    const button=document.createElement('button');button.type='button';button.textContent='Повторить';
+    button.onclick=()=>f.requestSubmit();
+    out.replaceChildren(document.createTextNode(text||'Нет данных. '),button);
   }
   function head(ey,title,sub){return sub ? '<p>'+esc(sub)+'</p>':''}
   function field(label, html, cls) { return '<label class="tl-f' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span>' + html + '</label>'; }
@@ -26,68 +32,6 @@
     ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>', no: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', warn: '<svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5M10.3 3.9L2.6 17.5A2 2 0 004.3 20.5h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>'
   };
 
-  /* =================================================================== 1. ВЛЕЗЕТ ЛИ ГРУЗ */
-  // внутренние размеры, см; дверь, см; грузоподъёмность, кг. open — без крыши (Open Top), flat — без стен и крыши (Flat Rack), side — грузят сбоку/сверху (тент)
-  var EQ = [
-    { id: '20dc', name: '20′ DC', full: 'Контейнер 20 футов', L: 589.8, W: 235.2, H: 239.3, dW: 234.3, dH: 228, kg: 28200, rank: 1 },
-    { id: '40dc', name: '40′ DC', full: 'Контейнер 40 футов', L: 1203.2, W: 235.2, H: 239.3, dW: 234.3, dH: 228, kg: 26700, rank: 1.3 },
-    { id: '40hc', name: '40′ HC', full: 'Контейнер 40 футов, высокий', L: 1203.2, W: 235.2, H: 269.8, dW: 234.3, dH: 258.5, kg: 26500, rank: 1.35 },
-    { id: 'tent', name: 'Фура 82 м³', full: 'Тент 13,6 м (еврофура)', L: 1360, W: 245, H: 250, side: true, kg: 20000, rank: 1.5 },
-    { id: 'mega', name: 'Мега 100 м³', full: 'Тент «мега» 13,6 м', L: 1360, W: 248, H: 300, side: true, kg: 20000, rank: 1.6 },
-    { id: '20ot', name: '20′ Open Top', full: 'Контейнер 20 футов без крыши', L: 589.4, W: 234.7, H: 234.8, open: true, kg: 28100, rank: 1.7 },
-    { id: '40ot', name: '40′ Open Top', full: 'Контейнер 40 футов без крыши', L: 1202.9, W: 234.2, H: 234.7, open: true, kg: 26500, rank: 2.1 },
-    { id: '20fr', name: '20′ Flat Rack', full: 'Платформа 20 футов', L: 562.8, W: 223.8, H: 223.3, flat: true, kg: 30000, rank: 2.2 },
-    { id: '40fr', name: '40′ Flat Rack', full: 'Платформа 40 футов', L: 1208, W: 242, H: 195.5, flat: true, kg: 39000, rank: 2.8 }
-  ];
-  var OOG_W = 100, OOG_H = 120; // допустимый выступ на Flat Rack / Open Top, см (дальше — спецперевозка)
-  function orients(it) { var l = it.l, w = it.w, h = it.h; var o = [[l, w, h], [w, l, h]]; if (it.tilt) o.push([l, h, w], [h, l, w], [w, h, l], [h, w, l]); return o; }
-  // сколько мест одной позиции входит в одну единицу техники (плотная укладка рядами + остаток длины повёрнутыми местами)
-  function capacity(it, e) {
-    var best = { n: 0 }, why = [], tall = false, wide = false;
-    orients(it).forEach(function (o) {
-      var a = o[0], b = o[1], c = o[2];
-      if (a > e.L) { why.push('len'); return; }
-      if (b > e.W && (!e.flat || b > e.W + OOG_W)) { why.push('wid'); return; }
-      if (c > e.H && (!(e.open || e.flat) || c > e.H + OOG_H)) { why.push('hgt'); return; }
-      if (e.dW && (b > e.dW || c > e.dH)) { why.push('door'); return; }
-      var over = c > e.H, nH = over ? 1 : it.stack ? Math.max(1, Math.floor(e.H / c)) : 1;
-      var nL = Math.floor(e.L / a), nW = b > e.W ? 1 : Math.floor(e.W / b), n = nL * nW * nH;
-      var rest = e.L - nL * a; if (rest >= b && a <= e.W) n += Math.floor(rest / b) * Math.floor(e.W / a) * nH;
-      // негабарит — только если иначе никак: сначала укладка без выступов
-      var oog = Math.max(0, c - e.H) + Math.max(0, b - e.W), cur = { n: n, o: o, nL: nL, nW: nW, nH: nH, over: over, wide: b > e.W, oog: oog };
-      if (!best.n || oog < best.oog || (oog === best.oog && n > best.n)) best = cur;
-    });
-    if (!best.n) return { n: 0, why: why };
-    if (it.kg > 0) best.byKg = Math.floor(e.kg / it.kg);
-    return best;
-  }
-  var WHY = { len: 'длиннее, чем помещается', wid: 'шире, чем можно', hgt: 'выше, чем можно', door: 'не проходит в дверь' };
-  function fitCheck(items) {
-    var tot = items.reduce(function (s, it) { s.v += it.l * it.w * it.h / 1e6 * it.q; s.kg += it.kg * it.q; return s; }, { v: 0, kg: 0 });
-    var rows = EQ.map(function (e) {
-      var units = 0, fail = null, notes = [], frac = 0;
-      items.forEach(function (it, i) {
-        var c = capacity(it, e); if (fail) return;
-        if (!c.n) {
-          var w = c.why, t = w.indexOf('door') >= 0 && w.indexOf('hgt') < 0 && w.indexOf('len') < 0 ? 'door' : w.indexOf('hgt') >= 0 && w.every(function (x) { return x !== 'len'; }) ? 'hgt' : w.indexOf('wid') >= 0 && w.indexOf('len') < 0 ? 'wid' : 'len';
-          var size = fmt(it.l, 0) + '×' + fmt(it.w, 0) + '×' + fmt(it.h, 0) + ' см';
-          fail = (items.length > 1 ? 'Позиция ' + (i + 1) + ' (' + size + '): ' : 'Груз ' + size + ' ') + WHY[t] + (t === 'hgt' ? ' (' + fmt(e.H, 0) + ' см)' + (it.tilt ? ', даже если положить на бок' : '') : t === 'door' ? ' (проём ' + fmt(e.dW, 0) + '×' + fmt(e.dH, 0) + ' см)' : t === 'len' ? ' (' + fmt(e.L, 0) + ' см)' : ' (' + fmt(e.W, 0) + ' см)');
-          return;
-        }
-        if (it.kg > e.kg) { fail = 'Одно место тяжелее грузоподъёмности (' + fmt(e.kg, 0) + ' кг)'; return; }
-        var per = Math.min(c.n, c.byKg || Infinity); frac += it.q / per;
-        if (c.over) notes.push('выступает над бортом на ' + fmt(c.o[2] - e.H, 0) + ' см — негабарит, нужна доплата и согласование');
-        if (c.wide) notes.push('шире платформы на ' + fmt(c.o[1] - e.W, 0) + ' см — негабарит по ширине');
-        if (c.byKg && c.byKg < c.n) notes.push('по весу входит ' + fmt(c.byKg, 0) + ' мест из ' + fmt(c.n, 0) + ' по размеру');
-      });
-      if (!fail) units = Math.max(1, Math.ceil(Math.max(frac, tot.kg / e.kg) - 1e-9));
-      var cap0 = !fail && items.length === 1 ? capacity(items[0], e) : null;
-      return { e: e, fail: fail, units: units, notes: notes, per: cap0 ? Math.min(cap0.n, cap0.byKg || Infinity) : null, cap: cap0 };
-    });
-    var pick = function (f) { return rows.filter(function (r) { return !r.fail && f(r.e); }).sort(function (a, b) { return a.units * a.e.rank * (a.notes.length ? 1.6 : 1) - b.units * b.e.rank * (b.notes.length ? 1.6 : 1) || a.e.rank - b.e.rank; })[0] || null; };
-    var bestC = pick(function (e) { return !e.side; }), bestT = pick(function (e) { return e.side; });
-    return { tot: tot, rows: rows, best: bestC || bestT, bestC: bestC, bestT: bestT };
-  }
   var CASES = ['nom', 'gen', 'dat', 'acc', 'ins', 'pre'];
   var CASE_NAME = { nom: 'Именительный (кто? что?)', gen: 'Родительный (кого? чего?)', dat: 'Дательный (кому? чему?)', acc: 'Винительный (кого? что?)', ins: 'Творительный (кем? чем?)', pre: 'Предложный (о ком? о чём?)' };
   var U = {
@@ -215,7 +159,7 @@
     function go(v) {
       var btn = $('.tl-go', f); busy(btn, true); out.innerHTML = '<p class="tl-load">Определяем номер…</p>';
       api('/api/tools/phone', { number: v }).then(function (r) {
-        busy(btn, false); if (!r.ok) { cur = null; out.innerHTML = '<p class="tl-err">' + esc(r.error || 'Не получилось') + '</p>'; return; }
+        busy(btn, false); if (!r.ok) { cur = null; retry(out,f,r.error);return; }
         cur = r; draw(); var h = (store('phones') || []).filter(function (x) { return x.n !== r.number; }); h.unshift({ n: r.number, p: r.city || r.region || r.country || '' }); store('phones', h.slice(0, 5)); drawHist();
       });
     }
@@ -233,7 +177,7 @@
     var AIRS = [['SU', 'Аэрофлот'], ['FV', 'Россия'], ['CZ', 'China Southern Airlines'], ['MU', 'China Eastern Airlines'], ['HU', 'Hainan Airlines'], ['JD', 'Beijing Capital Airlines'], ['GS', 'Tianjin Airlines'], ['3U', 'Sichuan Airlines'], ['QR', 'Qatar Airways'], ['SV', 'Saudia'], ['GF', 'Gulf Air'], ['2S', 'Southwind Airlines'], ['N4', 'Северный ветер'], ['VI', 'Волга-Днепр'], ['OTHER', 'Другие авиакомпании']];
     var radio = function (k, v, label, on) { return '<label><input type="radio" name="' + k + '" data-k="' + k + '" value="' + v + '"' + (on ? ' checked' : '') + '> ' + label + '</label>'; };
     var box = function (k, label) { return '<label><input type="checkbox" data-k="' + k + '"> ' + label + '</label>'; };
-    root.innerHTML = head('Инструменты', 'Терминальные в Шереметьево', '') +
+    root.innerHTML = head('Инструменты','Терминальные в Шереметьево','Авиа · Москва Карго и Шереметьево-Карго. Локальные прайсы за ноябрь 2026 года. Ставки FCL/FTL здесь не применяются.') +
       '<div class="tl-grid"><form class="panel tl-form" novalidate><div class="tl-seg" role="tablist"><button type="button" role="tab" data-t="mc">SVO-1 · Москва Карго</button><button type="button" role="tab" data-t="sher">SVO-2 · Шереметьево-Карго</button></div>' +
       // --- Москва Карго: «Калькулятор стоимости»
       '<div class="tm-mc">' +
@@ -275,13 +219,26 @@
       store('term', { t: t, airline: v.airline, scat: v.scat, weight: q.weight, chargeable: v.chargeable });
       var btn = $('.tl-go', f); busy(btn, true); out.innerHTML = '<p class="tl-load">Считаем…</p>';
       api('/api/tools/terminal', q).then(function (r) {
-        busy(btn, false); if (!r.ok) { out.innerHTML = '<p class="tl-err">' + esc(r.error || 'Не получилось') + '</p>'; return; }
+        busy(btn, false); if (!r.ok) { retry(out,f,r.error);return; }
+        if(t!==q.terminal)return;
         var row = function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + (x.text ? esc(x.text) : rub(x.sum || 0)) + '</td></tr>'; };
         var grp = function (g, title) { var L = r.lines.filter(function (x) { return (x.g || 'extra') === g; }); return L.length ? '<tr class="tm-g"><th colspan="2">' + title + '</th></tr>' + L.map(row).join('') : ''; };
         out.innerHTML = '<table class="tl-tbl tl-lines tm-res"><tbody>' + grp('main', 'Основные услуги') + grp('extra', 'Дополнительные услуги') +
           '<tr class="tm-sum"><td>Итого с НДС</td><td>' + rub(r.total) + '</td></tr></tbody></table>' +
           (t === 'mc' && r.freeDays ? '<p class="tl-note">Бесплатное хранение — ' + r.freeDays + ' сут., включая день размещения.</p>' : '') +
-          '<p class="tl-note">' + (r.live ? 'Расчёт калькулятора moscow-cargo.com. ' : '') + 'Ориентировочная стоимость в рублях с НДС, не является публичной офертой.</p>';
+          '<p class="tl-note">' + (r.live ? 'Расчёт moscow-cargo.com · '+new Date().toLocaleDateString('ru-RU')+'. ' : 'По '+esc(r.source)+'. НДС 22 %. '+(r.reviewedAt?'Сверено логистом '+new Date(r.reviewedAt).toLocaleDateString('ru-RU')+'. ':'Сверка логистом не подтверждена. ')) + 'Ориентировочная стоимость в рублях с НДС, не является публичной офертой.</p>';
+        if(!r.live){
+          const confirm=document.createElement('button');
+          confirm.type='button';
+          confirm.textContent='Подтверждаю сверку с прайсом терминала';
+          confirm.onclick=async()=>{
+            confirm.disabled=true;
+            const saved=await api('/api/tools/terminal/review',{terminal:q.terminal});
+            if(saved.ok)confirm.textContent='Сверено '+new Date(saved.reviewedAt).toLocaleDateString('ru-RU');
+            else {confirm.disabled=false;confirm.textContent='Сверка не сохранена. Повторить';}
+          };
+          out.append(confirm);
+        }
       });
     });
   }
@@ -298,7 +255,7 @@
       e.preventDefault(); var q = {}; $$('[data-k]', f).forEach(function (x) { q[x.dataset.k] = x.value; }); store('ru', q);
       var btn = $('.tl-go', f); busy(btn, true); out.innerHTML = '<p class="tl-load">Считаем…</p>';
       api('/api/tools/russia', q).then(function (r) {
-        busy(btn, false); if (!r.ok) { out.innerHTML = '<p class="tl-err">' + esc(r.error || 'Не получилось') + '</p>'; return; }
+        busy(btn, false); if (!r.ok) { retry(out,f,r.error);return; }
         var h = '<div class="tl-big"><b>' + (r.live ? rub(r.price) : '≈ ' + fmt(r.priceRange[0], 0) + '–' + fmt(r.priceRange[1], 0) + ' ₽') + '</b><span>' + esc(q.from) + ' → ' + esc(q.to) + (r.km ? ' · ≈ ' + fmt(r.km, 0) + ' км' : '') + (r.days ? ' · ' + r.days[0] + '–' + r.days[1] + ' дн.' : '') + '</span></div>';
         if (r.live) h += '<p class="tl-src">Цена Деловых Линий: терминал — терминал, без страхования и упаковки.</p>';
         else h += '<p class="tl-note">' + (r.note ? esc(r.note) : r.keyMissing ? 'Это ориентир по рынку сборных перевозок. Чтобы здесь была точная цена Деловых Линий, подключите их бесплатный ключ API (dev.dellin.ru) — администратор добавляет его в настройках сервера как DELLIN_APPKEY.' : '') + '</p>';
@@ -451,5 +408,5 @@
     const root=document.getElementById(id);
     if(root)render(root);
   }
-  window.IOMA_TOOLS={fitCheck,words,amountWords};
+  window.IOMA_TOOLS={words,amountWords};
 })();

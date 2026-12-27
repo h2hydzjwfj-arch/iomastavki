@@ -17,3 +17,5 @@ full-144-gallery.js
 compare-two.js
 artifacts/
 node_modules
+
+.DS_Store
