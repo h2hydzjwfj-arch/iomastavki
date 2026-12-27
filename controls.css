@@ -17,7 +17,7 @@
   --tint: #eff6ff;
   --glow: #e0ecff;
   --alert: #ac3315;
-  --cta: #204ae0;
+  --cta: #1d4ed8;
   --on-cta: #fff;
 }
 :root[data-ioma-theme='dark'] {

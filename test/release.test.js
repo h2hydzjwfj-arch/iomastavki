@@ -32,7 +32,14 @@ function priced(mode, fields = {}, agent = {}, settings) {
 }
 test('Розничный тариф, терминал и опции', () => {
   assert.equal(priced('air', { incoterms: 'EXW' }).options[0].price, 1150);
-  assert.equal(priced('sea').options[0].price, 1325);
+  assert.equal(priced('sea').options[0].price, 1300);
+  assert.equal(priced('sea').options[0].maxPrice, 1350);
+  const custom = priced('sea', { empty:'outside', outsideKm:4 }, {}, {
+    arrival:{ emptyMin:16000, emptyMax:20000, outsideKm:100 },
+    markups:{ sea:{amount:280, maxAmount:330} },
+  }).options[0];
+  assert.equal(custom.price, 1280 + 16400 / 80);
+  assert.equal(custom.maxPrice, 1330 + 20400 / 80);
   assert.equal(priced('auto', { delivery: true }).options[0].price, 1312.5);
   assert.equal(priced('rail').options[0].price, 1000 + (15000 + 48200) / 80);
   assert.equal(priced('rail', {}, { terminalIncluded: true }).options[0].price, 1187.5);
@@ -43,8 +50,8 @@ test('Розничный тариф, терминал и опции', () => {
     outsideKm: 10,
     clearance: 'broker',
   }).options[0];
-  assert.equal(q.price, Math.round((1325 + (15520 + 31200 + 25625) / 80) * 100) / 100);
-  assert.equal(q.maxPrice - q.price, 125);
+  assert.equal(q.price, Math.round((1300 + (15520 + 31200 + 25625) / 80) * 100) / 100);
+  assert.equal(q.maxPrice - q.price, 175);
   assert.equal(
     priced('air', { marking: 'work', units: 100, clearance: 'ecp' }).options[0].price,
     1000 + (8052 + 20000) / 80,
@@ -90,6 +97,13 @@ test('Отдельные документы, актуальный курс, ро
   const admin = (await req('/api/login', { login: 'admin', password: ADMIN_PASS })).headers
     .get('set-cookie')
     .split(';')[0];
+  const item = { company:'Тест сохранения', from:'Иу', to:'Тула', mode:'rail', rate:42 };
+  const imported = await req('/api/rates/import-local', { records:[item] }, admin);
+  assert.equal(imported.status, 200);
+  const data = () => JSON.parse(require('node:fs').readFileSync(require('node:path').join(s.dir, 'rates.json'), 'utf8'));
+  assert.ok(data().records.some(row => row.company === item.company && row.rate === item.rate));
+  await req('/api/manager/fx', {}, admin);
+  assert.ok(data().records.some(row => row.company === item.company && row.rate === item.rate));
   const agents = await (await req('/api/crm/agents', null, admin)).json();
   assert.ok(!agents.items.some((a) => a.contact === 'SamplePrivate'));
   const directory = await (await req('/api/manager/contacts',null,admin)).json();
@@ -121,6 +135,21 @@ test('Отдельные документы, актуальный курс, ро
   assert.equal((await req('/api/admin/news',{...article,body:'Только анонс.'},admin)).status,400);
   const written = await (await req('/api/admin/news', article, admin)).json();
   assert.ok(written.slug);
+  assert.equal((await req('/api/manager/fx', {})).status, 401);
+  assert.equal((await (await req('/api/manager/fx', {}, admin)).json()).rates.CNY, 11);
+  for (let i = 0; i < 9; i++) {
+    const title = 'Тест <' + i + '>';
+    assert.equal((await req('/api/admin/news', { ...article, title, link: article.link + i }, admin)).status, 200);
+    assert.equal((await req('/api/cases', { goods: title, from:'Шанхай', to:'Москва' }, admin)).status, 200);
+  }
+  for (const url of ['/news', '/cases']) {
+    const html = await (await req(url)).text();
+    const first = html.split('id="feed">')[1].split('<template id="moreCards">')[0];
+    assert.equal((first.match(/<article /g) || []).length, 8);
+    assert.match(first, /Тест &lt;8/);
+    assert.doesNotMatch(first, /Тест &lt;0|Тест <8/);
+    assert.match(html.split('<template id="moreCards">')[1], /Тест &lt;0/);
+  }
   const page = await (await req('/news/' + written.slug)).text();
   assert.ok(
     page.includes('Финальный абзац') &&
@@ -142,6 +171,10 @@ test('Отдельные документы, актуальный курс, ро
     height: 95,
   };
   const computed = await (await req('/api/estimate', wizard)).json();
+  for (const incoterms of ['EXW','FOB','FCA','CIF']) {
+    const estimate = await (await req('/api/estimate', { ...wizard, incoterms })).json();
+    assert.equal(estimate.incoterms, incoterms);
+  }
   assert.equal(computed.volume, 2.736);
   assert.equal(computed.assumedRoute, true);
   for (const patch of [

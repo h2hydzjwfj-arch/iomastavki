@@ -45,7 +45,14 @@ const { titles } = require('../public-site');
       assert.equal(await touch.isVisible('#assistantHint'), false);
       await touch.evaluate(() => sessionStorage.removeItem('ioma.chat.greeted'));
       await touch.reload();
-      await touch.clock.fastForward(20000);
+      // Wait for the browser to restore scroll after reload before timing inactivity.
+      await touch.evaluate(() => document.fonts.ready);
+      await touch.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await touch.mouse.move(15, 250);
+      await touch.clock.fastForward(28000);
+      assert.equal(await touch.isVisible('#assistantHint'), false);
+      await touch.clock.fastForward(3000);
+      assert.equal(await touch.isVisible('#assistantHint'), true);
       await touch.tap('#assistantHint button');
       await touch.reload();
       await touch.clock.fastForward(60000);
@@ -82,7 +89,18 @@ const { titles } = require('../public-site');
           assert.ok(await p.locator('#siteHeader').evaluate((h) => h.offsetHeight <= 62), path);
           assert.equal(await p.isVisible('#publicLinks'), false);
         }
+        if (path !== '/ai-assistant')
+          assert.ok(
+            await p.locator('#assistant').evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+            }),
+            path + ' assistant ' + width,
+          );
+        if (path === '/contacts') assert.equal(await p.locator('main article').count(), 1);
         if (path === '/') {
+          assert.equal(await p.locator('.tiles a').count(), 6);
+          assert.equal(await p.locator('.tiles a').first().getAttribute('href'), '/calculator');
           assert.equal(await p.locator('dialog,form,.view-layer').count(), 0);
           assert.equal(await p.locator('[data-dir]').count(), 0);
           if (width > 900)
@@ -157,6 +175,14 @@ const { titles } = require('../public-site');
         await p.click('dialog .primary');
         assert.equal(await p.locator('dialog [aria-invalid=true]').count(), 2);
         assert.equal(await p.textContent('dialog [role=status]'), '');
+        await p.waitForTimeout(300);
+        assert.ok(
+          await p
+            .locator('dialog [aria-invalid=true]')
+            .evaluateAll((list) =>
+              list.every((el) => getComputedStyle(el).borderTopColor === 'rgb(239, 68, 68)'),
+            ),
+        );
         await p.keyboard.press('Escape');
       }
       if (how === 'close') await p.click('.close');
@@ -224,6 +250,8 @@ const { titles } = require('../public-site');
     await p.fill('[name=weight]', '703');
     await p.check('[name=weightOnly]');
     assert.ok(!(await p.isVisible('#sizeFields')));
+    assert.equal(await p.isVisible('[name=count]'), false);
+    assert.equal(await p.locator('#resizeCargo').count(), 0);
     await changeLanguage('zh');
     assert.equal(await p.inputValue('[name=weight]'), '703');
     assert.match(await p.innerText('#weightNote'), /重量/);
@@ -344,7 +372,7 @@ const { titles } = require('../public-site');
     await p.click('#register .primary');
     await p.waitForSelector('.account-shell');
     await p.click('#accountLink');
-    await p.click('#accountMenu [href="/lk/settings"]');
+    await p.click('#accountMenu [href="/lk#settings"]');
     const photo = await p.locator('.initial').screenshot();
     await p.setInputFiles('#photoFile', { name: 'photo.png', mimeType: 'image/png', buffer: photo });
     await p.waitForSelector('text=Фото сохранено');
@@ -361,12 +389,11 @@ const { titles } = require('../public-site');
     await p.waitForSelector('text=Профиль сохранён');
     await p.evaluate(() => window.scrollTo(0, 0));
     const tabY = await p.locator('.account-tabs').evaluate((node) => node.getBoundingClientRect().top);
-    await p.click('[data-section=settings]');
+    await p.click('[data-section=notifications]');
     assert.equal(await p.locator('.account-tabs').evaluate((node) => node.getBoundingClientRect().top), tabY);
     await p.waitForSelector('#changePassword');
     assert.equal(await p.isVisible('#profile'), false);
     assert.equal(await p.innerText('#identity'), 'Иван Иванов');
-    await p.click('[data-section=notifications]');
     await p.waitForSelector('#notify');
     assert.equal(await p.locator('[data-section][aria-expanded=true]').count(), 1);
     await go('/lk/settings');
@@ -374,14 +401,25 @@ const { titles } = require('../public-site');
     assert.equal(await p.inputValue('#profile [name=inn]'), '1234567890');
     assert.equal(await p.inputValue('#profile [name=taxSystem]'), 'ОСНО');
     assert.ok(await p.isChecked('#profile [name=hasSignature]'));
-    await p.click('.account-shell [href="/lk"]');
-    await p.click('[data-section=requests]');
-    await p.waitForSelector('#section-requests a[href="/zayavka"]');
+    await p.click('[data-section=shipments]');
+    await p.click('#section-shipments a[href="#requests"]');
+    await p.waitForSelector('#section-shipments a[href="/zayavka"]');
+    await p.click('[data-section=settings]');
+    assert.equal(new URL(p.url()).hash, '#settings');
+    await p.waitForSelector('#profile');
     await go('/admin');
     assert.equal(new URL(p.url()).pathname, '/lk');
     assert.equal(await p.locator('a[href="/admin"]').count(), 0);
     await go('/tracking');
     await p.waitForSelector('#trackFilter');
+    assert.equal(await p.inputValue('#trackFilter'), '');
+    assert.equal(await p.getAttribute('#trackFilter', 'placeholder'), 'Например: FESU5011022');
+    assert.equal(await p.isVisible('#shipments'), false);
+    await p.fill('#trackFilter', 'FESU5011022');
+    await p.click('#trackSearch button');
+    await p.waitForSelector('#shipments:visible');
+    await p.fill('#trackFilter', '');
+    assert.equal(await p.isVisible('#shipments'), false);
     await go('/lk');
     await p.click('main [data-logout]');
     await p.waitForURL(s.base + '/');
@@ -391,15 +429,17 @@ const { titles } = require('../public-site');
     await p.click('#login .primary');
     await p.waitForURL(s.base + '/admin');
     await p.waitForSelector('#dispatch');
-    assert.equal(await p.locator('.workspace a').count(), 5);
+    await p.waitForSelector('#incoming table tbody tr');
+    assert.equal(await p.locator('.workspace a:visible').count(), 5);
+    assert.equal(await p.locator('#workSwitch,.workspace select').count(), 0);
     await p.setViewportSize({ width: 390, height: 844 });
     await p.click('#accountLink');
     await p.waitForSelector('#accountMenu');
     assert.equal(new URL(p.url()).pathname, '/admin');
     assert.equal(await p.locator('#accountMenu a[href="/admin"]').count(), 1);
-    await p.click('#accountMenu a[href="/lk/settings"]');
+    await p.click('#accountMenu a[href="/lk#settings"]');
     await p.waitForSelector('#profile');
-    await p.click('[data-section=settings]');
+    await p.click('[data-section=notifications]');
     await p.waitForSelector('#changePassword');
     assert.equal(await p.isVisible('#profile'), false);
     await p.click('#accountLink');
@@ -480,6 +520,8 @@ const { titles } = require('../public-site');
     await p.waitForSelector('text=Базовые ставки сохранены');
     await go('/admin/company');
     await p.waitForSelector('#company select');
+    await p.click('#refreshFx');
+    await p.waitForFunction(() => document.querySelector('#fxSnapshot').textContent.includes('CNY'));
     await go('/admin/news');
     for (const [k, v] of Object.entries({
       title: 'Перевозки по железной дороге',
@@ -515,7 +557,12 @@ const { titles } = require('../public-site');
         0,
       );
       assert.equal(await p.locator('#chat').count(), path === '/ai-assistant' ? 1 : 0);
-      if (path === '/tracking') await p.waitForSelector('#trackView form');
+      if (path === '/tracking') {
+        await p.waitForSelector('#trackView form');
+        assert.equal(await p.inputValue('#trackView [data-k=no]'), '');
+        assert.equal(await p.getAttribute('#trackView [data-k=no]', 'placeholder'), 'Например: FESU5011022');
+        assert.equal(await p.isVisible('#trackView .tl-out'), false);
+      }
       if (path === '/calculator') assert.equal(await p.locator('[name=dangerClass]').count(), 0);
     }
     await p.waitForSelector('#workView [data-pane=leads]:not([hidden])', { state: 'attached' });
@@ -529,18 +576,19 @@ const { titles } = require('../public-site');
     assert.equal(await p.isVisible('#homeView'), false);
     await p.waitForSelector('#siteHeader #theme', { state: 'attached' });
     assert.equal(await p.locator('.cx-nav,#cxSetBar,.staff-tools').count(), 0);
-    await p.click('#workSwitch');
-    await p.locator('.choice-list button').filter({ hasText: 'Задачи' }).click();
+    await p.click('.crm-index summary');
+    await p.click('.crm-index a[href="#tasks"]');
     await p.waitForSelector('[data-pane=tasks]:not([hidden])', { state: 'attached' });
     const tabs = await p
       .locator('#workView [data-pane]')
       .evaluateAll((list) => list.map((x) => x.dataset.pane));
     for (const tab of tabs) {
-      assert.equal(await p.locator('#workSwitch option[value="/rabota#' + tab + '"]').count(), 1, tab);
+      assert.equal(await p.locator('.crm-index a[href="#' + tab + '"]').count(), 1, tab);
       await p.evaluate((t) => window.CX.show(t), tab);
       await p.waitForSelector('[data-pane="' + tab + '"]:not([hidden])', { state: 'attached' });
     }
-    await p.selectOption('#workSwitch', '/rabota#knowledge');
+    await p.click('.crm-index summary');
+    await p.click('.crm-index a[href="#knowledge"]');
     await p.waitForSelector('#logisticsReader[open]');
     await p.waitForSelector('#logisticsReader .folio-row');
     await p.click('#logisticsReader [data-ref]');

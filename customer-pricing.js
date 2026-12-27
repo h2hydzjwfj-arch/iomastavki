@@ -20,8 +20,13 @@ function rules(settings = {}) {
       amount: name === 'terminal' && saved <= 100 ? item.amount : (saved ?? item.amount),
     };
   }
+  markups.sea.maxAmount = Math.max(
+    markups.sea.amount,
+    settings.markups?.sea?.maxAmount ?? DEFAULTS.markups.sea.maxAmount,
+  );
   return {
     markups,
+    arrival: { ...DEFAULTS.arrival, ...settings.arrival },
     declarant: { ...DEFAULTS.declarant, ...settings.declarant },
     chz: { ...DEFAULTS.chz, ...settings.chz },
   };
@@ -60,12 +65,12 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
     const rate = agentRates[o.kind] || {};
     const fees = [];
     const add = (label, rub, maxRub = rub) => fees.push({ label, rub: round(rub), maxRub: round(maxRub) });
-    const m = feesConfig.markups;
+    const { markups: m, arrival } = feesConfig;
     const marginUsd =
       ((o.mode === 'sea' ? m.sea.amount : 0) + (result.incoterms === 'EXW' ? m.exw.amount : 0)) * n;
     const marginRub = (['rail', 'auto'].includes(o.mode) ? m[o.mode].amount : 0) * n;
     if (!rate.terminalIncluded && (whole || rate.terminalRub > 0))
-      add('Терминал прибытия', ((+rate.terminalRub || 45700) + m.terminal.amount) * n);
+      add('Терминал прибытия', ((+rate.terminalRub || arrival.terminalBase) + m.terminal.amount) * n);
     if (b.delivery) add('Автовывоз по РФ · доплата к тарифу', m.delivery.amount * n);
     if (b.scenario === 'customs')
       add('Таможенное оформление', feesConfig.declarant.ecp, feesConfig.declarant.broker);
@@ -73,29 +78,31 @@ function price(result, b, usd, percent, agentRates = {}, settings) {
     if (b.marking) add('Честный знак', feesConfig.chz[b.marking] + feesConfig.chz.perUnit * Number(b.units));
     if (b.empty) {
       if (!['rail', 'sea'].includes(o.mode)) continue;
-      const extra = b.empty === 'outside' ? 120 * Number(b.outsideKm) : 0;
-      add('Сдача порожнего контейнера', (30000 + extra) * n, (40000 + extra) * n);
+      const extra = b.empty === 'outside' ? arrival.outsideKm * Number(b.outsideKm) : 0;
+      add('Сдача порожнего контейнера', (arrival.emptyMin + extra) * n, (arrival.emptyMax + extra) * n);
     }
     if (!(usd > 0) && (marginRub || fees.length)) {
       result.missingRate = true;
       continue;
     }
-    const shipping = round(
-      ((o.price + marginUsd + (marginRub ? marginRub / usd : 0)) * (100 + percent)) / 100,
-    );
-    const sum = (key) => round(shipping + (fees.length ? fees.reduce((s, x) => s + x[key], 0) / usd : 0));
+    const freight = (extraUsd) =>
+      round(((o.price + marginUsd + extraUsd + (marginRub ? marginRub / usd : 0)) * (100 + percent)) / 100);
+    const shipping = freight(0);
+    const shippingMax = o.mode === 'sea' ? freight((m.sea.maxAmount - m.sea.amount) * n) : shipping;
+    const sum = (base, key) => round(base + (fees.length ? fees.reduce((s, x) => s + x[key], 0) / usd : 0));
     // Allocate rounding to each successive line so totals reconcile to cents.
     let accumulated = 0;
     for (const fee of fees) {
       fee.amount = round(round((accumulated + fee.rub) / usd) - round(accumulated / usd));
       accumulated += fee.rub;
     }
-    o.price = sum('rub');
-    o.maxPrice = sum('maxRub');
+    o.price = sum(shipping, 'rub');
+    o.maxPrice = sum(shippingMax, 'maxRub');
     o.breakdown = [
       {
         label: 'Перевозка' + (result.incoterms === 'EXW' ? ' с забором у поставщика' : ''),
         amount: shipping,
+        maxAmount: shippingMax,
       },
       ...fees,
     ];

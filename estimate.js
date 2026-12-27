@@ -15,7 +15,8 @@ const DEFAULT_TARIFFS = {
   ltl_auto: { perM3: 265, perKg: 1.25, factor: 400, minM3: 2.6, days: [18, 28] },
   lcl_rail: { perM3: 235, perKg: 0.9, factor: 500, minM3: 2.1, days: [20, 35] },
   lcl_sea:  { perM3: 130, perKg: 0.55, factor: 1000, minM3: 2, days: [40, 60] },
-  fcl_rail: { price: 10300, capM3: 67, capKg: 26000, days: [30, 35] },
+  dc20: { lengthMm: 5898, widthMm: 2352, heightMm: 2385, capM3: 33, capKg: 26000 },
+  fcl_rail: { price: 10300, lengthMm: 12032, widthMm: 2352, heightMm: 2698, capM3: 67, capKg: 26000, days: [30, 35] },
   ftl_auto: { price: 14000, capM3: 82, capKg: 20000, days: [18, 25] },
   dangerousPct: 35,
   exwChinaUsd: 900,
@@ -27,8 +28,11 @@ const KINDS = Object.keys(MODE).filter(k => k !== 'fcl_sea'); // fcl_sea — т�
 function mergeTariffs(saved) {
   const t = JSON.parse(JSON.stringify(DEFAULT_TARIFFS));
   if (saved && typeof saved === 'object') {
-    for (const k of KINDS) if (saved[k] && typeof saved[k] === 'object') for (const f of Object.keys(t[k])) {
+    for (const k of [...KINDS,'dc20']) if (saved[k] && typeof saved[k] === 'object') for (const f of Object.keys(t[k])) {
       if (f === 'days') { const d = saved[k].days; if (Array.isArray(d) && d.length === 2 && d.every(x => Number.isFinite(+x) && +x > 0)) t[k].days = [+d[0], +d[1]]; }
+      else if (/^(capKg|capM3|lengthMm|widthMm|heightMm)$/.test(f)) {
+        if (Number.isFinite(+saved[k][f]) && +saved[k][f]>0 && (k==='ftl_auto'||+saved[k][f]<=DEFAULT_TARIFFS[k][f])) t[k][f]=+saved[k][f];
+      }
       else if (Number.isFinite(+saved[k][f]) && +saved[k][f] >= 0) t[k][f] = +saved[k][f];
     }
     if (Number.isFinite(+saved.dangerousPct) && +saved.dangerousPct >= 0 && +saved.dangerousPct <= 300) t.dangerousPct = +saved.dangerousPct;

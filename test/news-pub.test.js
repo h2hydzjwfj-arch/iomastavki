@@ -138,3 +138,20 @@ test('Сбой двух источников не блокирует следу�
   await N.run();
   assert.equal(attempted.size, 3);
 });
+
+test('Разбор с указанием авторов попадает в ленту, короткая архивная заметка остаётся по старому адресу', () => {
+  const item = {
+    slug: 'article',
+    title: 'Перевозка',
+    outlet: 'Журнал',
+    link: 'https://example.test/item',
+    author: 'Редакция',
+    originalAuthor: 'Автор источника',
+    paras: require('./news-fixture').paras,
+  };
+  assert.equal(NP.readyForIndex(item), true);
+  const html = NP.articleBody(item);
+  assert.ok(html.includes('Автор источника') && html.includes('Автор разбора: Редакция'));
+  assert.equal(NP.readyForIndex({ ...item, paras: ['Анонс', 'Два предложения.'] }), false);
+  assert.equal(NP.readyForIndex({ ...item, link: '' }), false);
+});

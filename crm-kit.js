@@ -89,7 +89,7 @@
   function mgrOptions(sel, withEmpty, emptyLabel) { var list = (META && META.managers) || []; if (sel && list.indexOf(sel) < 0) list = list.concat(sel); return (withEmpty ? '<option value="">' + esc(emptyLabel || '—') + '</option>' : '') + list.map(function (m) { return '<option' + (m === sel ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join(''); }
   function curOptions(sel, list) { return (list || ['RUB', 'CNY', 'USD', 'EUR']).map(function (c) { return '<option' + (c === sel ? ' selected' : '') + '>' + c + '</option>'; }).join(''); }
 
-  // ---------- боковое меню рабочего места
+  // ---------- разделы рабочего места
   var loaders = {}, current = null;
   function on(tab, fn) { loaders[tab] = fn; }
   function show(tab, noLoad) {
@@ -123,7 +123,7 @@
     clearTimeout(badgeT); if (!document.body.classList.contains('role-admin')) return;
     api('/api/crm/badges').then(function (b) {
       for (const [tab,count] of [['inbox',b.inbox],['tasks',b.tasksOverdue+b.tasksToday]]){
-        const option=document.querySelector('#workSwitch option[value="/rabota#'+tab+'"]');
+        const option=document.querySelector('.crm-index a[href="#'+tab+'"]');
         if(!option)continue;
         option.dataset.title ||= option.textContent;
         option.textContent=option.dataset.title+(count?' ('+count+')':'');

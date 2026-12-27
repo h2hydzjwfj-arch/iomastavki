@@ -217,8 +217,12 @@ function setup(app, ctx) {
     ['insurancePct', 'Страхование, % инвойса', 0, 5], ['marginFactor', 'Маржа = налоги ×', 0, 10], ['rubCushion', 'Рублёвые строки: курс ЦБ − ₽', 0, 10],
     ['declarant.ecp', 'Декларант под ЭЦП клиента, ₽', 0, 1e6], ['declarant.broker', 'Декларант под печать нашего брокера, ₽', 0, 1e6], ['declarant.codesIncluded', 'Кодов ТН ВЭД включено', 0, 100],
     ['declarant.perCode', 'Каждый следующий код, ₽', 0, 1e5], ['chz.first', 'Честный знак: первое обращение (регистрация, кабинет), ₽', 0, 1e6], ['chz.work', 'Честный знак: дальше — работа, ₽', 0, 1e6], ['chz.perUnit', 'Честный знак: за единицу товара, ₽', 0, 100],
-    ['markups.exw.amount', 'Наценка EXW (забор в Китае), $', 0, 1e5], ['markups.sea.amount', 'Наценка фрахт море, $', 0, 1e5], ['markups.air.amount', 'Наценка авиа, $', 0, 1e5], ['markups.rail.amount', 'Наценка ЖД, ₽', 0, 1e6],
+    ['markups.exw.amount', 'Наценка EXW (забор в Китае), $', 0, 1e5], ['markups.sea.amount', 'Морской фрахт, наценка от, $', 0, 1e5], ['markups.sea.maxAmount', 'Морской фрахт, наценка до, $', 0, 1e5], ['markups.air.amount', 'Наценка авиа, $', 0, 1e5], ['markups.rail.amount', 'Наценка ЖД, ₽', 0, 1e6],
     ['markups.auto.amount', 'Наценка автотранспорт, ₽', 0, 1e6], ['markups.delivery.amount', 'Наценка авто-вывоз по РФ, ₽', 0, 1e6], ['markups.terminal.amount', 'Наценка терминал, ₽ за единицу транспорта', 0, 100000],
+    ['arrival.terminalBase', 'Базовый тариф терминала FCL / FTL, ₽', 0, 1e6],
+    ['arrival.emptyMin', 'Сдача порожнего в МКАД от, ₽', 0, 1e6],
+    ['arrival.emptyMax', 'Сдача порожнего в МКАД до, ₽', 0, 1e6],
+    ['arrival.outsideKm', 'За МКАД, ₽/км', 0, 1e5],
   ];
   const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
   const setPath = (o, p, v) => { const ks = p.split('.'); let a = o; for (const k of ks.slice(0, -1)) { a[k] = a[k] && typeof a[k] === 'object' ? a[k] : {}; a = a[k]; } a[ks[ks.length - 1]] = v; };
@@ -230,6 +234,7 @@ function setup(app, ctx) {
   app.put('/api/contract/settings', admin, (req, res) => {
     const d = db(), b = req.body || {}, reason = str(b.reason, 300);
     if (reason.length < 3) return bad(res, 'Напишите причину изменения — она попадёт в историю');
+    if (b.values != null && (typeof b.values !== 'object' || Array.isArray(b.values))) return bad(res,'Проверьте тарифы.');
     const next = JSON.parse(JSON.stringify(d.settings.contract || {})), changes = [];
     for (const [key, label, min, max] of LOCKED) {
       if (!b.values || b.values[key] === undefined) continue;
@@ -237,6 +242,11 @@ function setup(app, ctx) {
       const v = raw === null || raw === '' ? getPath(CONTRACT.DEFAULTS, key) : n(raw);
       if (!(v >= min && v <= max)) return bad(res, `«${label}»: от ${min} до ${max}`);
       if (v !== was) { setPath(next, key, v); changes.push({ key, label, from: was, to: v }); }
+    }
+    for (const [min, max] of [['arrival.emptyMin', 'arrival.emptyMax'], ['markups.sea.amount', 'markups.sea.maxAmount']]) {
+      const value = key => getPath(next,key) ?? getPath(CONTRACT.DEFAULTS,key);
+      if ((min in (b.values || {}) || max in (b.values || {})) && value(min) > value(max))
+        return bad(res, 'Верхняя граница тарифа меньше нижней.');
     }
     if (b.feeBase && ['invoice', 'cv'].includes(b.feeBase) && b.feeBase !== (next.feeBase || CONTRACT.DEFAULTS.feeBase)) { changes.push({ key: 'feeBase', label: 'Таможенный сбор считается от', from: next.feeBase || CONTRACT.DEFAULTS.feeBase, to: b.feeBase }); next.feeBase = b.feeBase; }
     if (!changes.length) return bad(res, 'Ничего не изменилось');

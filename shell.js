@@ -134,34 +134,17 @@
     );
     // Keep the underlying select for labels, validation and the HTML form data.
     let popup, closePopup, reposition;
-    const nav = $('#workSwitch');
-    if (nav) {
-      const narrow = matchMedia('(max-width: 1250px)');
-      const update = () => {
-        const pane = $('#workView')?.dataset.cur;
-        const url = pane ? '/rabota#' + pane : location.pathname;
-        nav.querySelector('optgroup').hidden = !narrow.matches;
-        nav.value = !narrow.matches && url.startsWith('/admin') ? '' : url;
-        if (nav.selectedIndex < 0) nav.value = '';
-      };
-      nav.onchange = () => {
-        const url = nav.value;
-        if (!url) return update();
-        if (url === '/rabota#knowledge' && window.Studio) {
-          window.Studio.handbook();
-          update();
-          return;
+    const directory = $('.crm-index');
+    if (directory)
+      directory.addEventListener('click', (ev) => {
+        const link = ev.target.closest('a');
+        if (!link) return;
+        directory.open = false;
+        if (link.hash === '#knowledge') {
+          ev.preventDefault();
+          window.Studio?.handbook();
         }
-        location.assign(url);
-      };
-      if ($('#workView'))
-        new MutationObserver(update).observe($('#workView'), {
-          attributes: true,
-          attributeFilter: ['data-cur'],
-        });
-      narrow.addEventListener('change', update);
-      update();
-    }
+      });
     document.addEventListener(
       'pointerdown',
       (ev) => {
@@ -215,7 +198,7 @@
       }
       reposition = () => {
         const rect = select.getBoundingClientRect();
-        const width = Math.min(innerWidth - 12, Math.max(select === nav ? 275 : 185, rect.width));
+        const width = Math.min(innerWidth - 12, Math.max(185, rect.width));
         const above = innerHeight - rect.bottom < 180 && rect.top > innerHeight - rect.bottom;
         Object.assign(list.style, {
           left: Math.max(6, Math.min(rect.left, innerWidth - width - 6)) + 'px',

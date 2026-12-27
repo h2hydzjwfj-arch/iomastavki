@@ -55,6 +55,7 @@ const glyphs = [
   'M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3Zm5 10q2 3 4 0',
   'm6 9 6 6 6-6',
   'M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5',
+  'M5 2h14v20H5zM8 6h8v3H8zM8 13h1m3 0h1m3 0h.1M8 17h1m3 0h1m3 0h.1',
 ];
 const icon = (i) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${glyphs[i]}"/></svg>`;
 const defaults = {
@@ -97,13 +98,16 @@ function footer(settings, p) {
 }
 const lead = '<button type="button" data-lead>Оставить заявку</button>';
 const calc = '<a class="button primary" href="/calculator">Рассчитать доставку ' + icon(6) + '</a>';
-const tiles = [
+const toolsIndex = [
   ['/tnved', 'Код, пошлина и НДС'],
   ['/tools/volume', 'Габариты, вес и транспорт'],
   ['/knowledge', 'Документы и маршруты'],
-  ['/tracking', 'Статус и документы'],
-  ['/cases', 'Маршруты и примеры грузов'],
-  ['/news', 'События и разборы'],
+];
+const tiles = [
+  ['/calculator', 'Стоимость и сроки доставки', 13],
+  ...toolsIndex,
+  ['/tracking', 'Статус и документы', 3],
+  ['/cases', 'Маршруты и примеры грузов', 4],
 ];
 const utilities = {
   '/etrn': ['Электронные накладные', 'etrnRoot'],
@@ -145,7 +149,7 @@ const crm = require('node:fs').readFileSync(require('node:path').join(__dirname,
 const workspace = {
   '/admin': 'Заявки и грузы клиентов',
   '/admin/calculator': 'Расчёт логиста',
-  '/admin/rates': 'Тарифы и подрядчики',
+  '/admin/rates': 'Тарифы, маржа и подрядчики',
   '/admin/news': 'Новости ВЭД и кейсы',
   '/admin/company': 'Настройки сайта',
   '/rabota': 'CRM',
@@ -176,23 +180,31 @@ const sectionsCRM = {
   Расчёты: { ved: 'Калькулятор ВЭД', tnved: 'Коды ТН ВЭД', tariffs: 'Тарифы', agentrates: 'Ставки агентов' },
 };
 function tabs(p) {
-  const tabs = Object.entries(workspace).filter(([url]) => url.startsWith('/admin'));
-  const group = (title, links) =>
-    `<optgroup label="${title}">${links.map(([url, label]) => `<option value="${url}" ${p === url ? 'selected' : ''}>${label}</option>`).join('')}</optgroup>`;
-  return `<nav class="workspace" aria-label="Рабочие разделы">
- ${tabs.map(([href, label]) => `<a href="${href}" ${href === p ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
- <select id="workSwitch" aria-label="Все рабочие разделы"><option value="">Ещё</option>
- ${group('Рабочие разделы', tabs)}
- ${Object.entries(sectionsCRM)
-   .map(([title, items]) =>
-     group(
-       title,
-       Object.entries(items).map(([key, label]) => ['/rabota#' + key, label]),
-     ),
-   )
-   .join('')}
- ${group('Инструменты', [['/rabota#knowledge', 'Книга знаний'], ['/ekspeditory', 'Экспедиторы'], ...Object.entries(utilities).map(([url, [label]]) => [url, label])])}
- </select></nav>`;
+  const active =
+    p === '/ekspeditory'
+      ? '/admin/rates'
+      : utilities[p]
+        ? '/admin/calculator'
+        : p === '/rabota'
+          ? '/admin'
+          : p;
+  return `<nav class="workspace" aria-label="Рабочие разделы">${Object.entries(workspace)
+    .filter(([url]) => url.startsWith('/admin'))
+    .map(([url, label]) => `<a href="${url}"${url === active ? ' aria-current="page"' : ''}>${label}</a>`)
+    .join('')}</nav>`;
+}
+function crmIndex() {
+  const groups = { ...sectionsCRM, Инструменты: { knowledge: 'Книга знаний' } };
+  return `<details class="panel crm-index"><summary>Разделы CRM</summary><div class="grid">${Object.entries(
+    groups,
+  )
+    .map(
+      ([label, links]) =>
+        `<div><strong>${label}</strong>${Object.entries(links)
+          .map(([id, text]) => `<a href="#${id}">${text}</a>`)
+          .join('')}</div>`,
+    )
+    .join('')}</div></details>`;
 }
 function portrait(user, initial) {
   return `<span data-initial translate="no"${user.hasAvatar ? ' hidden' : ''}>${initial}</span><img class="avatar-photo" alt="" ${user.hasAvatar ? 'src="/api/account/avatar"' : 'hidden'}>`;
@@ -237,7 +249,7 @@ function header(path, user) {
         <div id="accountMenu" class="flyout">
           <div class="menu-person"><strong translate="no">${esc(name)}</strong>${name === (admin ? 'Администратор' : 'Клиент') ? '' : `<small>${admin ? 'Администратор' : 'Клиент'}</small>`}</div>
           ${link('/lk', 'Мои грузы и заявки')}
-          ${link('/lk/settings', 'Настройки профиля')}
+          ${link('/lk#settings', 'Настройки профиля')}
           ${admin ? link('/admin', 'Панель администратора') : ''}
           <button type="button" data-logout>Выйти</button>
         </div></div>`
@@ -255,7 +267,7 @@ function home() {
     <p id="intro">Заберём груз у поставщика, оформим документы и доставим до вашего склада.</p>
     <div class="actions">${calc}${lead}</div></div>
     <div class="transport-panel">${transportGrid}</div>
-    </section><section class="tiles" aria-label="Сервисы">${tiles.map(([url, hint], i) => `<a href="${url}">${icon(i)}<div><strong>${titles[url]}</strong> <small>${hint}</small></div>${icon(7)}</a>`).join('')}</section>`;
+    </section><section class="tiles" aria-label="Сервисы">${tiles.map(([url, hint, glyph], i) => `<a href="${url}">${icon(glyph ?? i - 1)}<div><strong>${titles[url]}</strong> <small>${hint}</small></div>${icon(7)}</a>`).join('')}</section>`;
 }
 const field = (label, name, attrs = '') => `<label>${label}<input name="${name}" ${attrs}></label>`;
 const number = (label, name, attrs = '') =>
@@ -296,11 +308,11 @@ const terms = {
   DDP: 'Продавец оплачивает доставку и импортные платежи.',
 };
 const steps = `<ol id="steps">${['Схема работы', 'Маршрут и груз', 'Стоимость'].map((label, i) => `<li><span>${i + 1}</span>${label}</li>`).join('')}</ol>
-<section id="schemes" tabindex="-1"><h2>Как будем работать?</h2><p>Выберите подходящий формат сотрудничества, чтобы перейти к расчёту</p>
+<section id="schemes" tabindex="-1"><h2>Как будем работать?</h2><p>Выберите формат сотрудничества, чтобы перейти к расчёту</p>
 <div class="scenarios">${Object.entries(require('./customer-pricing').scenarios)
   .map(
     ([id, [name, hint]], i) =>
-      `<button type="button" aria-pressed="false" name="scenario" data-scheme="${esc(name)}" value="${id}"><span>${icon([1, 0, 4][i])}<i aria-hidden="true"></i></span><strong>${name}</strong><small>${hint}</small></button>`,
+      `<button type="button" aria-pressed="false" name="scenario" data-scheme="${esc(name)}" value="${id}"><span>${icon([1, 0, 4][i])}<i aria-hidden="true"></i></span><strong>${name} <b aria-hidden="true">→</b></strong><small>${hint}</small></button>`,
   )
   .join('')}</div></section>`;
 const shipmentFields = `
@@ -321,10 +333,10 @@ const shipmentFields = `
   </div>
   <fieldset id="sizeFields"><legend>Габариты одного места</legend>${['Длина', 'Ширина', 'Высота'].map((l, i) => number(l + ' *', ['length', 'width', 'height'][i], positive)).join('')}
   ${choice('Единицы', 'unit', { cm: 'см', mm: 'мм', m: 'м' })}</fieldset>
-  <div class="volume-total"><span>Общий объём</span><output id="totalVolume"></output><button type="button" id="resizeCargo" hidden>Ввести габариты</button></div>
+  <div class="volume-total"><span>Общий объём</span><output id="totalVolume"></output></div>
   <small id="weightNote" class="notice" hidden></small>`;
 function calculator(settings, professional = false) {
-  const { declarant, chz, markups } = rules(settings);
+  const { declarant, chz, markups, arrival } = rules(settings);
   const rub = (n) => Number(n).toLocaleString('ru-RU') + ' ₽';
   return `${professional ? '' : steps}<div class="panel" id="inputs" ${professional ? '' : 'hidden'}>${professional ? '' : '<button id="backScheme" type="button">← <span></span></button>'}<div class="tabs"><button data-tab="manual" aria-pressed="true">${professional ? 'Ввести параметры вручную' : 'Вручную'}</button><button data-tab="upload" aria-pressed="false">${professional ? 'Загрузить инвойс / упаковочный лист (AI-разбор)' : 'Инвойс или упаковочный лист'}</button></div>
   <form id="invoice" hidden><label class="drop">Перетащите файлы или выберите на устройстве<input type="file" multiple name="files" required accept=".pdf,.xls,.xlsx,.doc,.docx,.png,.jpg,.jpeg,.webp,.csv"><small>PDF, Excel, Word или фото · до 6 файлов по 15 МБ, всего до 40 МБ</small></label>
@@ -349,22 +361,27 @@ function calculator(settings, professional = false) {
   ${service('clearance', 'Таможенное оформление', choice('Вариант', 'clearance', { ecp: 'ЭЦП клиента · ' + rub(declarant.ecp), broker: 'Печать брокера · ' + rub(declarant.broker) }))}
   ${service('marking', 'Маркировка «Честный знак»', choice('Вариант', 'marking', { first: 'Первый раз · ' + rub(chz.first) + ' + ' + rub(chz.perUnit) + '/шт.', work: 'Повторно · ' + rub(chz.work) + ' + ' + rub(chz.perUnit) + '/шт.' }) + field('Штук', 'units', 'type="number" min="1" required'))}
   ${check('delivery', 'Автовывоз по РФ · +' + rub(markups.delivery.amount) + ' к базовой ставке')}
-  ${service('empty', 'Сдача порожнего контейнера в Москве и МО', choice('Место сдачи', 'empty', { inside: 'Внутри МКАД · 30 000–40 000 ₽', outside: 'За МКАД · +120 ₽/км' }) + number('За МКАД, км', 'outsideKm', positive + ' disabled'))}</details>
+  ${service('empty', 'Сдача порожнего контейнера в Москве и МО', choice('Место сдачи', 'empty', { inside: 'Внутри МКАД · ' + rub(arrival.emptyMin) + '–' + rub(arrival.emptyMax), outside: 'За МКАД · +' + rub(arrival.outsideKm) + '/км' }) + number('За МКАД, км', 'outsideKm', positive + ' disabled'))}</details>
   <details><summary>Пошлина и НДС по коду ТН ВЭД</summary>${customs}</details>`
       : ''
   }
   <div class="actions">${submit('Рассчитать стоимость')}${professional ? '<a href="/tools/volume">Проверить вместимость ↗</a>' : ''}</div></form></div>
   <section id="results" tabindex="-1" hidden class="panel"></section>`;
 }
-function volume() {
-  return `<form class="panel" id="volume"><h2>Габариты одного места</h2><p>Укажите размеры одинаковых мест и вес одной упаковки.</p>${dimensions}
+function volume(saved) {
+  const { dc20, fcl_rail } = require('./estimate').mergeTariffs(saved);
+  const equipment = [
+    ['20DC', dc20, 2280],
+    ['40HC', fcl_rail, 2585],
+  ].map(([name, c, door]) => [name, c.lengthMm, c.widthMm, c.heightMm, c.capM3, door, c.capKg]);
+  return `<form class="panel" id="volume" data-equipment="${esc(JSON.stringify(equipment))}"><h2>Габариты одного места</h2><p>Укажите размеры одинаковых мест и вес одной упаковки.</p>${dimensions}
   <div class="grid">${number('Вес места, кг', 'kg', positive)}
   ${choice('Оборудование', 'equipment', { auto: 'Сравнить все', '20DC': '20DC', '40HC': '40HC', truck: 'Фуры', FR: 'Flat Rack · спецзапрос' })}
   ${choice('Доставка', 'transport', { all: 'Все варианты', sea: 'Море', rail: 'Ж/Д', auto: 'Авто' })}</div>
   <div id="pair" hidden>${check('paired', 'Есть второй 20DC для отправки в паре')}</div><p id="rule"></p>
   ${submit('Проверить вместимость')}</form><div id="results" class="panel" hidden></div>`;
 }
-function account(role, user = {}, preferences = false) {
+function account(role, user = {}) {
   if (role === 'guest')
     return `<section class="panel narrow"><div class="tabs"><a href="/lk">Войти</a><a href="#register">Регистрация</a></div>
     <form id="login">${field('Почта или логин', 'login', 'autocomplete="username" required')}${field('Пароль', 'password', 'type="password" required autocomplete="current-password"')}${check('remember', 'Запомнить меня')}${submit('Войти')}<a href="#forgot">Забыли пароль?</a></form>
@@ -373,38 +390,61 @@ function account(role, user = {}, preferences = false) {
   const admin = role === 'admin';
   const label = admin ? 'Администратор' : 'Клиент';
   const name = user.name && user.name !== label ? user.name : '';
-  const sections = preferences
-    ? [
-        ['profile', 'Личные данные', 8],
-        ['settings', 'Сменить пароль', 9],
-        ['notifications', 'Уведомления в Telegram', 10],
-      ]
-    : [
-        ['shipments', 'Мои грузы', 2],
-        ...(!admin
-          ? [
-              ['requests', 'Мои заявки', 4],
-              ['quotes', 'Мои КП', 5],
-            ]
-          : []),
-      ];
+  const sections = [
+    ['shipments', 'Мои грузы'],
+    ['settings', 'Настройки профиля'],
+    ['notifications', 'Уведомления и безопасность'],
+  ];
   return `<section class="panel account-shell">
     <div class="account-person"><span class="initial">${portrait(user, esc(Array.from(name || label)[0].toUpperCase()))}</span>
       <div><strong id="identity" translate="no">${esc(name)}</strong><small>${label}</small></div>
     </div>
-    ${admin && !preferences ? `<a class="account-row" href="/admin">${icon(4)}<span>Заявки и грузы клиентов</span>${icon(7)}</a>` : ''}
     <nav class="account-tabs" aria-label="Разделы кабинета">${sections.map(([key, title]) => `<button type="button" data-section="${key}" aria-expanded="false" aria-controls="section-${key}">${title}</button>`).join('')}</nav>
     ${sections.map(([key]) => `<div class="account-body" id="section-${key}" hidden></div>`).join('')}
-    <a class="account-row" href="${preferences ? '/lk' : '/lk/settings'}">${icon(preferences ? 2 : 8)}<span>${preferences ? 'Мои грузы и заявки' : 'Настройки профиля'}</span>${icon(7)}</a>
     <button class="account-row" data-logout>${icon(12)}<span>Выйти</span></button>
   </section>`;
+}
+function feed(path, config) {
+  const news = path === '/news';
+  const rows = news ? config.newsPosts : config.cases;
+  const safe = news
+    ? require('./news-pub').readyForIndex
+    : (item) => item && !require('./private-contacts').contains(item);
+  const items = (Array.isArray(rows) ? rows : news ? [] : DEFAULT_CASES).filter(safe);
+  const cards = items.slice(0, 60).map((item) => {
+    if (news) {
+      const date = new Date(item.pubDate || item.createdAt);
+      const photo = item.photos?.[0]?.url;
+      const cover = /^https:\/\//i.test(photo) ? photo : '/route-art.svg';
+      return `<article class="panel"><img alt="" data-cover loading="lazy" referrerpolicy="no-referrer" src="${esc(cover)}"><small>${esc(item.outlet)}${isNaN(date) ? '' : ' · ' + date.toLocaleDateString('ru-RU')}</small><h2>${esc(item.title)}</h2><p>${esc(item.lead)}</p><a href="/news/${encodeURIComponent(item.slug)}">Читать статью →</a></article>`;
+    }
+    const photo = item.photo
+      ? `<img loading="lazy" alt="" src="/api/cases/${encodeURIComponent(item.id)}/photo?v=${encodeURIComponent(item.photoV || '1')}">`
+      : '';
+    const stats = [
+      item.weight && Number(item.weight).toLocaleString('ru-RU') + ' кг',
+      item.volume && Number(item.volume).toLocaleString('ru-RU') + ' м³',
+      item.places && item.places + ' мест',
+    ]
+      .filter(Boolean)
+      .map(esc)
+      .join(' · ');
+    return `<article class="panel">${photo}<h2>${esc(item.goods)}</h2><b>${esc(item.from)} → ${esc(item.to)}</b><small>${stats}</small><p>${esc(item.note)}</p><a href="/calculator?weight=${+item.weight || ''}&amp;volume=${+item.volume || ''}">Рассчитать похожий груз →</a></article>`;
+  });
+  const first =
+    cards.slice(0, 8).join('') ||
+    (news
+      ? `<article class="panel"><div class="rail-cover" aria-hidden="true"><svg viewBox="0 0 440 195" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor">${Array.from({ length: 14 }, (_, i) => `<path opacity="${0.3 + i / 24}" d="M-10 ${15 + i * 9}H76 Q120 ${15 + i * 9} 175 ${95 + i * 6} T290 ${80 + i * 6} T460 ${35 + i * 7}"/>`).join('')}</g><circle cx="76" cy="87" r="8"/><circle cx="290" cy="128" r="8"/></svg></div><small>Из архива · 03.09.2026</small><h2>Перевозки по железной дороге между Китаем и Россией</h2><a href="/news/zhd-kitay-rossiya">Читать статью →</a></article><article class="panel"><img src="/route-art.svg" alt=""><small>Гид</small><h2>Погранпереходы России и Китая</h2><a href="/stati/pogranperehody-rossiya-kitaj">Читать статью →</a></article>`
+      : '<p>Пока нет опубликованных кейсов.</p>');
+  const more = cards.length > 8 ? `<template id="moreCards">${cards.slice(8).join('')}</template>` : '';
+  return `<div class="cards ${news ? 'news-grid' : ''}" id="feed">${first}</div>${more}`;
 }
 function contents(p, role, settings, config = {}, user = {}) {
   const channels = contacts(config);
   if (utilities[p]) return `<section id="${utilities[p][1]}" class="tl"></section>`;
   switch (p) {
     case '/rabota':
-      return crm;
+      return crmIndex() + crm;
     case '/ekspeditory':
       return `<form class="panel" id="importRates">
       <h2>Ставки экспедиторов</h2>
@@ -416,8 +456,7 @@ function contents(p, role, settings, config = {}, user = {}) {
     case '/':
       return home();
     case '/tools':
-      return `<section class="tiles tools-index">${tiles
-        .slice(0, 3)
+      return `<section class="tiles tools-index">${toolsIndex
         .map(
           ([url, hint], i) =>
             `<a href="${url}">${icon(i)}<div><strong>${titles[url]}</strong><small>${hint}</small></div>${icon(7)}</a>`,
@@ -428,11 +467,18 @@ function contents(p, role, settings, config = {}, user = {}) {
     case '/admin':
       return '<section id="dispatch"><div class="skeleton"></div></section>';
     case '/admin/calculator':
-      return calculator(settings, true);
+      return (
+        calculator(settings, true) +
+        `<details class="panel"><summary>Инструменты логиста</summary><div class="actions">${Object.entries(
+          utilities,
+        )
+          .map(([url, [label]]) => `<a href="${url}">${label}</a>`)
+          .join('')}</div></details>`
+      );
     case '/admin/rates':
-      return '<section class="panel" id="contractors"></section><form id="tariffs" class="panel"><div class="skeleton"></div></form><form id="baseRates" class="panel"><div class="skeleton"></div></form>';
+      return '<section class="panel" id="contractors"></section><div class="actions"><a href="/ekspeditory">Ставки экспедиторов →</a><a href="/rabota#knowledge">Книга знаний →</a></div><form id="tariffs" class="panel"><div class="skeleton"></div></form><form id="baseRates" class="panel"><div class="skeleton"></div></form>';
     case '/admin/company':
-      return '<form id="siteSettings" class="panel"></form><form id="company" class="panel"><div class="skeleton"></div></form>';
+      return '<form id="siteSettings" class="panel"></form><section class="panel"><h2>Курсы валют ЦБ РФ</h2><p id="fxSnapshot" role="status"></p><button type="button" id="refreshFx">Обновить курсы</button></section><form id="company" class="panel"><div class="skeleton"></div></form>';
     case '/admin/news':
       return `<form id="editor" class="panel">
       ${field('Ссылка на оригинал', 'link', 'required type="url" maxlength="2000"')}
@@ -446,7 +492,7 @@ function contents(p, role, settings, config = {}, user = {}) {
       <small>Публикуйте собственные тексты или материалы с разрешением правообладателя. Указание источника само по себе не даёт права на перепечатку.</small>
       ${submit('Опубликовать')}</form><section id="publications"></section><section class="panel" id="caseEditor"></section>`;
     case '/tools/volume':
-      return volume();
+      return volume(config.tariffs);
     case '/tnved':
       return `<form class="panel" id="customs"><p>Введите код товара. Для расчёта в рублях добавьте стоимость, фрахт и вес.</p>${customs}${submit('Проверить код')}</form><div class="panel" hidden id="results"></div>`;
     case '/services':
@@ -477,9 +523,9 @@ function contents(p, role, settings, config = {}, user = {}) {
       return `<div class="panel">${chapters.map(([h, t], i) => `<details id="chapter${i}" ${i === 0 ? 'open' : ''}><summary>${h}</summary><p>${t}</p></details>`).join('')}<a href="/stati">Все статьи →</a></div>`;
     case '/news':
     case '/cases':
-      return `<div aria-label="Загрузка" class="cards ${p === '/news' ? 'news-grid' : ''}" id="feed"><div class="skeleton"></div><div class="skeleton"></div></div><template id="fallback">${p === '/cases' ? DEFAULT_CASES.map((c) => `<article class="panel"><h2>${esc(c.goods)}</h2><b>${esc(c.from)} → ${esc(c.to)}</b><p>${esc(c.note)}</p></article>`).join('') : `<article class="panel"><div class="rail-cover" aria-hidden="true"><svg viewBox="0 0 440 195" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor">${Array.from({ length: 14 }, (_, i) => `<path opacity="${0.3 + i / 24}" d="M-10 ${15 + i * 9}H76 Q120 ${15 + i * 9} 175 ${95 + i * 6} T290 ${80 + i * 6} T460 ${35 + i * 7}"/>`).join('')}</g><circle cx="76" cy="87" r="8"/><circle cx="290" cy="128" r="8"/></svg></div><small>Из архива · 03.09.2026</small><h2>Перевозки по железной дороге между Китаем и Россией</h2><a href="/news/zhd-kitay-rossiya">Читать статью →</a></article><article class="panel"><img src="/route-art.svg" alt=""><small>Гид</small><h2>Погранпереходы России и Китая</h2><a href="/stati/pogranperehody-rossiya-kitaj">Читать статью →</a></article>`}</template>`;
+      return feed(p, config);
     case '/contacts':
-      return `<div class="cards"><article class="panel"><h2>Связаться с логистом</h2><div class="contact">${channels}${lead}</div></article><article class="panel"><h2>Реквизиты</h2><div id="legal" class="skeleton"></div></article></div>`;
+      return `<article class="panel narrow"><h2>Связаться с логистом</h2><div class="contact">${channels}${lead}</div></article>`;
     case '/privacy':
       return `<article class="panel"><p>Для расчёта используются маршрут, параметры груза и загруженные документы. При автоматическом разборе документы передаются настроенному провайдеру AI. Не загружайте лишние данные.</p><p>Расчёт по документам сам по себе не создаёт заявку. При отправке заявки с вашего согласия контакты и параметры поставки передаются компании для подготовки предложения и связи с вами.</p><p>При вашем согласии Яндекс Метрика получает данные о посещении открытых страниц, переходах и кликах, включая запись действий Вебвизором. Вы можете отозвать согласие, очистив данные сайта в браузере.</p><p>Кабинет использует cookie для авторизации. По вопросам обработки или удаления данных обратитесь к логисту.</p><div class="actions">${channels}</div></article>`;
     case '/ai-assistant':
@@ -487,10 +533,15 @@ function contents(p, role, settings, config = {}, user = {}) {
     case '/tracking':
       return role === 'admin'
         ? '<section id="trackView" class="tl"><div class="skeleton"></div></section>'
-        : `<div class="panel track-card"><div class="track-line">${icon(1)}<span></span>${icon(4)}</div><h2>Маршрут, статус и документы</h2><p>${role === 'client' ? 'В кабинете доступны маршрут, статус и документы по вашим отправлениям.' : 'Войдите в кабинет, чтобы проверить отправление по номеру груза или накладной.'}</p>${role === 'client' ? '<label>Номер груза или накладной<input id="trackFilter" type="search"></label><div id="shipments"></div>' : '<a class="button primary" href="/lk?next=tracking">Войти и отследить</a>'}</div>`;
+        : `<div class="panel track-card"><div class="track-line">${icon(1)}<span></span>${icon(4)}</div>
+        <h2>Маршрут, статус и документы</h2>
+        <p>${role === 'client' ? 'В кабинете доступны маршрут, статус и документы по вашим отправлениям.' : 'Войдите в кабинет, чтобы проверить отправление по номеру груза или накладной.'}</p>
+        <form id="trackSearch"><label>Номер груза или накладной<input id="trackFilter" type="search" autocomplete="off" spellcheck="false" placeholder="Например: FESU5011022" maxlength="120" required></label>
+        ${submit('Найти отправление')}</form>
+        <div id="shipments" aria-live="polite" hidden></div></div>`;
     case '/lk':
     case '/lk/settings':
-      return account(role, displayUser(user, config), p === '/lk/settings');
+      return account(role, displayUser(user, config));
     case '/zayavka':
       return '<div id="directLead" class="panel narrow"></div>';
   }
@@ -607,7 +658,7 @@ function mount(app, portal) {
       const settings = portal.store.load().settings || {};
       if ((workspace[p] || utilities[p]) && user.role !== 'admin') return res.redirect(302, '/lk?next=admin');
       if (p === '/lk/settings' && user.role === 'guest') return res.redirect(302, '/lk?next=settings');
-      const title = p === '/lk/settings' ? 'Настройки профиля' : titles[p] || workspace[p] || utilities[p][0];
+      const title = p === '/lk/settings' ? titles['/lk'] : titles[p] || workspace[p] || utilities[p][0];
       res
         .set('Cache-Control', 'private, no-store')
         .vary('Cookie')
@@ -631,7 +682,7 @@ function staticInterface(staff) {
   return (
     header('/', { role }) +
     paths.map((p) => contents(p, role, {})).join('') +
-    (staff ? tabs('/rabota') : account('client') + account('client', {}, true))
+    (staff ? tabs('/rabota') : account('client'))
   );
 }
 module.exports = { staticInterface, adminFiles, mount, titles, layout, header, tabs };

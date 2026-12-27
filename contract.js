@@ -36,8 +36,9 @@
     // Честный знак (Юрий): первое обращение — регистрация и личный кабинет, дальше — только работа; плюс за каждую единицу товара с маркировкой
     chz: { first: 15000, work: 8000, perUnit: 0.52 },
     // Наценки к себестоимости — кнопками в расчёте; клиент видит только итоговые цены
-    markups: { exw: { amount: 150, currency: 'USD' }, sea: { amount: 325, currency: 'USD' }, rail: { amount: 15000, currency: 'RUB' }, terminal: { amount: 2500, currency: 'RUB' },
+    markups: { exw: { amount: 150, currency: 'USD' }, sea: { amount: 300, maxAmount: 350, currency: 'USD' }, rail: { amount: 15000, currency: 'RUB' }, terminal: { amount: 2500, currency: 'RUB' },
       auto: { amount: 20000, currency: 'RUB' }, delivery: { amount: 5000, currency: 'RUB' }, air: { amount: 100, currency: 'USD' } },
+    arrival: { terminalBase: 45700, emptyMin: 30000, emptyMax: 40000, outsideKm: 120 },
     clientTaxPct: 0,
     feeBase: 'invoice',         // сбор — от стоимости товара (решение владельца); 'cv' — от таможенной стоимости
     excelCompat: true,          // решение владельца 19.11.2026: все рублёвые строки (страховка, сбор, декларант) — по курсу «ЦБ − 1», как в его таблице

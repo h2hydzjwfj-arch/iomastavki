@@ -260,7 +260,8 @@ function applyRateSeeds() {
 }
 function saveRates(data) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(RATES_FILE, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(RATES_FILE + '.new', JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(RATES_FILE + '.new', RATES_FILE);
 }
 function verifyPassword(password) {
   const raw = process.env.ADMIN_PASSWORD_HASH || ''; if (!raw) return false;
@@ -376,7 +377,7 @@ try {
   const data=JSON.parse(fs.readFileSync(cbrPath,'utf8'));
   if(validRates(data)) cbrToday.data=data;
 } catch {}
-function saveRates(data){
+function saveFxSnapshot(data){
   if(!validRates(data))return;
   cbrToday={at:Date.now(),data};
   try {
@@ -388,11 +389,15 @@ app.get('/api/fx',async (req,res)=>{
   const data=await cbrRatesToday();
   res.json({...data,ok:validRates(data)});
 });
-async function cbrRatesToday() {
+app.post('/api/manager/fx',portal.admin,async (req,res)=>{
+  const data=await cbrRatesToday(true);
+  res.json({...data,ok:validRates(data),error:validRates(data)?undefined:'Курсы ЦБ временно недоступны'});
+});
+async function cbrRatesToday(force=false) {
   if (process.env.IOMA_FIXED_RATES) { try { return { date: 'тест', rates: JSON.parse(process.env.IOMA_FIXED_RATES) }; } catch {} }
-  if (cbrToday.data && Date.now() - cbrToday.at < 30 * 60 * 1000) return cbrToday.data;
+  if (!force && cbrToday.data && Date.now() - cbrToday.at < 30 * 60 * 1000) return cbrToday.data;
   if(!pendingRates)pendingRates=refreshRates().finally(()=>{pendingRates=null});
-  if(cbrToday.data) return {...cbrToday.data,stale:true};
+  if(!force && cbrToday.data) return {...cbrToday.data,stale:true};
   return pendingRates;
 }
 async function refreshRates(){
@@ -401,8 +406,11 @@ async function refreshRates(){
   const msk = new Date(Date.now() + 3 * 3600e3), today = `${pad2(msk.getUTCDate())}/${pad2(msk.getUTCMonth() + 1)}/${msk.getUTCFullYear()}`;
   try { const p = parseCbrDaily(await fetchText('https://www.cbr.ru/scripts/XML_daily.asp?date_req=' + today)); if (p.items.USD && p.items.EUR && p.items.CNY) { const rates = {}; for (const k of Object.keys(p.items)) rates[k] = p.items[k].value; data = { date: p.date, rates }; } } catch {}
   if (!data) { try { const j = JSON.parse(await fetchText('https://www.cbr-xml-daily.ru/daily_json.js')); const rates = {}; for (const k of Object.keys(CBR_IDS)) { const x = j.Valute && j.Valute[k]; const ahead = String(j.Date).slice(0, 10) > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); if (x && (ahead ? x.Previous : x.Value)) rates[k] = +((ahead ? x.Previous : x.Value) / (x.Nominal || 1)).toFixed(4); } if (rates.USD) { const d = new Date(String(j.Date).slice(0, 10) > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10) ? j.PreviousDate : j.Date); data = { date: `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`, rates }; } } catch {} }
-  if(validRates(data)) saveRates(data);
-  return cbrToday.data || {date:'',rates:{}};
+  if(validRates(data)) {
+    saveFxSnapshot(data);
+    return data;
+  }
+  return cbrToday.data ? {...cbrToday.data,stale:true} : {date:'',rates:{}};
 
 }
 // Ряд курсов ЦБ за период по одной валюте (для бота: «как менялся юань с … по сегодня»)
@@ -665,7 +673,7 @@ const I18N = require('./i18n-ai').setup(app, {
 });
 require('./hooks').i18n = I18N;
 const NEWS = require('./news-pub').setup(app, { roleOf:portal.roleOf,store: portal.store, ai: AI_CHAIN, admin: portal.admin, site: () => SITE_URL, page: require('./seo').page, newsItems: newsItemsCached, fetchSource: u => fetchArticleSource(u,true) });
-seoPages = require('./seo').setup(app, { portal, site: () => SITE_URL, posts: () => NEWS.posts().filter(p=>!require('./private-contacts').contains(p)) });
+seoPages = require('./seo').setup(app, { portal, site: () => SITE_URL, posts: () => NEWS.posts().filter(require('./news-pub').readyForIndex) });
 // Самопроверка: ИИ, курсы, новости, загрузка документов, Telegram, почта, страницы — каждый день в Telegram и по команде «проверь сайт»
 const SELF = require('./selfcheck').make({ ai: AI_CHAIN, rates: () => cbrRatesToday(), newsItems: newsItemsCached, posts: () => NEWS.posts(), store: portal.store, tg: portal.tg, port: PORT });
 require('./hooks').selfcheck = SELF;
@@ -676,7 +684,7 @@ app.get('/api/news', async (req,res) => {
     let items = [];
     try { items = (Date.now()-newsCache.at < 6*60*60*1000 && newsCache.items.length) ? newsCache.items : await fetchNews(); } catch {}
     // свои статьи (текст своими словами + источник) — первыми и со ссылкой на страницу сайта; лента изданий — следом
-    const posts = NEWS.posts().filter(p=>!require('./private-contacts').contains(p));
+    const posts = NEWS.posts().filter(require('./news-pub').readyForIndex);
     const byLink = new Map(posts.map(p => [p.link, p]));
     const own = posts.slice(0, 40).map(p => ({ title: p.title, description: p.lead, link: p.link, source: p.outlet, date: p.pubDate || p.createdAt, post: '/news/' + p.slug, urgent: false }));
     const rest = items.filter(x => !byLink.has(x.link));

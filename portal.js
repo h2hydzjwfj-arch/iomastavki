@@ -790,7 +790,7 @@ function setup(app, opts) {
     const { company, notes, source, ownerUid, guestEmail, baseRate, commission, historical, dealId, revision, ...pub } = q; return pub;
   }
   function quoteText(q) {
-    return `${q.number} · iomastavka\n${q.weightOnly?"Расчёт очень приблизительный (выполнен только по весу без учёта габаритов и объёма). Точную стоимость подтвердит логист.\n":""}${q.assumedRoute?"Ставка ориентировочная, так как не указаны точные данные.\n":""}${q.scenario==="supply"?"Под ключ. Указана только перевозка. Итог согласует логист.\n":""}${q.from} → ${q.to}${q.mode ? ' · ' + (MODE_RU[q.mode] || q.mode) : ''}\n` +
+    return `${q.number} · iomastavka\n${q.weightOnly?"Расчёт очень приблизительный (выполнен только по весу без учёта габаритов).\n":""}${q.assumedRoute?"Ставка ориентировочная, так как не указаны точные данные.\n":""}${q.scenario==="supply"?"Под ключ. Указана только перевозка. Итог согласует логист.\n":""}${q.from} → ${q.to}${q.mode ? ' · ' + (MODE_RU[q.mode] || q.mode) : ''}\n` +
       `${q.weight != null ? 'Вес ' + q.weight + ' кг' : ''}${q.volume ? ' · объём ' + q.volume + ' м³' : ''}\n` +
       `Ставка: ${Number(q.price).toLocaleString('ru-RU')}${q.maxPrice>q.price?'–'+q.maxPrice.toLocaleString('ru-RU'):''} ${q.currency}${q.transitDays ? ' · срок ' + q.transitDays + ' дн.' : ''}\n` +
       `${q.historical?'Предварительная стоимость, подтверждается менеджером.':'Действует до '+new Date(q.validUntil).toLocaleDateString('ru-RU')+'.'} Терминальные расходы в пункте прибытия уточняются.\n${SITE}/#kp=${q.id}`;
@@ -843,10 +843,16 @@ function setup(app, opts) {
         if (point?.cc !== (key === 'from' ? 'cn' : 'ru')) return invalid('Выберите город из списка');
         b[key] = point.name;
       }
-      if (!Number.isSafeInteger(+b.count) || +b.count < 1) return invalid('Проверьте количество мест');
-      b.places = +b.count;
-      if (b.weightOnly === true) b.volume = 0;
-      else if (['length','width','height'].some(k => b[k] != null)) {
+      if (b.weightOnly === true) {
+        b.volume = 0;
+        delete b.count;
+        delete b.places;
+        for (const key of ['length','width','height','unit']) delete b[key];
+      } else {
+        if (!Number.isSafeInteger(+b.count) || +b.count < 1) return invalid('Проверьте количество мест');
+        b.places = +b.count;
+      }
+      if (['length','width','height'].some(k => b[k] != null)) {
         const dims = [b.length,b.width,b.height].map(Number);
         const scale = {mm:0.001,cm:0.01,m:1}[b.unit];
         if (!Number.isFinite(scale) || !dims.every(x => Number.isFinite(x) && x>0))
@@ -882,6 +888,7 @@ function setup(app, opts) {
     if(b.professional===true && priced.ok)for(const o of priced.options){
       o.costUsd=base.get(o.kind);
       o.markupUsd=Math.round((o.breakdown[0].amount-o.costUsd)*100)/100;
+      o.maxMarkupUsd=Math.round((o.breakdown[0].maxAmount-o.costUsd)*100)/100;
     }
     return priced;
   }
@@ -925,7 +932,16 @@ function setup(app, opts) {
   });
   app.get('/api/tariffs', admin, (req, res) => res.json({ ok: true, tariffs: tariffs(), defaults: EST.DEFAULT_TARIFFS }));
   app.put('/api/tariffs', admin, (req, res) => {
-    const db = store.load(); db.settings = db.settings || {}; db.settings.tariffs = EST.mergeTariffs(req.body && req.body.tariffs); store.save(db);
+    const input = req.body?.tariffs;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return res.status(400).json({ok:false,error:'Проверьте тарифы'});
+    const next = EST.mergeTariffs(input);
+    for (const key of ['dc20','fcl_rail']) {
+      for (const field of ['lengthMm','widthMm','heightMm','capM3','capKg']) {
+        if (input[key]?.[field] != null && next[key][field] !== Number(input[key][field]))
+          return res.status(400).json({ok:false,error:'Проверьте габариты и вместимость контейнера'});
+      }
+    }
+    const db = store.load(); db.settings = db.settings || {}; db.settings.tariffs = next; store.save(db);
     res.json({ ok: true, tariffs: db.settings.tariffs });
   });
 

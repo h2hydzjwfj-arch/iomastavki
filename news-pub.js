@@ -237,14 +237,21 @@ function figure(photo) {
   if (!photo) return '';
   return `<figure><img data-cover loading="lazy" referrerpolicy="no-referrer" src="${esc(photo.url)}" alt="${esc(photo.alt)}"><figcaption><a href="${esc(photo.source)}" rel="noopener nofollow" target="_blank">Фото · ${esc(photo.author)} · ${esc(photo.license)}</a></figcaption></figure>`;
 }
+function readyForIndex(p) {
+  return !!(
+    p?.slug &&
+    p.title &&
+    p.outlet &&
+    /^https?:\/\//i.test(p.link || '') &&
+    Array.isArray(p.paras) &&
+    substantial(p.paras) &&
+    !require('./private-contacts').contains(p)
+  );
+}
 function articleBody(p) {
   const source = /^https?:\/\//i.test(p.link || '') ? p.link : '';
   const author = p.author || 'Редакция iomastavka';
   const [cover, inside] = p.photos || [];
-  const hainan =
-    /хайнан/i.test([p.title, p.lead, ...p.paras].join(' ')) &&
-    /поезд/i.test([p.title, p.lead, ...p.paras].join(' ')) &&
-    !substantial(p.paras);
   return (
     `<a href="/news">← Новости ВЭД</a><p class="meta">${articleDate(p.createdAt)}</p><h1>${esc(p.title)}</h1><button type="button" id="listen" hidden>Слушать статью</button>
     ${cover ? figure(cover) : '<figure><img src="/route-art.svg" alt=""></figure>'}
@@ -255,21 +262,12 @@ function articleBody(p) {
           '<p>' + esc(x) + '</p>' + (i === Math.floor((p.paras.length - 1) / 2) ? figure(inside) : ''),
       )
       .join('') +
-    (hainan
-      ? `<h2>Как оценить маршрут с Хайнаня для своей партии</h2>
-    <p>Хайнань — остров. При запросе ставки уточните, как груз попадёт на материк и где его примут на железной дороге. Уточните, остаётся ли товар в одном контейнере, кто отвечает за перегрузку и как учитывается ожидание переправы. Эти операции влияют и на стоимость, и на дату выдачи.</p>
-    <p>У первого рейса и регулярного сервиса разные условия планирования. Попросите перевозчика назвать даты ближайших отправлений, последний день приёма на терминале и порядок переноса брони. Если груз не успевает к закрытию приёма, к пути нужно прибавить ожидание следующего состава.</p>
-    <h2>Пример сравнения двух ставок</h2>
-    <p>Предположим, поставщик отгружает 30 ящиков по 1 × 1 × 0,5 м. Это 15 м³ до укладки на паллеты. При общем весе 1 500 кг плотность составит 100 кг/м³. Это пример партии для расчёта. Характеристики первого поезда по нему определить нельзя.</p>
-    <p>Для такой партии запросите две цены на одинаковый маршрут от двери до двери. В сборной перевозке проверьте минимальный оплачиваемый объём, стоимость консолидации и разборки. Для целого контейнера уточните подачу, выдачу и возврат порожнего оборудования. В обоих вариантах проверьте, включены ли переправа, терминальная обработка и доставка в конечный город.</p>
-    <p>В заявку приложите упаковочный лист с размерами после паллетирования и датой готовности. По этим данным логист сможет проверить ближайший рейс и сравнить его с вывозом через материковый терминал.</p>`
-      : '') +
     (p.impact?.length
       ? '<h2>Что это значит для импортёра</h2><ul>' +
         p.impact.map((x) => '<li>' + esc(x) + '</li>').join('') +
         '</ul>'
       : '') +
-    `<div class="src"><p><span>Источник</span>: ${esc(p.outlet || 'Редакция iomastavka')}, <span>автор</span>: <span translate="no">${esc(author)}</span> ${p.originalAuthor ? `· Автор оригинала: <span translate="no">${esc(p.originalAuthor)}</span>` : ''} ${source ? `— <a href="${esc(source)}" rel="noopener nofollow" target="_blank">Оригинал материала</a>` : ''} ${p.pubDate ? ' · ' + articleDate(p.pubDate) : ''}</p></div>`
+    `<div class="src"><p><span>Источник</span>: ${esc(p.outlet || 'Редакция iomastavka')}, <span>автор</span>: <span translate="no">${esc(p.originalAuthor || author)}</span>${source ? ` — Оригинал материала: <a href="${esc(source)}" rel="noopener nofollow" target="_blank">${esc(source)}</a>` : ''}${p.pubDate ? ' · ' + articleDate(p.pubDate) : ''}</p>${p.originalAuthor && p.originalAuthor !== author ? `<p>Автор разбора: ${esc(author)}</p>` : ''}</div>`
   );
 }
 function setup(app, opts) {
@@ -291,7 +289,7 @@ function setup(app, opts) {
       'При запросе ставки укажите дату готовности груза и адрес поставщика. Попросите отдельно подтвердить ближайший выход поезда, время на консолидацию и условия хранения на станции прибытия.',
     ],
   };
-  const publicList = () => N.posts().filter(safe);
+  const publicList = () => N.posts().filter(readyForIndex);
   let refreshing = false;
   async function fillArchive() {
     if (refreshing) return;
@@ -314,6 +312,8 @@ function setup(app, opts) {
   app.get('/news/:slug', (req, res, next) => {
     const p = N.bySlug(req.params.slug) || (req.params.slug === archive.slug ? archive : null);
     if (!p || !safe(p)) return next();
+    // Старые ссылки остаются рабочими до публикации проверенной редакции.
+    if (p !== archive && !readyForIndex(p)) res.set('X-Robots-Tag', 'noindex');
     const path = '/news/' + p.slug;
     const jsonld = {
       '@context': 'https://schema.org',
@@ -371,7 +371,9 @@ function setup(app, opts) {
     }),
   );
   app.get('/api/admin/news', admin, (req, res) =>
-    res.set('Cache-Control', 'no-store').json({ ok: true, items: N.posts() }),
+    res
+      .set('Cache-Control', 'no-store')
+      .json({ ok: true, items: N.posts().map((p) => ({ ...p, needsReview: !readyForIndex(p) })) }),
   );
   app.post('/api/admin/news/draft', admin, async (req, res) => {
     const { link, title, outlet } = req.body || {};
@@ -388,13 +390,11 @@ function setup(app, opts) {
       if (!safe(item)) throw Error();
       res.json({ ok: true, item });
     } catch {
-      res
-        .status(422)
-        .json({
-          ok: false,
-          error:
-            'Не удалось подтвердить полный текст и цифры. Проверьте прямую ссылку или заполните статью вручную.',
-        });
+      res.status(422).json({
+        ok: false,
+        error:
+          'Не удалось подтвердить полный текст и цифры. Проверьте прямую ссылку или заполните статью вручную.',
+      });
     }
   });
   app.post('/api/admin/news/photos', admin, async (req, res) => {
@@ -479,4 +479,4 @@ function setup(app, opts) {
   return N;
 }
 
-module.exports = { make, setup, slugOf, splitTitle, articleBody };
+module.exports = { make, setup, slugOf, splitTitle, articleBody, readyForIndex };

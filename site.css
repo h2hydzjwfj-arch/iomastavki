@@ -965,7 +965,7 @@ textarea::placeholder {
   visibility: visible;
   padding: 0;
   position: fixed;
-  z-index: 44;
+  z-index: 55;
   right: max(12px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
   --size: 50px;
@@ -1265,7 +1265,7 @@ main:has(#steps) h1 {
   max-width: 680px;
   background: linear-gradient(120deg, var(--surface) 55%, var(--tint));
 }
-.track-card .button {
+.track-card .primary {
   justify-self: start;
 }
 .track-line {
@@ -1612,10 +1612,47 @@ main a.shipment-link.panel {
   max-height: 380px;
   overflow: auto;
 }
+#incoming table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+#incoming :is(td, th) {
+  padding: 10px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+#incoming th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+#incoming td:first-child {
+  white-space: nowrap;
+}
 .lead-row {
-  grid-template-columns: minmax(0, 1fr) 150px auto;
+  grid-template-columns: minmax(122px, 1fr) auto;
   align-items: center;
   padding: 12px 0;
+}
+.lead-row [role='status']:empty {
+  display: none;
+}
+@media (max-width: 760px) {
+  #incoming :is(table, tbody, tr, td) {
+    display: block;
+  }
+  #incoming thead {
+    display: none;
+  }
+  #incoming td {
+    border: 0;
+    padding: 4px;
+  }
+  #incoming tr + tr {
+    border-top: 1px solid var(--line);
+  }
 }
 .lead-row [role='status'] {
   grid-column: 1/-1;
@@ -1705,7 +1742,7 @@ main:has(.account-shell, .workspace) > h1 {
 }
 #assistantHint {
   position: fixed;
-  z-index: 45;
+  z-index: 56;
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -1832,11 +1869,6 @@ main .account-shell a.account-row:hover {
 .account-body:has(.shipment) {
   background: var(--paper);
 }
-@media (max-width: 900px) {
-  .home .tiles a[href='/tracking'] {
-    order: -1;
-  }
-}
 @media (max-width: 660px) {
   .home .hero {
     padding: 22px 0 28px;
@@ -1859,15 +1891,15 @@ main .account-shell a.account-row:hover {
   .home .tiles a {
     display: flex;
     align-items: center;
-    padding: 11px 14px;
+    padding: 7px 14px;
     gap: 12px;
-    min-height: 49px;
+    min-height: 44px;
     border: 0;
     border-radius: 0;
     box-shadow: none;
     transform: none;
   }
-  .home .tiles a:not([href='/tracking']) {
+  .home .tiles a + a {
     border-top: 1px solid var(--line);
   }
   .home .tiles svg:first-child {
@@ -2447,7 +2479,7 @@ main .account-shell a.account-row:hover {
   border-radius: 26px;
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: 0 20px 65px -38px #204ae049;
+  box-shadow: 0 20px 65px -38px #1d4ed849;
   overflow: hidden;
 }
 .transport-panel .ioma-transport {
@@ -2512,7 +2544,7 @@ main .account-shell a.account-row:hover {
     gap: 10px;
   }
   .home .tiles a {
-    padding: 9px 16px;
+    padding: 6px 16px;
     gap: 12px;
     border-radius: 14px;
   }
@@ -2580,11 +2612,13 @@ main .account-shell a.account-row:hover {
     border-top: 0;
   }
 }
+.lead-form :is(input, textarea) {
+  transition: border-color 200ms;
+}
 .lead-form [aria-invalid='true'],
 .lead-form [aria-invalid='true']:focus-visible {
-  border-color: #dc2626;
-  outline: 2px solid #dc2626;
-  outline-offset: 1px;
+  border: 1px solid #ef4444;
+  outline: none;
   box-shadow: none;
 }
 .lead-form [role='status']:empty,
@@ -2636,38 +2670,35 @@ main .account-shell a.account-row:hover {
     gap: 1px;
   }
 }
-#workSwitch {
-  width: 192px;
-  font-size: 14px;
-  min-height: 40px;
-  padding-block: 7px;
-}
 .choice-list small {
   font-size: 12px;
   padding: 8px 10px 2px;
   color: var(--muted);
 }
 .workspace {
-  justify-content: start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
 }
-@media (min-width: 1251px) {
-  .workspace {
-    flex-wrap: nowrap;
-  }
-  .workspace a {
-    white-space: nowrap;
-    font-size: 13px;
-  }
+.workspace a {
+  flex: none;
+  white-space: nowrap;
+  font-size: 13px;
 }
-@media (max-width: 1250px) {
-  .workspace > a {
-    display: none;
-  }
-  #workSwitch {
-    width: min(100%, 410px);
-  }
+.crm-index .grid {
+  margin-top: 16px;
+  align-items: start;
 }
-#dispatch #createShipment {
+.crm-index a {
+  display: block;
+  padding-block: 6px;
+}
+.account-body .actions {
+  margin-bottom: 18px;
+}
+#dispatch > .actions {
   margin-bottom: 14px;
 }
 #newShipment {
@@ -2690,9 +2721,18 @@ main .account-shell a.account-row:hover {
 #schemes p {
   font-size: 15px;
 }
+.scenarios button b {
+  display: inline-block;
+  color: var(--green);
+}
+.scenarios button:hover {
+  transform: translateY(-2px);
+}
 .scenarios button {
+  cursor: pointer;
   border: 1px solid var(--line);
   transition:
+    transform 200ms,
     background 0.2s,
     border-color 0.2s,
     box-shadow 0.2s;
@@ -2886,9 +2926,6 @@ dialog.chat #messages {
 #dispatch #createShipment {
   width: fit-content;
   justify-self: start;
-}
-body:has(.chat[open]) #assistant {
-  visibility: hidden;
 }
 @media (max-width: 660px) {
   .tools-index.tiles {
